@@ -542,16 +542,14 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
             {(() => {
               const totalPlaced = Object.values(guestBetDraft).reduce((s, n) => s + n, 0);
               const adjustChip = (slotId: string, delta: 1 | -1) => {
-                setGuestBetDraft((prev) => {
-                  const cur = prev[slotId] ?? 0;
-                  const nextVal = Math.max(0, Math.min(2, cur + delta));
-                  const nextTotal = totalPlaced - cur + nextVal;
-                  if (nextTotal > 2) return prev;
-                  const updated = { ...prev, [slotId]: nextVal };
-                  if (nextVal === 0) delete updated[slotId];
-                  sync.sendAction('place-bets', { bets: updated });
-                  return updated;
-                });
+                const cur = guestBetDraft[slotId] ?? 0;
+                const nextVal = Math.max(0, Math.min(2, cur + delta));
+                const nextTotal = totalPlaced - cur + nextVal;
+                if (nextTotal > 2 || nextVal === cur) return;
+                const updated: Record<string, number> = { ...guestBetDraft, [slotId]: nextVal };
+                if (nextVal === 0) delete updated[slotId];
+                setGuestBetDraft(updated);
+                sync.sendAction('place-bets', { bets: updated });
                 playClick(soundEnabled);
               };
               return (

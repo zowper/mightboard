@@ -487,7 +487,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
                 </span>
                 <div className="font-display text-3xl font-extrabold text-[#047857] tabular-nums leading-none mt-0.5">
                   {viewScore}
-                  <span className="text-base font-semibold text-[#6B7280]"> / {DECK_SIZE}</span>
+                  <span className="text-base font-semibold text-[#525B6E]"> / {DECK_SIZE}</span>
                 </div>
               </div>
 
@@ -552,7 +552,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
           >
             {viewSlots.map((slot, idx) => {
               const isCurrent = !viewGameFinished && idx === currentSlotIndex;
-              let slotClass = 'bg-[#FAF7F2] border-[#D3C9B8] text-[#6B7280]';
+              let slotClass = 'bg-[#FAF7F2] border-[#D3C9B8] text-[#525B6E]';
               let symbol = String(idx + 1);
 
               if (slot === 'won') {

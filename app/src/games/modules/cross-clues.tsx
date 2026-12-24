@@ -175,27 +175,36 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
 
-  // Host inline synced timer tick
+  // Host inline synced timer tick (pure state updates; side effects outside updater)
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost || !liveTimer.running || !liveTimer.endAtMs) return;
     const endAt = liveTimer.endAtMs;
+    let lastSec = liveTimer.remainingSeconds;
     const id = window.setInterval(() => {
       const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      setLiveTimer((prev) => {
-        if (!prev.running) return prev;
-        if (rem <= 0) {
+      if (rem <= 0) {
+        window.clearInterval(id);
+        setLiveTimer((prev) =>
+          prev.running
+            ? { ...prev, running: false, endAtMs: null, remainingSeconds: 0, finished: true }
+            : prev
+        );
+        if (lastSec > 0) {
+          lastSec = 0;
           playBuzzer(soundRef.current);
-          setEndedByTimer(true);
-          setGameEnded(true);
-          return { ...prev, running: false, endAtMs: null, remainingSeconds: 0, finished: true };
         }
-        if (rem !== prev.remainingSeconds) {
-          if (rem <= 5) playTick(true, soundRef.current);
-          else if (rem <= 10) playTick(false, soundRef.current);
-          return { ...prev, remainingSeconds: rem };
-        }
-        return prev;
-      });
+        setEndedByTimer(true);
+        setGameEnded(true);
+        return;
+      }
+      if (rem !== lastSec) {
+        lastSec = rem;
+        setLiveTimer((prev) =>
+          prev.running && prev.remainingSeconds !== rem ? { ...prev, remainingSeconds: rem } : prev
+        );
+        if (rem <= 5) playTick(true, soundRef.current);
+        else if (rem <= 10) playTick(false, soundRef.current);
+      }
     }, 250);
     return () => window.clearInterval(id);
   }, [sync.isLiveRoom, sync.isHost, liveTimer.running, liveTimer.endAtMs]);
@@ -841,7 +850,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
                               ) : showAsMissed ? (
                                 <XCircle className="w-4 h-4 text-[#E11D48] mt-0.5" />
                               ) : (
-                                <span className="text-[10px] font-semibold text-[#6B7280] mt-0.5">
+                                <span className="text-[10px] font-semibold text-[#525B6E] mt-0.5">
                                   Open
                                 </span>
                               )}

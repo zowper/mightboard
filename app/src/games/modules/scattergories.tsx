@@ -3,6 +3,7 @@ import {
   Dices,
   Shuffle,
   Check,
+  X,
   RotateCcw,
   Trophy,
   Sparkles,
@@ -15,6 +16,8 @@ import {
   BellRing,
   Radio,
   Send,
+  ArrowRight,
+  Info,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import { formatTimerClock } from '../../components/TimerWidget';
@@ -25,6 +28,8 @@ import {
 } from '../data/scattergories';
 import { getMarkerColor } from '../../utils/colors';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+
+type RoundSlot = 1 | 2 | 3 | 'TB';
 
 interface SyncedRoundClock {
   running: boolean;
@@ -43,8 +48,12 @@ interface ScattergoriesPublicState {
   listId: number;
   listTitle: string;
   categories: string[];
-  roundNumber: 1 | 2 | 3;
+  roundNumber: RoundSlot;
   timer: SyncedRoundClock;
+}
+
+function pickRandomDieLetter(): string {
+  return SCATTERGORIES_DIE_LETTERS[Math.floor(Math.random() * SCATTERGORIES_DIE_LETTERS.length)];
 }
 
 function ScattergoriesClockCard({
@@ -79,13 +88,13 @@ function ScattergoriesClockCard({
       ? '#E11D48'
       : remainingSeconds <= Math.min(30, totalSeconds * 0.25)
         ? '#D97706'
-        : '#059669';
+        : '#047857';
 
   return (
     <div className="cardstock-card rounded-2xl p-5 flex flex-col items-center">
       <div className="w-full flex items-center justify-between mb-3">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#525B6E]">
-          <TimerIcon className="w-4 h-4 text-[#059669]" />
+          <TimerIcon className="w-4 h-4 text-[#047857]" />
           {label}
         </span>
         {!canControl && (
@@ -181,18 +190,19 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
 }) => {
   const sync = useGameSync<ScattergoriesPublicState>(game.id);
 
-  // Official 20-sided Letter Die State
-  const [currentLetter, setCurrentLetter] = useState<string>('S');
-  const [usedLetters, setUsedLetters] = useState<string[]>(['S']);
+  // Official 20-sided Letter Die State (random initial letter from exact 20-letter die)
+  const [initialLetter] = useState<string>(pickRandomDieLetter);
+  const [currentLetter, setCurrentLetter] = useState<string>(initialLetter);
+  const [usedLetters, setUsedLetters] = useState<string[]>([initialLetter]);
   const [rolling, setRolling] = useState(false);
   const [avoidRepeats, setAvoidRepeats] = useState(true);
   const rollIntervalRef = useRef<number | null>(null);
 
   // 18 Category Lists State
   const [listIndex, setListIndex] = useState(0); // 0..17 (Lists 1..18)
-  const [roundNumber, setRoundNumber] = useState<1 | 2 | 3>(1);
+  const [roundNumber, setRoundNumber] = useState<RoundSlot>(1);
 
-  // Synchronized 2:00 / 2:30 / 3:00 Timer State (Host-authoritative)
+  // Synchronized 3:00 / 2:30 / 2:00 Timer State (Host-authoritative)
   const [timerPresetSeconds, setTimerPresetSeconds] = useState<number>(180);
   const [timerRemaining, setTimerRemaining] = useState<number>(180);
   const [timerRunning, setTimerRunning] = useState<boolean>(false);
@@ -206,15 +216,23 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
   const [guestFinished, setGuestFinished] = useState<boolean>(false);
   const guestLocalEndRef = useRef<number | null>(null);
   const lastGuestListRoundRef = useRef<string>('');
-  const [guestSentScore, setGuestSentScore] = useState<boolean>(false);
+  const [guestLastSentScore, setGuestLastSentScore] = useState<number | null>(null);
 
-  // Interactive Local Checkbox Tally per Round (12 categories) — independent on every phone!
-  const [checkedItems, setCheckedItems] = useState<boolean[]>(() => Array(12).fill(false));
-  const [alliterationBonus, setAlliterationBonus] = useState<boolean[]>(() =>
-    Array(12).fill(false)
+  // Interactive Local Row Tally per Round (12 categories) — independent on every phone!
+  // rowStatus: 'idle' | 'unique' | 'duplicate'
+  const [rowStatus, setRowStatus] = useState<('idle' | 'unique' | 'duplicate')[]>(() =>
+    Array(12).fill('idle')
   );
+  // Multi-word alliteration bonus per row: 0, +1 (e.g. Ronald Reagan), or +2 (e.g. Hubert Horatio Humphrey)
+  const [alliterationBonus, setAlliterationBonus] = useState<number[]>(() => Array(12).fill(0));
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(() => players[0]?.id ?? '');
   const [awardedBanner, setAwardedBanner] = useState<string | null>(null);
+  const [showRulesHint, setShowRulesHint] = useState(false);
+
+  // Session 3-Round Score Sheet (playerId -> { 1?: number, 2?: number, 3?: number, TB?: number })
+  const [sessionScores, setSessionScores] = useState<
+    Record<string, Partial<Record<RoundSlot, number>>>
+  >({});
 
   useEffect(() => {
     if (players.length > 0 && !players.some((p) => p.id === selectedPlayerId)) {
@@ -282,7 +300,13 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
       const endAt = guestLocalEndRef.current;
       if (!endAt) return;
       const secs = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      setGuestRemaining(secs);
+      setGuestRemaining((prev) => {
+        if (secs !== prev) {
+          if (secs === 0) playBuzzer(soundRef.current);
+          else if (secs <= 5) playTick(true, soundRef.current);
+        }
+        return secs;
+      });
       if (secs <= 0) {
         setGuestFinished(true);
         guestLocalEndRef.current = null;
@@ -296,9 +320,9 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
     if (!sync.isGuest || !sync.publicState) return;
     const sig = `${sync.publicState.listId}-${sync.publicState.roundNumber}-${sync.publicState.currentLetter}`;
     if (lastGuestListRoundRef.current && lastGuestListRoundRef.current !== sig) {
-      setCheckedItems(Array(12).fill(false));
-      setAlliterationBonus(Array(12).fill(false));
-      setGuestSentScore(false);
+      setRowStatus(Array(12).fill('idle'));
+      setAlliterationBonus(Array(12).fill(0));
+      setGuestLastSentScore(null);
     }
     lastGuestListRoundRef.current = sig;
   }, [
@@ -320,10 +344,19 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
         );
         if (matched) {
           awardPoints(matched.id, score, `Scattergories R${roundNumber} (Letter ${currentLetter})`);
+          setSessionScores((prev) => ({
+            ...prev,
+            [matched.id]: { ...(prev[matched.id] ?? {}), [roundNumber]: score },
+          }));
           setAwardedBanner(
             `${from.name} submitted +${score} pts for Round ${roundNumber} (Letter ${currentLetter})!`
           );
           playChime(soundRef.current);
+        } else {
+          setAwardedBanner(
+            `${from.name} tallied ${score} pts for Round ${roundNumber} (add them in Scorekeeper to record).`
+          );
+          playClick(soundRef.current);
         }
       }
     });
@@ -439,61 +472,88 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
+  const clearChecklist = () => {
+    setRowStatus(Array(12).fill('idle'));
+    setAlliterationBonus(Array(12).fill(0));
+    setAwardedBanner(null);
+    setGuestLastSentScore(null);
+    playClick(soundEnabled);
+  };
+
   const pickRandomList = () => {
     let next = Math.floor(Math.random() * SCATTERGORIES_LISTS.length);
     if (next === listIndex && SCATTERGORIES_LISTS.length > 1) {
       next = (next + 1) % SCATTERGORIES_LISTS.length;
     }
     setListIndex(next);
-    setCheckedItems(Array(12).fill(false));
-    setAlliterationBonus(Array(12).fill(false));
-    setAwardedBanner(null);
+    clearChecklist();
+  };
+
+  const advanceNextRoundSameList = () => {
+    const nextRound: RoundSlot =
+      roundNumber === 1 ? 2 : roundNumber === 2 ? 3 : 'TB';
+    setRoundNumber(nextRound);
+    resetTimer();
+    clearChecklist();
+    rollLetterDie();
+  };
+
+  const startFreshThreeRoundGame = () => {
+    setRoundNumber(1);
+    setSessionScores({});
+    const freshLetter = pickRandomDieLetter();
+    setCurrentLetter(freshLetter);
+    setUsedLetters([freshLetter]);
+    let nextList = (listIndex + 1) % SCATTERGORIES_LISTS.length;
+    setListIndex(nextList);
+    resetTimer();
+    clearChecklist();
+    playChime(soundEnabled);
+  };
+
+  const toggleRowUnique = (idx: number) => {
+    const willBeUnique = rowStatus[idx] !== 'unique';
+    const nextStatus = [...rowStatus];
+    nextStatus[idx] = willBeUnique ? 'unique' : 'idle';
+    setRowStatus(nextStatus);
+    if (!willBeUnique && alliterationBonus[idx] !== 0) {
+      const nextBonus = [...alliterationBonus];
+      nextBonus[idx] = 0;
+      setAlliterationBonus(nextBonus);
+    }
     playClick(soundEnabled);
   };
 
-  const toggleCategoryChecked = (idx: number) => {
-    setCheckedItems((prev) => {
-      const next = [...prev];
-      next[idx] = !next[idx];
-      if (!next[idx]) {
-        setAlliterationBonus((b) => {
-          const copy = [...b];
-          copy[idx] = false;
-          return copy;
-        });
-      }
-      return next;
-    });
+  const toggleRowDuplicate = (idx: number) => {
+    const willBeDup = rowStatus[idx] !== 'duplicate';
+    const nextStatus = [...rowStatus];
+    nextStatus[idx] = willBeDup ? 'duplicate' : 'idle';
+    setRowStatus(nextStatus);
+    if (willBeDup && alliterationBonus[idx] !== 0) {
+      const nextBonus = [...alliterationBonus];
+      nextBonus[idx] = 0;
+      setAlliterationBonus(nextBonus);
+    }
     playClick(soundEnabled);
   };
 
-  const toggleAlliteration = (idx: number) => {
-    setAlliterationBonus((prev) => {
-      const next = [...prev];
-      next[idx] = !next[idx];
-      if (next[idx]) {
-        setCheckedItems((c) => {
-          const copy = [...c];
-          copy[idx] = true;
-          return copy;
-        });
-      }
-      return next;
-    });
+  const cycleAlliteration = (idx: number) => {
+    const nextVal = (alliterationBonus[idx] + 1) % 3; // 0 -> +1 -> +2 -> 0
+    const nextBonus = [...alliterationBonus];
+    nextBonus[idx] = nextVal;
+    setAlliterationBonus(nextBonus);
+    if (nextVal > 0 && rowStatus[idx] !== 'unique') {
+      const nextStatus = [...rowStatus];
+      nextStatus[idx] = 'unique';
+      setRowStatus(nextStatus);
+    }
     playClick(soundEnabled);
   };
 
-  const uniqueCount = checkedItems.filter(Boolean).length;
-  const bonusCount = alliterationBonus.filter(Boolean).length;
+  const uniqueCount = rowStatus.filter((s) => s === 'unique').length;
+  const dupCount = rowStatus.filter((s) => s === 'duplicate').length;
+  const bonusCount = alliterationBonus.reduce((sum, n) => sum + n, 0);
   const totalRoundScore = uniqueCount + bonusCount;
-
-  const clearChecklist = () => {
-    setCheckedItems(Array(12).fill(false));
-    setAlliterationBonus(Array(12).fill(false));
-    setAwardedBanner(null);
-    setGuestSentScore(false);
-    playClick(soundEnabled);
-  };
 
   const handleAwardRoundScore = () => {
     if (!selectedPlayerId || totalRoundScore <= 0) return;
@@ -503,6 +563,10 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
       totalRoundScore,
       `Scattergories R${roundNumber} (Letter ${currentLetter})`
     );
+    setSessionScores((prev) => ({
+      ...prev,
+      [selectedPlayerId]: { ...(prev[selectedPlayerId] ?? {}), [roundNumber]: totalRoundScore },
+    }));
     setAwardedBanner(
       `Awarded +${totalRoundScore} pts to ${player?.name ?? 'Player'} for Round ${roundNumber} (Letter ${currentLetter})!`
     );
@@ -514,6 +578,24 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
+  const roundLabel = (r: RoundSlot) => (r === 'TB' ? 'Sudden Death TB' : `Round ${r} of 3`);
+
+  // Detect 3-round leader / tie for session summary
+  const sessionStandings = players
+    .map((p) => {
+      const rec = sessionScores[p.id] ?? {};
+      const total = (rec[1] ?? 0) + (rec[2] ?? 0) + (rec[3] ?? 0) + (rec.TB ?? 0);
+      return { player: p, rec, total };
+    })
+    .filter((entry) => entry.total > 0)
+    .sort((a, b) => b.total - a.total);
+
+  const hasThreeRoundTie =
+    roundNumber === 3 &&
+    sessionStandings.length >= 2 &&
+    sessionStandings[0].total > 0 &&
+    sessionStandings[0].total === sessionStandings[1].total;
+
   // ============================================================================
   // GUEST FLAGSHIP SIMULTANEOUS VIEW
   // ============================================================================
@@ -522,7 +604,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
     if (!pub) {
       return (
         <div className="cardstock-card rounded-2xl p-8 text-center space-y-2">
-          <Radio className="w-8 h-8 text-[#059669] mx-auto animate-pulse" />
+          <Radio className="w-8 h-8 text-[#047857] mx-auto animate-pulse" />
           <h3 className="font-display text-xl font-bold text-[#1F2430]">
             Connected to Room {sync.roomCode}
           </h3>
@@ -535,19 +617,19 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
 
     return (
       <div className="space-y-5">
-        {/* HUGE Synced Letter Die + Used Letters Strip */}
+        {/* HUGE Synced Letter Die (WCAG AA #047857) + Used Letters Strip */}
         <div className="cardstock-card rounded-2xl p-5 sm:p-6">
           <div className="flex flex-col md:flex-row items-center justify-between gap-5">
             <div className="flex items-center gap-5">
               <div
-                className={`w-28 h-28 sm:w-32 sm:h-32 rounded-3xl flex flex-col items-center justify-center shadow-md border-4 border-[#047857] bg-[#059669] text-white shrink-0 ${
+                className={`w-28 h-28 sm:w-32 sm:h-32 rounded-3xl flex flex-col items-center justify-center shadow-md border-4 border-[#065F46] bg-[#047857] text-white shrink-0 ${
                   pub.rolling ? 'animate-wobble' : ''
                 }`}
               >
-                <span className="text-[10px] font-extrabold uppercase tracking-widest opacity-85">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-50">
                   Key Letter
                 </span>
-                <span className="font-display text-6xl sm:text-7xl font-extrabold leading-none mt-0.5">
+                <span className="font-display text-6xl sm:text-7xl font-extrabold leading-none mt-0.5 text-white">
                   {pub.currentLetter}
                 </span>
               </div>
@@ -556,13 +638,13 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
                     <Radio className="w-3 h-3" />
-                    Live Table • Round {pub.roundNumber} of 3
+                    Live Table • {roundLabel(pub.roundNumber)}
                   </span>
                 </div>
                 <h2 className="font-display text-xl font-bold text-[#1F2430]">{pub.listTitle}</h2>
                 <p className="text-xs text-[#525B6E] max-w-md">
                   Write answers starting with <strong>{pub.currentLetter}</strong> on your
-                  whiteboard, then tap rows below to tally your own unique points!
+                  whiteboard, then tap unique rows or cross off duplicates below!
                 </p>
               </div>
             </div>
@@ -603,7 +685,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
           <div className="lg:col-span-7 cardstock-card rounded-2xl p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-3 border-b border-[#E5DFD3]">
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] flex items-center gap-1.5">
-                <ListChecks className="w-4 h-4 text-[#059669]" />
+                <ListChecks className="w-4 h-4 text-[#047857]" />
                 Your Personal Tally — Letter{' '}
                 <span className="px-1.5 py-0.5 rounded bg-[#ECFDF5] text-[#065F46] font-extrabold">
                   {pub.currentLetter}
@@ -621,50 +703,80 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
 
             <div className="space-y-2">
               {pub.categories.map((item, idx) => {
-                const checked = checkedItems[idx];
+                const status = rowStatus[idx];
+                const isUnique = status === 'unique';
+                const isDup = status === 'duplicate';
                 const bonus = alliterationBonus[idx];
                 return (
                   <div
                     key={`${pub.listId}-${idx}`}
-                    className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border-2 transition ${
-                      checked
-                        ? 'bg-[#ECFDF5] border-[#059669]'
-                        : 'bg-white border-[#E5DFD3] hover:bg-[#FAF7F2]'
+                    className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border-2 transition ${
+                      isUnique
+                        ? 'bg-[#ECFDF5] border-[#047857]'
+                        : isDup
+                          ? 'bg-[#FFF1F2] border-[#FECDD3]'
+                          : 'bg-white border-[#E5DFD3] hover:bg-[#FAF7F2]'
                     }`}
                   >
                     <button
                       type="button"
-                      onClick={() => toggleCategoryChecked(idx)}
-                      className="flex items-center gap-3 flex-1 text-left min-w-0"
+                      onClick={() => toggleRowUnique(idx)}
+                      className="flex items-center gap-2.5 flex-1 text-left min-w-0"
                     >
                       <span
                         className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 border ${
-                          checked
+                          isUnique
                             ? 'bg-[#047857] text-white border-[#047857]'
-                            : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8]'
+                            : isDup
+                              ? 'bg-[#BE123C] text-white border-[#BE123C]'
+                              : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8]'
                         }`}
                       >
-                        {checked ? <Check className="w-4 h-4" /> : idx + 1}
+                        {isUnique ? (
+                          <Check className="w-4 h-4" />
+                        ) : isDup ? (
+                          <X className="w-4 h-4" />
+                        ) : (
+                          idx + 1
+                        )}
                       </span>
-                      <span className="font-display text-base sm:text-lg font-bold text-[#1F2430] leading-snug">
+                      <span
+                        className={`font-display text-sm sm:text-base font-bold leading-snug ${
+                          isDup ? 'line-through text-[#9F1239]' : 'text-[#1F2430]'
+                        }`}
+                      >
                         {item}
                       </span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => toggleAlliteration(idx)}
-                      className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition ${
-                        bonus
-                          ? 'bg-[#B45309] text-white border-[#92400E]'
-                          : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3] hover:bg-white'
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-1">
-                        <Sparkles className="w-3 h-3" />
-                        +1 Allit.
-                      </span>
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleRowDuplicate(idx)}
+                        title="Cross off duplicate answer"
+                        className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                          isDup
+                            ? 'bg-[#BE123C] text-white border-[#9F1239]'
+                            : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3] hover:bg-white'
+                        }`}
+                      >
+                        ✗ Dup
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => cycleAlliteration(idx)}
+                        title="Tap to cycle Alliteration Bonus (+1 / +2)"
+                        className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                          bonus > 0
+                            ? 'bg-[#B45309] text-white border-[#92400E]'
+                            : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3] hover:bg-white'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-0.5">
+                          <Sparkles className="w-3 h-3" />+{bonus > 0 ? bonus : 1}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -677,14 +789,14 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
               remainingSeconds={guestRemaining}
               running={pub.timer.running}
               finished={guestFinished}
-              label={`Round ${pub.roundNumber} Scattergories Clock`}
+              label={`${roundLabel(pub.roundNumber)} Clock`}
               canControl={false}
             />
 
             <div className="cardstock-card rounded-2xl p-5 space-y-3.5">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                  My Round {pub.roundNumber} Score
+                  My Round Score
                 </h3>
                 <button
                   type="button"
@@ -719,16 +831,16 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
 
               <button
                 type="button"
-                disabled={totalRoundScore <= 0 || guestSentScore}
+                disabled={totalRoundScore <= 0 || guestLastSentScore === totalRoundScore}
                 onClick={() => {
                   sync.sendAction('submit-score', { score: totalRoundScore });
-                  setGuestSentScore(true);
+                  setGuestLastSentScore(totalRoundScore);
                   playChime(soundEnabled);
                 }}
                 className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-45 transition"
               >
                 <Send className="w-4 h-4" />
-                {guestSentScore
+                {guestLastSentScore === totalRoundScore
                   ? `Sent +${totalRoundScore} pts to Scorekeeper!`
                   : `Send My +${totalRoundScore} pts to Host`}
               </button>
@@ -744,7 +856,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
   // ============================================================================
   return (
     <div className="space-y-5">
-      {/* Top Pinned Hero: Giant 20-Sided Official Letter Die + Round & History */}
+      {/* Top Pinned Hero: Giant 20-Sided Official Letter Die (WCAG AA #047857) + Round & History */}
       <div className="cardstock-card rounded-2xl p-5 sm:p-6">
         <div className="flex flex-col md:flex-row items-center justify-between gap-5">
           <div className="flex items-center gap-5">
@@ -753,14 +865,14 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
               onClick={rollLetterDie}
               disabled={rolling}
               aria-label="Roll 20-sided Scattergories Letter Die"
-              className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl flex flex-col items-center justify-center shadow-md border-4 border-[#047857] bg-[#059669] text-white transition hover:brightness-105 active:scale-95 shrink-0 ${
+              className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl flex flex-col items-center justify-center shadow-md border-4 border-[#065F46] bg-[#047857] text-white transition hover:bg-[#065F46] active:scale-95 shrink-0 ${
                 rolling ? 'animate-wobble' : ''
               }`}
             >
-              <span className="text-[10px] font-extrabold uppercase tracking-widest opacity-85">
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-50">
                 Key Letter
               </span>
-              <span className="font-display text-6xl sm:text-7xl font-extrabold leading-none mt-0.5">
+              <span className="font-display text-6xl sm:text-7xl font-extrabold leading-none mt-0.5 text-white">
                 {currentLetter}
               </span>
             </button>
@@ -777,9 +889,9 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                   </span>
                 )}
                 <div className="inline-flex rounded-lg border border-[#D3C9B8] bg-[#FAF7F2] p-0.5">
-                  {([1, 2, 3] as const).map((r) => (
+                  {([1, 2, 3, 'TB'] as RoundSlot[]).map((r) => (
                     <button
-                      key={r}
+                      key={String(r)}
                       type="button"
                       onClick={() => {
                         setRoundNumber(r);
@@ -791,15 +903,15 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                           : 'text-[#1F2430] hover:bg-white'
                       }`}
                     >
-                      R{r}
+                      {r === 'TB' ? 'TB' : `R${r}`}
                     </button>
                   ))}
                 </div>
               </div>
 
               <p className="text-xs text-[#525B6E] max-w-md">
-                Excludes Q, U, V, X, Y, Z. Ignore leading &ldquo;A&rdquo;, &ldquo;An&rdquo;, and
-                &ldquo;The&rdquo;. Tap the giant die or button to roll a fresh letter!
+                Excludes Q, U, V, X, Y, Z. Reuse the same 12-item List across all 3 rounds with 3
+                different letters!
               </p>
 
               <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -807,11 +919,23 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                   type="button"
                   onClick={rollLetterDie}
                   disabled={rolling}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#047857] hover:bg-[#065F46] shadow-xs transition"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-[#047857] hover:bg-[#065F46] shadow-xs transition"
                 >
                   <Dices className="w-4 h-4" />
                   {rolling ? 'Rolling…' : 'Roll 20-Sided Die'}
                 </button>
+
+                {roundNumber !== 'TB' && (
+                  <button
+                    type="button"
+                    onClick={advanceNextRoundSameList}
+                    disabled={rolling}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-xs transition"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5" />
+                    {roundNumber === 3 ? 'Tiebreaker Round' : `Next Round (R${Number(roundNumber) + 1})`}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -859,7 +983,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
         </div>
       </div>
 
-      {/* Main Split: Left = 18 Category Lists + Interactive Checkboxes | Right = Synced 2m/3m Timer & Scorer */}
+      {/* Main Split: Left = 18 Category Lists + Interactive Checkboxes | Right = Synced 3m/2:30/2m Timer & Scorer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7 cardstock-card rounded-2xl p-5 sm:p-6 flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-[#E5DFD3]">
@@ -885,7 +1009,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                   clearChecklist();
                 }}
                 aria-label="Select Scattergories Category List"
-                className="px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                className="px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
               >
                 {SCATTERGORIES_LISTS.map((list, idx) => (
                   <option key={list.id} value={idx}>
@@ -913,7 +1037,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                 onClick={pickRandomList}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
               >
-                <Shuffle className="w-3.5 h-3.5 text-[#059669]" />
+                <Shuffle className="w-3.5 h-3.5 text-[#047857]" />
                 Random List
               </button>
               <button
@@ -927,73 +1051,133 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between mb-3 px-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] flex items-center gap-1.5">
-              <ListChecks className="w-4 h-4 text-[#059669]" />
-              Tap each row to tally unique answers starting with{' '}
+              <ListChecks className="w-4 h-4 text-[#047857]" />
+              Tap unique answers for{' '}
               <span className="px-1.5 py-0.5 rounded bg-[#ECFDF5] text-[#065F46] font-extrabold">
                 {currentLetter}
-              </span>
+              </span>{' '}
+              (or cross off duplicates)
             </p>
             <span className="text-xs font-extrabold text-[#047857] tabular-nums">
-              {totalRoundScore} pts tallied
+              {totalRoundScore} pts{dupCount > 0 ? ` • ${dupCount} dup` : ''}
             </span>
           </div>
 
           <div className="space-y-2 flex-1">
             {currentList.items.map((item, idx) => {
-              const checked = checkedItems[idx];
+              const status = rowStatus[idx];
+              const isUnique = status === 'unique';
+              const isDup = status === 'duplicate';
               const bonus = alliterationBonus[idx];
               return (
                 <div
                   key={`${currentList.id}-${idx}`}
-                  className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border-2 transition ${
-                    checked
-                      ? 'bg-[#ECFDF5] border-[#059669]'
-                      : 'bg-white border-[#E5DFD3] hover:bg-[#FAF7F2]'
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border-2 transition ${
+                    isUnique
+                      ? 'bg-[#ECFDF5] border-[#047857]'
+                      : isDup
+                        ? 'bg-[#FFF1F2] border-[#FECDD3]'
+                        : 'bg-white border-[#E5DFD3] hover:bg-[#FAF7F2]'
                   }`}
                 >
                   <button
                     type="button"
-                    onClick={() => toggleCategoryChecked(idx)}
-                    className="flex items-center gap-3 flex-1 text-left min-w-0"
+                    onClick={() => toggleRowUnique(idx)}
+                    className="flex items-center gap-2.5 flex-1 text-left min-w-0"
                   >
                     <span
                       className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 border ${
-                        checked
+                        isUnique
                           ? 'bg-[#047857] text-white border-[#047857]'
-                          : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8]'
+                          : isDup
+                            ? 'bg-[#BE123C] text-white border-[#BE123C]'
+                            : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8]'
                       }`}
                     >
-                      {checked ? <Check className="w-4 h-4" /> : idx + 1}
+                      {isUnique ? (
+                        <Check className="w-4 h-4" />
+                      ) : isDup ? (
+                        <X className="w-4 h-4" />
+                      ) : (
+                        idx + 1
+                      )}
                     </span>
-                    <span className="font-display text-base sm:text-lg font-bold text-[#1F2430] leading-snug">
+                    <span
+                      className={`font-display text-sm sm:text-base font-bold leading-snug ${
+                        isDup ? 'line-through text-[#9F1239]' : 'text-[#1F2430]'
+                      }`}
+                    >
                       {item}
                     </span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => toggleAlliteration(idx)}
-                    title="Optional Alliteration Bonus (+1 extra point for double-letter answer like Ronald Reagan)"
-                    className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition ${
-                      bonus
-                        ? 'bg-[#B45309] text-white border-[#92400E]'
-                        : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3] hover:bg-white'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <Sparkles className="w-3 h-3" />
-                      +1 Allit.
-                    </span>
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleRowDuplicate(idx)}
+                      title="Cross off duplicate answer written by 2+ players"
+                      className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                        isDup
+                          ? 'bg-[#BE123C] text-white border-[#9F1239]'
+                          : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3] hover:bg-white'
+                      }`}
+                    >
+                      ✗ Dup
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cycleAlliteration(idx)}
+                      title="Alliteration Bonus: tap once for +1 (e.g. Ronald Reagan), twice for +2 (e.g. Hubert Horatio Humphrey)"
+                      className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                        bonus > 0
+                          ? 'bg-[#B45309] text-white border-[#92400E]'
+                          : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3] hover:bg-white'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-0.5">
+                        <Sparkles className="w-3 h-3" />
+                        {bonus > 0 ? `+${bonus} Allit.` : '+Allit.'}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               );
             })}
           </div>
+
+          {/* Quick Acceptable Answers & Challenge Tie Rule Reference */}
+          <div className="mt-4 pt-3 border-t border-[#E5DFD3]">
+            <button
+              type="button"
+              onClick={() => setShowRulesHint((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#047857] hover:underline"
+            >
+              <Info className="w-3.5 h-3.5" />
+              {showRulesHint ? 'Hide Official Answer & Challenge Rules' : 'Official Answer & Challenge Rules'}
+            </button>
+            {showRulesHint && (
+              <ul className="mt-2 space-y-1 text-xs text-[#525B6E] bg-[#FAF7F2] border border-[#E5DFD3] rounded-xl p-3 list-disc pl-6">
+                <li>
+                  Ignore leading <strong>&ldquo;A&rdquo;, &ldquo;An&rdquo;, &ldquo;The&rdquo;</strong>{' '}
+                  (<em>The Pelican Brief</em> counts for <strong>P</strong>).
+                </li>
+                <li>
+                  Proper names may use first OR last name (<em>George Bush</em> or{' '}
+                  <em>Garfield, James</em> for <strong>G</strong>).
+                </li>
+                <li>No reusing the exact same answer for two categories in the same round.</li>
+                <li>
+                  <strong>Challenged answer:</strong> everyone votes thumbs-up/down (majority rules;{' '}
+                  <strong>in a tie, the challenged player&apos;s vote does not count</strong>).
+                </li>
+              </ul>
+            )}
+          </div>
         </div>
 
-        {/* RIGHT: Synchronized 3:00 / 2:30 / 2:00 Timer + Round Score Awarder */}
+        {/* RIGHT: Synchronized 3:00 / 2:30 / 2:00 Timer + Round Score Awarder + 3-Round Sheet */}
         <div className="lg:col-span-5 space-y-5">
           <div className="cardstock-card rounded-2xl p-4">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-2">
@@ -1029,7 +1213,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
             remainingSeconds={timerRemaining}
             running={timerRunning}
             finished={timerFinished}
-            label={`Round ${roundNumber} Scattergories Clock`}
+            label={`${roundLabel(roundNumber)} Clock`}
             canControl={true}
             onStart={startTimer}
             onPause={pauseTimer}
@@ -1039,7 +1223,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
           <div className="cardstock-card rounded-2xl p-5 space-y-3.5">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                Round {roundNumber} Score Tally
+                {roundNumber === 'TB' ? 'Tiebreaker' : `Round ${roundNumber}`} Score Tally
               </h3>
               <button
                 type="button"
@@ -1081,7 +1265,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                   <select
                     value={selectedPlayerId}
                     onChange={(e) => setSelectedPlayerId(e.target.value)}
-                    className="flex-1 px-3 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                    className="flex-1 px-3 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
                   >
                     {players.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1105,23 +1289,59 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                   </p>
                 )}
 
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {players.map((p) => {
-                    const color = getMarkerColor(p.colorId);
-                    return (
-                      <span
-                        key={p.id}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]"
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: color.hex }}
-                        />
-                        {p.name}: <span className="tabular-nums">{p.score}</span>
+                {hasThreeRoundTie && (
+                  <div className="rounded-xl bg-[#FFFBEB] border-2 border-[#D97706] p-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#92400E]">
+                      ⚡ Tie after Round 3! Play 1 Sudden-Death round with a new letter.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={advanceNextRoundSameList}
+                      className="px-3 py-1 rounded-lg text-xs font-bold text-white bg-[#B45309] hover:bg-[#92400E]"
+                    >
+                      Start Tiebreaker
+                    </button>
+                  </div>
+                )}
+
+                {sessionStandings.length > 0 && (
+                  <div className="pt-2 border-t border-[#E5DFD3] space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                        This 3-Round Game
                       </span>
-                    );
-                  })}
-                </div>
+                      <button
+                        type="button"
+                        onClick={startFreshThreeRoundGame}
+                        className="text-[11px] font-bold text-[#047857] hover:underline"
+                      >
+                        New 3-Round Game
+                      </button>
+                    </div>
+                    {sessionStandings.map(({ player, rec, total }) => {
+                      const color = getMarkerColor(player.colorId);
+                      return (
+                        <div
+                          key={player.id}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
+                        >
+                          <span className="inline-flex items-center gap-1.5 font-bold text-[#1F2430] truncate">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: color.hex }}
+                            />
+                            {player.name}
+                          </span>
+                          <span className="font-mono text-[11px] text-[#525B6E] shrink-0">
+                            R1:{rec[1] ?? '-'} · R2:{rec[2] ?? '-'} · R3:{rec[3] ?? '-'}
+                            {rec.TB !== undefined ? ` · TB:${rec.TB}` : ''}{' '}
+                            <strong className="text-[#047857] ml-1">= {total}</strong>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             ) : (
               <p className="text-xs text-[#525B6E]">

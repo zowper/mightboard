@@ -386,13 +386,12 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
         from.id === effectivePsychicId &&
         (phase === 'psychic-ready' || phase === 'psychic-peeking')
       ) {
-        setDeckIdx((prev) => {
-          if (prev + 1 >= deckQueue.length) {
-            setDeckQueue(shuffleCards(filteredPool));
-            return 0;
-          }
-          return prev + 1;
-        });
+        if (deckIdx + 1 >= deckQueue.length) {
+          setDeckQueue(shuffleCards(filteredPool));
+          setDeckIdx(0);
+        } else {
+          setDeckIdx((prev) => prev + 1);
+        }
         playClick(soundEnabled);
       } else if (
         type === 'psychic-start-guessing' &&
@@ -429,15 +428,14 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const drawNextCard = useCallback(() => {
-    setDeckIdx((prev) => {
-      if (prev + 1 >= deckQueue.length) {
-        setDeckQueue(shuffleCards(filteredPool));
-        return 0;
-      }
-      return prev + 1;
-    });
+    if (deckIdx + 1 >= deckQueue.length) {
+      setDeckQueue(shuffleCards(filteredPool));
+      setDeckIdx(0);
+    } else {
+      setDeckIdx((prev) => prev + 1);
+    }
     playClick(soundEnabled);
-  }, [deckQueue.length, filteredPool, soundEnabled]);
+  }, [deckIdx, deckQueue.length, filteredPool, soundEnabled]);
 
   const flipCardSides = () => {
     setDeckQueue((prev) =>

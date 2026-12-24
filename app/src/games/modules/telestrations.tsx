@@ -241,6 +241,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
   const [guestNowMs, setGuestNowMs] = useState<number>(() => Date.now());
   const [myPromptVisible, setMyPromptVisible] = useState<boolean>(true);
   const prevGuestTimerFinishedRef = useRef<boolean>(false);
+  const lastHostTickSecRef = useRef<number>(60);
 
   // Auto-populate circlePlayers from connected sync.members when Hosting Live Table
   useEffect(() => {
@@ -263,26 +264,42 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
     });
   }, [sync.isLiveRoom, sync.isHost, sync.members, players]);
 
-  // Host / Solo countdown tick
+  // Host / Solo wall-clock countdown synced directly to timerEndAtMs (zero drift, StrictMode-pure)
   useEffect(() => {
-    if (!timerRunning || sync.isGuest) return;
-    const id = window.setInterval(() => {
-      setDrawSec((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          setTimerFinished(true);
-          setTimerEndAtMs(null);
+    if (!timerRunning || sync.isGuest || timerEndAtMs === null) return;
+    lastHostTickSecRef.current = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
+
+    const syncClock = () => {
+      const remaining = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
+      if (remaining <= 0) {
+        setDrawSec(0);
+        setTimerRunning(false);
+        setTimerFinished(true);
+        setTimerEndAtMs(null);
+        if (lastHostTickSecRef.current > 0) {
+          lastHostTickSecRef.current = 0;
           playBuzzer(soundEnabled);
-          return 0;
         }
-        const next = prev - 1;
-        if (next <= 5) playTick(true, soundEnabled);
-        else if (next <= 10) playTick(false, soundEnabled);
-        return next;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [timerRunning, sync.isGuest, soundEnabled]);
+        return;
+      }
+      if (remaining !== lastHostTickSecRef.current) {
+        lastHostTickSecRef.current = remaining;
+        setDrawSec(remaining);
+        if (remaining <= 5) playTick(true, soundEnabled);
+        else if (remaining <= 10) playTick(false, soundEnabled);
+      }
+    };
+
+    const id = window.setInterval(syncClock, 200);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') syncClock();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [timerRunning, timerEndAtMs, sync.isGuest, soundEnabled]);
 
   // Guest smooth lockstep timer ticker when Host timer is running
   useEffect(() => {
@@ -388,18 +405,18 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const toggleDeck = (deckId: TelestrationsDeckId) => {
-    setSelectedDecks((prev) => {
-      const exists = prev.includes(deckId);
-      if (exists && prev.length === 1) return prev;
-      const next = exists ? prev.filter((d) => d !== deckId) : [...prev, deckId];
-      const nextPool = TELESTRATIONS_PROMPTS.filter((p) => next.includes(p.deck));
-      const shuffled = shufflePrompts(nextPool);
-      setPromptQueue(shuffled);
-      setQueueCursor(6);
-      setCardWords(shuffled.slice(0, 6));
-      setDieValue(null);
-      return next;
-    });
+    const exists = selectedDecks.includes(deckId);
+    if (exists && selectedDecks.length === 1) return;
+    const next = exists
+      ? selectedDecks.filter((d) => d !== deckId)
+      : [...selectedDecks, deckId];
+    const nextPool = TELESTRATIONS_PROMPTS.filter((p) => next.includes(p.deck));
+    const shuffled = shufflePrompts(nextPool);
+    setSelectedDecks(next);
+    setPromptQueue(shuffled);
+    setQueueCursor(6);
+    setCardWords(shuffled.slice(0, 6));
+    setDieValue(null);
     playClick(soundEnabled);
   };
 

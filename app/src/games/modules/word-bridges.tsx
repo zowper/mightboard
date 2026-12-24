@@ -12,6 +12,7 @@ import {
   Volume2,
   RotateCcw,
   Radio,
+  Award,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import { useGameSync } from '../../hooks/useGameSync';
@@ -35,6 +36,10 @@ function shuffleArray<T>(items: T[]): T[] {
 
 type DealMode = 'pair' | 'hands';
 type AttemptNumber = 1 | 2 | 3;
+
+type DeckEntry =
+  | { kind: 'word'; card: WordBridgeCard }
+  | { kind: 'keystone'; id: number };
 
 interface RoundHistoryItem {
   round: number;
@@ -62,18 +67,96 @@ interface WordBridgesPublicState {
   attempt2Words: [string, string];
   attempt3Words: [string, string];
   roundOutcome: BridgeRoundOutcome | null;
-  keystonesBuilt: number;
+  keystonesDrawn: number;
   countdownPhase: number | 'REVEAL' | null;
   countdownEndAtMs: number | null;
   countdownSyncedAtMs: number | null;
   history: RoundHistoryItem[];
 }
 
-const ATTEMPT_POINTS: Record<AttemptNumber, number> = {
-  1: 5,
-  2: 3,
-  3: 1,
+const ATTEMPT_RANGE_LABEL: Record<AttemptNumber, string> = {
+  1: '5–6 pts',
+  2: '3–4 pts',
+  3: '1–2 pts',
 };
+
+function createTokenPile(low: number, high: number): number[] {
+  const pile: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    pile.push(low, high);
+  }
+  return shuffleArray(pile);
+}
+
+function createInitialTokenPiles(): Record<AttemptNumber, number[]> {
+  return {
+    1: createTokenPile(5, 6),
+    2: createTokenPile(3, 4),
+    3: createTokenPile(1, 2),
+  };
+}
+
+/**
+ * Official setup: shuffle word cards together, split into thirds,
+ * shuffle 3 Golden Keystones into the bottom third, and stack top 2/3 above.
+ */
+function buildWordBridgesDeck(pool: WordBridgeCard[]): DeckEntry[] {
+  const shuffledWords: DeckEntry[] = shuffleArray(pool).map((card) => ({
+    kind: 'word',
+    card,
+  }));
+  const splitIdx = Math.floor((shuffledWords.length * 2) / 3);
+  const topTwoThirds = shuffledWords.slice(0, splitIdx);
+  const bottomThird = shuffledWords.slice(splitIdx);
+  const keystones: DeckEntry[] = [
+    { kind: 'keystone', id: 1 },
+    { kind: 'keystone', id: 2 },
+    { kind: 'keystone', id: 3 },
+  ];
+  return [...topTwoThirds, ...shuffleArray([...bottomThird, ...keystones])];
+}
+
+function pullWordsFromDeck(
+  currentDeck: DeckEntry[],
+  currentCursor: number,
+  count: number,
+  pool: WordBridgeCard[]
+): {
+  cards: WordBridgeCard[];
+  nextDeck: DeckEntry[];
+  nextCursor: number;
+  keystonesFound: number;
+  reshuffled: boolean;
+} {
+  let workingDeck = currentDeck;
+  let cursor = currentCursor;
+  let keystonesFound = 0;
+  let reshuffled = false;
+  const drawn: WordBridgeCard[] = [];
+
+  while (drawn.length < count) {
+    if (cursor >= workingDeck.length) {
+      workingDeck = buildWordBridgesDeck(pool);
+      cursor = 0;
+      reshuffled = true;
+    }
+    const entry = workingDeck[cursor];
+    cursor += 1;
+    if (entry.kind === 'keystone') {
+      keystonesFound += 1;
+    } else {
+      drawn.push(entry.card);
+    }
+  }
+
+  return {
+    cards: drawn,
+    nextDeck: workingDeck,
+    nextCursor: cursor,
+    keystonesFound,
+    reshuffled,
+  };
+}
 
 const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
   game,
@@ -82,7 +165,8 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
   openScorekeeper,
   soundEnabled,
 }) => {
-  const sync = useGameSync<WordBridgesPublicState>(game.id);
+  const gameSlug = game.id || 'word-bridges';
+  const sync = useGameSync<WordBridgesPublicState>(gameSlug);
 
   // Deck & Thematic Set Selection
   const [selectedSetIds, setSelectedSetIds] = useState<string[]>(() =>
@@ -92,18 +176,37 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
 
   const filteredPool = useMemo(() => {
     const active = ALL_WORD_BRIDGE_CARDS.filter((c) => selectedSetIds.includes(c.setId));
-    return active.length >= 12 ? active : ALL_WORD_BRIDGE_CARDS;
+    return active.length >= 18 ? active : ALL_WORD_BRIDGE_CARDS;
   }, [selectedSetIds]);
 
-  const [deck, setDeck] = useState<WordBridgeCard[]>(() => shuffleArray(ALL_WORD_BRIDGE_CARDS));
-  const [deckIndex, setDeckIndex] = useState(0);
+  // Single clean initial deal (no double shuffle on mount)
+  const [initialSetup] = useState(() => {
+    const built = buildWordBridgesDeck(ALL_WORD_BRIDGE_CARDS);
+    const pulled = pullWordsFromDeck(built, 0, 14, ALL_WORD_BRIDGE_CARDS);
+    return {
+      deck: pulled.nextDeck,
+      cursor: pulled.nextCursor,
+      wordA: pulled.cards[0] ?? null,
+      wordB: pulled.cards[1] ?? null,
+      handA: pulled.cards.slice(2, 8),
+      handB: pulled.cards.slice(8, 14),
+    };
+  });
 
-  // Play Mode: Quick Pair (2 words) or 6-Card Builder Hands
+  const [deck, setDeck] = useState<DeckEntry[]>(initialSetup.deck);
+  const [deckIndex, setDeckIndex] = useState<number>(initialSetup.cursor);
+
+  // Official Shuffled 18-Token Bridge Match Piles (5–6 / 3–4 / 1–2 pts)
+  const [tokenPiles, setTokenPiles] = useState<Record<AttemptNumber, number[]>>(
+    createInitialTokenPiles
+  );
+
+  // Play Mode: Quick Pair (2 words) or 6-Card Hands (Partner A & Partner B)
   const [dealMode, setDealMode] = useState<DealMode>('pair');
-  const [handA, setHandA] = useState<WordBridgeCard[]>([]);
-  const [handB, setHandB] = useState<WordBridgeCard[]>([]);
-  const [wordA, setWordA] = useState<WordBridgeCard | null>(null);
-  const [wordB, setWordB] = useState<WordBridgeCard | null>(null);
+  const [handA, setHandA] = useState<WordBridgeCard[]>(initialSetup.handA);
+  const [handB, setHandB] = useState<WordBridgeCard[]>(initialSetup.handB);
+  const [wordA, setWordA] = useState<WordBridgeCard | null>(initialSetup.wordA);
+  const [wordB, setWordB] = useState<WordBridgeCard | null>(initialSetup.wordB);
 
   // Active Pair Selection (for instant awardPoints integration)
   const [partnerAId, setPartnerAId] = useState<string>(() => players[0]?.id ?? '');
@@ -117,18 +220,19 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
   const [roundOutcome, setRoundOutcome] = useState<BridgeRoundOutcome | null>(null);
   const [history, setHistory] = useState<RoundHistoryItem[]>([]);
 
-  // 3-2-1 Synchronized Bridge Match Countdown
+  // 3-2-1 Synchronized Countdown
   const [countdownStep, setCountdownStep] = useState<number | 'REVEAL' | null>(null);
   const [countdownEndAtMs, setCountdownEndAtMs] = useState<number | null>(null);
   const countdownTimerRef = useRef<number | null>(null);
   const lastGuestCountdownPhaseRef = useRef<number | 'REVEAL' | null>(null);
 
-  // Golden Keystones Built (0..3)
-  const [keystonesBuilt, setKeystonesBuilt] = useState(0);
+  // Golden Keystones Counter (0..3)
+  const [keystonesDrawn, setKeystonesDrawn] = useState(0);
   const [keystoneAlert, setKeystoneAlert] = useState(false);
 
-  // Optional Blueprint Boost Toggles
-  const [boostsUsed, setBoostsUsed] = useState<Record<string, boolean>>({});
+  // Blueprint Boost Toggles
+  const [boostUsed, setBoostUsed] = useState<Record<string, boolean>>({});
+  const [boostAwardNotice, setBoostAwardNotice] = useState<string | null>(null);
 
   // Sync player defaults if players roster updates
   useEffect(() => {
@@ -140,15 +244,8 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
     }
   }, [players, partnerAId, partnerBId]);
 
-  // Initial deal on mount
+  // Cleanup countdown timer on unmount
   useEffect(() => {
-    const initial = shuffleArray(ALL_WORD_BRIDGE_CARDS);
-    setDeck(initial);
-    setWordA(initial[0]);
-    setWordB(initial[1]);
-    setHandA(initial.slice(2, 8));
-    setHandB(initial.slice(8, 14));
-    setDeckIndex(14);
     return () => {
       if (countdownTimerRef.current !== null) {
         window.clearTimeout(countdownTimerRef.current);
@@ -193,7 +290,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
     }, 850);
   }, [soundEnabled, stopCountdown]);
 
-  // Receive guest actions (any player can trigger 3-2-1 countdown from their phone)
+  // Receive guest actions (any player triggering 3-2-1 countdown from their phone)
   useEffect(() => {
     if (!sync.isHost) return;
     sync.onAction((_from, type) => {
@@ -237,7 +334,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
       attempt2Words,
       attempt3Words,
       roundOutcome,
-      keystonesBuilt,
+      keystonesDrawn,
       countdownPhase: countdownStep,
       countdownEndAtMs,
       countdownSyncedAtMs: countdownEndAtMs ? Date.now() : null,
@@ -256,34 +353,26 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
     attempt2Words,
     attempt3Words,
     roundOutcome,
-    keystonesBuilt,
+    keystonesDrawn,
     countdownStep,
     countdownEndAtMs,
     history,
   ]);
 
   const drawFromDeck = (count: number): WordBridgeCard[] => {
-    let workingDeck = deck;
-    let cursor = deckIndex;
+    const result = pullWordsFromDeck(deck, deckIndex, count, filteredPool);
+    setDeck(result.nextDeck);
+    setDeckIndex(result.nextCursor);
 
-    if (cursor + count > workingDeck.length) {
-      workingDeck = shuffleArray(filteredPool);
-      cursor = 0;
-      setDeck(workingDeck);
-    }
-
-    const drawn = workingDeck.slice(cursor, cursor + count);
-    const nextCursor = cursor + count;
-    setDeckIndex(nextCursor);
-
-    const progress = nextCursor / workingDeck.length;
-    if (progress > 0.68 && keystonesBuilt < 3 && Math.random() < 0.22) {
-      setKeystonesBuilt((c) => Math.min(3, c + 1));
+    if (result.keystonesFound > 0) {
+      const nextKeystones = Math.min(3, keystonesDrawn + result.keystonesFound);
+      setKeystonesDrawn(nextKeystones);
+      if (nextKeystones >= 3) playBuzzer(soundEnabled);
+      else playChime(soundEnabled);
       setKeystoneAlert(true);
-      playChime(soundEnabled);
     }
 
-    return drawn;
+    return result.cards;
   };
 
   const resetAttemptState = () => {
@@ -311,13 +400,19 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
-  const dealFreshHands = () => {
-    const drawn = drawFromDeck(12);
-    setHandA(drawn.slice(0, 6));
-    setHandB(drawn.slice(6, 12));
-    setWordA(null);
-    setWordB(null);
-    resetAttemptState();
+  const dealFreshHands = (target: 'both' | 'A' | 'B' = 'both') => {
+    if (target === 'both') {
+      const drawn = drawFromDeck(12);
+      setHandA(drawn.slice(0, 6));
+      setHandB(drawn.slice(6, 12));
+      setWordA(null);
+      setWordB(null);
+      resetAttemptState();
+    } else if (target === 'A') {
+      setHandA(drawFromDeck(6));
+    } else {
+      setHandB(drawFromDeck(6));
+    }
     playChime(soundEnabled);
   };
 
@@ -336,16 +431,35 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
   const reshuffleFilteredDeck = (nextSetIds?: string[]) => {
     const ids = nextSetIds ?? selectedSetIds;
     const pool = ALL_WORD_BRIDGE_CARDS.filter((c) => ids.includes(c.setId));
-    const safePool = pool.length >= 12 ? pool : ALL_WORD_BRIDGE_CARDS;
-    const fresh = shuffleArray(safePool);
-    setDeck(fresh);
-    setWordA(fresh[0]);
-    setWordB(fresh[1]);
-    setHandA(fresh.slice(2, 8));
-    setHandB(fresh.slice(8, 14));
-    setDeckIndex(14);
+    const safePool = pool.length >= 18 ? pool : ALL_WORD_BRIDGE_CARDS;
+    const built = buildWordBridgesDeck(safePool);
+    const pulled = pullWordsFromDeck(built, 0, 14, safePool);
+    setDeck(pulled.nextDeck);
+    setDeckIndex(pulled.nextCursor);
+    setWordA(pulled.cards[0] ?? null);
+    setWordB(pulled.cards[1] ?? null);
+    setHandA(pulled.cards.slice(2, 8));
+    setHandB(pulled.cards.slice(8, 14));
+    setKeystonesDrawn(0);
+    setTokenPiles(createInitialTokenPiles());
+    setBoostUsed({});
+    setBoostAwardNotice(null);
     resetAttemptState();
     playChime(soundEnabled);
+  };
+
+  const applyOfficialSetCount = () => {
+    // Official rule: (players - 1) sets, minimum 3 sets for 2–4 players
+    const targetSets = Math.min(
+      WORD_BRIDGE_SETS.length,
+      Math.max(3, players.length >= 5 ? players.length - 1 : 3)
+    );
+    const pickedIds = shuffleArray(WORD_BRIDGE_SETS)
+      .slice(0, targetSets)
+      .map((s) => s.id);
+    setSelectedSetIds(pickedIds);
+    reshuffleFilteredDeck(pickedIds);
+    setShowSetFilter(false);
   };
 
   const toggleSetId = (setId: string) => {
@@ -364,8 +478,19 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
     return 'Active Pair';
   };
 
+  const drawBridgeMatchToken = (tier: AttemptNumber): number => {
+    const currentPile = tokenPiles[tier];
+    const working =
+      currentPile.length > 0
+        ? currentPile
+        : createTokenPile(tier === 1 ? 5 : tier === 2 ? 3 : 1, tier === 1 ? 6 : tier === 2 ? 4 : 2);
+    const [drawnValue, ...rest] = working;
+    setTokenPiles((prev) => ({ ...prev, [tier]: rest }));
+    return drawnValue;
+  };
+
   const handleBridgeMatchSuccess = () => {
-    const pts = ATTEMPT_POINTS[attempt];
+    const pts = drawBridgeMatchToken(attempt);
     const pA = players.find((p) => p.id === partnerAId);
     const pB = players.find((p) => p.id === partnerBId);
 
@@ -378,8 +503,8 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
       status: 'match',
       points: pts,
       attempt,
-      message: `BRIDGE MATCH on Attempt ${attempt}! Awarded +${pts} pts${
-        pA || pB ? ` to ${partnerLabel}` : ''
+      message: `BRIDGE MATCH on Attempt ${attempt}! Drew a +${pts}-pt token${
+        pA || pB ? ` for ${partnerLabel}` : ''
       }.`,
     });
 
@@ -408,7 +533,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
         status: 'miss',
         points: 0,
         attempt: 'miss',
-        message: 'Almost connected! 0 pts this round — rotate clockwise for the next pair.',
+        message: 'Missed the bridge! 0 pts this round — rotate clockwise for the next pair.',
       });
       setHistory((prev) => [
         {
@@ -435,8 +560,24 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
+  const unusedBoostCount = WORD_BRIDGE_BOOSTS.filter((c) => !boostUsed[c.id]).length;
+  const awardUnusedBoostBonus = () => {
+    const bonusPts = unusedBoostCount * 2;
+    if (bonusPts <= 0) return;
+    const pA = players.find((p) => p.id === partnerAId);
+    const pB = players.find((p) => p.id === partnerBId);
+    if (pA) awardPoints(pA.id, bonusPts, `Word Bridges Unused Blueprint Boosts (+${bonusPts})`);
+    if (pB && pB.id !== pA?.id) {
+      awardPoints(pB.id, bonusPts, `Word Bridges Unused Blueprint Boosts (+${bonusPts})`);
+    }
+    setBoostAwardNotice(
+      `Awarded +${bonusPts} pts unused Blueprint Boost bonus to ${getActivePartnerNames()}!`
+    );
+    playChime(soundEnabled);
+  };
+
   // ============================================================================
-  // GUEST LIVE VIEW (Simultaneous multi-phone view)
+  // GUEST LIVE VIEW (Simultaneous multi-phone spectator & active pair view)
   // ============================================================================
   if (sync.isGuest) {
     const pub = sync.publicState;
@@ -448,7 +589,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
             Connected to Room {sync.roomCode}
           </h3>
           <p className="text-sm text-[#525B6E]">
-            Waiting for Host to deal the starting Word Bridges cards…
+            Waiting for Host to deal the starting Word Bridges pair…
           </p>
         </div>
       );
@@ -456,6 +597,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
 
     return (
       <div className="space-y-5">
+        {/* Live Header */}
         <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
@@ -464,7 +606,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
               <Users className="w-3.5 h-3.5 text-[#6D28D9]" />
-              Builders: {pub.partnerAName} &amp; {pub.partnerBName}
+              Active Pair: {pub.partnerAName} &amp; {pub.partnerBName}
             </span>
           </div>
           <button
@@ -472,28 +614,28 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
             onClick={openScorekeeper}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
           >
-            <Trophy className="w-3.5 h-3.5 text-[#D97706]" />
+            <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
             Scoreboard
           </button>
         </div>
 
-        {pub.keystonesBuilt >= 3 && (
-          <div className="rounded-2xl border-2 border-[#D97706] bg-[#FFFBEB] px-5 py-3.5 text-[#92400E] font-display font-bold text-sm sm:text-base flex items-center gap-2.5">
+        {/* 3rd Golden Keystone Banner */}
+        {pub.keystonesDrawn >= 3 && (
+          <div className="rounded-2xl border-2 border-[#B45309] bg-[#FFFBEB] px-5 py-3.5 text-[#92400E] font-display font-bold text-sm sm:text-base flex items-center gap-2.5">
             <span className="text-xl">🏛️</span>
-            <span>
-              All 3 Golden Keystones Placed! Finish the final round so every pair gets equal turns.
-            </span>
+            <span>All 3 Golden Keystones Placed! Finish this round so every pair gets equal turns.</span>
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 space-y-5">
+            {/* Giant Active Two Words */}
             <div className="cardstock-card rounded-2xl p-5 sm:p-6">
               <h2 className="font-display text-xl font-bold text-[#1F2430] mb-1">
-                Bridge Pair Words
+                Word Bridge Pair
               </h2>
               <p className="text-xs text-[#525B6E] mb-4">
-                Connect both words with one middle Bridge Word on the synchronized 3-2-1 countdown!
+                Build the connecting bridge word on the synchronized 3-2-1 countdown!
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -526,6 +668,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                 </div>
               </div>
 
+              {/* Synchronized 3-2-1 Countdown Display + Trigger */}
               <div className="mt-5 pt-5 border-t border-[#E5DFD3] flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div
@@ -569,13 +712,14 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
               </div>
             </div>
 
+            {/* Attempt Ladder */}
             <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-lg font-bold text-[#1F2430]">
                   3-Attempt Bridge Match Ladder
                 </h3>
                 <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                  Attempt {pub.attempt} of 3 • {ATTEMPT_POINTS[pub.attempt]} pts
+                  Attempt {pub.attempt} of 3 • {ATTEMPT_RANGE_LABEL[pub.attempt]}
                 </span>
               </div>
 
@@ -590,19 +734,19 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                       key={step}
                       className={`rounded-xl p-3 text-center border-2 ${
                         isWonHere
-                          ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+                          ? 'bg-[#ECFDF5] border-[#047857] text-[#065F46]'
                           : isCurrent
                             ? 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]'
                             : isPast
-                              ? 'bg-[#FAF7F2] border-[#E5DFD3] text-[#6B7280] line-through'
+                              ? 'bg-[#FAF7F2] border-[#E5DFD3] text-[#525B6E] line-through'
                               : 'bg-white border-[#E5DFD3] text-[#1F2430]'
                       }`}
                     >
                       <div className="text-[11px] font-extrabold uppercase tracking-wider">
                         Attempt {step}
                       </div>
-                      <div className="font-display text-2xl font-extrabold mt-0.5">
-                        {ATTEMPT_POINTS[step]} {ATTEMPT_POINTS[step] === 1 ? 'pt' : 'pts'}
+                      <div className="font-display text-xl sm:text-2xl font-extrabold mt-0.5">
+                        {isWonHere ? `+${pub.roundOutcome?.points} pts` : ATTEMPT_RANGE_LABEL[step]}
                       </div>
                     </div>
                   );
@@ -629,8 +773,8 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                 <div
                   className={`rounded-xl border-2 p-4 text-sm font-bold ${
                     pub.roundOutcome.status === 'match'
-                      ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
-                      : 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
+                      ? 'bg-[#ECFDF5] border-[#047857] text-[#065F46]'
+                      : 'bg-[#FFF1F2] border-[#BE123C] text-[#9F1239]'
                   }`}
                 >
                   {pub.roundOutcome.message}
@@ -640,32 +784,33 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
           </div>
 
           <div className="lg:col-span-5 space-y-5">
+            {/* Golden Keystone Meter */}
             <div className="cardstock-card rounded-2xl p-5">
               <h3 className="font-display text-lg font-bold text-[#1F2430] mb-1">
-                Golden Keystones
+                Golden Keystone Meter
               </h3>
               <p className="text-xs text-[#525B6E] mb-3">
-                The 3rd Golden Keystone completes the grand bridge and triggers the final round.
+                3rd Golden Keystone completes the bridge and triggers the final round.
               </p>
               <div className="grid grid-cols-3 gap-2.5">
                 {[1, 2, 3].map((slot) => {
-                  const placed = pub.keystonesBuilt >= slot;
+                  const placed = pub.keystonesDrawn >= slot;
                   return (
                     <div
                       key={slot}
                       className={`rounded-xl py-3 px-2 border-2 text-center ${
                         placed
                           ? slot === 3
-                            ? 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
+                            ? 'bg-[#FFFBEB] border-[#B45309] text-[#92400E]'
                             : 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]'
                           : 'bg-[#FAF7F2] border-dashed border-[#D3C9B8] text-[#525B6E]'
                       }`}
                     >
                       <div className="text-2xl leading-none mb-1">
-                        {placed ? (slot === 3 ? '🏛️' : '⭐') : '⚪'}
+                        {placed ? (slot === 3 ? '🏛️' : '✨') : '⚪'}
                       </div>
                       <div className="text-[11px] font-extrabold uppercase tracking-wider">
-                        {slot === 3 ? 'Complete!' : `Arch ${slot}`}
+                        {slot === 3 ? 'Complete!' : `Keystone ${slot}`}
                       </div>
                     </div>
                   );
@@ -673,15 +818,16 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
               </div>
             </div>
 
+            {/* Recent Bridge Matches */}
             {pub.history.length > 0 && (
               <div className="cardstock-card rounded-2xl p-5">
                 <h3 className="font-display text-base font-bold text-[#1F2430] mb-2.5">
                   Recent Bridge Matches
                 </h3>
                 <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                  {pub.history.map((item) => (
+                  {pub.history.map((item, idx) => (
                     <div
-                      key={item.round}
+                      key={`${item.round}-${idx}`}
                       className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
                     >
                       <div className="min-w-0">
@@ -714,6 +860,10 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
   // SOLO & HOST VIEW
   // ============================================================================
   const remainingCards = Math.max(0, deck.length - deckIndex);
+  const officialRecommendedSets = Math.min(
+    WORD_BRIDGE_SETS.length,
+    Math.max(3, players.length >= 5 ? players.length - 1 : 3)
+  );
 
   return (
     <div className="space-y-5">
@@ -763,7 +913,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                   : 'text-[#1F2430] hover:bg-white'
               }`}
             >
-              6-Card Builder Hands
+              6-Card Hands
             </button>
           </div>
 
@@ -782,7 +932,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
           >
             <Shuffle className="w-3.5 h-3.5 text-[#6D28D9]" />
-            Shuffle
+            New Deck
           </button>
         </div>
       </div>
@@ -796,16 +946,24 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                 Thematic Word Sets ({ALL_WORD_BRIDGE_CARDS.length} Curated Cards)
               </h3>
               <p className="text-xs text-[#525B6E]">
-                Toggle sets on or off, then apply to shuffle a fresh deck.
+                Official rule: use (players &minus; 1) sets (min 3 for 2–4 players) with 3 Golden
+                Keystones shuffled into the bottom third.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={applyOfficialSetCount}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] hover:bg-[#FEF3C7]"
+              >
+                Official Setup ({officialRecommendedSets} sets)
+              </button>
               <button
                 type="button"
                 onClick={() => setSelectedSetIds(WORD_BRIDGE_SETS.map((s) => s.id))}
                 className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
               >
-                Select All
+                Select All (15)
               </button>
               <button
                 type="button"
@@ -843,23 +1001,23 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
       )}
 
       {/* Golden Keystone Alert */}
-      {(keystonesBuilt >= 3 || keystoneAlert) && (
+      {(keystonesDrawn >= 3 || keystoneAlert) && (
         <div
           className={`rounded-2xl border-2 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 ${
-            keystonesBuilt >= 3
-              ? 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
+            keystonesDrawn >= 3
+              ? 'bg-[#FFFBEB] border-[#B45309] text-[#92400E]'
               : 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]'
           }`}
         >
           <div className="flex items-center gap-2.5">
             <span className="text-xl" aria-hidden="true">
-              🏛️
+              {keystonesDrawn >= 3 ? '🏛️' : '✨'}
             </span>
             <div>
               <p className="font-display font-bold text-sm sm:text-base">
-                {keystonesBuilt >= 3
+                {keystonesDrawn >= 3
                   ? 'All 3 Golden Keystones Placed! Finish this round so every pair gets equal turns.'
-                  : `Golden Keystone Drawn! (${keystonesBuilt} of 3 arches placed)`}
+                  : `Golden Keystone Drawn! (${keystonesDrawn} of 3 arches set — replacement word dealt)`}
               </p>
             </div>
           </div>
@@ -874,17 +1032,17 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* LEFT COLUMN: Active Pair Words + 3-2-1 Countdown + 3-Attempt Tracker */}
+        {/* LEFT COLUMN: Active Word Bridge Pair + 3-2-1 Countdown + 3-Attempt Tracker */}
         <div className="lg:col-span-7 space-y-5">
+          {/* Active Two-Word Stage */}
           <div className="cardstock-card rounded-2xl p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="font-display text-xl font-bold text-[#1F2430]">
-                  Bridge Pair Words
+                  Word Bridge Pair
                 </h2>
                 <p className="text-xs text-[#525B6E]">
-                  Find the single word linking both concepts, then shout or flip whiteboards on
-                  3-2-1!
+                  Connect both words with one bridge word, then shout or flip whiteboards on 3-2-1!
                 </p>
               </div>
               <button
@@ -897,12 +1055,13 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
               </button>
             </div>
 
+            {/* Two Giant Word Tiles */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
               <div className="whiteboard-frame rounded-2xl p-5 flex flex-col justify-between text-center relative">
                 <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-2">
-                  <span>{partnerAName}</span>
+                  <span className="truncate">{partnerAName}</span>
                   {wordA && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+                    <span className="px-2 py-0.5 rounded-full bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE] shrink-0">
                       {wordA.setName}
                     </span>
                   )}
@@ -921,9 +1080,9 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
 
               <div className="whiteboard-frame rounded-2xl p-5 flex flex-col justify-between text-center relative">
                 <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-2">
-                  <span>{partnerBName}</span>
+                  <span className="truncate">{partnerBName}</span>
                   {wordB && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
+                    <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] shrink-0">
                       {wordB.setName}
                     </span>
                   )}
@@ -941,27 +1100,37 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
               </div>
             </div>
 
+            {/* Optional 6-Card Hands Drawer */}
             {dealMode === 'hands' && (
               <div className="mt-5 pt-4 border-t border-[#E5DFD3] space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#525B6E]">
-                    Tap 1 Word from Each 6-Card Hand
+                    Tap 1 Word from Each 6-Card Hand (Auto-Refills!)
                   </p>
                   <button
                     type="button"
-                    onClick={dealFreshHands}
+                    onClick={() => dealFreshHands('both')}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    Redeal Hands
+                    Redeal Both Hands
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#5B21B6] mb-2">
-                      Left Partner Hand (6)
-                    </p>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                        {partnerAName} Hand (6)
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => dealFreshHands('A')}
+                        className="text-[10px] font-bold text-[#5B21B6] hover:underline"
+                      >
+                        Fresh 6
+                      </button>
+                    </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       {handA.map((c, idx) => (
                         <button
@@ -977,9 +1146,18 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                   </div>
 
                   <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1E40AF] mb-2">
-                      Right Partner Hand (6)
-                    </p>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
+                        {partnerBName} Hand (6)
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => dealFreshHands('B')}
+                        className="text-[10px] font-bold text-[#1E40AF] hover:underline"
+                      >
+                        Fresh 6
+                      </button>
+                    </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       {handB.map((c, idx) => (
                         <button
@@ -997,10 +1175,11 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
               </div>
             )}
 
+            {/* Synchronized 3-2-1 Countdown Cue */}
             <div className="mt-5 pt-5 border-t border-[#E5DFD3] flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div
-                  className={`w-14 h-14 rounded-2xl flex items-center justify-center font-display text-2xl font-extrabold border-2 transition-all ${
+                  className={`w-14 h-14 rounded-2xl flex items-center justify-center font-display text-2xl font-extrabold border-2 transition-all shrink-0 ${
                     countdownStep === 'REVEAL'
                       ? 'bg-[#047857] text-white border-[#065F46] scale-110 shadow-md'
                       : countdownStep !== null
@@ -1031,7 +1210,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
               <button
                 type="button"
                 onClick={countdownStep !== null ? stopCountdown : startCountdown}
-                className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white shadow-sm transition ${
+                className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white shadow-sm transition shrink-0 ${
                   countdownStep !== null
                     ? 'bg-[#BE123C] hover:bg-[#9F1239]'
                     : 'bg-[#1D4ED8] hover:bg-[#1E40AF]'
@@ -1043,13 +1222,20 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
             </div>
           </div>
 
+          {/* Interactive 3-Attempt Bridge Match Ladder (Official Randomized 5-6 / 3-4 / 1-2 Tokens) */}
           <div className="cardstock-card rounded-2xl p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                3-Attempt Bridge Match Ladder
-              </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 className="font-display text-lg font-bold text-[#1F2430]">
+                  3-Attempt Bridge Match Ladder
+                </h3>
+                <p className="text-xs text-[#525B6E]">
+                  Draws from shuffled 18-token piles ({tokenPiles[1].length} / {tokenPiles[2].length} /{' '}
+                  {tokenPiles[3].length} tokens left)
+                </p>
+              </div>
               <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                Attempt {attempt} of 3 • Worth {ATTEMPT_POINTS[attempt]} pts
+                Attempt {attempt} of 3 • {ATTEMPT_RANGE_LABEL[attempt]}
               </span>
             </div>
 
@@ -1057,8 +1243,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
               {([1, 2, 3] as AttemptNumber[]).map((step) => {
                 const isCurrent = !roundOutcome && attempt === step;
                 const isPast = attempt > step;
-                const isWonHere =
-                  roundOutcome?.status === 'match' && roundOutcome.attempt === step;
+                const isWonHere = roundOutcome?.status === 'match' && roundOutcome.attempt === step;
                 return (
                   <button
                     key={step}
@@ -1070,31 +1255,32 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                     }}
                     className={`rounded-xl p-3 text-center border-2 transition ${
                       isWonHere
-                        ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+                        ? 'bg-[#ECFDF5] border-[#047857] text-[#065F46]'
                         : isCurrent
                           ? 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]'
                           : isPast
-                            ? 'bg-[#FAF7F2] border-[#E5DFD3] text-[#6B7280] line-through'
+                            ? 'bg-[#FAF7F2] border-[#E5DFD3] text-[#525B6E] line-through'
                             : 'bg-white border-[#E5DFD3] text-[#1F2430] hover:bg-[#FAF7F2]'
                     }`}
                   >
                     <div className="text-[11px] font-extrabold uppercase tracking-wider">
                       Attempt {step}
                     </div>
-                    <div className="font-display text-2xl font-extrabold mt-0.5">
-                      {ATTEMPT_POINTS[step]} {ATTEMPT_POINTS[step] === 1 ? 'pt' : 'pts'}
+                    <div className="font-display text-xl sm:text-2xl font-extrabold mt-0.5">
+                      {isWonHere ? `+${roundOutcome?.points} pts` : ATTEMPT_RANGE_LABEL[step]}
                     </div>
                   </button>
                 );
               })}
             </div>
 
+            {/* Optional Word Bridge Jot Inputs for Attempts 2 & 3 (Strictly White Inputs!) */}
             {attempt >= 2 && !roundOutcome && (
               <div className="mb-4 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5">
                 <p className="text-xs font-bold text-[#1F2430] mb-2">
                   {attempt === 2
-                    ? 'Attempt 2: Bridge the 2 words you just said (optional reminder):'
-                    : 'Attempt 3: Bridge your Attempt 2 words (no repeats!):'}
+                    ? 'Attempt 2: Bridge the 2 words you just said (no repeats from original cards!):'
+                    : 'Attempt 3: Final try bridging your Attempt 2 words (no repeats!):'}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
@@ -1127,8 +1313,8 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
               <div
                 className={`rounded-xl border-2 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
                   roundOutcome.status === 'match'
-                    ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
-                    : 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
+                    ? 'bg-[#ECFDF5] border-[#047857] text-[#065F46]'
+                    : 'bg-[#FFF1F2] border-[#BE123C] text-[#9F1239]'
                 }`}
               >
                 <p className="text-sm font-bold">{roundOutcome.message}</p>
@@ -1152,7 +1338,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                   className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
                 >
                   <CheckCircle2 className="w-5 h-5" />
-                  Bridge Match! (+{ATTEMPT_POINTS[attempt]} pts)
+                  Bridge Match! (Draw {ATTEMPT_RANGE_LABEL[attempt]})
                 </button>
                 <button
                   type="button"
@@ -1167,13 +1353,13 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Active Pair + Golden Keystones + Blueprint Boosts + Recent Matches */}
+        {/* RIGHT COLUMN: Active Pair Awarder + Golden Keystone Meter + Blueprint Boosts + Recent Matches */}
         <div className="lg:col-span-5 space-y-5">
           <div className="cardstock-card rounded-2xl p-5">
             <div className="flex items-center justify-between gap-2 mb-3">
               <h3 className="font-display text-lg font-bold text-[#1F2430] flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#6D28D9]" />
-                Active Builder Pair
+                Active Bridge Pair
               </h3>
               <button
                 type="button"
@@ -1265,21 +1451,21 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
             )}
           </div>
 
-          {/* Golden Keystones Meter */}
+          {/* Golden Keystone Meter */}
           <div className="cardstock-card rounded-2xl p-5">
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                  Golden Keystones
+                  Golden Keystone Meter
                 </h3>
                 <p className="text-xs text-[#525B6E]">
-                  3rd Golden Keystone completes the bridge and triggers the final round!
+                  3 Golden Keystones hide in the bottom third — 3rd triggers the final round!
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  setKeystonesBuilt(0);
+                  setKeystonesDrawn(0);
                   setKeystoneAlert(false);
                   playClick(soundEnabled);
                 }}
@@ -1291,30 +1477,30 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
 
             <div className="grid grid-cols-3 gap-2.5">
               {[1, 2, 3].map((slot) => {
-                const placed = keystonesBuilt >= slot;
+                const placed = keystonesDrawn >= slot;
                 return (
                   <button
                     key={slot}
                     type="button"
                     onClick={() => {
-                      const next = keystonesBuilt === slot ? slot - 1 : slot;
-                      setKeystonesBuilt(next);
-                      if (next === 3) playChime(soundEnabled);
+                      const next = keystonesDrawn === slot ? slot - 1 : slot;
+                      setKeystonesDrawn(next);
+                      if (next === 3) playBuzzer(soundEnabled);
                       else playClick(soundEnabled);
                     }}
                     className={`rounded-xl py-3 px-2 border-2 text-center transition ${
                       placed
                         ? slot === 3
-                          ? 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
+                          ? 'bg-[#FFFBEB] border-[#B45309] text-[#92400E]'
                           : 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]'
                         : 'bg-[#FAF7F2] border-dashed border-[#D3C9B8] text-[#525B6E] hover:bg-white'
                     }`}
                   >
                     <div className="text-2xl leading-none mb-1">
-                      {placed ? (slot === 3 ? '🏛️' : '⭐') : '⚪'}
+                      {placed ? (slot === 3 ? '🏛️' : '✨') : '⚪'}
                     </div>
                     <div className="text-[11px] font-extrabold uppercase tracking-wider">
-                      {slot === 3 ? 'Complete!' : `Arch ${slot}`}
+                      {slot === 3 ? 'Complete!' : `Keystone ${slot}`}
                     </div>
                   </button>
                 );
@@ -1323,20 +1509,26 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
           </div>
 
           {/* Optional Blueprint Boosts */}
-          <div className="cardstock-card rounded-2xl p-5">
-            <h3 className="font-display text-base font-bold text-[#1F2430] flex items-center gap-1.5 mb-2">
-              <Zap className="w-4 h-4 text-[#D97706]" />
-              Optional Blueprint Boosts (+2 pts if unused)
-            </h3>
+          <div className="cardstock-card rounded-2xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display text-base font-bold text-[#1F2430] flex items-center gap-1.5">
+                <Zap className="w-4 h-4 text-[#B45309]" />
+                Blueprint Boosts (+2 pts if unused)
+              </h3>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FAF7F2] text-[#525B6E] border border-[#D3C9B8]">
+                {players.length === 2 ? 'Skip in 2P' : 'Max 1 / Turn'}
+              </span>
+            </div>
+
             <div className="space-y-2">
               {WORD_BRIDGE_BOOSTS.map((card) => {
-                const used = !!boostsUsed[card.id];
+                const used = !!boostUsed[card.id];
                 return (
                   <div
                     key={card.id}
                     className={`rounded-xl p-3 border flex items-start justify-between gap-3 ${
                       used
-                        ? 'bg-[#FAF7F2] border-[#E5DFD3] opacity-70'
+                        ? 'bg-[#FAF7F2] border-[#E5DFD3] opacity-75'
                         : 'bg-white border-[#DDD6FE]'
                     }`}
                   >
@@ -1347,8 +1539,13 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setBoostsUsed((prev) => ({ ...prev, [card.id]: !prev[card.id] }));
-                        playClick(soundEnabled);
+                        const nextUsed = !boostUsed[card.id];
+                        setBoostUsed((prev) => ({ ...prev, [card.id]: nextUsed }));
+                        if (nextUsed && card.id === 'fresh-blueprint' && dealMode === 'hands') {
+                          dealFreshHands('both');
+                        } else {
+                          playClick(soundEnabled);
+                        }
                       }}
                       className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
                         used
@@ -1362,6 +1559,22 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                 );
               })}
             </div>
+
+            {players.length > 0 && unusedBoostCount > 0 && (
+              <button
+                type="button"
+                onClick={awardUnusedBoostBonus}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] hover:bg-[#FEF3C7] transition"
+              >
+                <Award className="w-3.5 h-3.5" />
+                End-Game: Award +{unusedBoostCount * 2} Unused Boost Pts
+              </button>
+            )}
+            {boostAwardNotice && (
+              <p className="text-xs font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] rounded-xl px-3 py-2">
+                {boostAwardNotice}
+              </p>
+            )}
           </div>
 
           {/* Recent Bridge Matches Log */}
@@ -1371,9 +1584,9 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                 Recent Bridge Matches
               </h3>
               <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                {history.map((item) => (
+                {history.map((item, idx) => (
                   <div
-                    key={item.round}
+                    key={`${item.round}-${idx}`}
                     className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
                   >
                     <div className="min-w-0">

@@ -686,11 +686,13 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
           playClick(soundEnabled);
         })}
 
-        {/* Guest Encryptor Quick Clue Logger */}
-        {priv?.isEncryptor && priv.team && !pub[priv.team].revealedCodeThisRound && (
+        {/* Guest Encryptor Quick Clue Logger (stays open after reveal so blank/edited clues can still be logged!) */}
+        {priv?.isEncryptor && priv.team && (
           <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3 bg-[#FAF7F2]">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#5B21B6]">
-              Encryptor Action: Log Your 3 Spoken Clues After Teams Guess
+              {pub[priv.team].revealedCodeThisRound
+                ? `Code Revealed (${formatCode(pub[priv.team].revealedCodeThisRound!)}) — Log or Update Your 3 Clues`
+                : 'Encryptor Action: Log Your 3 Spoken Clues After Teams Guess'}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {([0, 1, 2] as const).map((idx) => (
@@ -720,7 +722,9 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
             >
               <Plus className="w-4 h-4" />
-              Reveal True Code &amp; Log Clues to Table
+              {pub[priv.team].revealedCodeThisRound
+                ? 'Log / Update Clues on Table'
+                : 'Reveal True Code & Log Clues to Table'}
             </button>
           </div>
         )}

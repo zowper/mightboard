@@ -216,25 +216,34 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     }
   }, [sync.isLiveRoom, sync.isHost, effectiveLiveGuide, guideMemberId]);
 
-  // Host inline synced 90s timer tick
+  // Host inline synced timer tick (pure state updates; side effects outside updater)
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost || !liveTimer.running || !liveTimer.endAtMs) return;
     const endAt = liveTimer.endAtMs;
+    let lastSec = liveTimer.remainingSeconds;
     const id = window.setInterval(() => {
       const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      setLiveTimer((prev) => {
-        if (!prev.running) return prev;
-        if (rem <= 0) {
+      if (rem <= 0) {
+        window.clearInterval(id);
+        setLiveTimer((prev) =>
+          prev.running
+            ? { ...prev, running: false, endAtMs: null, remainingSeconds: 0, finished: true }
+            : prev
+        );
+        if (lastSec > 0) {
+          lastSec = 0;
           playBuzzer(soundRef.current);
-          return { ...prev, running: false, endAtMs: null, remainingSeconds: 0, finished: true };
         }
-        if (rem !== prev.remainingSeconds) {
-          if (rem <= 5) playTick(true, soundRef.current);
-          else if (rem <= 10) playTick(false, soundRef.current);
-          return { ...prev, remainingSeconds: rem };
-        }
-        return prev;
-      });
+        return;
+      }
+      if (rem !== lastSec) {
+        lastSec = rem;
+        setLiveTimer((prev) =>
+          prev.running && prev.remainingSeconds !== rem ? { ...prev, remainingSeconds: rem } : prev
+        );
+        if (rem <= 5) playTick(true, soundRef.current);
+        else if (rem <= 10) playTick(false, soundRef.current);
+      }
     }, 250);
     return () => window.clearInterval(id);
   }, [sync.isLiveRoom, sync.isHost, liveTimer.running, liveTimer.endAtMs]);
@@ -377,21 +386,21 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
       if (type === 'set-hot-count' && typeof data.round === 'number' && typeof data.count === 'number') {
         applySetHotCount(data.round, data.count);
       } else if (type === 'timer-toggle') {
-        setLiveTimer((prev) => {
-          if (prev.running) {
-            playClick(soundRef.current);
-            return { ...prev, running: false, endAtMs: null };
-          }
-          const startFrom = prev.remainingSeconds > 0 ? prev.remainingSeconds : prev.totalSeconds;
-          playChime(soundRef.current);
-          return {
+        if (liveTimer.running) {
+          setLiveTimer((prev) => ({ ...prev, running: false, endAtMs: null }));
+          playClick(soundRef.current);
+        } else {
+          const startFrom =
+            liveTimer.remainingSeconds > 0 ? liveTimer.remainingSeconds : liveTimer.totalSeconds;
+          setLiveTimer((prev) => ({
             ...prev,
             running: true,
             finished: false,
             remainingSeconds: startFrom,
             endAtMs: Date.now() + startFrom * 1000,
-          };
-        });
+          }));
+          playChime(soundRef.current);
+        }
       } else if (type === 'timer-reset') {
         const secs = data.durationSeconds === 60 ? 60 : data.durationSeconds === 90 ? 90 : timerPresetSec;
         if (data.durationSeconds === 60 || data.durationSeconds === 90) {
@@ -433,6 +442,9 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     applySetHotCount,
     applySubmitSolution,
     timerPresetSec,
+    liveTimer.running,
+    liveTimer.remainingSeconds,
+    liveTimer.totalSeconds,
   ]);
 
   // Host: Publish strictly isolated publicState + privateByMemberId
@@ -995,7 +1007,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
               </div>
 
               <div className="whiteboard-frame rounded-xl py-5 px-4">
-                <span className="text-[11px] font-bold uppercase tracking-widest text-[#6B7280]">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-[#525B6E]">
                   Category
                 </span>
                 <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] mt-1">
@@ -1540,7 +1552,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                                   e.stopPropagation();
                                   removeClue(row.round, clue.id);
                                 }}
-                                className="text-[#6B7280] hover:text-[#BE123C]"
+                                className="text-[#525B6E] hover:text-[#BE123C]"
                                 aria-label={`Remove clue ${clue.text}`}
                               >
                                 <X className="w-3 h-3" />

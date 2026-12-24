@@ -432,14 +432,22 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     };
   }, []);
 
-  const startSketchTimer = useCallback(() => {
-    const startFrom = timerRemaining <= 0 ? timerTotal : timerRemaining;
-    setTimerFinished(false);
-    setTimerRemaining(startFrom);
-    setTimerEndAtMs(Date.now() + startFrom * 1000);
-    setTimerRunning(true);
-    playChime(soundRef.current);
-  }, [timerRemaining, timerTotal]);
+  const startSketchTimer = useCallback(
+    (overrideSecs?: number) => {
+      const startFrom =
+        typeof overrideSecs === 'number'
+          ? overrideSecs
+          : timerRemaining <= 0
+            ? timerTotal
+            : timerRemaining;
+      setTimerFinished(false);
+      setTimerRemaining(startFrom);
+      setTimerEndAtMs(Date.now() + startFrom * 1000);
+      setTimerRunning(true);
+      playChime(soundRef.current);
+    },
+    [timerRemaining, timerTotal]
+  );
 
   const pauseSketchTimer = useCallback(() => {
     if (timerEndAtMs) {
@@ -623,24 +631,26 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       cancelPreview();
       return;
     }
-    resetSketchTimer();
-    setPreviewSecs(5);
-    playTick(false, soundEnabled);
+    const targetDuration = timerTotal;
+    resetSketchTimer(targetDuration);
+    let remaining = 5;
+    setPreviewSecs(remaining);
+    playTick(false, soundRef.current);
 
     previewTimerRef.current = window.setInterval(() => {
-      setPreviewSecs((prev) => {
-        if (prev === null || prev <= 1) {
-          if (previewTimerRef.current !== null) {
-            window.clearInterval(previewTimerRef.current);
-            previewTimerRef.current = null;
-          }
-          // Automatically launch the 60s sketching clock per official rules!
-          startSketchTimer();
-          return null;
+      remaining -= 1;
+      if (remaining <= 0) {
+        if (previewTimerRef.current !== null) {
+          window.clearInterval(previewTimerRef.current);
+          previewTimerRef.current = null;
         }
-        playTick(prev <= 2, soundRef.current);
-        return prev - 1;
-      });
+        setPreviewSecs(null);
+        // Automatically launch the full sketching clock per official rules!
+        startSketchTimer(targetDuration);
+        return;
+      }
+      playTick(remaining <= 1, soundRef.current);
+      setPreviewSecs(remaining);
     }, 1000);
   };
 
@@ -702,14 +712,15 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const advanceTeamOnTrack = (team: TeamKey, steps: number) => {
-    setTeamPositions((prev) => {
-      const nextPos = Math.min(TRACK_SQUARES.length - 1, Math.max(0, prev[team] + steps));
-      const square = TRACK_SQUARES[nextPos];
-      if (square) {
-        drawPromptFromCategory(square.category);
-      }
-      return { ...prev, [team]: nextPos };
-    });
+    const nextPos = Math.min(
+      TRACK_SQUARES.length - 1,
+      Math.max(0, teamPositions[team] + steps)
+    );
+    setTeamPositions((prev) => ({ ...prev, [team]: nextPos }));
+    const square = TRACK_SQUARES[nextPos];
+    if (square) {
+      drawPromptFromCategory(square.category);
+    }
     playChime(soundEnabled);
   };
 
@@ -1170,7 +1181,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <span className="font-display text-base font-extrabold">{cat.shortLabel}</span>
-                  <span className="text-[10px] font-bold opacity-85">
+                  <span className="text-[10px] font-bold">
                     {PICTIONARY_PROMPTS_BY_CATEGORY[cat.id].length}
                   </span>
                 </div>
@@ -1564,7 +1575,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
             finished={timerFinished}
             label="60-Second Pictionary Timer"
             canControl={true}
-            onStart={startSketchTimer}
+            onStart={() => startSketchTimer()}
             onPause={pauseSketchTimer}
             onReset={() => resetSketchTimer()}
             onSelectPreset={(sec) => resetSketchTimer(sec)}

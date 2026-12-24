@@ -75,7 +75,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={() => setRoomModalOpen(true)}
-            className={`relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold border shadow-2xs transition ${
+            className={`relative inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border shadow-2xs transition ${
               roomMode === 'host'
                 ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] hover:bg-[#1E40AF]'
                 : roomMode === 'guest'
@@ -114,7 +114,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={() => setScorekeeperOpen(true)}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition"
             title="Open Scorekeeper"
             aria-label={`Open Scorekeeper (${players.length} players)`}
           >
@@ -133,7 +133,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={() => setHallOfFameOpen(true)}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] shadow-2xs transition"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] shadow-2xs transition"
             title="Open Hall of Fame & Leaderboards"
             aria-label="Open Hall of Fame"
           >
@@ -150,7 +150,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={() => setTimerOpen(true)}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold border shadow-2xs transition ${
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border shadow-2xs transition ${
               timerFinished
                 ? 'bg-[#BE123C] text-white border-[#BE123C] animate-pulse'
                 : timerRunning
@@ -180,7 +180,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={() => openToolkit('dice')}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition"
             title="Open Party Toolkit (Dice, First Player, Spinner, Coin)"
             aria-label="Open Party Toolkit"
           >
@@ -204,7 +204,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={toggleSound}
-            className="p-2 rounded-xl text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+            className="p-1.5 sm:p-2 rounded-xl text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
             title={soundEnabled ? 'Sound effects on (click to mute)' : 'Sound effects muted'}
             aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
           >

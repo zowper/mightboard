@@ -283,17 +283,16 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
         setPhase('guessing');
         playChime(soundEnabled);
       } else if (type === 'skip-word' && phase === 'prepare') {
-        setWordIdx((prev) => {
-          if (prev + 1 >= wordQueue.length) {
-            setWordQueue(shuffleArray(filteredPool));
-            return 0;
-          }
-          return prev + 1;
-        });
+        if (wordIdx + 1 >= wordQueue.length) {
+          setWordQueue(shuffleArray(filteredPool));
+          setWordIdx(0);
+        } else {
+          setWordIdx((prev) => prev + 1);
+        }
         playClick(soundEnabled);
       }
     });
-  }, [sync, liveClueGiver, phase, wordQueue.length, filteredPool, soundEnabled]);
+  }, [sync, liveClueGiver, phase, wordIdx, wordQueue.length, filteredPool, soundEnabled]);
 
   // Reset Guest's local draft clues on new round
   const viewCurrentRound = sync.isGuest ? (sync.publicState?.currentRound ?? 1) : currentRound;
@@ -313,13 +312,12 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const skipWord = () => {
-    setWordIdx((prev) => {
-      if (prev + 1 >= wordQueue.length) {
-        setWordQueue(shuffleArray(filteredPool));
-        return 0;
-      }
-      return prev + 1;
-    });
+    if (wordIdx + 1 >= wordQueue.length) {
+      setWordQueue(shuffleArray(filteredPool));
+      setWordIdx(0);
+    } else {
+      setWordIdx((prev) => prev + 1);
+    }
     playClick(soundEnabled);
   };
 

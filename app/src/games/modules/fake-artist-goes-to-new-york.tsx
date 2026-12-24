@@ -422,27 +422,32 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
       window.setTimeout(() => playChime(soundEnabled), 350);
     }
 
-    setRoster((prev) =>
-      prev.map((p) => {
-        const isFake = p.id === fakeArtistId;
-        const isQm = currentQm?.id === p.id;
-        const isRealArtist = dealOrder.some((d) => d.id === p.id) && !isFake;
-        let delta = 0;
-        if (winners === 'fake' && (isFake || isQm)) {
-          delta = 2;
-        } else if (winners === 'artists' && isRealArtist) {
-          delta = 1;
-        }
-        if (delta > 0 && p.linkedPlayerId) {
-          awardPoints(
-            p.linkedPlayerId,
-            delta,
-            `Fake Artist Rd ${roundNumber} (${winners === 'fake' ? 'Fake Heist!' : 'Caught Fake!'})`
-          );
-        }
-        return delta > 0 ? { ...p, points: p.points + delta } : p;
-      })
-    );
+    const dealIds = new Set(dealOrder.map((d) => d.id));
+    const awardsToSync: { playerId: string; delta: number }[] = [];
+    const nextRoster = roster.map((p) => {
+      const isFake = p.id === fakeArtistId;
+      const isQm = currentQm?.id === p.id;
+      const isRealArtist = dealIds.has(p.id) && !isFake;
+      let delta = 0;
+      if (winners === 'fake' && (isFake || isQm)) {
+        delta = 2;
+      } else if (winners === 'artists' && isRealArtist) {
+        delta = 1;
+      }
+      if (delta > 0 && p.linkedPlayerId) {
+        awardsToSync.push({ playerId: p.linkedPlayerId, delta });
+      }
+      return delta > 0 ? { ...p, points: p.points + delta } : p;
+    });
+
+    setRoster(nextRoster);
+    awardsToSync.forEach(({ playerId, delta }) => {
+      awardPoints(
+        playerId,
+        delta,
+        `Fake Artist Rd ${roundNumber} (${winners === 'fake' ? 'Fake Heist!' : 'Caught Fake!'})`
+      );
+    });
 
     setVoteCountdown(null);
     setRoundSummary({ headline, detail, winners });

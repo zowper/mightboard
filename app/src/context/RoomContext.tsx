@@ -822,7 +822,11 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         )
           ? privateByMemberId[hostId]
           : null;
-        setMyPrivateState(hostSecret);
+        const hostSig = JSON.stringify({ g: gameId, p: hostSecret });
+        if (lastPrivateSigByMemberRef.current[hostId] !== hostSig) {
+          lastPrivateSigByMemberRef.current[hostId] = hostSig;
+          setMyPrivateState(hostSecret);
+        }
       }
 
       const publicSig = JSON.stringify({ g: gameId, s: publicState });

@@ -250,7 +250,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search all 20 games by name, vibe, or mechanic..."
               aria-label="Search games"
-              className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white border border-[#D3C9B8] text-sm font-medium text-[#1F2430] placeholder:text-[#7A8294] focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB]"
+              className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white border border-[#D3C9B8] text-sm font-medium text-[#1F2430] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB]"
             />
             {search && (
               <button

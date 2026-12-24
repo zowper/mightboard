@@ -426,17 +426,16 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const skipQuestion = () => {
-    setQuestionIdx((prev) => {
-      if (prev + 1 >= questionQueue.length) {
-        const pool =
-          categoryFilter === 'All'
-            ? WITS_AND_WAGERS_QUESTIONS
-            : WITS_AND_WAGERS_QUESTIONS.filter((q) => q.category === categoryFilter);
-        setQuestionQueue(shuffleQuestions(pool));
-        return 0;
-      }
-      return prev + 1;
-    });
+    if (questionIdx + 1 >= questionQueue.length) {
+      const pool =
+        categoryFilter === 'All'
+          ? WITS_AND_WAGERS_QUESTIONS
+          : WITS_AND_WAGERS_QUESTIONS.filter((q) => q.category === categoryFilter);
+      setQuestionQueue(shuffleQuestions(pool));
+      setQuestionIdx(0);
+    } else {
+      setQuestionIdx((prev) => prev + 1);
+    }
     playClick(soundEnabled);
   };
 
@@ -553,17 +552,20 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
 
   const bankChipsAndSync = () => {
     if (payoutsBanked) return;
-    setBettors((prev) =>
-      prev.map((b) => {
-        const pay = roundPayouts.get(b.id);
-        const delta = pay?.netDelta ?? 0;
-        const nextChips = Math.max(0, b.chips + delta);
-        if (delta !== 0 && b.linkedPlayerId) {
-          awardPoints(b.linkedPlayerId, delta, `Wits & Wagers Rd ${roundNumber}`);
-        }
-        return { ...b, chips: nextChips };
-      })
-    );
+    const awardsToSync: { playerId: string; delta: number }[] = [];
+    const nextBettors = bettors.map((b) => {
+      const pay = roundPayouts.get(b.id);
+      const delta = pay?.netDelta ?? 0;
+      const nextChips = Math.max(0, b.chips + delta);
+      if (delta !== 0 && b.linkedPlayerId) {
+        awardsToSync.push({ playerId: b.linkedPlayerId, delta });
+      }
+      return { ...b, chips: nextChips };
+    });
+    setBettors(nextBettors);
+    awardsToSync.forEach(({ playerId, delta }) => {
+      awardPoints(playerId, delta, `Wits & Wagers Rd ${roundNumber}`);
+    });
     setPayoutsBanked(true);
     playChime(soundEnabled);
   };

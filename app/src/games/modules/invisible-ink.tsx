@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Sun,
   Star,
-  Sparkles,
   Hand,
   Shuffle,
   RefreshCw,
   Check,
+  Sparkles,
   Trophy,
   RotateCcw,
   Trash2,
@@ -14,6 +14,9 @@ import {
   Radio,
   Users,
   Search,
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
@@ -27,21 +30,29 @@ import {
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 
 type TeamSide = 'sun' | 'star';
-type DetectiveSeat = 'sun-scribe' | 'sun-detective' | 'star-scribe' | 'star-detective';
+type InvisibleInkSeat = 'sun-scribe' | 'sun-detective' | 'star-scribe' | 'star-detective';
 
 interface ClueEntry {
   row: number;
   team: TeamSide;
   question: string;
   letters: string;
-  status: 'writing' | 'frozen' | 'complete' | 'guess-miss' | 'guess-win';
+  wrongLetter?: string;
+  status: 'writing' | 'freeze' | 'complete' | 'guess-miss' | 'guess-win';
 }
 
 interface PublicClueEntry {
   row: number;
   team: TeamSide;
   letters: string;
-  status: 'writing' | 'frozen' | 'complete' | 'guess-miss' | 'guess-win';
+  wrongLetter?: string;
+  status: 'writing' | 'freeze' | 'complete' | 'guess-miss' | 'guess-win';
+}
+
+interface TeamAnsweredQuestion {
+  row: number;
+  question: string;
+  letters: string;
 }
 
 interface InvisibleInkPublicState {
@@ -51,14 +62,17 @@ interface InvisibleInkPublicState {
   clues: PublicClueEntry[];
   liveLetters: string;
   isWritingClue: boolean;
+  isGuessingObject: boolean;
+  liveGuessPrefix: string;
+  guessFeedback: string | null;
   discardedQuestions: { team: TeamSide; question: string }[];
-  claimedBonuses: Record<string, boolean>;
+  claimedBonusRows: Record<string, boolean>;
   wins: { sun: number; star: number; unsolved: number };
   winnerBanner: TeamSide | 'unsolved' | null;
   /** Strictly null until winnerBanner !== null! */
   revealedSecretObject: string | null;
   secretLocked: boolean;
-  seatsByMemberId: Record<string, DetectiveSeat>;
+  seatsByMemberId: Record<string, InvisibleInkSeat>;
   scribeChoosingTeam: TeamSide | null;
 }
 
@@ -71,6 +85,7 @@ type InvisibleInkPrivateState =
       objectCardOptions: string[];
       offeredQuestions: string[];
       activeQuestion: string;
+      answeredQuestions: TeamAnsweredQuestion[];
     }
   | {
       role: 'detective';
@@ -79,6 +94,7 @@ type InvisibleInkPrivateState =
       selectedOffers: string[];
       mulliganUsed: boolean;
       activeQuestion: string;
+      answeredQuestions: TeamAnsweredQuestion[];
     };
 
 function shuffle<T>(arr: T[]): T[] {
@@ -90,11 +106,24 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
+function normalizeObjectLetters(str: string): string {
+  return str.toUpperCase().replace(/[^A-Z]/g, '');
+}
+
 const MAX_ROUNDS = 8;
-const BONUS_ROWS = [3, 5];
+
+/**
+ * Official asymmetric Bonus Letter rows (balances Sun going first):
+ * - Sun Team (goes 1st): Rows 4, 6, 7
+ * - Star Team (goes 2nd): Rows 3, 5, 6
+ */
+const BONUS_LETTER_ROWS: Record<TeamSide, number[]> = {
+  sun: [4, 6, 7],
+  star: [3, 5, 6],
+};
 
 const SEAT_OPTIONS: {
-  id: DetectiveSeat;
+  id: InvisibleInkSeat;
   label: string;
   team: TeamSide;
   role: 'scribe' | 'detective';
@@ -112,7 +141,8 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   openScorekeeper,
   soundEnabled,
 }) => {
-  const sync = useGameSync<InvisibleInkPublicState, InvisibleInkPrivateState>(game.id);
+  const gameSlug = game.id || 'invisible-ink';
+  const sync = useGameSync<InvisibleInkPublicState, InvisibleInkPrivateState>(gameSlug);
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
 
@@ -147,8 +177,8 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   const [sunTurnCount, setSunTurnCount] = useState(1);
   const [starTurnCount, setStarTurnCount] = useState(1);
 
-  // Live Table Seats (memberId -> DetectiveSeat)
-  const [seatsByMemberId, setSeatsByMemberId] = useState<Record<string, DetectiveSeat>>({});
+  // Live Table Seats (memberId -> InvisibleInkSeat)
+  const [seatsByMemberId, setSeatsByMemberId] = useState<Record<string, InvisibleInkSeat>>({});
 
   // 2-Card Offer Flow per team
   const [selectedOffers, setSelectedOffers] = useState<Record<TeamSide, string[]>>({
@@ -160,15 +190,22 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   const [discardedQuestions, setDiscardedQuestions] = useState<
     { team: TeamSide; question: string }[]
   >([]);
+  const [showAnsweredLog, setShowAnsweredLog] = useState(false);
 
-  // Live Letter-by-Letter Clue Board
+  // Live Letter-by-Letter Clue Pad
   const [clues, setClues] = useState<ClueEntry[]>([]);
   const [liveLetters, setLiveLetters] = useState('');
   const [nextCharInput, setNextCharInput] = useState('');
   const [isWritingClue, setIsWritingClue] = useState(false);
 
-  // Bonus Letter Row Tracker (Rows 3 & 5)
-  const [claimedBonuses, setClaimedBonuses] = useState<Record<string, boolean>>({});
+  // Live Letter-by-Letter Object Guesser
+  const [isGuessingObject, setIsGuessingObject] = useState(false);
+  const [liveGuessPrefix, setLiveGuessPrefix] = useState('');
+  const [guessCharInput, setGuessCharInput] = useState('');
+  const [guessFeedback, setGuessFeedback] = useState<string | null>(null);
+
+  // Bonus Letter Row Tracker
+  const [claimedBonusRows, setClaimedBonusRows] = useState<Record<string, boolean>>({});
   const [bonusTargetId, setBonusTargetId] = useState<string | null>(null);
   const [bonusExtraChar, setBonusExtraChar] = useState('');
 
@@ -183,16 +220,20 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   const currentObjectCard = objectCards[objectCardIdx % objectCards.length];
 
   const drawQuestions = useCallback(
-    (count: number): string[] => {
-      let pool = [...questionDeck];
+    (count: number, excludeCards: string[] = []): string[] => {
+      const blocked = new Set([...sunHand, ...starHand, ...excludeCards]);
+      let pool = questionDeck.filter((q) => !blocked.has(q));
       if (pool.length < count) {
-        pool = [...pool, ...shuffle(INVISIBLE_INK_QUESTIONS)];
+        const refill = shuffle(
+          INVISIBLE_INK_QUESTIONS.filter((q) => !blocked.has(q) && !pool.includes(q))
+        );
+        pool = [...pool, ...refill];
       }
       const drawn = pool.slice(0, count);
       setQuestionDeck(pool.slice(count));
       return drawn;
     },
-    [questionDeck]
+    [questionDeck, sunHand, starHand]
   );
 
   const toggleOfferQuestion = useCallback((team: TeamSide, question: string) => {
@@ -211,7 +252,8 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
   const handleMulligan = useCallback(
     (team: TeamSide) => {
-      const fresh7 = drawQuestions(7);
+      const currentHand = team === 'sun' ? sunHand : starHand;
+      const fresh7 = drawQuestions(7, currentHand);
       if (team === 'sun') {
         setSunHand(fresh7);
         setSunMulliganUsed(true);
@@ -222,7 +264,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       setSelectedOffers((prev) => ({ ...prev, [team]: [] }));
       playChime(soundRef.current);
     },
-    [drawQuestions]
+    [drawQuestions, sunHand, starHand]
   );
 
   const handleScribePickQuestion = useCallback(
@@ -234,11 +276,11 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         setDiscardedQuestions((prev) => [{ team, question: rejected }, ...prev]);
       }
 
-      const [r1, r2] = drawQuestions(2);
+      const [r1, r2] = drawQuestions(2, pair);
       if (team === 'sun') {
-        setSunHand((prev) => [...prev.filter((q) => !pair.includes(q)), r1, r2]);
+        setSunHand((prev) => [...prev.filter((q) => !pair.includes(q)), r1, r2].filter(Boolean));
       } else {
-        setStarHand((prev) => [...prev.filter((q) => !pair.includes(q)), r1, r2]);
+        setStarHand((prev) => [...prev.filter((q) => !pair.includes(q)), r1, r2].filter(Boolean));
       }
 
       setSelectedOffers((prev) => ({ ...prev, [team]: [] }));
@@ -247,6 +289,9 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       setActiveTurnTeam(team);
       setLiveLetters('');
       setNextCharInput('');
+      setIsGuessingObject(false);
+      setLiveGuessPrefix('');
+      setGuessFeedback(null);
       setIsWritingClue(true);
       playClick(soundRef.current);
     },
@@ -284,7 +329,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   );
 
   const finishLiveClue = useCallback(
-    (mode: 'frozen' | 'complete') => {
+    (mode: 'freeze' | 'complete') => {
       const rowNum = activeTurnTeam === 'sun' ? sunTurnCount : starTurnCount;
       const text = liveLetters.trim() || '(Blank)';
       setClues((prev) => [
@@ -301,7 +346,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       setLiveLetters('');
       setActiveQuestion('');
 
-      if (mode === 'frozen') playBuzzer(soundRef.current);
+      if (mode === 'freeze') playBuzzer(soundRef.current);
       else playChime(soundRef.current);
 
       advanceTurnAfterRow(activeTurnTeam);
@@ -309,9 +354,85 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     [activeTurnTeam, sunTurnCount, starTurnCount, liveLetters, activeQuestion, advanceTurnAfterRow]
   );
 
-  const recordGuessOutcome = useCallback(
+  const submitGuessLetter = useCallback(
+    (rawChar: string) => {
+      const ch = rawChar.toUpperCase().replace(/[^A-Z]/g, '').charAt(0);
+      if (!ch || !secretObject || winnerBanner) return;
+
+      const targetNormalized = normalizeObjectLetters(secretObject);
+      const currentIdx = liveGuessPrefix.length;
+      const expected = targetNormalized[currentIdx];
+      const rowNum = activeTurnTeam === 'sun' ? sunTurnCount : starTurnCount;
+
+      if (ch === expected) {
+        const nextPrefix = liveGuessPrefix + ch;
+        setLiveGuessPrefix(nextPrefix);
+        setGuessCharInput('');
+
+        if (nextPrefix.length >= targetNormalized.length) {
+          // Completed the full Secret Object!
+          setClues((prev) => [
+            ...prev,
+            {
+              row: rowNum,
+              team: activeTurnTeam,
+              question: 'Final Object Guess',
+              letters: `${secretObject.toUpperCase()}.`,
+              status: 'guess-win',
+            },
+          ]);
+          setIsGuessingObject(false);
+          setLiveGuessPrefix('');
+          setGuessFeedback(null);
+          setWinnerBanner(activeTurnTeam);
+          setWins((w) => ({ ...w, [activeTurnTeam]: w[activeTurnTeam] + 1 }));
+          playChime(soundRef.current);
+        } else {
+          setGuessFeedback(`👏 Scribe taps the table! "${ch}" is right — spell the next letter!`);
+          playChime(soundRef.current);
+        }
+      } else {
+        // Wrong letter: Scribe raises stop hand, cross out wrong letter, preserve correct prefix!
+        setClues((prev) => [
+          ...prev,
+          {
+            row: rowNum,
+            team: activeTurnTeam,
+            question: 'Object Guess (Stopped)',
+            letters: liveGuessPrefix,
+            wrongLetter: ch,
+            status: 'guess-miss',
+          },
+        ]);
+        setIsGuessingObject(false);
+        setLiveGuessPrefix('');
+        setGuessCharInput('');
+        setGuessFeedback(
+          `✋ Scribe raises a stop hand! "${ch}" was crossed out — turn passes to ${
+            activeTurnTeam === 'sun' ? 'Star' : 'Sun'
+          }.`
+        );
+        playBuzzer(soundRef.current);
+        advanceTurnAfterRow(activeTurnTeam);
+      }
+    },
+    [
+      secretObject,
+      winnerBanner,
+      liveGuessPrefix,
+      activeTurnTeam,
+      sunTurnCount,
+      starTurnCount,
+      advanceTurnAfterRow,
+    ]
+  );
+
+  const recordManualGuessOutcome = useCallback(
     (correct: boolean) => {
       const rowNum = activeTurnTeam === 'sun' ? sunTurnCount : starTurnCount;
+      setIsGuessingObject(false);
+      setLiveGuessPrefix('');
+      setGuessFeedback(null);
       if (correct) {
         setClues((prev) => [
           ...prev,
@@ -336,7 +457,8 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             row: rowNum,
             team: activeTurnTeam,
             question: 'Object Guess (Missed)',
-            letters: '✗ Wrong Letter',
+            letters: '',
+            wrongLetter: '✗',
             status: 'guess-miss',
           },
         ]);
@@ -347,6 +469,29 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     [activeTurnTeam, sunTurnCount, starTurnCount, secretObject, advanceTurnAfterRow]
   );
 
+  const applyBonusLetter = useCallback(
+    (targetId: string, rawChar: string) => {
+      const ch = rawChar.trim().toUpperCase().replace(/[^A-Z]/g, '').charAt(0);
+      if (!targetId || !ch) return;
+      const currentRow = activeTurnTeam === 'sun' ? sunTurnCount : starTurnCount;
+      const key = `${activeTurnTeam}-${currentRow}`;
+      setClues((prev) =>
+        prev.map((c) => {
+          const id = `${c.team}-${c.row}`;
+          if (id === targetId) {
+            return { ...c, letters: `${c.letters}${ch}` };
+          }
+          return c;
+        })
+      );
+      setClaimedBonusRows((prev) => ({ ...prev, [key]: true }));
+      setBonusTargetId(null);
+      setBonusExtraChar('');
+      playChime(soundRef.current);
+    },
+    [activeTurnTeam, sunTurnCount, starTurnCount]
+  );
+
   // Host receives Guest actions
   useEffect(() => {
     if (!sync.isHost) return;
@@ -355,7 +500,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       const senderSeat = seatsByMemberId[from.id];
 
       if (type === 'set-seat') {
-        const seat = data.seat as DetectiveSeat | undefined;
+        const seat = data.seat as InvisibleInkSeat | undefined;
         if (
           seat === 'sun-scribe' ||
           seat === 'sun-detective' ||
@@ -399,7 +544,13 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       if (type === 'send-offer') {
         const team: TeamSide | null =
           senderSeat === 'sun-detective' ? 'sun' : senderSeat === 'star-detective' ? 'star' : null;
-        if (team && selectedOffers[team].length === 2) {
+        if (
+          team &&
+          team === activeTurnTeam &&
+          selectedOffers[team].length === 2 &&
+          !isWritingClue &&
+          !winnerBanner
+        ) {
           setScribeChoicePhase(team);
           playClick(soundRef.current);
         }
@@ -445,7 +596,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       }
 
       if (type === 'finish-clue') {
-        const mode = data.mode === 'complete' ? 'complete' : 'frozen';
+        const mode = data.mode === 'complete' ? 'complete' : 'freeze';
         const isOnActiveTeam =
           (activeTurnTeam === 'sun' &&
             (senderSeat === 'sun-scribe' || senderSeat === 'sun-detective')) ||
@@ -453,6 +604,36 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             (senderSeat === 'star-scribe' || senderSeat === 'star-detective'));
         if (isOnActiveTeam && isWritingClue) {
           finishLiveClue(mode);
+        }
+        return;
+      }
+
+      if (type === 'start-guess') {
+        const isActiveDetective =
+          (activeTurnTeam === 'sun' && senderSeat === 'sun-detective') ||
+          (activeTurnTeam === 'star' && senderSeat === 'star-detective');
+        if (isActiveDetective && !isWritingClue && !winnerBanner && secretObject) {
+          setIsGuessingObject(true);
+          setLiveGuessPrefix('');
+          setGuessFeedback(null);
+          playClick(soundRef.current);
+        }
+        return;
+      }
+
+      if (type === 'guess-letter') {
+        const isActiveDetective =
+          (activeTurnTeam === 'sun' && senderSeat === 'sun-detective') ||
+          (activeTurnTeam === 'star' && senderSeat === 'star-detective');
+        if (isActiveDetective && isGuessingObject && !winnerBanner) {
+          submitGuessLetter(String(data.char ?? ''));
+        }
+        return;
+      }
+
+      if (type === 'apply-bonus-letter') {
+        if (senderSeat === 'sun-scribe' || senderSeat === 'star-scribe') {
+          applyBonusLetter(String(data.targetId ?? ''), String(data.char ?? ''));
         }
       }
     });
@@ -465,11 +646,16 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     starMulliganUsed,
     activeTurnTeam,
     isWritingClue,
+    isGuessingObject,
+    winnerBanner,
+    secretObject,
     toggleOfferQuestion,
     handleMulligan,
     handleScribePickQuestion,
     appendLetterToLiveClue,
     finishLiveClue,
+    submitGuessLetter,
+    applyBonusLetter,
   ]);
 
   // Host publishes strictly isolated publicState + privateByMemberId
@@ -480,6 +666,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       row: c.row,
       team: c.team,
       letters: c.letters,
+      wrongLetter: c.wrongLetter,
       status: c.status,
     }));
 
@@ -490,8 +677,11 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       clues: publicClues,
       liveLetters,
       isWritingClue,
+      isGuessingObject,
+      liveGuessPrefix,
+      guessFeedback,
       discardedQuestions,
-      claimedBonuses,
+      claimedBonusRows,
       wins,
       winnerBanner,
       revealedSecretObject: winnerBanner ? secretObject || null : null,
@@ -499,6 +689,11 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       seatsByMemberId,
       scribeChoosingTeam: scribeChoicePhase,
     };
+
+    const getTeamAnswered = (team: TeamSide): TeamAnsweredQuestion[] =>
+      clues
+        .filter((c) => c.team === team && (c.status === 'freeze' || c.status === 'complete'))
+        .map((c) => ({ row: c.row, question: c.question, letters: c.letters }));
 
     const privateMap: Record<string, InvisibleInkPrivateState | null> = {};
     sync.members.forEach((m) => {
@@ -517,6 +712,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           objectCardOptions: [...currentObjectCard.objects],
           offeredQuestions: scribeChoicePhase === team ? selectedOffers[team] : [],
           activeQuestion: isWritingClue && activeTurnTeam === team ? activeQuestion : '',
+          answeredQuestions: getTeamAnswered(team),
         };
       } else {
         const team: TeamSide = seat === 'sun-detective' ? 'sun' : 'star';
@@ -527,6 +723,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           selectedOffers: selectedOffers[team],
           mulliganUsed: team === 'sun' ? sunMulliganUsed : starMulliganUsed,
           activeQuestion: isWritingClue && activeTurnTeam === team ? activeQuestion : '',
+          answeredQuestions: getTeamAnswered(team),
         };
       }
     });
@@ -543,8 +740,11 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     clues,
     liveLetters,
     isWritingClue,
+    isGuessingObject,
+    liveGuessPrefix,
+    guessFeedback,
     discardedQuestions,
-    claimedBonuses,
+    claimedBonusRows,
     wins,
     winnerBanner,
     secretObject,
@@ -574,11 +774,15 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     setLiveLetters('');
     setNextCharInput('');
     setIsWritingClue(false);
+    setIsGuessingObject(false);
+    setLiveGuessPrefix('');
+    setGuessCharInput('');
+    setGuessFeedback(null);
     setActiveTurnTeam('sun');
     setActiveTeamTab('sun');
     setSunTurnCount(1);
     setStarTurnCount(1);
-    setClaimedBonuses({});
+    setClaimedBonusRows({});
     setBonusTargetId(null);
     setWinnerBanner(null);
     setSecretObject('');
@@ -587,30 +791,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
-  const applyBonusLetter = () => {
-    if (!bonusTargetId || !bonusExtraChar.trim()) return;
-    const ch = bonusExtraChar.trim().charAt(0).toUpperCase();
-    const currentRow = activeTurnTeam === 'sun' ? sunTurnCount : starTurnCount;
-    const key = `${activeTurnTeam}-${currentRow}`;
-    setClues((prev) =>
-      prev.map((c) => {
-        const id = `${c.team}-${c.row}`;
-        if (id === bonusTargetId) {
-          return { ...c, letters: `${c.letters}${ch}` };
-        }
-        return c;
-      })
-    );
-    setClaimedBonuses((prev) => ({ ...prev, [key]: true }));
-    setBonusTargetId(null);
-    setBonusExtraChar('');
-    playChime(soundEnabled);
-  };
-
-  const unfinishedClues = useMemo(
-    () => clues.filter((c) => c.status === 'frozen'),
-    [clues]
-  );
+  const unfinishedClues = useMemo(() => clues.filter((c) => c.status === 'freeze'), [clues]);
 
   // ============================================================================
   // LIVE MULTI-PHONE TABLE MODE (Shared fair-play role view for BOTH Host & Guests!)
@@ -626,12 +807,16 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             row: c.row,
             team: c.team,
             letters: c.letters,
+            wrongLetter: c.wrongLetter,
             status: c.status,
           })),
           liveLetters,
           isWritingClue,
+          isGuessingObject,
+          liveGuessPrefix,
+          guessFeedback,
           discardedQuestions,
-          claimedBonuses,
+          claimedBonusRows,
           wins,
           winnerBanner,
           revealedSecretObject: winnerBanner ? secretObject || null : null,
@@ -645,7 +830,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         <div className="cardstock-card rounded-2xl p-8 text-center space-y-2">
           <Radio className="w-8 h-8 text-[#3730A3] mx-auto animate-pulse" />
           <h3 className="font-display text-xl font-bold text-[#1F2430]">
-            Connected to Detective Room {sync.roomCode}
+            Connected to Case Room {sync.roomCode}
           </h3>
           <p className="text-sm text-[#525B6E]">Syncing with Host table…</p>
         </div>
@@ -658,10 +843,13 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     const activeRow = pub.activeTurnTeam === 'sun' ? pub.sunTurnCount : pub.starTurnCount;
     const bonusKey = `${pub.activeTurnTeam}-${activeRow}`;
     const liveBonusAvailable =
-      BONUS_ROWS.includes(activeRow) && !pub.claimedBonuses[bonusKey] && !pub.winnerBanner;
-    const liveUnfinishedClues = pub.clues.filter((c) => c.status === 'frozen');
+      BONUS_LETTER_ROWS[pub.activeTurnTeam].includes(activeRow) &&
+      !pub.claimedBonusRows[bonusKey] &&
+      !pub.winnerBanner;
+    const liveUnfinishedClues = pub.clues.filter((c) => c.status === 'freeze');
+    const amScribe = mySeat === 'sun-scribe' || mySeat === 'star-scribe';
 
-    const chooseMySeat = (seat: DetectiveSeat) => {
+    const chooseMySeat = (seat: InvisibleInkSeat) => {
       if (sync.isHost && myMemberId) {
         setSeatsByMemberId((prev) => ({ ...prev, [myMemberId]: seat }));
         playClick(soundEnabled);
@@ -728,9 +916,28 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       else sync.sendAction('undo-letter');
     };
 
-    const doFinishClue = (mode: 'frozen' | 'complete') => {
+    const doFinishClue = (mode: 'freeze' | 'complete') => {
       if (sync.isHost) finishLiveClue(mode);
       else sync.sendAction('finish-clue', { mode });
+    };
+
+    const doStartGuess = () => {
+      if (sync.isHost) {
+        setIsGuessingObject(true);
+        setLiveGuessPrefix('');
+        setGuessFeedback(null);
+        playClick(soundEnabled);
+      } else {
+        sync.sendAction('start-guess');
+      }
+    };
+
+    const doGuessLetter = (ch: string) => {
+      if (sync.isHost) submitGuessLetter(ch);
+      else {
+        sync.sendAction('guess-letter', { char: ch });
+        setGuessCharInput('');
+      }
     };
 
     const canIWriteLetters =
@@ -740,10 +947,16 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
     const canICallFreeze =
       pub.isWritingClue &&
-      ((pub.activeTurnTeam === 'sun' &&
-        (mySeat === 'sun-detective' || mySeat === 'sun-scribe')) ||
+      ((pub.activeTurnTeam === 'sun' && (mySeat === 'sun-detective' || mySeat === 'sun-scribe')) ||
         (pub.activeTurnTeam === 'star' &&
           (mySeat === 'star-detective' || mySeat === 'star-scribe')));
+
+    const canIGuessObject =
+      !pub.isWritingClue &&
+      !pub.winnerBanner &&
+      pub.secretLocked &&
+      ((pub.activeTurnTeam === 'sun' && mySeat === 'sun-detective') ||
+        (pub.activeTurnTeam === 'star' && mySeat === 'star-detective'));
 
     return (
       <div className="space-y-5">
@@ -758,7 +971,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               }`}
             >
               {pub.activeTurnTeam === 'sun' ? (
-                <Sun className="w-3.5 h-3.5 text-[#D97706]" />
+                <Sun className="w-3.5 h-3.5 text-[#B45309]" />
               ) : (
                 <Star className="w-3.5 h-3.5 text-[#4F46E5]" />
               )}
@@ -779,7 +992,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               onClick={openScorekeeper}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
             >
-              <Trophy className="w-3.5 h-3.5 text-[#D97706]" />
+              <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
               Scores
             </button>
             {sync.isHost && (
@@ -795,7 +1008,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           </div>
         </div>
 
-        {/* Live Multi-Phone Seat Selector */}
+        {/* Live Multi-Phone Seat Selector (Zero-Leak Role Assignment!) */}
         <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -834,7 +1047,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                   <div className="text-xs font-extrabold">{seat.label}</div>
                   <div
                     className={`text-[11px] mt-1 truncate ${
-                      isMine ? 'text-white/90' : 'text-[#525B6E]'
+                      isMine ? 'text-white/95' : 'text-[#525B6E]'
                     }`}
                   >
                     {occupants.length > 0 ? occupants.join(', ') : 'Tap to sit here'}
@@ -845,26 +1058,26 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           </div>
         </div>
 
-        {/* Turn 3 / Turn 5 Bonus Letter Alert */}
+        {/* Asymmetric Bonus Letter Row Alert (Sun: 4/6/7 · Star: 3/5/6) */}
         {liveBonusAvailable && (
-          <div className="rounded-2xl border-2 border-[#D97706] bg-[#FFFBEB] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-2xl border-2 border-[#B45309] bg-[#FFFBEB] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#92400E] shrink-0">
-                <Search className="w-5 h-5" />
+                <Sparkles className="w-5 h-5" />
               </div>
               <div>
                 <p className="font-display font-bold text-sm sm:text-base text-[#92400E]">
                   Row {activeRow} Bonus Letter Active for{' '}
-                  {pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team!
+                  {pub.activeTurnTeam === 'sun' ? 'Sun Team' : 'Star Team'}!
                 </p>
                 <p className="text-xs text-[#78350F]">
-                  Request <strong>+1 extra letter</strong> on any unfinished clue on the board
-                  before taking your normal turn!
+                  Request <strong>+1 extra letter</strong> on ANY unfinished clue on the board
+                  (yours or rivals&apos;) before taking your normal turn!
                 </p>
               </div>
             </div>
 
-            {sync.isHost && liveUnfinishedClues.length > 0 && (
+            {(sync.isHost || amScribe) && liveUnfinishedClues.length > 0 && (
               <button
                 type="button"
                 onClick={() => {
@@ -873,15 +1086,15 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 }}
                 className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#B45309] hover:bg-[#92400E]"
               >
-                Use Bonus Letter (+1)
+                Reveal Bonus Letter (+1)
               </button>
             )}
           </div>
         )}
 
-        {/* Host Bonus Letter Adder */}
-        {sync.isHost && bonusTargetId && (
-          <div className="cardstock-card rounded-2xl p-4 border-2 border-[#D97706] bg-white">
+        {/* Bonus Letter Adder (Host or Scribe) */}
+        {(sync.isHost || amScribe) && bonusTargetId && (
+          <div className="cardstock-card rounded-2xl p-4 border-2 border-[#B45309] bg-white">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#92400E] mb-2">
               Bonus Letter: Add 1 Scribe Letter to an Unfinished Clue
             </p>
@@ -907,7 +1120,17 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               />
               <button
                 type="button"
-                onClick={applyBonusLetter}
+                onClick={() => {
+                  if (sync.isHost) applyBonusLetter(bonusTargetId, bonusExtraChar);
+                  else {
+                    sync.sendAction('apply-bonus-letter', {
+                      targetId: bonusTargetId,
+                      char: bonusExtraChar,
+                    });
+                    setBonusTargetId(null);
+                    setBonusExtraChar('');
+                  }
+                }}
                 disabled={!bonusExtraChar.trim()}
                 className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-40"
               >
@@ -926,7 +1149,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
         {/* Victory Banner */}
         {pub.winnerBanner && (
-          <div className="rounded-2xl border-2 border-[#059669] bg-[#ECFDF5] p-5 space-y-3">
+          <div className="rounded-2xl border-2 border-[#047857] bg-[#ECFDF5] p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-2xl font-extrabold text-[#065F46]">
@@ -934,7 +1157,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                     ? '☀️ Sun Team Cracked the Case!'
                     : pub.winnerBanner === 'star'
                       ? '⭐ Star Team Cracked the Case!'
-                      : '🔎 All 8 Rows Filled — Case Closed Unsolved!'}
+                      : '🔎 All 8 Rows Filled — Case Closes Unsolved!'}
                 </h3>
                 {pub.revealedSecretObject && (
                   <p className="text-sm font-semibold text-[#047857] mt-0.5">
@@ -953,6 +1176,29 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 </button>
               )}
             </div>
+
+            {sync.isHost && pub.winnerBanner !== 'unsolved' && players.length > 0 && (
+              <div className="pt-3 border-t border-[#A7F3D0]">
+                <p className="text-xs font-bold text-[#065F46] mb-2">
+                  Tap winning team members to award +1 victory point in Scorekeeper:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {players.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        awardPoints(p.id, 1, `Invisible Ink Win (${pub.winnerBanner?.toUpperCase()})`);
+                        playChime(soundEnabled);
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition"
+                    >
+                      +1 {p.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -971,6 +1217,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 </p>
               </div>
             ) : myPriv.role === 'scribe' ? (
+              /* SCRIBE PRIVATE CONSOLE (Sun Scribe or Star Scribe) */
               <div className="cardstock-card rounded-2xl p-5 space-y-4 border-2 border-[#3730A3]">
                 <div className="flex items-center justify-between">
                   <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
@@ -1033,6 +1280,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                   </div>
                 )}
 
+                {/* Offered Questions from This Team's Detectives */}
                 {myPriv.offeredQuestions.length === 2 && (
                   <div className="rounded-2xl border-2 border-[#4F46E5] bg-[#FAF7F2] p-4 space-y-2.5">
                     <p className="text-xs font-extrabold uppercase tracking-wider text-[#3730A3]">
@@ -1047,7 +1295,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                       >
                         <p className="font-display font-bold text-sm text-[#1F2430]">{q}</p>
                         <span className="text-xs font-bold text-[#3730A3]">
-                          Answer this &amp; write clue →
+                          Answer this &amp; spell clue →
                         </span>
                       </button>
                     ))}
@@ -1066,6 +1314,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 )}
               </div>
             ) : (
+              /* DETECTIVE PRIVATE CONSOLE (Strictly own 7-card hand + own team's answered Qs!) */
               <div className="cardstock-card rounded-2xl p-5 flex flex-col space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
@@ -1102,8 +1351,9 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 )}
 
                 <p className="text-xs font-semibold text-[#525B6E]">
-                  Pick <strong>2 Questions</strong> to offer your Scribe (
-                  {myPriv.selectedOffers.length}/2 selected)
+                  {pub.activeTurnTeam === myPriv.team
+                    ? `Your team's turn! Pick 2 Questions to offer your Scribe (${myPriv.selectedOffers.length}/2 selected):`
+                    : `Waiting for ${pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team — plan your next 2 Questions (${myPriv.selectedOffers.length}/2 selected):`}
                 </p>
 
                 <div className="space-y-2">
@@ -1117,7 +1367,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                         className={`w-full text-left px-3.5 py-2.5 rounded-xl border-2 text-sm font-semibold flex items-center justify-between gap-2 transition ${
                           selected
                             ? myPriv.team === 'sun'
-                              ? 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
+                              ? 'bg-[#FFFBEB] border-[#B45309] text-[#92400E]'
                               : 'bg-[#EEF2FF] border-[#4F46E5] text-[#3730A3]'
                             : 'bg-white border-[#E5DFD3] text-[#1F2430] hover:bg-[#FAF7F2]'
                         }`}
@@ -1132,7 +1382,11 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 <button
                   type="button"
                   disabled={
-                    myPriv.selectedOffers.length !== 2 || pub.scribeChoosingTeam === myPriv.team
+                    myPriv.selectedOffers.length !== 2 ||
+                    pub.scribeChoosingTeam === myPriv.team ||
+                    pub.activeTurnTeam !== myPriv.team ||
+                    pub.isWritingClue ||
+                    !!pub.winnerBanner
                   }
                   onClick={() => doSendOffer(myPriv.team)}
                   className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white shadow-xs transition disabled:opacity-40 ${
@@ -1145,12 +1399,40 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                     <Send className="w-4 h-4" />
                     {pub.scribeChoosingTeam === myPriv.team
                       ? 'Sent! Waiting for Scribe to pick 1…'
-                      : `Offer 2 Questions to ${myPriv.team === 'sun' ? 'Sun' : 'Star'} Scribe`}
+                      : pub.activeTurnTeam !== myPriv.team
+                        ? `Wait for ${myPriv.team === 'sun' ? 'Sun' : 'Star'} Team's Turn`
+                        : `Offer 2 Questions to ${myPriv.team === 'sun' ? 'Sun' : 'Star'} Scribe`}
                   </span>
                 </button>
+
+                {/* Private Team Answered-Questions Notebook (Official Step 5) */}
+                {myPriv.answeredQuestions.length > 0 && (
+                  <div className="pt-2 border-t border-[#E5DFD3]">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5 flex items-center gap-1">
+                      <BookOpen className="w-3.5 h-3.5 text-[#3730A3]" />
+                      Your Team&apos;s Private Answered Questions
+                    </p>
+                    <div className="space-y-1 max-h-32 overflow-y-auto">
+                      {myPriv.answeredQuestions.map((item) => (
+                        <div
+                          key={item.row}
+                          className="text-xs px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] flex items-center justify-between gap-2"
+                        >
+                          <span className="text-[#1F2430] font-semibold">
+                            <strong>R{item.row}:</strong> {item.question}
+                          </span>
+                          <span className="font-mono font-extrabold text-[#3730A3] shrink-0">
+                            {item.letters}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
+            {/* Publicly Discarded Questions Feed */}
             {pub.discardedQuestions.length > 0 && (
               <div className="cardstock-card rounded-2xl p-4">
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-2 flex items-center gap-1">
@@ -1174,24 +1456,30 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             )}
           </div>
 
-          {/* RIGHT: Shared Live Letter-by-Letter Clue Board + FREEZE! */}
+          {/* RIGHT: Shared Live Letter-by-Letter Clue Pad + FREEZE! + Object Guesser */}
           <div className="lg:col-span-6 space-y-5">
             <div className="cardstock-card rounded-2xl p-5 space-y-4">
               <div>
                 <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                  Live Shared Clue Pad
+                  Live Shared Case Pad
                 </h3>
                 <p className="text-xs text-[#525B6E]">
-                  Every letter appears live across all phones—Detectives shout{' '}
-                  <strong>FREEZE!</strong> to stop early!
+                  Every letter appears live across all phones — Detectives shout{' '}
+                  <strong>FREEZE!</strong> to stop their Scribe early!
                 </p>
               </div>
+
+              {pub.guessFeedback && !pub.isWritingClue && (
+                <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2.5 text-xs font-bold text-[#92400E]">
+                  {pub.guessFeedback}
+                </div>
+              )}
 
               {pub.isWritingClue ? (
                 <div className="space-y-4">
                   <div className="whiteboard-frame rounded-2xl p-5 min-h-[88px] flex flex-wrap items-center justify-center gap-1.5">
                     {pub.liveLetters.length === 0 ? (
-                      <span className="text-sm font-semibold text-[#6B7280]">
+                      <span className="text-sm font-semibold text-[#525B6E]">
                         {canIWriteLetters
                           ? 'Type 1 letter at a time below…'
                           : `Waiting for ${pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Scribe to write…`}
@@ -1222,6 +1510,13 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                       />
                       <button
                         type="button"
+                        onClick={() => doAppendLetter(' ')}
+                        className="px-3 py-2.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+                      >
+                        Space
+                      </button>
+                      <button
+                        type="button"
                         onClick={doUndoLetter}
                         className="px-3 py-2.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
                       >
@@ -1234,7 +1529,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <button
                         type="button"
-                        onClick={() => doFinishClue('frozen')}
+                        onClick={() => doFinishClue('freeze')}
                         className="inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl font-display font-extrabold text-base text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
                       >
                         <Hand className="w-5 h-5" />
@@ -1253,52 +1548,109 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                     </div>
                   )}
                 </div>
+              ) : pub.isGuessingObject ? (
+                <div className="space-y-3 rounded-2xl bg-[#ECFDF5] border-2 border-[#047857] p-4">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
+                    🔎 {pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team Is Spelling the Secret
+                    Object Letter-by-Letter!
+                  </p>
+                  <div className="whiteboard-frame rounded-xl p-4 min-h-[64px] flex flex-wrap items-center justify-center gap-1.5">
+                    {pub.liveGuessPrefix.length === 0 ? (
+                      <span className="text-sm font-semibold text-[#525B6E]">
+                        Spell the first letter of your guess…
+                      </span>
+                    ) : (
+                      pub.liveGuessPrefix.split('').map((ch, idx) => (
+                        <span
+                          key={idx}
+                          className="w-9 h-10 rounded-lg bg-[#ECFDF5] border-2 border-[#047857] flex items-center justify-center font-display text-xl font-extrabold text-[#065F46]"
+                        >
+                          {ch}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                  {(canIGuessObject || sync.isHost) && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={guessCharInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val.length > 0) doGuessLetter(val.slice(-1));
+                        }}
+                        placeholder="Type next guess letter…"
+                        className="flex-1 px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
+                      />
+                    </div>
+                  )}
+                </div>
               ) : (
-                sync.isHost &&
                 !pub.winnerBanner && (
-                  <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
-                        Host Table Controls: Object Guess
-                      </p>
-                      <p className="text-xs text-[#525B6E]">
-                        Did {pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team guess the Secret
-                        Object aloud?
-                      </p>
+                  <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-3">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
+                          Option B: Guess the Secret Object
+                        </p>
+                        <p className="text-xs text-[#525B6E]">
+                          Spell the object one letter at a time! Right = Scribe taps table · Wrong =
+                          stop hand (confirmed letters stay!).
+                        </p>
+                      </div>
+                      {(canIGuessObject || (sync.isHost && pub.secretLocked)) && (
+                        <button
+                          type="button"
+                          onClick={doStartGuess}
+                          className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                          Spell Guess Letter-by-Letter
+                        </button>
+                      )}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => recordGuessOutcome(true)}
-                        className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
-                      >
-                        Correct! Win
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => recordGuessOutcome(false)}
-                        className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239]"
-                      >
-                        Wrong Guess
-                      </button>
-                    </div>
+
+                    {sync.isHost && (
+                      <div className="pt-2.5 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-[#525B6E]">
+                          Or record physical whiteboard guess:
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => recordManualGuessOutcome(true)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
+                          >
+                            Correct! Win
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => recordManualGuessOutcome(false)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239]"
+                          >
+                            Wrong Guess
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )
               )}
             </div>
 
-            {/* 8-Row Sun vs. Star Case Pad */}
+            {/* 8-Row Sun vs. Star Case Pad (Asymmetric Bonus Letter Rows: Sun 4/6/7, Star 3/5/6) */}
             <div className="cardstock-card rounded-2xl p-5">
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <h3 className="font-display text-base font-bold text-[#1F2430]">
                   8-Row Case Pad (Sun vs. Star)
                 </h3>
                 <span className="text-[11px] font-bold text-[#525B6E]">
-                  ⭐ Bonus Letter Rows: #3 &amp; #5
+                  ⭐ Bonus Letter: Sun #4,6,7 · Star #3,5,6
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs font-extrabold uppercase tracking-wider mb-2 px-1">
+              <div className="grid grid-cols-[28px_1fr_1fr] gap-2 text-xs font-extrabold uppercase tracking-wider mb-2 px-1">
+                <span />
                 <div className="text-[#92400E] flex items-center gap-1">
                   <Sun className="w-3.5 h-3.5" /> Sun Clues
                 </div>
@@ -1311,69 +1663,97 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 {Array.from({ length: MAX_ROUNDS }, (_, i) => i + 1).map((rowNum) => {
                   const sunClue = pub.clues.find((c) => c.team === 'sun' && c.row === rowNum);
                   const starClue = pub.clues.find((c) => c.team === 'star' && c.row === rowNum);
-                  const isBonus = BONUS_ROWS.includes(rowNum);
+                  const sunBonus = BONUS_LETTER_ROWS.sun.includes(rowNum);
+                  const starBonus = BONUS_LETTER_ROWS.star.includes(rowNum);
 
                   return (
                     <div
                       key={rowNum}
-                      className={`grid grid-cols-[28px_1fr_1fr] items-center gap-2 p-1.5 rounded-xl border ${
-                        isBonus
-                          ? 'bg-[#FFFBEB] border-[#FDE68A]'
-                          : 'bg-[#FAF7F2] border-[#EDE7DC]'
-                      }`}
+                      className="grid grid-cols-[28px_1fr_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
                     >
                       <div className="text-center">
                         <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
-                        {isBonus && (
-                          <div className="text-[10px] leading-none" title="Bonus Letter Row">
-                            ⭐
-                          </div>
-                        )}
                       </div>
 
-                      <div className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E5DFD3] min-h-[34px] flex items-center">
+                      <div
+                        className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
+                          sunBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
+                        }`}
+                      >
                         {sunClue ? (
-                          <span
-                            className={`font-mono text-xs font-extrabold tracking-widest ${
-                              sunClue.status === 'guess-miss'
-                                ? 'text-[#BE123C] line-through'
-                                : sunClue.status === 'guess-win'
-                                  ? 'text-[#047857]'
-                                  : 'text-[#1F2430]'
-                            }`}
-                          >
-                            {sunClue.letters}
-                            {sunClue.status === 'frozen'
-                              ? '…'
-                              : sunClue.status === 'complete'
-                                ? '.'
-                                : ''}
+                          <span className="font-mono text-xs font-extrabold tracking-widest">
+                            {sunClue.status === 'guess-miss' ? (
+                              <>
+                                <span className="text-[#047857]">{sunClue.letters}</span>
+                                <span className="text-[#BE123C] line-through ml-0.5">
+                                  {sunClue.wrongLetter || '✗'}
+                                </span>
+                              </>
+                            ) : (
+                              <span
+                                className={
+                                  sunClue.status === 'guess-win'
+                                    ? 'text-[#047857]'
+                                    : 'text-[#1F2430]'
+                                }
+                              >
+                                {sunClue.letters}
+                                {sunClue.status === 'freeze'
+                                  ? '…'
+                                  : sunClue.status === 'complete'
+                                    ? '.'
+                                    : ''}
+                              </span>
+                            )}
                           </span>
                         ) : (
-                          <span className="text-[11px] text-[#9CA3AF]">—</span>
+                          <span className="text-[11px] text-[#525B6E]">—</span>
+                        )}
+                        {sunBonus && (
+                          <span className="text-[10px] shrink-0" title="Sun Bonus Letter Row (+1 letter)">
+                            ⭐
+                          </span>
                         )}
                       </div>
 
-                      <div className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E5DFD3] min-h-[34px] flex items-center">
+                      <div
+                        className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
+                          starBonus ? 'bg-[#EEF2FF] border-[#C7D2FE]' : 'bg-white border-[#E5DFD3]'
+                        }`}
+                      >
                         {starClue ? (
-                          <span
-                            className={`font-mono text-xs font-extrabold tracking-widest ${
-                              starClue.status === 'guess-miss'
-                                ? 'text-[#BE123C] line-through'
-                                : starClue.status === 'guess-win'
-                                  ? 'text-[#047857]'
-                                  : 'text-[#1F2430]'
-                            }`}
-                          >
-                            {starClue.letters}
-                            {starClue.status === 'frozen'
-                              ? '…'
-                              : starClue.status === 'complete'
-                                ? '.'
-                                : ''}
+                          <span className="font-mono text-xs font-extrabold tracking-widest">
+                            {starClue.status === 'guess-miss' ? (
+                              <>
+                                <span className="text-[#047857]">{starClue.letters}</span>
+                                <span className="text-[#BE123C] line-through ml-0.5">
+                                  {starClue.wrongLetter || '✗'}
+                                </span>
+                              </>
+                            ) : (
+                              <span
+                                className={
+                                  starClue.status === 'guess-win'
+                                    ? 'text-[#047857]'
+                                    : 'text-[#1F2430]'
+                                }
+                              >
+                                {starClue.letters}
+                                {starClue.status === 'freeze'
+                                  ? '…'
+                                  : starClue.status === 'complete'
+                                    ? '.'
+                                    : ''}
+                              </span>
+                            )}
                           </span>
                         ) : (
-                          <span className="text-[11px] text-[#9CA3AF]">—</span>
+                          <span className="text-[11px] text-[#525B6E]">—</span>
+                        )}
+                        {starBonus && (
+                          <span className="text-[10px] shrink-0" title="Star Bonus Letter Row (+1 letter)">
+                            ⭐
+                          </span>
                         )}
                       </div>
                     </div>
@@ -1388,16 +1768,21 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   }
 
   // ============================================================================
-  // SOLO MODE
+  // SOLO MODE (Single-device pass-and-play detective experience)
   // ============================================================================
   const currentRowForActiveTeam = activeTurnTeam === 'sun' ? sunTurnCount : starTurnCount;
   const bonusKey = `${activeTurnTeam}-${currentRowForActiveTeam}`;
   const isBonusRowAvailable =
-    BONUS_ROWS.includes(currentRowForActiveTeam) && !claimedBonuses[bonusKey] && !winnerBanner;
+    BONUS_LETTER_ROWS[activeTurnTeam].includes(currentRowForActiveTeam) &&
+    !claimedBonusRows[bonusKey] &&
+    !winnerBanner;
 
   const activeHand = activeTeamTab === 'sun' ? sunHand : starHand;
   const activeOfferList = selectedOffers[activeTeamTab];
   const mulliganUsed = activeTeamTab === 'sun' ? sunMulliganUsed : starMulliganUsed;
+  const activeTabAnswered = clues.filter(
+    (c) => c.team === activeTeamTab && (c.status === 'freeze' || c.status === 'complete')
+  );
 
   return (
     <div className="space-y-5">
@@ -1412,7 +1797,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             }`}
           >
             {activeTurnTeam === 'sun' ? (
-              <Sun className="w-3.5 h-3.5 text-[#D97706]" />
+              <Sun className="w-3.5 h-3.5 text-[#B45309]" />
             ) : (
               <Star className="w-3.5 h-3.5 text-[#4F46E5]" />
             )}
@@ -1433,7 +1818,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             onClick={openScorekeeper}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
           >
-            <Trophy className="w-3.5 h-3.5 text-[#D97706]" />
+            <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
             Scores
           </button>
           <button
@@ -1447,17 +1832,17 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         </div>
       </div>
 
-      {/* Turn 3 / Turn 5 Bonus Letter Reminder Banner */}
+      {/* Bonus Letter Row Reminder Banner (Sun: 4/6/7 · Star: 3/5/6) */}
       {isBonusRowAvailable && (
-        <div className="rounded-2xl border-2 border-[#D97706] bg-[#FFFBEB] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-2xl border-2 border-[#B45309] bg-[#FFFBEB] p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#92400E] shrink-0">
-              <Search className="w-5 h-5" />
+              <Sparkles className="w-5 h-5" />
             </div>
             <div>
               <p className="font-display font-bold text-sm sm:text-base text-[#92400E]">
                 Row {currentRowForActiveTeam} Bonus Letter Active for{' '}
-                {activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team!
+                {activeTurnTeam === 'sun' ? 'Sun Team' : 'Star Team'}!
               </p>
               <p className="text-xs text-[#78350F]">
                 Before taking your normal turn, request <strong>+1 extra letter</strong> on ANY
@@ -1480,7 +1865,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => setClaimedBonuses((prev) => ({ ...prev, [bonusKey]: true }))}
+              onClick={() => setClaimedBonusRows((prev) => ({ ...prev, [bonusKey]: true }))}
               className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#92400E] border border-[#FDE68A] hover:bg-[#FEF3C7]"
             >
               Got It (No Unfinished Clues Yet)
@@ -1491,7 +1876,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
       {/* Bonus Letter Modal Strip */}
       {bonusTargetId && (
-        <div className="cardstock-card rounded-2xl p-4 border-2 border-[#D97706] bg-white">
+        <div className="cardstock-card rounded-2xl p-4 border-2 border-[#B45309] bg-white">
           <p className="text-xs font-extrabold uppercase tracking-wider text-[#92400E] mb-2">
             Bonus Letter: Choose an Unfinished Clue &amp; Add 1 Scribe Letter
           </p>
@@ -1517,7 +1902,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             />
             <button
               type="button"
-              onClick={applyBonusLetter}
+              onClick={() => applyBonusLetter(bonusTargetId, bonusExtraChar)}
               disabled={!bonusExtraChar.trim()}
               className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-40"
             >
@@ -1536,7 +1921,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
       {/* Victory Banner + Award Points */}
       {winnerBanner && (
-        <div className="rounded-2xl border-2 border-[#059669] bg-[#ECFDF5] p-5 space-y-3">
+        <div className="rounded-2xl border-2 border-[#047857] bg-[#ECFDF5] p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-display text-2xl font-extrabold text-[#065F46]">
@@ -1544,7 +1929,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                   ? '☀️ Sun Team Cracked the Case!'
                   : winnerBanner === 'star'
                     ? '⭐ Star Team Cracked the Case!'
-                    : '🔎 All 8 Rows Filled — Case Closed Unsolved!'}
+                    : '🔎 All 8 Rows Filled — Case Closes Unsolved!'}
               </h3>
               {secretObject && (
                 <p className="text-sm font-semibold text-[#047857] mt-0.5">
@@ -1697,7 +2082,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         </div>
       </PrivacyCurtain>
 
-      {/* Main Split: Left = Sun & Star 7-Card Question Hands | Right = Live Clue Board + FREEZE! */}
+      {/* Main Split: Left = Sun & Star 7-Card Question Hands | Right = Live Clue Pad + FREEZE! */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-6 cardstock-card rounded-2xl p-5 flex flex-col">
           <div className="grid grid-cols-2 gap-2 mb-4">
@@ -1705,6 +2090,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               type="button"
               onClick={() => {
                 setActiveTeamTab('sun');
+                setShowAnsweredLog(false);
                 playClick(soundEnabled);
               }}
               className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${
@@ -1720,6 +2106,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               type="button"
               onClick={() => {
                 setActiveTeamTab('star');
+                setShowAnsweredLog(false);
                 playClick(soundEnabled);
               }}
               className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${
@@ -1797,7 +2184,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                       className={`w-full text-left px-3.5 py-2.5 rounded-xl border-2 text-sm font-semibold flex items-center justify-between gap-2 transition ${
                         selected
                           ? activeTeamTab === 'sun'
-                            ? 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
+                            ? 'bg-[#FFFBEB] border-[#B45309] text-[#92400E]'
                             : 'bg-[#EEF2FF] border-[#4F46E5] text-[#3730A3]'
                           : 'bg-white border-[#E5DFD3] text-[#1F2430] hover:bg-[#FAF7F2]'
                       }`}
@@ -1809,10 +2196,10 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 })}
               </div>
 
-              <div className="mt-4 pt-3 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2">
+              <div className="mt-4 pt-3 border-t border-[#E5DFD3]">
                 <button
                   type="button"
-                  disabled={activeOfferList.length !== 2}
+                  disabled={activeOfferList.length !== 2 || !!winnerBanner}
                   onClick={() => {
                     setScribeChoicePhase(activeTeamTab);
                     playClick(soundEnabled);
@@ -1830,6 +2217,45 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 </button>
               </div>
             </>
+          )}
+
+          {/* Collapsible Team Answered Questions Peek (Official Step 5) */}
+          {activeTabAnswered.length > 0 && (
+            <div className="mt-4 pt-3 border-t border-[#E5DFD3]">
+              <button
+                type="button"
+                onClick={() => setShowAnsweredLog((v) => !v)}
+                className="w-full flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-[#3730A3]"
+              >
+                <span className="inline-flex items-center gap-1">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Peek {activeTeamTab === 'sun' ? 'Sun' : 'Star'} Team&apos;s Answered Questions (
+                  {activeTabAnswered.length})
+                </span>
+                {showAnsweredLog ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
+              {showAnsweredLog && (
+                <div className="mt-2 space-y-1 max-h-28 overflow-y-auto">
+                  {activeTabAnswered.map((item) => (
+                    <div
+                      key={item.row}
+                      className="text-xs px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] flex items-center justify-between gap-2"
+                    >
+                      <span className="text-[#1F2430] font-semibold">
+                        <strong>R{item.row}:</strong> {item.question}
+                      </span>
+                      <span className="font-mono font-extrabold text-[#3730A3] shrink-0">
+                        {item.letters}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
 
           {discardedQuestions.length > 0 && (
@@ -1855,20 +2281,20 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           )}
         </div>
 
-        {/* RIGHT: Live Letter-by-Letter Clue Board + FREEZE! */}
+        {/* RIGHT: Live Letter-by-Letter Clue Pad + FREEZE! + Letter-by-Letter Guesser */}
         <div className="lg:col-span-6 space-y-5">
-          <div className="cardstock-card rounded-2xl p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="cardstock-card rounded-2xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-display text-lg font-bold text-[#1F2430]">
                   Live Scribe Clue Pad
                 </h3>
                 <p className="text-xs text-[#525B6E]">
-                  Write clues one letter at a time—Detectives shout <strong>Freeze!</strong> to stop
-                  early!
+                  Spell clues one letter at a time — Detectives shout <strong>FREEZE!</strong> to
+                  stop early!
                 </p>
               </div>
-              {!isWritingClue && !winnerBanner && (
+              {!isWritingClue && !isGuessingObject && !winnerBanner && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1883,18 +2309,24 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               )}
             </div>
 
+            {guessFeedback && !isWritingClue && (
+              <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2.5 text-xs font-bold text-[#92400E]">
+                {guessFeedback}
+              </div>
+            )}
+
             {isWritingClue ? (
               <div className="space-y-4">
                 {activeQuestion && (
                   <div className="px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-semibold text-[#525B6E]">
-                    Secret Question Chosen (only active team knows):{' '}
+                    Secret Question Chosen (active team only):{' '}
                     <span className="font-bold text-[#1F2430]">{activeQuestion}</span>
                   </div>
                 )}
 
                 <div className="whiteboard-frame rounded-2xl p-5 min-h-[88px] flex flex-wrap items-center justify-center gap-1.5">
                   {liveLetters.length === 0 ? (
-                    <span className="text-sm font-semibold text-[#6B7280]">
+                    <span className="text-sm font-semibold text-[#525B6E]">
                       Type 1 letter at a time below…
                     </span>
                   ) : (
@@ -1924,6 +2356,13 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                   />
                   <button
                     type="button"
+                    onClick={() => appendLetterToLiveClue(' ')}
+                    className="px-3 py-2.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+                  >
+                    Space
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setLiveLetters((prev) => prev.slice(0, -1))}
                     className="px-3 py-2.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
                   >
@@ -1934,7 +2373,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => finishLiveClue('frozen')}
+                    onClick={() => finishLiveClue('freeze')}
                     className="inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl font-display font-extrabold text-base text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
                   >
                     <Hand className="w-5 h-5" />
@@ -1950,51 +2389,120 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                   </button>
                 </div>
               </div>
-            ) : (
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
-                    Ready to Guess the Secret Object?
+            ) : isGuessingObject ? (
+              <div className="space-y-3 rounded-2xl bg-[#ECFDF5] border-2 border-[#047857] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
+                    🔎 {activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team: Spell Secret Object
+                    Letter-by-Letter
                   </p>
-                  <p className="text-xs text-[#525B6E]">
-                    Instead of asking a question, {activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team
-                    can spell the full Secret Object aloud!
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsGuessingObject(false);
+                      setLiveGuessPrefix('');
+                    }}
+                    className="text-xs font-bold text-[#065F46] hover:underline"
+                  >
+                    Cancel
+                  </button>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={!!winnerBanner}
-                    onClick={() => recordGuessOutcome(true)}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-40"
-                  >
-                    Correct! Win
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!!winnerBanner}
-                    onClick={() => recordGuessOutcome(false)}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] disabled:opacity-40"
-                  >
-                    Wrong Guess
-                  </button>
+                <div className="whiteboard-frame rounded-xl p-4 min-h-[64px] flex flex-wrap items-center justify-center gap-1.5">
+                  {liveGuessPrefix.length === 0 ? (
+                    <span className="text-sm font-semibold text-[#525B6E]">
+                      Type 1 letter at a time — right letters get a table tap!
+                    </span>
+                  ) : (
+                    liveGuessPrefix.split('').map((ch, idx) => (
+                      <span
+                        key={idx}
+                        className="w-9 h-10 rounded-lg bg-[#ECFDF5] border-2 border-[#047857] flex items-center justify-center font-display text-xl font-extrabold text-[#065F46]"
+                      >
+                        {ch}
+                      </span>
+                    ))
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={guessCharInput}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val.length > 0) submitGuessLetter(val.slice(-1));
+                  }}
+                  placeholder="Type next guess letter…"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
+                />
+              </div>
+            ) : (
+              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
+                      Ready to Guess the Secret Object?
+                    </p>
+                    <p className="text-xs text-[#525B6E]">
+                      {activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team can spell the Secret Object
+                      letter-by-letter (right = table tap · wrong = stop hand)!
+                    </p>
+                  </div>
+                  {secretObject && !winnerBanner && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsGuessingObject(true);
+                        setLiveGuessPrefix('');
+                        setGuessFeedback(null);
+                        playClick(soundEnabled);
+                      }}
+                      className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      Spell Guess
+                    </button>
+                  )}
+                </div>
+
+                <div className="pt-2.5 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-[#525B6E]">
+                    Or log a physical whiteboard guess:
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={!!winnerBanner}
+                      onClick={() => recordManualGuessOutcome(true)}
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-40"
+                    >
+                      Correct! Win
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!!winnerBanner}
+                      onClick={() => recordManualGuessOutcome(false)}
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] disabled:opacity-40"
+                    >
+                      Wrong Guess
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* 8-Row Sun vs. Star Case Pad */}
+          {/* 8-Row Sun vs. Star Case Pad (Asymmetric Bonus Letter Rows: Sun 4/6/7, Star 3/5/6) */}
           <div className="cardstock-card rounded-2xl p-5">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="font-display text-base font-bold text-[#1F2430]">
                 8-Row Case Pad (Sun vs. Star)
               </h3>
               <span className="text-[11px] font-bold text-[#525B6E]">
-                ⭐ Bonus Letter Rows: #3 &amp; #5
+                ⭐ Bonus Letter: Sun #4,6,7 · Star #3,5,6
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-xs font-extrabold uppercase tracking-wider mb-2 px-1">
+            <div className="grid grid-cols-[28px_1fr_1fr] gap-2 text-xs font-extrabold uppercase tracking-wider mb-2 px-1">
+              <span />
               <div className="text-[#92400E] flex items-center gap-1">
                 <Sun className="w-3.5 h-3.5" /> Sun Clues
               </div>
@@ -2007,69 +2515,97 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               {Array.from({ length: MAX_ROUNDS }, (_, i) => i + 1).map((rowNum) => {
                 const sunClue = clues.find((c) => c.team === 'sun' && c.row === rowNum);
                 const starClue = clues.find((c) => c.team === 'star' && c.row === rowNum);
-                const isBonus = BONUS_ROWS.includes(rowNum);
+                const sunBonus = BONUS_LETTER_ROWS.sun.includes(rowNum);
+                const starBonus = BONUS_LETTER_ROWS.star.includes(rowNum);
 
                 return (
                   <div
                     key={rowNum}
-                    className={`grid grid-cols-[28px_1fr_1fr] items-center gap-2 p-1.5 rounded-xl border ${
-                      isBonus
-                        ? 'bg-[#FFFBEB] border-[#FDE68A]'
-                        : 'bg-[#FAF7F2] border-[#EDE7DC]'
-                    }`}
+                    className="grid grid-cols-[28px_1fr_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
                   >
                     <div className="text-center">
                       <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
-                      {isBonus && (
-                        <div className="text-[10px] leading-none" title="Bonus Letter Row">
-                          ⭐
-                        </div>
-                      )}
                     </div>
 
-                    <div className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E5DFD3] min-h-[34px] flex items-center justify-between gap-1">
+                    <div
+                      className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
+                        sunBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
+                      }`}
+                    >
                       {sunClue ? (
-                        <span
-                          className={`font-mono text-xs font-extrabold tracking-widest ${
-                            sunClue.status === 'guess-miss'
-                              ? 'text-[#BE123C] line-through'
-                              : sunClue.status === 'guess-win'
-                                ? 'text-[#047857]'
-                                : 'text-[#1F2430]'
-                          }`}
-                        >
-                          {sunClue.letters}
-                          {sunClue.status === 'frozen'
-                            ? '…'
-                            : sunClue.status === 'complete'
-                              ? '.'
-                              : ''}
+                        <span className="font-mono text-xs font-extrabold tracking-widest">
+                          {sunClue.status === 'guess-miss' ? (
+                            <>
+                              <span className="text-[#047857]">{sunClue.letters}</span>
+                              <span className="text-[#BE123C] line-through ml-0.5">
+                                {sunClue.wrongLetter || '✗'}
+                              </span>
+                            </>
+                          ) : (
+                            <span
+                              className={
+                                sunClue.status === 'guess-win'
+                                  ? 'text-[#047857]'
+                                  : 'text-[#1F2430]'
+                              }
+                            >
+                              {sunClue.letters}
+                              {sunClue.status === 'freeze'
+                                ? '…'
+                                : sunClue.status === 'complete'
+                                  ? '.'
+                                  : ''}
+                            </span>
+                          )}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-[#9CA3AF]">—</span>
+                        <span className="text-[11px] text-[#525B6E]">—</span>
+                      )}
+                      {sunBonus && (
+                        <span className="text-[10px] shrink-0" title="Sun Bonus Letter Row (+1 letter)">
+                          ⭐
+                        </span>
                       )}
                     </div>
 
-                    <div className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E5DFD3] min-h-[34px] flex items-center justify-between gap-1">
+                    <div
+                      className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
+                        starBonus ? 'bg-[#EEF2FF] border-[#C7D2FE]' : 'bg-white border-[#E5DFD3]'
+                      }`}
+                    >
                       {starClue ? (
-                        <span
-                          className={`font-mono text-xs font-extrabold tracking-widest ${
-                            starClue.status === 'guess-miss'
-                              ? 'text-[#BE123C] line-through'
-                              : starClue.status === 'guess-win'
-                                ? 'text-[#047857]'
-                                : 'text-[#1F2430]'
-                          }`}
-                        >
-                          {starClue.letters}
-                          {starClue.status === 'frozen'
-                            ? '…'
-                            : starClue.status === 'complete'
-                              ? '.'
-                              : ''}
+                        <span className="font-mono text-xs font-extrabold tracking-widest">
+                          {starClue.status === 'guess-miss' ? (
+                            <>
+                              <span className="text-[#047857]">{starClue.letters}</span>
+                              <span className="text-[#BE123C] line-through ml-0.5">
+                                {starClue.wrongLetter || '✗'}
+                              </span>
+                            </>
+                          ) : (
+                            <span
+                              className={
+                                starClue.status === 'guess-win'
+                                  ? 'text-[#047857]'
+                                  : 'text-[#1F2430]'
+                              }
+                            >
+                              {starClue.letters}
+                              {starClue.status === 'freeze'
+                                ? '…'
+                                : starClue.status === 'complete'
+                                  ? '.'
+                                  : ''}
+                            </span>
+                          )}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-[#9CA3AF]">—</span>
+                        <span className="text-[11px] text-[#525B6E]">—</span>
+                      )}
+                      {starBonus && (
+                        <span className="text-[10px] shrink-0" title="Star Bonus Letter Row (+1 letter)">
+                          ⭐
+                        </span>
                       )}
                     </div>
                   </div>
