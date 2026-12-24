@@ -1,0 +1,81 @@
+[
+  {
+    "id": "blank-slate",
+    "number": 1,
+    "title": "Blank Slate",
+    "tagline": "Predict what everyone’s thinking—match exactly one mind to score big",
+    "source": "pdf",
+    "players": "3–8",
+    "minPlayers": 3,
+    "maxPlayers": 8,
+    "playTime": "20–35 min",
+    "difficulty": "Easy",
+    "mode": "Competitive",
+    "categories": ["Word", "Party"],
+    "accentColor": "#2563EB",
+    "supplies": {
+      "whiteboards": "1 per player",
+      "markers": "1 per player",
+      "extras": ["Companion app Word Cue deck & scorekeeper"]
+    },
+    "cardRules": {
+      "overview": "Fill in the blank on a shared Word Cue without giving any hints. You want to match **exactly one** other player—too popular loses points, and being totally unique scores zero!",
+      "setup": [
+        "Give every player **1 whiteboard** and **1 colored marker**.",
+        "Open **Blank Slate** in the companion app to draw Word Cue prompts and track scores to 25 points.",
+        "Agree on house-rule leniency for plurals or hyphenated words before Round 1."
+      ],
+      "howToPlay": [
+        "**Reveal a Word Cue** from the app (e.g., *_____ HOUSE* or *BACK _____*) and read it aloud.",
+        "**Secretly write one word** on your whiteboard to complete the phrase—no talking, gesturing, or peeking!",
+        "**Reveal simultaneously** once all boards are down; read every word aloud.",
+        "**Award points** based on exact matches, erase boards, and draw the next Word Cue."
+      ],
+      "scoringAndWin": [
+        "**Exact pair (2 players match):** 3 points each. **3+ players match:** 1 point each. **No match:** 0 points.",
+        "First player to reach **25 points** wins! (If tied, play one sudden-death tiebreaker round.)"
+      ],
+      "appCompanionTip": "Draws fresh Word Cue cards on screen, tracks every player’s score to 25, and includes a quick-reveal round timer."
+    }
+  },
+  {
+    "id": "phantom-ink",
+    "number": 2,
+    "title": "Phantom Ink",
+    "tagline": "Channel a silent spirit, stop them mid-word, and guess the secret object first",
+    "source": "pdf",
+    "players": "4–8",
+    "minPlayers": 4,
+    "maxPlayers": 8,
+    "playTime": "15–25 min",
+    "difficulty": "Medium",
+    "mode": "Teams",
+    "categories": ["Word", "Deduction"],
+    "accentColor": "#7C3AED",
+    "supplies": {
+      "whiteboards": "2 team clue boards + 2 Spirit boards",
+      "markers": "1 color per team",
+      "extras": ["Companion app Secret Object & Question decks"]
+    },
+    "cardRules": {
+      "overview": "Two rival teams of Mediums race to guess the same secret Object. Each team’s Spirit answers hidden questions **one letter at a time**—yell *Silencio!* the instant you know their clue so the other team can’t see the rest!",
+      "setup": [
+        "Split into **Sun** and **Moon** teams (2–4 per team). Each team picks **1 Spirit** to sit side-by-side.",
+        "Give each team **1 shared whiteboard** to log clues; both Spirits view the same **Secret Object** privately in the app.",
+        "Open the **Question Deck** in the app so Mediums can pick 2 secret questions each turn."
+      ],
+      "howToPlay": [
+        "**Ask a Question:** Active team’s Mediums secretly pick 2 questions from their hand and show them to their Spirit; the Spirit discards 1 and quietly notes which they’ll answer.",
+        "**Channel the Clue:** The Spirit writes their 1-word answer on their team’s whiteboard **slowly, one letter at a time**.",
+        "**Yell “Silencio!”:** At any moment, the team’s Mediums may shout *Silencio!* to stop the Spirit mid-word (leaving only the letters written so far visible to both teams).",
+        "**Or Guess the Object:** Instead of asking a question, a team may guess the Secret Object letter-by-letter; the Spirit nods after each right letter until solved or a wrong letter ends the turn.",
+        "**Free Eye:** After each team’s 3rd turn, both teams reveal 1 extra letter on any incomplete clue."
+      ],
+      "scoringAndWin": [
+        "The first team to spell out the **Secret Object** completely wins the round!",
+        "If a guess hits a wrong letter, play immediately passes to the rival team."
+      ],
+      "appCompanionTip": "Privately deals the shared Secret Object to both Spirits via Privacy Curtain and manages both teams’ secret Question hands."
+    }
+  }
+]

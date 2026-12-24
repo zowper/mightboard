@@ -1,0 +1,26 @@
+# Third-party reference PDFs at repository root
+/*.pdf
+
+# Generated printable PDFs (reproducible via print_studio/)
+print/
+
+# Duplicate artwork folder (canonical copies live in app/public/artwork/)
+assets/artwork/
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+app/dist/
+dist/
+
+# Editor, OS, and temporary files
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+*.tmp
+*.swp
+.env
+.env.*

@@ -1,0 +1,71 @@
+# Melinda's Whiteboard Party Game Collection — Master Rules Reference
+
+**20 Curated Party Games** designed specifically around **12 dry-erase whiteboards**, **colored whiteboard markers**, and the **Melinda's Game Night Companion Web App** — complete with printable 5.5"×8.5" cardstock rule cards and full-page reference sheets.
+
+---
+
+## Collection Lineup at a Glance
+
+| # | Game | Source | Players | Time | Mode | Core Vibe | Accent |
+|---|---|---|---|---|---|---|---|
+| 1 | **Blank Slate** | PDF | 3–12 | 20–30 min | Competitive | Exact-pair fill-in-the-blank word matching | Cobalt `#2563EB` |
+| 2 | **Cross Clues** | PDF | 2–8 | 10–15 min | Cooperative | Real-time 1-word coordinate grid clues | Teal `#0D9488` |
+| 3 | **Herd Mentality** | PDF | 4–12 | 15–25 min | Competitive | Majority consensus & dodging the Pink Cow | Crimson `#E11D48` |
+| 4 | **Just One** | PDF | 3–12 | 20 min | Cooperative | 1-word clues where duplicates cancel out | Marigold `#D97706` |
+| 5 | **Master Word** | PDF | 3–8 | 15–20 min | Cooperative | 7-round funnel deduction with a silent Guide | Indigo `#4338CA` |
+| 6 | **Medium** | PDF | 2–12 | 20–30 min | Teams | 3-2-1 psychic word convergence | Plum `#7C3AED` |
+| 7 | **Phantom Ink** | PDF | 4–12 | 15–20 min | Teams | Sun vs. Moon letter-by-letter séance ("Silencio!") | Indigo `#3730A3` |
+| 8 | **Pictionary** | PDF | 3–12 | 30–45 min | Teams | Classic 60-second team sketching race | Coral `#EA580C` |
+| 9 | **Scattergories** | PDF | 2–12 | 25–30 min | Competitive | 12 categories, 1 letter, 3 frantic minutes | Emerald `#059669` |
+| 10 | **Top Ten** | PDF | 4–10 | 20–30 min | Cooperative | Acting/ranking answers on a 1–10 intensity scale | Marigold `#D97706` |
+| 11 | **Wavelength** | PDF | 2–12 | 30 min | Teams | Hidden dial clues between opposing concepts | Teal `#0D9488` |
+| 12 | **Back to Back** *(Back 2 Back)* | Requested | 2–10 | 15–25 min | Cooperative | 5 shuffled slate clues + hidden-clue bonus | Cobalt `#2563EB` |
+| 13 | **A Fake Artist Goes to New York** | Requested | 5–12 | 15–20 min | Hidden Role | Collaborative 1-stroke rainbow-marker drawing bluff | Crimson `#DC2626` |
+| 14 | **Telestrations** | Bonus #1 | 4–12 | 20–30 min | Competitive | Hilarious drawing-and-guessing telephone | Coral `#EA580C` |
+| 15 | **Wits & Wagers** | Bonus #2 | 4–12 | 25–30 min | Competitive | Numerical trivia & live Vegas whiteboard betting | Emerald `#059669` |
+| 16 | **MonsDRAWsity** | Bonus #3 | 3–12 | 20–30 min | Competitive | 20-second memory monster sketching in full color | Plum `#7C3AED` |
+| 17 | **Balderdash** | Bonus #4 | 3–10 | 30–40 min | Competitive | Creative fake definitions & spotting absurd truths | Marigold `#D97706` |
+| 18 | **The Chameleon** | Bonus #5 | 3–10 | 15–20 min | Hidden Role | 4×4 word grid social deduction & bluffing | Emerald `#059669` |
+| 19 | **Say Anything** | Bonus #6 | 3–12 | 25–30 min | Competitive | Personal opinion prompts & betting on the Judge | Coral `#EA580C` |
+| 20 | **Decrypto** | Bonus #7 | 4–12 | 30 min | Teams | Cold-war team code transmission & interception | Cobalt `#1D4ED8` |
+
+---
+
+## Why These 7 Bonus Games Were Chosen
+
+The 11 rulebook PDFs plus the 2 requested games (*Back to Back* and *A Fake Artist Goes to New York*) already create an extraordinary foundation of word-association and cooperative deduction games. To make Melinda's 20-game box feel like a **complete, zero-redundancy party library** that maximizes **12 whiteboards + colored markers + the companion app**, the 7 curated bonus games deliberately fill every remaining party genre:
+
+1. **Telestrations (#14 — Drawing Comedy):** Unbeatable crowd-pleaser for 4–12 players. Unlike *Pictionary* (speed team competition) or *Fake Artist* (hidden role), *Telestrations* delivers pure visual-telephone hilarity using every whiteboard simultaneously—with the companion app logging prompts/chains for the big reveal.
+2. **Wits & Wagers (#15 — Trivia + Push-Your-Luck Betting):** The collection's 13 core games had zero trivia-wagering games. Every player writes a number on their whiteboard and physically lines the whiteboards across the table from smallest to largest to create a live Vegas odds mat powered by the companion app!
+3. **MonsDRAWsity (#16 — Memory Drawing Showcase for Colored Markers):** Specifically rewards Melinda's **colored markers**! One Witness memorizes a bespoke multi-colored SVG monster in the app for 20 seconds and describes it while up to 11 Sketch Artists furiously draw it in full color.
+4. **Balderdash (#17 — Creative Writing & Bluffing):** Fills the pure creative-bluffing niche with authentic obscure words, acronyms, bizarre laws, and oddball movies. The companion app collects bluffs via Pass-and-Play and shuffles the truth in seamlessly—eliminating handwriting giveaways!
+5. **The Chameleon (#18 — Word-Grid Social Deduction):** The natural twin to *A Fake Artist Goes to New York*—giving groups a fast, tense hidden-role game for nights when they want witty one-word bluffing instead of drawing. The app replaces both the 4×4 Topic Cards and the dice/code-card matrix cleanly.
+6. **Say Anything (#19 — Personal, Warm, Family-Friendly Opinion Betting):** Brings heartfelt laughter and inside jokes to holiday gatherings. Everyone displays their whiteboard answer in the center and tosses 2 betting tokens on whichever answer they think the Judge secretly locked into the app's Select-O-Matic.
+7. **Decrypto (#20 — Brainy Team Code-Breaking):** Adds a deep, replayable team-strategy pillar for game-night enthusiasts. Teams use shared whiteboards as 4-column espionage dossiers to transmit clues while intercepting rival codes.
+
+---
+
+## Verification Notes & Special Whiteboard Adaptations
+
+### 1. All 11 Official Rulebook PDFs Verified
+Every scoring number, timer, hand size, grid tier, and special token in `GAME_CATALOG.json` was verified directly against the 11 PDFs in the workspace (including image inspection of the 3 scanned rulebooks: `Herd Mentality.pdf`, `Pictionary.pdf`, and `Scattergories.pdf`):
+- **Blank Slate:** Exact pair = **3 pts**, 3+ match = **1 pt**, solo = **0 pts**, first to **25 pts**; no single-letter additions (`SEAT`), syllable additions OK (`TRESPASS`), compounds & 2-word phrases OK, 1-word proper nouns OK (`SUPERMAN`).
+- **Cross Clues:** Express **3×3** (5 min), Classic **4×4** (5 min), Expert **5×5** (10 min); 2–3 players hold 2 coordinates; official 4-tier score table preserved verbatim.
+- **Herd Mentality:** Clear majority = **1 Cow**; tied majority = no cows; sole unmatched player takes the **Pink Cow** (cannot win while holding it); first to **8 Cows** wins (ties bump target to 9, 10…); players may officially **"moo"** at slow thinkers!
+- **Just One:** **13-card** deck, 5 words per card; identical/family/plural/misspelled/invalid clues cancel; wrong guess costs **2 cards** (current + top of deck, or 1 won card if deck is empty); 3–4 player variant = **2 clues each**; official 0–13 rank table.
+- **Master Word:** **7 rounds**, **90-second** timer, **3 Solution Cards** (Round 2+), **1 Guide Joker**; writing the Master Word on a regular Clue = instant loss; 3-player game = 2 clues per Seeker; Ranks: Round 1–4 *Master Fox*, 5–6 *Bloodhound*, 7 *Eagle Eye*.
+- **Medium:** **6-card hands**, **3 Crystal Balls** shuffled into bottom third (3rd shatters & finishes round), Mind Meld tokens (**5–6 / 3–4 / 1–2 pts** across 3 attempts), optional **ESP Cards** (*Psychic Link* & *Clear Mind*, +2 pts if unused), overlapping neighbor pairs OR across-the-table teams.
+- **Phantom Ink:** **Sun & Moon** teams, **7 Question Cards** (1× mulligan per team), **8 rows** max with **Eye spaces**, letter-by-letter writing until **"Silencio!"**, letter-by-letter guessing with **table knock** (right) / **finger to lips** (wrong) + period `.` to win.
+- **Pictionary:** Categories **P / O / A / D / AP (▶)**; game begins on an **All Play** without rolling; **5s** preview + **60s** sketch; no letters/numbers/gestures/secret codes; homophones allowed; roll die only after a correct guess; 3-player shared-Picturist rule preserved.
+- **Scattergories:** **3 rounds** on the same **12-category list**, 20-letter die (`A–W` minus `Q, U, V, X, Y, Z`), **3-minute** timer (2:30 / 2:00 variants), ignore `A/An/The`, first or last name OK, majority challenge vote (challenged player's vote dropped on tie!), official **Alliteration Bonus** variant.
+- **Top Ten:** **5 rounds**, tokens = player count (**max 8** for 9+ players where Cap'ten has no number), secret numbers **1–10**, Unicorn → Poop only when revealed card is **lower than the immediately previous card**, official 4-tier rank chart + **Expert Variant** (exact numbers + recover 1 Poop if teammates guess Cap'ten's number).
+- **Wavelength:** Going-first team starts at **0**, second at **1**; wedges worth **4 / 3 / 2 pts** (line ties take higher); opposing team **Left/Right** guess = **1 pt** (blocked on 4-pt bullseye); **Catch-Up Rule** (4 pts while trailing = bonus turn); first to **10 pts**; **Co-op Mode** (7 cards, bullseye = 3 pts + bonus card).
+
+### 2. Requested Games Verified
+- **Back to Back** *(commonly requested as "Back 2 Back")*: Official 2026 PlayPunk cooperative party game designed by **Antonin Boccara** (artwork by Ben Renaut). Uses **5 erasable slates** per Clue-Giver—an astonishingly natural fit for Melinda's 12 whiteboards! Write 5 single-word clues on 5 whiteboards, shuffle face-down, flip 1 by 1 for 1 team guess per reveal; guess the Mystery Word = **1 pt**, then take **1 bonus shot** to name an unrevealed clue for a **2-pt Back to Back**!
+- **A Fake Artist Goes to New York**: Official Oink Games hidden-role drawing game. Uses **1 shared central whiteboard** and **1 unique colored marker per Artist**. 2 rounds of 1 continuous stroke each, simultaneous point vote, 1 redemption guess if caught; **+2 pts** each to Fake & QM if Fake escapes OR guesses the word, **+1 pt** each to Real Artists if caught & wrong; first to **5 pts** wins.
+
+### 3. Practical Whiteboard Tips for Game Night
+- **Keep a microfiber cloth or paper towels handy:** As *Master Word*'s rulebook wisely notes, paper towels/microfiber leave whiteboards spotless with less smudging than small felt marker caps.
+- **Numbering shortcuts:** For *Scattergories*, number `1–12` down the left edge once before Round 1 and only erase your answers between rounds!
+- **Large groups (9–12 players):** *Blank Slate*, *Herd Mentality*, *Just One*, *Medium*, *Phantom Ink*, *Pictionary*, *Scattergories*, *Wavelength*, *Fake Artist*, *Telestrations*, *Wits & Wagers*, *MonsDRAWsity*, *Say Anything*, and *Decrypto* all shine smoothly right up to 12 players!

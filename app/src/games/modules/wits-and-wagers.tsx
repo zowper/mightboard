@@ -1,0 +1,987 @@
+import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Coins,
+  Eye,
+  Info,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Timer as TimerIcon,
+  Trash2,
+  Trophy,
+} from 'lucide-react';
+import type { GameCompanionProps, MarkerColorId } from '../../types/game';
+import { playBuzzer, playChime, playClick } from '../../utils/audio';
+import { getMarkerColor, MARKER_COLORS } from '../../utils/colors';
+import {
+  WITS_AND_WAGERS_QUESTIONS,
+  type WitsQuestion,
+} from '../data/wits-and-wagers';
+
+type RoundPhase = 'guesses' | 'betting' | 'revealed';
+
+interface BettorPlayer {
+  id: string;
+  name: string;
+  colorId: MarkerColorId;
+  linkedPlayerId?: string;
+  chips: number;
+  guessInput: string;
+}
+
+interface BettingSlot {
+  slotId: string;
+  isAllTooHigh: boolean;
+  value: number | null;
+  authorIds: string[];
+  authorNames: string[];
+  odds: number; // 2, 3, 4, 5, or 6
+}
+
+interface PlayerBet {
+  playerId: string;
+  slotId: string;
+  extraChips: number; // Optional chips staked on top of permanent base token (Rounds 2–7)
+}
+
+function shuffleQuestions(list: WitsQuestion[]): WitsQuestion[] {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function formatNumber(val: number): string {
+  // Don't put commas inside 4-digit years like 1995 or 1886 unless >= 10,000 or formatted nicely
+  if (Number.isInteger(val) && val >= 1000 && val <= 2100) {
+    return String(val);
+  }
+  return val.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+/**
+ * Sorts valid numeric whiteboard guesses lowest -> highest, merges duplicates,
+ * and assigns authentic Wits & Wagers Vegas odds (2:1 center stepping outward to 3:1, 4:1, 5:1)
+ * plus the permanent far-left 6:1 "ALL TOO HIGH" spot!
+ */
+function buildSortedVegasMat(bettors: BettorPlayer[]): BettingSlot[] {
+  const grouped = new Map<number, { ids: string[]; names: string[] }>();
+
+  bettors.forEach((b) => {
+    const cleaned = b.guessInput.replace(/,/g, '').trim();
+    if (cleaned === '') return;
+    const num = Number(cleaned);
+    if (!Number.isFinite(num)) return;
+    const existing = grouped.get(num);
+    if (existing) {
+      existing.ids.push(b.id);
+      existing.names.push(b.name);
+    } else {
+      grouped.set(num, { ids: [b.id], names: [b.name] });
+    }
+  });
+
+  const sortedValues = Array.from(grouped.keys()).sort((a, b) => a - b);
+  const count = sortedValues.length;
+
+  const guessSlots: BettingSlot[] = sortedValues.map((val, idx) => {
+    const entry = grouped.get(val)!;
+    // Median calculation matching authentic Wits & Wagers mat:
+    // Odd count: single center slot is 2:1, stepping outward 3:1, 4:1, 5:1
+    // Even count: two middle slots are 3:1 (or center-most 2:1 when small), symmetric outward
+    let odds: number;
+    if (count === 1) {
+      odds = 2;
+    } else if (count % 2 === 1) {
+      const mid = Math.floor(count / 2);
+      const dist = Math.abs(idx - mid);
+      odds = Math.min(5, 2 + dist);
+    } else {
+      const leftMid = count / 2 - 1;
+      const rightMid = count / 2;
+      const dist = idx <= leftMid ? leftMid - idx : idx - rightMid;
+      odds = Math.min(5, (count <= 2 ? 2 : 3) + dist);
+    }
+
+    return {
+      slotId: `val-${val}`,
+      isAllTooHigh: false,
+      value: val,
+      authorIds: entry.ids,
+      authorNames: entry.names,
+      odds,
+    };
+  });
+
+  const allTooHighSlot: BettingSlot = {
+    slotId: 'all-too-high',
+    isAllTooHigh: true,
+    value: null,
+    authorIds: [],
+    authorNames: [],
+    odds: 6,
+  };
+
+  return [allTooHighSlot, ...guessSlots];
+}
+
+function findWinningSlotId(slots: BettingSlot[], trueAnswer: number): string {
+  const validUnderOrEqual = slots.filter(
+    (s) => !s.isAllTooHigh && s.value !== null && s.value <= trueAnswer
+  );
+  if (validUnderOrEqual.length === 0) {
+    return 'all-too-high';
+  }
+  // Sorted ascending, so the last one <= trueAnswer is the closest without going over!
+  return validUnderOrEqual[validUnderOrEqual.length - 1].slotId;
+}
+
+function buildInitialBettors(players: GameCompanionProps['players']): BettorPlayer[] {
+  if (players.length >= 2) {
+    return players.slice(0, 12).map((p) => ({
+      id: p.id,
+      name: p.name,
+      colorId: p.colorId,
+      linkedPlayerId: p.id,
+      chips: 0,
+      guessInput: '',
+    }));
+  }
+  return [
+    { id: 'ww-p1', name: 'Player 1', colorId: 'emerald', chips: 0, guessInput: '' },
+    { id: 'ww-p2', name: 'Player 2', colorId: 'cobalt', chips: 0, guessInput: '' },
+    { id: 'ww-p3', name: 'Player 3', colorId: 'coral', chips: 0, guessInput: '' },
+    { id: 'ww-p4', name: 'Player 4', colorId: 'marigold', chips: 0, guessInput: '' },
+  ];
+}
+
+const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
+  players,
+  awardPoints,
+  openScorekeeper,
+  openTimer,
+  soundEnabled,
+}) => {
+  const [questionQueue, setQuestionQueue] = useState<WitsQuestion[]>(() =>
+    shuffleQuestions(WITS_AND_WAGERS_QUESTIONS)
+  );
+  const [questionIdx, setQuestionIdx] = useState(0);
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+
+  const [roundNumber, setRoundNumber] = useState(1);
+  const [phase, setPhase] = useState<RoundPhase>('guesses');
+
+  const [bettors, setBettors] = useState<BettorPlayer[]>(() => buildInitialBettors(players));
+  const [newBettorName, setNewBettorName] = useState('');
+
+  // Betting mat state
+  const [selectedBettorId, setSelectedBettorId] = useState<string>(() =>
+    players[0]?.id ?? 'ww-p1'
+  );
+  const [bets, setBets] = useState<PlayerBet[]>([]);
+  const [extraStakeInput, setExtraStakeInput] = useState<number>(0);
+  const [payoutsBanked, setPayoutsBanked] = useState<boolean>(false);
+
+  const categories = useMemo(
+    () => [
+      'All',
+      'Sports & Games',
+      'Science & Nature',
+      'History & Firsts',
+      'Pop Culture',
+      'Food & Drink',
+      'Geography & Records',
+      'Holiday & Fun',
+    ],
+    []
+  );
+
+  const currentQuestion = questionQueue[questionIdx % questionQueue.length] ?? WITS_AND_WAGERS_QUESTIONS[0];
+  const slots = useMemo(() => buildSortedVegasMat(bettors), [bettors]);
+  const numericGuessCount = slots.length - 1; // excluding All Too High
+  const winningSlotId = useMemo(
+    () => findWinningSlotId(slots, currentQuestion.answer),
+    [slots, currentQuestion.answer]
+  );
+
+  const winningSlot = slots.find((s) => s.slotId === winningSlotId);
+  const selectedBettor = bettors.find((b) => b.id === selectedBettorId) ?? bettors[0];
+
+  const handleCategoryChange = (cat: string) => {
+    setCategoryFilter(cat);
+    const pool =
+      cat === 'All'
+        ? WITS_AND_WAGERS_QUESTIONS
+        : WITS_AND_WAGERS_QUESTIONS.filter((q) => q.category === cat);
+    setQuestionQueue(shuffleQuestions(pool));
+    setQuestionIdx(0);
+    playClick(soundEnabled);
+  };
+
+  const skipQuestion = () => {
+    setQuestionIdx((prev) => {
+      if (prev + 1 >= questionQueue.length) {
+        const pool =
+          categoryFilter === 'All'
+            ? WITS_AND_WAGERS_QUESTIONS
+            : WITS_AND_WAGERS_QUESTIONS.filter((q) => q.category === categoryFilter);
+        setQuestionQueue(shuffleQuestions(pool));
+        return 0;
+      }
+      return prev + 1;
+    });
+    playClick(soundEnabled);
+  };
+
+  const addBettor = () => {
+    const trimmed = newBettorName.trim();
+    if (!trimmed || bettors.length >= 12) return;
+    const used = new Set(bettors.map((b) => b.colorId));
+    const col =
+      MARKER_COLORS.find((c) => !used.has(c.id)) ??
+      MARKER_COLORS[bettors.length % MARKER_COLORS.length];
+    setBettors((prev) => [
+      ...prev,
+      {
+        id: `ww-custom-${Date.now()}`,
+        name: trimmed,
+        colorId: col.id,
+        chips: 0,
+        guessInput: '',
+      },
+    ]);
+    setNewBettorName('');
+    playClick(soundEnabled);
+  };
+
+  const removeBettor = (id: string) => {
+    if (bettors.length <= 2) return;
+    setBettors((prev) => prev.filter((b) => b.id !== id));
+    setBets((prev) => prev.filter((b) => b.playerId !== id));
+    playClick(soundEnabled);
+  };
+
+  const lockGuessesAndBuildMat = () => {
+    if (numericGuessCount === 0) return;
+    setBets([]);
+    setExtraStakeInput(0);
+    setSelectedBettorId(bettors[0]?.id ?? '');
+    setPhase('betting');
+    playChime(soundEnabled);
+  };
+
+  const getPlayerBets = (playerId: string) => bets.filter((b) => b.playerId === playerId);
+  const getPlayerStakedExtra = (playerId: string) =>
+    getPlayerBets(playerId).reduce((sum, b) => sum + b.extraChips, 0);
+
+  const toggleTokenOnSlot = (slotId: string) => {
+    if (!selectedBettor || phase !== 'betting') return;
+    const myBets = getPlayerBets(selectedBettor.id);
+
+    // If player already has a token on this slot and already placed 2 tokens, clicking removes 1 token from it
+    const existingIdx = bets.findIndex(
+      (b) => b.playerId === selectedBettor.id && b.slotId === slotId
+    );
+    if (myBets.length >= 2) {
+      if (existingIdx !== -1) {
+        setBets((prev) => prev.filter((_, i) => i !== existingIdx));
+        playClick(soundEnabled);
+      }
+      return;
+    }
+
+    // Clamp optional extra chips to remaining available chips
+    const availChips = Math.max(0, selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id));
+    const stake = roundNumber >= 2 ? Math.min(availChips, Math.max(0, extraStakeInput)) : 0;
+
+    setBets((prev) => [...prev, { playerId: selectedBettor.id, slotId, extraChips: stake }]);
+    setExtraStakeInput(0);
+    playClick(soundEnabled);
+  };
+
+  const clearPlayerBets = (playerId: string) => {
+    setBets((prev) => prev.filter((b) => b.playerId !== playerId));
+    playClick(soundEnabled);
+  };
+
+  // Compute detailed round payouts for every player
+  const roundPayouts = useMemo(() => {
+    const map = new Map<
+      string,
+      { authorBonus: number; betWinnings: number; lostChips: number; netDelta: number }
+    >();
+
+    bettors.forEach((b) => {
+      const isAuthor = winningSlot?.authorIds.includes(b.id) ?? false;
+      const authorBonus = isAuthor ? 3 : 0;
+      let betWinnings = 0;
+      let lostChips = 0;
+
+      const myBets = bets.filter((x) => x.playerId === b.id);
+      myBets.forEach((bet) => {
+        const totalStake = 1 + bet.extraChips; // 1 permanent base token + any extra chips stacked
+        if (bet.slotId === winningSlotId && winningSlot) {
+          betWinnings += totalStake * winningSlot.odds;
+        } else {
+          lostChips += bet.extraChips; // Permanent base token always returns; staked extra chips go to bank
+        }
+      });
+
+      map.set(b.id, {
+        authorBonus,
+        betWinnings,
+        lostChips,
+        netDelta: authorBonus + betWinnings - lostChips,
+      });
+    });
+    return map;
+  }, [bettors, bets, winningSlot, winningSlotId]);
+
+  const revealAnswer = () => {
+    setPhase('revealed');
+    setPayoutsBanked(false);
+    if (winningSlotId === 'all-too-high') {
+      playBuzzer(soundEnabled);
+      window.setTimeout(() => playChime(soundEnabled), 380);
+    } else {
+      playChime(soundEnabled);
+      window.setTimeout(() => playChime(soundEnabled), 240);
+    }
+  };
+
+  const bankChipsAndSync = () => {
+    if (payoutsBanked) return;
+    setBettors((prev) =>
+      prev.map((b) => {
+        const pay = roundPayouts.get(b.id);
+        const delta = pay?.netDelta ?? 0;
+        const nextChips = Math.max(0, b.chips + delta);
+        if (delta !== 0 && b.linkedPlayerId) {
+          awardPoints(b.linkedPlayerId, delta, `Wits & Wagers Rd ${roundNumber}`);
+        }
+        return { ...b, chips: nextChips };
+      })
+    );
+    setPayoutsBanked(true);
+    playChime(soundEnabled);
+  };
+
+  const startNextRound = () => {
+    if (!payoutsBanked && phase === 'revealed') {
+      bankChipsAndSync();
+    }
+    setRoundNumber((r) => r + 1);
+    skipQuestion();
+    setBettors((prev) => prev.map((b) => ({ ...b, guessInput: '' })));
+    setBets([]);
+    setExtraStakeInput(0);
+    setPayoutsBanked(false);
+    setPhase('guesses');
+  };
+
+  const resetFullGame = () => {
+    setRoundNumber(1);
+    setBettors((prev) => prev.map((b) => ({ ...b, chips: 0, guessInput: '' })));
+    setBets([]);
+    setExtraStakeInput(0);
+    setPayoutsBanked(false);
+    setPhase('guesses');
+    skipQuestion();
+    playClick(soundEnabled);
+  };
+
+  const sortedLeaderboard = useMemo(
+    () => [...bettors].sort((a, b) => b.chips - a.chips),
+    [bettors]
+  );
+
+  const gameFinished = roundNumber >= 7 && phase === 'revealed' && payoutsBanked;
+
+  return (
+    <div className="space-y-5">
+      {/* Casino Header & 7-Round Progress + Chip Leaderboard */}
+      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              Round {Math.min(roundNumber, 7)} of 7
+            </span>
+            {roundNumber === 7 && (
+              <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]">
+                FINAL ROUND — GO ALL-IN!
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openTimer(30, false)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5]"
+            >
+              <TimerIcon className="w-3.5 h-3.5" />
+              30s Bet Timer
+            </button>
+            <button
+              type="button"
+              onClick={openScorekeeper}
+              className="text-xs font-bold text-[#1D4ED8] hover:underline"
+            >
+              Scorekeeper
+            </button>
+            <button
+              type="button"
+              onClick={resetFullGame}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6]"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              New 7-Rd Game
+            </button>
+          </div>
+        </div>
+
+        {/* Category Filter Pills */}
+        <div className="flex flex-wrap gap-1.5">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => handleCategoryChange(cat)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                categoryFilter === cat
+                  ? 'bg-[#047857] text-white border-[#047857]'
+                  : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+              }`}
+            >
+              {cat === 'All' ? `All (${WITS_AND_WAGERS_QUESTIONS.length})` : cat}
+            </button>
+          ))}
+        </div>
+
+        {/* Live Chip Stacks Strip */}
+        <div className="flex flex-wrap gap-2 pt-1">
+          {sortedLeaderboard.map((b, rank) => {
+            const col = getMarkerColor(b.colorId);
+            return (
+              <div
+                key={b.id}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF7F2] border text-xs font-bold text-[#1F2430]"
+                style={{ borderColor: rank === 0 && b.chips > 0 ? '#D97706' : col.borderHex }}
+              >
+                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: col.hex }} />
+                <span>{b.name}</span>
+                <span className="inline-flex items-center gap-0.5 font-display text-sm font-extrabold text-[#047857] tabular-nums">
+                  <Coins className="w-3.5 h-3.5 text-[#D97706]" />
+                  {b.chips}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 7-Round Final Champion Banner */}
+      {gameFinished && sortedLeaderboard[0] && (
+        <div className="rounded-3xl bg-[#ECFDF5] border-2 border-[#059669] p-6 text-center shadow-sm">
+          <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-[#065F46] mb-1">
+            <Trophy className="w-4 h-4" />
+            Vegas High-Roller Champion!
+          </div>
+          <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
+            {sortedLeaderboard[0].name} Wins with {sortedLeaderboard[0].chips} Chips!
+          </h3>
+          <button
+            type="button"
+            onClick={resetFullGame}
+            className="mt-4 inline-flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] transition"
+          >
+            <RefreshCw className="w-4 h-4" />
+            Deal Another 7-Round Table
+          </button>
+        </div>
+      )}
+
+      {/* TRIVIA QUESTION CARD */}
+      <div className="cardstock-card rounded-3xl overflow-hidden">
+        <div className="bg-[#065F46] px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-extrabold uppercase tracking-widest text-[#A7F3D0]">
+            {currentQuestion.category} • Numerical Trivia
+          </span>
+          {phase === 'guesses' && (
+            <button
+              type="button"
+              onClick={skipQuestion}
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] hover:bg-[#F5EFE6] transition"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              New Question
+            </button>
+          )}
+        </div>
+
+        <div className="p-5 sm:p-7 text-center">
+          <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] leading-snug max-w-2xl mx-auto">
+            {currentQuestion.question}
+          </h2>
+          {currentQuestion.unit && phase !== 'revealed' && (
+            <p className="mt-2 text-xs font-bold uppercase tracking-wider text-[#525B6E]">
+              Answer in: <span className="text-[#047857]">{currentQuestion.unit}</span>
+            </p>
+          )}
+
+          {/* REVEALED ANSWER BANNER */}
+          {phase === 'revealed' && (
+            <div className="mt-5 rounded-2xl bg-[#ECFDF5] border-2 border-[#059669] p-5 max-w-xl mx-auto">
+              <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#065F46]">
+                Official Verified Answer
+              </span>
+              <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] mt-1 tabular-nums">
+                {formatNumber(currentQuestion.answer)}{' '}
+                {currentQuestion.unit && (
+                  <span className="text-lg font-sans font-bold text-[#047857]">
+                    {currentQuestion.unit}
+                  </span>
+                )}
+              </div>
+              <p className="mt-2 text-xs sm:text-sm text-[#1F2430] flex items-start justify-center gap-1.5">
+                <Info className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
+                <span>{currentQuestion.fact}</span>
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* PHASE 1: COLLECT WHITEBOARD GUESSES */}
+      {phase === 'guesses' && (
+        <div className="cardstock-card rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
+                1. Enter Everyone’s Whiteboard Guess
+              </h3>
+              <p className="text-xs text-[#525B6E]">
+                Everyone writes a number secretly, flips simultaneously, then enter them below to auto-sort the Vegas mat!
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
+              {numericGuessCount} Unique Guess{numericGuessCount === 1 ? '' : 'es'} Ready
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {bettors.map((b) => {
+              const col = getMarkerColor(b.colorId);
+              return (
+                <div
+                  key={b.id}
+                  className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3]"
+                >
+                  <span
+                    className="w-3.5 h-3.5 rounded-full shrink-0"
+                    style={{ backgroundColor: col.hex }}
+                  />
+                  <input
+                    type="text"
+                    value={b.name}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setBettors((prev) =>
+                        prev.map((x) => (x.id === b.id ? { ...x, name: val } : x))
+                      );
+                    }}
+                    aria-label="Player name"
+                    className="w-28 sm:w-32 px-2.5 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    value={b.guessInput}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setBettors((prev) =>
+                        prev.map((x) => (x.id === b.id ? { ...x, guessInput: val } : x))
+                      );
+                    }}
+                    placeholder="Number guess…"
+                    aria-label={`${b.name}'s numeric guess`}
+                    className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                  />
+                  {bettors.length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() => removeBettor(b.id)}
+                      className="p-1.5 rounded-lg text-[#64748B] hover:text-[#BE123C] hover:bg-white"
+                      title="Remove player"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {bettors.length < 12 && (
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newBettorName}
+                onChange={(e) => setNewBettorName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') addBettor();
+                }}
+                placeholder="Add another player / team (up to 12)…"
+                className="flex-1 px-3.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#059669]"
+              />
+              <button
+                type="button"
+                onClick={addBettor}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs text-white bg-[#1F2430] hover:bg-[#11151D] transition"
+              >
+                <Plus className="w-4 h-4" />
+                Add
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={numericGuessCount === 0}
+            onClick={lockGuessesAndBuildMat}
+            className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl font-extrabold text-base text-white bg-[#047857] hover:bg-[#065F46] disabled:bg-[#94A3B8] shadow-md transition"
+          >
+            <Sparkles className="w-5 h-5" />
+            Sort Guesses &amp; Open Vegas Betting Mat!
+          </button>
+        </div>
+      )}
+
+      {/* PHASE 2 & 3: LIVE SORTED VEGAS ODDS MAT */}
+      {phase !== 'guesses' && (
+        <div className="space-y-4">
+          {/* Interactive Emerald Casino Baize Mat */}
+          <div className="rounded-3xl bg-[#064E3B] border-4 border-[#D97706] p-4 sm:p-6 shadow-lg space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-white">
+              <div>
+                <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#FDE68A]">
+                  Sorted Lowest → Highest • Closest Without Going Over Wins!
+                </span>
+                <h3 className="font-display text-2xl font-extrabold text-white">
+                  Vegas Betting Mat
+                </h3>
+              </div>
+              {phase === 'betting' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhase('guesses');
+                    playClick(soundEnabled);
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#1F2430] hover:bg-[#F5EFE6]"
+                >
+                  Edit Guesses
+                </button>
+              )}
+            </div>
+
+            {/* Sorted Odds Slots Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {slots.map((slot) => {
+                const isWinner = phase === 'revealed' && slot.slotId === winningSlotId;
+                const slotBets = bets.filter((b) => b.slotId === slot.slotId);
+                const oddsBadgeBg =
+                  slot.odds === 6
+                    ? '#BE123C'
+                    : slot.odds === 5
+                      ? '#7C3AED'
+                      : slot.odds === 4
+                        ? '#1D4ED8'
+                        : slot.odds === 3
+                          ? '#B45309'
+                          : '#047857';
+
+                return (
+                  <button
+                    key={slot.slotId}
+                    type="button"
+                    disabled={phase !== 'betting'}
+                    onClick={() => toggleTokenOnSlot(slot.slotId)}
+                    className={`relative rounded-2xl p-4 text-left border-2 transition flex flex-col justify-between min-h-[144px] ${
+                      isWinner
+                        ? 'bg-[#FEF3C7] border-[#F59E0B] ring-4 ring-[#FDE68A]/70 scale-[1.02] shadow-xl'
+                        : phase === 'betting'
+                          ? 'bg-white border-[#D3C9B8] hover:border-[#F59E0B] hover:-translate-y-0.5 cursor-pointer'
+                          : 'bg-white/95 border-[#D3C9B8] opacity-80'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1 mb-2">
+                        <span
+                          className="px-2.5 py-0.5 rounded-full text-xs font-extrabold text-white"
+                          style={{ backgroundColor: oddsBadgeBg }}
+                        >
+                          Pays {slot.odds}:1
+                        </span>
+                        {isWinner && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-[#047857] text-white">
+                            <CheckCircle2 className="w-3 h-3" /> WINNER!
+                          </span>
+                        )}
+                      </div>
+
+                      {slot.isAllTooHigh ? (
+                        <div>
+                          <div className="font-display text-lg font-extrabold text-[#9F1239] leading-tight">
+                            ALL TOO HIGH
+                          </div>
+                          <p className="text-[11px] font-semibold text-[#525B6E] mt-1">
+                            Wins if the real answer is smaller than every guess!
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                            {formatNumber(slot.value!)}
+                          </div>
+                          <div className="text-xs font-bold text-[#525B6E] mt-0.5 truncate">
+                            {slot.authorNames.join(' & ')}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Placed Betting Tokens */}
+                    <div className="mt-3 pt-2 border-t border-[#E5DFD3] flex flex-wrap gap-1 min-h-[26px]">
+                      {slotBets.length === 0 ? (
+                        <span className="text-[10px] font-semibold text-[#7A8294]">
+                          {phase === 'betting' ? 'Tap to place token' : 'No bets'}
+                        </span>
+                      ) : (
+                        slotBets.map((bet, idx) => {
+                          const p = bettors.find((b) => b.id === bet.playerId);
+                          const col = getMarkerColor(p?.colorId);
+                          return (
+                            <span
+                              key={`${bet.playerId}-${idx}`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white"
+                              style={{ backgroundColor: col.buttonBg }}
+                            >
+                              {p?.name.split(' ')[0]}
+                              {bet.extraChips > 0 ? ` +${bet.extraChips}` : ''}
+                            </span>
+                          );
+                        })
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Interactive Player Wager Selector Bar (Betting Phase) */}
+            {phase === 'betting' && selectedBettor && (
+              <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
+                    Optional Digital Wager Tracker: Select Player, Then Tap 1 or 2 Odds Cards Above
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => clearPlayerBets(selectedBettor.id)}
+                    className="text-xs font-bold text-[#BE123C] hover:underline"
+                  >
+                    Clear {selectedBettor.name}’s Bets
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {bettors.map((b) => {
+                    const col = getMarkerColor(b.colorId);
+                    const count = getPlayerBets(b.id).length;
+                    const active = b.id === selectedBettor.id;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedBettorId(b.id);
+                          setExtraStakeInput(0);
+                          playClick(soundEnabled);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${
+                          active ? 'shadow-sm' : 'bg-white text-[#1F2430] border-[#D3C9B8]'
+                        }`}
+                        style={
+                          active
+                            ? {
+                                backgroundColor: col.buttonBg,
+                                borderColor: col.buttonBg,
+                                color: '#FFFFFF',
+                              }
+                            : undefined
+                        }
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-white/60"
+                          style={{ backgroundColor: col.hex }}
+                        />
+                        {b.name} ({count}/2)
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {roundNumber >= 2 && selectedBettor.chips > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E5DFD3]">
+                    <span className="text-xs font-bold text-[#525B6E]">
+                      Stack extra chips on {selectedBettor.name}’s next token (Available:{' '}
+                      <strong>
+                        {Math.max(0, selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id))}
+                      </strong>
+                      ):
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={Math.max(
+                        0,
+                        selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id)
+                      )}
+                      value={extraStakeInput}
+                      onChange={(e) => setExtraStakeInput(Math.max(0, Number(e.target.value) || 0))}
+                      aria-label="Extra chips to wager"
+                      className="w-20 px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-extrabold tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExtraStakeInput(
+                          Math.max(0, selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id))
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B] hover:bg-[#FDE68A]"
+                    >
+                      ALL-IN!
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* DRAMATIC REVEAL ANSWER BUTTON */}
+            {phase === 'betting' && (
+              <div className="text-center pt-1">
+                <button
+                  type="button"
+                  onClick={revealAnswer}
+                  className="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl font-extrabold text-base text-[#1F2430] bg-[#FDE047] hover:bg-[#FACC15] border-2 border-[#CA8A04] shadow-lg transition active:scale-[0.98]"
+                >
+                  <Eye className="w-5 h-5" />
+                  REVEAL ANSWER &amp; WINNING GUESS!
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* PHASE 3: AUTOMATIC PAYOUT LEDGER */}
+          {phase === 'revealed' && (
+            <div className="cardstock-card rounded-2xl p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-display text-xl font-extrabold text-[#1F2430]">
+                    Round {roundNumber} Payout Summary
+                  </h4>
+                  <p className="text-xs text-[#525B6E]">
+                    {winningSlot?.isAllTooHigh
+                      ? 'Every guess went over! The 6:1 ALL TOO HIGH spot wins!'
+                      : `Winning Guess: ${formatNumber(winningSlot!.value!)} by ${winningSlot!.authorNames.join(' & ')} (+3 Author Bonus + ${winningSlot!.odds}:1 bets!)`}
+                  </p>
+                </div>
+
+                {!payoutsBanked ? (
+                  <button
+                    type="button"
+                    onClick={bankChipsAndSync}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
+                  >
+                    <Coins className="w-4 h-4" />
+                    Bank Chips &amp; Sync Scores
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                    <CheckCircle2 className="w-4 h-4" /> Chips Banked!
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {bettors.map((b) => {
+                  const pay = roundPayouts.get(b.id);
+                  const col = getMarkerColor(b.colorId);
+                  if (!pay) return null;
+                  return (
+                    <div
+                      key={b.id}
+                      className="rounded-xl p-3 bg-[#FAF7F2] border border-[#E5DFD3] flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 font-extrabold text-sm text-[#1F2430]">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: col.hex }}
+                          />
+                          <span className="truncate">{b.name}</span>
+                        </div>
+                        <div className="text-[11px] font-semibold text-[#525B6E]">
+                          {pay.authorBonus > 0 && `+${pay.authorBonus} author `}
+                          {pay.betWinnings > 0 && `+${pay.betWinnings} bets `}
+                          {pay.lostChips > 0 && `−${pay.lostChips} risked`}
+                          {pay.authorBonus === 0 &&
+                            pay.betWinnings === 0 &&
+                            pay.lostChips === 0 &&
+                            'No change'}
+                        </div>
+                      </div>
+                      <span
+                        className={`font-display text-xl font-extrabold tabular-nums ${
+                          pay.netDelta > 0
+                            ? 'text-[#047857]'
+                            : pay.netDelta < 0
+                              ? 'text-[#BE123C]'
+                              : 'text-[#64748B]'
+                        }`}
+                      >
+                        {pay.netDelta > 0 ? `+${pay.netDelta}` : pay.netDelta}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {!gameFinished && (
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    onClick={startNextRound}
+                    className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    {roundNumber < 7
+                      ? `Bank & Start Round ${roundNumber + 1} of 7`
+                      : 'Bank & Continue Bonus Round'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default WitsAndWagersCompanion;

@@ -1,0 +1,93 @@
+# Mightboard Games — Melinda's Whiteboard Party Box
+
+> **Merry Christmas, Melinda!**  
+> **Mightboard Games** (Melinda + Whiteboard!) is a complete **20-game tabletop party collection** crafted specifically for **12 dry-erase whiteboards**, **colored dry-erase markers**, **QR-linked printable cardstock rule cards**, and a **100% offline-ready companion web app**.
+
+---
+
+## Play & Install Live (Zero Computer Needed!)
+
+Open **Mightboard Games** directly on any iPhone, iPad, Android phone, or tablet:
+
+**Live Companion App:** **[https://zowper.github.io/mightboard/](https://zowper.github.io/mightboard/)**
+
+### Install to Your Home Screen for 100% Offline Play
+- **iPhone / iPad (Safari):** Open `https://zowper.github.io/mightboard/`, tap **Share** (square with ↑), then tap **Add to Home Screen**.
+- **Android (Chrome):** Open `https://zowper.github.io/mightboard/`, tap the **⋮ Menu**, then tap **Install App** (or **Add to Home screen**).
+- **Direct Card QR Codes:** Scan the QR code on the back of any printed rule card to jump straight into that game (`https://zowper.github.io/mightboard/#/game/<slug>`).
+
+---
+
+## What's Inside This Collection
+
+| Folder | Purpose |
+| :--- | :--- |
+| **`app/`** | **Mightboard Games** — offline-friendly React + TypeScript PWA with bespoke interactive companions for all 20 games, universal 12-player Scorekeeper, Web Audio Timer, Pass-the-Phone Privacy Curtain, and Party Toolkit. |
+| **`print/`** | Ready-to-print PDFs for 8.5"×11" US Letter cardstock (2-Up duplex rule cards with QR deep links, Full-Page edition, Festive Gift Cover & Printing Guide, and 20 individual 2-page game PDFs). |
+| **`assets/artwork/`** | 21 bespoke modern mid-century Risograph cover illustrations (Christmas Gift Cover + all 20 games). |
+| **`docs/`** | Verified 20-game master catalog (`GAME_CATALOG.json`) and human-readable rules guide (`GAME_RULES_MASTER.md`). |
+| **`print_studio/`** | Automated Chromium PDF card generator if you ever want to tweak rules and re-render PDFs. |
+
+---
+
+## Optional: Run Locally on Home Wi-Fi
+
+If you prefer running locally from a laptop:
+
+```bash
+./START_APP.sh
+```
+
+`START_APP.sh` installs dependencies and builds `app/dist/` automatically if needed (pass `--build` to force a fresh rebuild, or `--port 8080` for a custom port), then prints both your **Local URL** and **LAN Wi-Fi URL**.
+
+---
+
+## Printing the Cardstock Rule Cards (`print/`)
+
+1. **Primary 2-Up Card Deck (`print/Melindas_Game_Cards_2Up_Duplex.pdf`)** — *Best for a compact tabletop deck!*
+   - **Paper:** 80–110 lb (216–300 gsm) white or warm-ivory US Letter (`8.5" × 11"`) cardstock.
+   - **Scale:** **100% / Actual Size** (do NOT select "Fit to Page").
+   - **Duplex:** Double-sided, **Landscape — Flip on Short Edge** (front and back are mathematically mirrored so every back aligns cleanly with its front).
+   - **Cut:** Make one straight vertical cut down the center trim ticks to create **two crisp 5.5" × 8.5" portrait cards** per sheet!
+2. **Full-Page Binder Edition (`print/Melindas_Game_Cards_FullPage_8.5x11.pdf`)** — *Zero cutting required.*
+   - Print double-sided **Portrait — Flip on Long Edge** at 100% scale.
+3. **Gift Cover & Printing Guide (`print/Melindas_Gift_Cover_and_Printing_Guide.pdf`)**
+   - Includes the festive **Mightboard Games** Christmas cover page, QR install card, Quick-Pick guide by group size/vibe, full 20-game directory, and visual printing/cutting diagram.
+4. **Individual Game Cards (`print/individual/01_blank-slate.pdf` … `20_decrypto.pdf`)**
+   - Standalone 2-page (front + back) 5.5"×8.5" PDFs for reprinting any single card.
+
+---
+
+## The 20-Game Roster
+
+| # | Game | Players | Time | Mode | Highlights |
+| :-: | :--- | :-: | :-: | :--- | :--- |
+| 01 | **Blank Slate** | 3–12 | 20–30 min | Competitive | Match exactly 1 player on fill-in-the-blank word cues |
+| 02 | **Cross Clues** | 2–8 | 10–15 min | Cooperative | Real-time 1-word coordinate clues on a shared word grid |
+| 03 | **Herd Mentality** | 4–12 | 15–25 min | Competitive | Think with the herd & dodge the dreaded Pink Cow |
+| 04 | **Just One** | 3–12 | 20 min | Cooperative | Write unique 1-word clues — identical clues vanish! |
+| 05 | **Master Word** | 3–8 | 15–20 min | Cooperative | 7-round deduction funnel with a silent Guide |
+| 06 | **Medium** | 2–12 | 20–30 min | Teams | 3-2-1 psychic mind-meld word convergence |
+| 07 | **Phantom Ink** | 4–12 | 15–20 min | Teams | Sun vs. Moon letter-by-letter séance ("Silencio!") |
+| 08 | **Pictionary** | 3–12 | 30–45 min | Teams | Classic 60-second team sketching race |
+| 09 | **Scattergories** | 2–12 | 25–30 min | Competitive | 12 categories, 1 letter die, 3 frantic minutes |
+| 10 | **Top Ten** | 4–10 | 20–30 min | Cooperative | Rank hilarious answers along a secret 1–10 intensity scale |
+| 11 | **Wavelength** | 2–12 | 30 min | Teams | Read minds on an interactive semicircular spectrum dial |
+| 12 | **Back to Back** *(Back 2 Back)* | 2–10 | 15–25 min | Cooperative | 5 shuffled clue whiteboards + hidden-clue bonus shot |
+| 13 | **A Fake Artist Goes to New York** | 5–12 | 15–20 min | Hidden Role | 1 shared whiteboard, unique colored markers, 1 bluffing Fake |
+| 14 | **Telestrations** | 4–12 | 20–30 min | Competitive | Laugh-out-loud drawing & guessing telephone |
+| 15 | **Wits & Wagers** | 4–12 | 25–30 min | Competitive | Numerical trivia & live Vegas-odds whiteboard betting |
+| 16 | **MonsDRAWsity** | 3–12 | 20–30 min | Competitive | 20-second monster witness memory drawing in full color |
+| 17 | **Balderdash** | 3–10 | 30–40 min | Competitive | Invent fake definitions & spot absurd real truths |
+| 18 | **The Chameleon** | 3–10 | 15–20 min | Hidden Role | 4×4 topic grid bluffing & social deduction |
+| 19 | **Say Anything** | 3–12 | 25–30 min | Competitive | Witty opinion prompts & betting on the Judge's favorite |
+| 20 | **Decrypto** | 4–12 | 30 min | Teams | Cold-war team code transmission & rival interception |
+
+---
+
+## Companion App Highlights
+
+- **Universal 12-Player Scorekeeper:** Editable player names, 12 dry-erase marker color badges matching your physical markers, Team Mode toggle, `+1/+2/+3/+5/-1` quick taps, custom delta, leader crown, undo history, auto-saved to `localStorage`.
+- **Offline Party Timer:** Presets from 20s to 3m + custom duration, circular progress ring, synthesized Web Audio API warning ticks & game-show buzzer (zero audio files needed), live countdown indicator in the top nav.
+- **Pass-the-Phone Privacy Curtain:** Tap-and-hold or tap-to-reveal lock screen so hidden roles, secret words, and spectrum bullseyes stay secret while passing a phone around the table.
+- **Party Toolkit:** 1–3 animated Dice Roller, Scorekeeper-backed Random First-Player Picker, Dry-Erase Color & Party Letter Spinner, and Coin Flip.

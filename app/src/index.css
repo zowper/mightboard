@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --color-canvas: #FAF7F2;
+  --color-surface: #FFFFFF;
+  --color-surface-warm: #F5EFE6;
+  --color-ink: #1F2430;
+  --color-ink-muted: #525B6E;
+  --color-ink-subtle: #6B7280;
+  --color-line: #E5DFD3;
+  --color-line-strong: #D3C9B8;
+
+  --color-marker-cobalt: #2563EB;
+  --color-marker-coral: #E11D48;
+  --color-marker-emerald: #059669;
+  --color-marker-marigold: #D97706;
+  --color-marker-plum: #7C3AED;
+  --color-marker-teal: #0D9488;
+}
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #FAF7F2;
+  --bg-surface: #FFFFFF;
+  --bg-warm: #F5EFE6;
+  --text-ink: #1F2430;
+  --text-muted: #525B6E;
+  --border-card: #E5DFD3;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    min-height: 100%;
+  }
+
+  /* Guarantee NO dark/black input boxes anywhere — crisp ivory/white with dark charcoal ink */
+  input[type="text"],
+  input[type="number"],
+  input[type="search"],
+  textarea,
+  select {
+    background-color: #FFFFFF;
+    color: #1F2430;
+    border-color: #D3C9B8;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #7A8294;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Tactile cardstock & whiteboard surface utilities */
+.cardstock-card {
+  background-color: #FFFFFF;
+  border: 1.5px solid #E5DFD3;
+  box-shadow:
+    0 1px 2px rgba(31, 36, 48, 0.04),
+    0 6px 18px -6px rgba(31, 36, 48, 0.07);
+}
+
+.cardstock-card-hover {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease;
+}
+
+.cardstock-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: #C7BCA9;
+  box-shadow:
+    0 4px 10px rgba(31, 36, 48, 0.06),
+    0 14px 28px -10px rgba(31, 36, 48, 0.12);
+}
+
+.whiteboard-frame {
+  background-color: #FFFFFF;
+  border: 2px solid #D8D0C2;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 6px rgba(31, 36, 48, 0.05);
+}
+
+/* Subtle paper grain pattern for warm tabletop depth */
+.paper-canvas {
+  background-color: #FAF7F2;
+  background-image:
+    radial-gradient(rgba(31, 36, 48, 0.03) 1px, transparent 0);
+  background-size: 22px 22px;
+}
+
+/* Subtle dice / spinner animations */
+@keyframes wobble-roll {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-10deg) scale(1.06); }
+  50% { transform: rotate(8deg) scale(0.96); }
+  75% { transform: rotate(-6deg) scale(1.04); }
+}
+
+.animate-wobble {
+  animation: wobble-roll 0.28s ease-in-out infinite;
+}
+
+@keyframes coin-spin {
+  0% { transform: rotateY(0deg) scale(1); }
+  50% { transform: rotateY(180deg) scale(1.08); }
+  100% { transform: rotateY(360deg) scale(1); }
+}
+
+.animate-coin-spin {
+  animation: coin-spin 0.35s linear infinite;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F5EFE6;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CFC5B4;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #B5A894;
+}

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Warm ivory cardstock background (opaque for iOS & Android maskable safe zone) -->
+  <rect width="512" height="512" fill="#FAF7F2"/>
+
+  <!-- Subtle corner decorative marker dots (inside safe area) -->
+  <circle cx="96" cy="96" r="14" fill="#2563EB" opacity="0.14"/>
+  <circle cx="420" cy="416" r="18" fill="#E11D48" opacity="0.12"/>
+
+  <!-- Tactile Whiteboard Frame with subtle drop shadow -->
+  <rect x="86" y="102" width="340" height="278" rx="44" fill="#1F2430" opacity="0.09"/>
+  <rect x="82" y="92" width="348" height="278" rx="44" fill="#FFFFFF" stroke="#1F2430" stroke-width="18"/>
+
+  <!-- Top Colorful Dry-Erase Accent Bar inside whiteboard -->
+  <rect x="116" y="124" width="62" height="14" rx="7" fill="#2563EB"/>
+  <rect x="190" y="124" width="62" height="14" rx="7" fill="#E11D48"/>
+  <rect x="264" y="124" width="62" height="14" rx="7" fill="#059669"/>
+  <rect x="338" y="124" width="58" height="14" rx="7" fill="#D97706"/>
+
+  <!-- Bold Geometric Editorial "M" Monogram (Mightboard) -->
+  <path
+    d="M148 318V178L256 266L364 178V318"
+    stroke="#1F2430"
+    stroke-width="34"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Vibrant Coral Sparkle / Star Accent at M Peak -->
+  <circle cx="256" cy="196" r="16" fill="#E11D48"/>
+
+  <!-- Whiteboard Marker Tray at Bottom -->
+  <rect x="148" y="366" width="216" height="44" rx="22" fill="#1F2430"/>
+  <!-- 3 Colored Dry-Erase Markers resting in the tray -->
+  <rect x="172" y="378" width="46" height="20" rx="10" fill="#2563EB"/>
+  <rect x="233" y="378" width="46" height="20" rx="10" fill="#E11D48"/>
+  <rect x="294" y="378" width="46" height="20" rx="10" fill="#059669"/>
+</svg>

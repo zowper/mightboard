@@ -1,0 +1,39 @@
+import rawCatalog from './catalog.json';
+import type { GameDefinition } from '../types/game';
+
+/**
+ * Sensible per-game default timer durations (in seconds) when launching
+ * the global Party Timer from a game's workspace.
+ */
+const DEFAULT_TIMER_SECONDS: Record<string, number> = {
+  'blank-slate': 30,
+  'cross-clues': 300,
+  'herd-mentality': 45,
+  'just-one': 45,
+  'master-word': 90,
+  medium: 30,
+  'phantom-ink': 60,
+  pictionary: 60,
+  scattergories: 180,
+  'top-ten': 60,
+  wavelength: 60,
+  'back-to-back': 60,
+  'fake-artist-goes-to-new-york': 30,
+  telestrations: 60,
+  'wits-and-wagers': 45,
+  monsdrawsity: 120,
+  balderdash: 90,
+  'the-chameleon': 120,
+  'say-anything': 60,
+  decrypto: 60,
+};
+
+export const GAME_CATALOG: GameDefinition[] = (rawCatalog as unknown as GameDefinition[]).map(
+  (game) => ({
+    ...game,
+    artworkUrl: `./artwork/${game.id}.png`,
+    defaultTimerSeconds: DEFAULT_TIMER_SECONDS[game.id] ?? 60,
+  })
+);
+
+export default GAME_CATALOG;
