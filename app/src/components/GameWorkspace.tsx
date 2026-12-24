@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   ArrowLeft,
+  Award,
   BookOpen,
   Gamepad2,
   Users,
@@ -10,15 +11,24 @@ import {
 } from 'lucide-react';
 import type { GameRegistryEntry } from '../types/game';
 import { useParty } from '../context/PartyContext';
+import { useLeaderboard } from '../context/LeaderboardContext';
 import { RulesView } from './RulesView';
 import { TimerWidget } from './TimerWidget';
+import { LeaderboardPanel } from './LeaderboardPanel';
+
+export type WorkspaceTab = 'play' | 'rules' | 'leaderboard';
 
 interface GameWorkspaceProps {
   entry: GameRegistryEntry;
+  initialTab?: WorkspaceTab;
   onBack: () => void;
 }
 
-export function GameWorkspace({ entry, onBack }: GameWorkspaceProps) {
+export function GameWorkspace({
+  entry,
+  initialTab = 'play',
+  onBack,
+}: GameWorkspaceProps) {
   const { definition: game, Component } = entry;
   const {
     players,
@@ -27,8 +37,10 @@ export function GameWorkspace({ entry, onBack }: GameWorkspaceProps) {
     openTimer,
     soundEnabled,
   } = useParty();
+  const { getEntriesForGame } = useLeaderboard();
+  const leaderboardCount = getEntriesForGame(game.id).length;
 
-  const [activeTab, setActiveTab] = useState<'play' | 'rules'>('play');
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(initialTab);
   const [artLoaded, setArtLoaded] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
   const artworkSrc = game.artworkUrl || `./artwork/${game.id}.png`;
@@ -123,11 +135,11 @@ export function GameWorkspace({ entry, onBack }: GameWorkspaceProps) {
 
         {/* Workspace Tab Switcher */}
         <div className="px-5 sm:px-6 pb-4 pt-1 border-t border-[#EDE7DC] bg-[#FAF7F2]/60">
-          <div className="inline-flex rounded-xl bg-white border border-[#D3C9B8] p-1 mt-3">
+          <div className="inline-flex flex-wrap rounded-xl bg-white border border-[#D3C9B8] p-1 mt-3 gap-1">
             <button
               type="button"
               onClick={() => setActiveTab('play')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition ${
+              className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition ${
                 activeTab === 'play'
                   ? 'bg-[#1F2430] text-white shadow-xs'
                   : 'text-[#525B6E] hover:text-[#1F2430]'
@@ -139,7 +151,7 @@ export function GameWorkspace({ entry, onBack }: GameWorkspaceProps) {
             <button
               type="button"
               onClick={() => setActiveTab('rules')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition ${
+              className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition ${
                 activeTab === 'rules'
                   ? 'bg-[#1F2430] text-white shadow-xs'
                   : 'text-[#525B6E] hover:text-[#1F2430]'
@@ -147,6 +159,29 @@ export function GameWorkspace({ entry, onBack }: GameWorkspaceProps) {
             >
               <BookOpen className="w-4 h-4" />
               Rules &amp; Whiteboard Setup
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('leaderboard')}
+              className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition ${
+                activeTab === 'leaderboard'
+                  ? 'bg-[#1F2430] text-white shadow-xs'
+                  : 'text-[#525B6E] hover:text-[#1F2430]'
+              }`}
+            >
+              <Award className="w-4 h-4" />
+              Leaderboard
+              {leaderboardCount > 0 && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[11px] font-extrabold tabular-nums ${
+                    activeTab === 'leaderboard'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]'
+                  }`}
+                >
+                  {leaderboardCount}
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -191,8 +226,10 @@ export function GameWorkspace({ entry, onBack }: GameWorkspaceProps) {
             </div>
           </div>
         )
-      ) : (
+      ) : activeTab === 'rules' ? (
         <RulesView game={game} />
+      ) : (
+        <LeaderboardPanel game={game} />
       )}
     </main>
   );

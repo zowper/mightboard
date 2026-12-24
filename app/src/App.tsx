@@ -1,37 +1,54 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PartyProvider, useParty } from './context/PartyContext';
+import { LeaderboardProvider, useLeaderboard } from './context/LeaderboardContext';
 import { TopNav } from './components/TopNav';
 import { GameLibrary } from './components/GameLibrary';
-import { GameWorkspace } from './components/GameWorkspace';
+import { GameWorkspace, type WorkspaceTab } from './components/GameWorkspace';
 import { ScorekeeperDrawer } from './components/ScorekeeperDrawer';
 import { TimerDrawer } from './components/TimerWidget';
 import { PartyToolkit } from './components/PartyToolkit';
 import { GiftBoxModal } from './components/GiftBoxModal';
+import { HallOfFameModal } from './components/HallOfFameModal';
 import { getAllGames, getGameBySlug } from './games/registry';
 
-function parseSlugFromLocation(): string | null {
-  // Support both #/game/:slug (offline/static friendly) and /game/:slug
-  const hashMatch = window.location.hash.match(/^#\/game\/([^/?#]+)/);
+interface ParsedRoute {
+  slug: string | null;
+  tab: WorkspaceTab;
+}
+
+function parseRouteFromLocation(): ParsedRoute {
+  // Support #/game/:slug and #/game/:slug/:tab (offline/static friendly) as well as /game/:slug
+  const hashMatch = window.location.hash.match(
+    /^#\/game\/([^/?#]+)(?:\/(play|rules|leaderboard))?/
+  );
   if (hashMatch && hashMatch[1]) {
-    return decodeURIComponent(hashMatch[1]);
+    return {
+      slug: decodeURIComponent(hashMatch[1]),
+      tab: (hashMatch[2] as WorkspaceTab) || 'play',
+    };
   }
-  const pathMatch = window.location.pathname.match(/\/game\/([^/?#]+)/);
+  const pathMatch = window.location.pathname.match(
+    /\/game\/([^/?#]+)(?:\/(play|rules|leaderboard))?/
+  );
   if (pathMatch && pathMatch[1]) {
-    return decodeURIComponent(pathMatch[1]);
+    return {
+      slug: decodeURIComponent(pathMatch[1]),
+      tab: (pathMatch[2] as WorkspaceTab) || 'play',
+    };
   }
-  return null;
+  return { slug: null, tab: 'play' };
 }
 
 function AppShell() {
   const { setGiftGuideOpen } = useParty();
+  const { setHallOfFameOpen } = useLeaderboard();
   const allGames = useMemo(() => getAllGames(), []);
-  const [activeSlug, setActiveSlug] = useState<string | null>(() =>
-    parseSlugFromLocation()
-  );
+  const [route, setRoute] = useState<ParsedRoute>(() => parseRouteFromLocation());
+  const [navNonce, setNavNonce] = useState(0);
 
   useEffect(() => {
     const onRouteChange = () => {
-      setActiveSlug(parseSlugFromLocation());
+      setRoute(parseRouteFromLocation());
     };
     window.addEventListener('hashchange', onRouteChange);
     window.addEventListener('popstate', onRouteChange);
@@ -42,7 +59,7 @@ function AppShell() {
   }, []);
 
   const navigateHome = useCallback(() => {
-    setActiveSlug(null);
+    setRoute({ slug: null, tab: 'play' });
     // Keep subpath (e.g. /mightboard/) intact by updating only the hash
     if (window.location.hash !== '#/') {
       window.location.hash = '/';
@@ -50,13 +67,19 @@ function AppShell() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const navigateToGame = useCallback((slug: string) => {
-    setActiveSlug(slug);
-    window.location.hash = `/game/${encodeURIComponent(slug)}`;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const navigateToGame = useCallback(
+    (slug: string, tab: WorkspaceTab = 'play') => {
+      const encoded = encodeURIComponent(slug);
+      const nextHash = tab === 'play' ? `/game/${encoded}` : `/game/${encoded}/${tab}`;
+      setRoute({ slug, tab });
+      setNavNonce((n) => n + 1);
+      window.location.hash = nextHash;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    []
+  );
 
-  const activeEntry = activeSlug ? getGameBySlug(activeSlug) : undefined;
+  const activeEntry = route.slug ? getGameBySlug(route.slug) : undefined;
 
   return (
     <div className="min-h-screen flex flex-col paper-canvas text-[#1F2430]">
@@ -68,12 +91,13 @@ function AppShell() {
       <div className="flex-1">
         {activeEntry ? (
           <GameWorkspace
-            key={activeEntry.definition.id}
+            key={`${activeEntry.definition.id}-${route.tab}-${navNonce}`}
             entry={activeEntry}
+            initialTab={route.tab}
             onBack={navigateHome}
           />
         ) : (
-          <GameLibrary entries={allGames} onSelectGame={navigateToGame} />
+          <GameLibrary entries={allGames} onSelectGame={(slug) => navigateToGame(slug, 'play')} />
         )}
       </div>
 
@@ -85,6 +109,13 @@ function AppShell() {
           </span>
           <div className="flex flex-wrap items-center gap-3">
             <span>100% Offline-Ready PWA • 20 Games for 12 Whiteboards</span>
+            <button
+              type="button"
+              onClick={() => setHallOfFameOpen(true)}
+              className="font-bold text-[#B45309] hover:underline"
+            >
+              Hall of Fame
+            </button>
             <button
               type="button"
               onClick={() => setGiftGuideOpen(true)}
@@ -100,7 +131,10 @@ function AppShell() {
       <ScorekeeperDrawer />
       <TimerDrawer />
       <PartyToolkit />
-      <GiftBoxModal onSelectGame={navigateToGame} />
+      <GiftBoxModal onSelectGame={(slug) => navigateToGame(slug, 'play')} />
+      <HallOfFameModal
+        onOpenGameLeaderboard={(slug) => navigateToGame(slug, 'leaderboard')}
+      />
     </div>
   );
 }
@@ -108,7 +142,9 @@ function AppShell() {
 export function App() {
   return (
     <PartyProvider>
-      <AppShell />
+      <LeaderboardProvider>
+        <AppShell />
+      </LeaderboardProvider>
     </PartyProvider>
   );
 }
