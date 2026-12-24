@@ -1,10 +1,11 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
   Flame,
+  Radio,
   RefreshCw,
   RotateCw,
   ShieldAlert,
@@ -14,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
+import { useGameSync } from '../../hooks/useGameSync';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 import { getMarkerColor } from '../../utils/colors';
 import {
@@ -26,6 +28,33 @@ type GameModeType = 'competitive' | 'coop';
 type DeckFilter = 'all' | WavelengthDeckId;
 type RoundPhase = 'psychic-ready' | 'psychic-peeking' | 'team-guessing' | 'revealed';
 type RivalPick = 'left' | 'right' | null;
+
+interface WavelengthPublicState {
+  mode: GameModeType;
+  roundNumber: number;
+  phase: RoundPhase;
+  card: { left: string; right: string; deck: WavelengthDeckId };
+  clueText: string;
+  needleAngle: number;
+  shutterOpen: boolean;
+  /** Strictly null until shutterOpen (phase === 'revealed')! */
+  targetAngle: number | null;
+  rivalPick: RivalPick;
+  teamNames: [string, string];
+  teamScores: [number, number];
+  activeTeam: 0 | 1;
+  catchUpTriggered: boolean;
+  coopScore: number;
+  coopCardsLeft: number;
+  coopBonusCardEarned: boolean;
+  psychicMemberId: string | null;
+  psychicName: string | null;
+}
+
+interface WavelengthPrivateState {
+  isPsychic: boolean;
+  targetAngle?: number;
+}
 
 const CX = 200;
 const CY = 208;
@@ -112,12 +141,60 @@ function shuffleCards(cards: SpectrumCard[]): SpectrumCard[] {
   return arr;
 }
 
+function buildWedges(targetAngle: number) {
+  return [
+    {
+      key: 'l2',
+      start: targetAngle - 22.5,
+      end: targetAngle - 13.5,
+      fill: '#F59E0B',
+      text: '2',
+      textFill: '#1F2430',
+    },
+    {
+      key: 'l3',
+      start: targetAngle - 13.5,
+      end: targetAngle - 4.5,
+      fill: '#EA580C',
+      text: '3',
+      textFill: '#FFFFFF',
+    },
+    {
+      key: 'c4',
+      start: targetAngle - 4.5,
+      end: targetAngle + 4.5,
+      fill: '#0D9488',
+      text: '4',
+      textFill: '#FFFFFF',
+    },
+    {
+      key: 'r3',
+      start: targetAngle + 4.5,
+      end: targetAngle + 13.5,
+      fill: '#EA580C',
+      text: '3',
+      textFill: '#FFFFFF',
+    },
+    {
+      key: 'r2',
+      start: targetAngle + 13.5,
+      end: targetAngle + 22.5,
+      fill: '#F59E0B',
+      text: '2',
+      textFill: '#1F2430',
+    },
+  ];
+}
+
 const WavelengthCompanion: React.FC<GameCompanionProps> = ({
+  game,
   players,
   awardPoints,
   openScorekeeper,
   soundEnabled,
 }) => {
+  const sync = useGameSync<WavelengthPublicState, WavelengthPrivateState>(game.id);
+
   const [mode, setMode] = useState<GameModeType>('competitive');
   const [deckFilter, setDeckFilter] = useState<DeckFilter>('all');
 
@@ -125,7 +202,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
   const [deckQueue, setDeckQueue] = useState<SpectrumCard[]>(() => shuffleCards(WAVELENGTH_CARDS));
   const [deckIdx, setDeckIdx] = useState(0);
 
-  // Dial & Round state
+  // Dial & Round state (Host/Solo authoritative)
   const [phase, setPhase] = useState<RoundPhase>('psychic-ready');
   const [targetAngle, setTargetAngle] = useState<number>(() => randomTargetAngle());
   const [spinOffset, setSpinOffset] = useState<number>(0);
@@ -134,6 +211,13 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
   const [rivalPick, setRivalPick] = useState<RivalPick>(null);
   const [roundNumber, setRoundNumber] = useState<number>(1);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+
+  // Live Table: Psychic selection + local peek state for Psychic phone
+  const [psychicMemberId, setPsychicMemberId] = useState<string | null>(null);
+  const [localPsychicPeeking, setLocalPsychicPeeking] = useState<boolean>(false);
+  const [guestClueDraft, setGuestClueDraft] = useState<string>('');
+  const [guestLocalNeedle, setGuestLocalNeedle] = useState<number | null>(null);
+  const lastGuestSendRef = useRef<number>(0);
 
   // Competitive scoring (Official: Team 1 starts at 0, Team 2 starts at 1, first to 10)
   const [teamNames, setTeamNames] = useState<[string, string]>(['Left Brain', 'Right Brain']);
@@ -150,6 +234,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
   const [syncedPlayerIds, setSyncedPlayerIds] = useState<string[]>([]);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const prevGuestRevealedRef = useRef<boolean>(false);
 
   const filteredPool = useMemo(() => {
     if (deckFilter === 'all') return WAVELENGTH_CARDS;
@@ -157,6 +242,150 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
   }, [deckFilter]);
 
   const currentCard = deckQueue[deckIdx % deckQueue.length] ?? filteredPool[0];
+
+  // Ensure a valid Psychic is selected when Hosting a Live Table
+  const effectivePsychicId = useMemo(() => {
+    if (!sync.isLiveRoom || !sync.isHost || sync.members.length === 0) return null;
+    if (psychicMemberId && sync.members.some((m) => m.id === psychicMemberId)) {
+      return psychicMemberId;
+    }
+    return sync.members[0].id;
+  }, [sync.isLiveRoom, sync.isHost, sync.members, psychicMemberId]);
+
+  const effectivePsychicMember = useMemo(
+    () => sync.members.find((m) => m.id === effectivePsychicId) ?? null,
+    [sync.members, effectivePsychicId]
+  );
+
+  // Host publishes live state & strictly isolated Psychic secret target!
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    const isPubliclyRevealed = phase === 'revealed';
+    const publicPayload: WavelengthPublicState = {
+      mode,
+      roundNumber,
+      phase,
+      card: { left: currentCard.left, right: currentCard.right, deck: currentCard.deck },
+      clueText,
+      needleAngle,
+      shutterOpen: isPubliclyRevealed,
+      // STRICT ZERO-LEAK: targetAngle is ONLY included in publicState once shutterOpen === true!
+      targetAngle: isPubliclyRevealed ? targetAngle : null,
+      rivalPick,
+      teamNames,
+      teamScores,
+      activeTeam,
+      catchUpTriggered,
+      coopScore,
+      coopCardsLeft,
+      coopBonusCardEarned,
+      psychicMemberId: effectivePsychicId,
+      psychicName: effectivePsychicMember?.name ?? null,
+    };
+
+    const privateMap: Record<string, WavelengthPrivateState | null> = {};
+    sync.members.forEach((m) => {
+      if (m.id === effectivePsychicId) {
+        privateMap[m.id] = { isPsychic: true, targetAngle };
+      } else {
+        privateMap[m.id] = { isPsychic: false };
+      }
+    });
+
+    sync.publishState(publicPayload, privateMap);
+  }, [
+    sync.isLiveRoom,
+    sync.isHost,
+    sync.members,
+    sync.publishState,
+    mode,
+    roundNumber,
+    phase,
+    currentCard.left,
+    currentCard.right,
+    currentCard.deck,
+    clueText,
+    needleAngle,
+    targetAngle,
+    rivalPick,
+    teamNames,
+    teamScores,
+    activeTeam,
+    catchUpTriggered,
+    coopScore,
+    coopCardsLeft,
+    coopBonusCardEarned,
+    effectivePsychicId,
+    effectivePsychicMember?.name,
+  ]);
+
+  // Reset local peek toggle when round changes
+  const viewRoundNumber = sync.isGuest ? (sync.publicState?.roundNumber ?? 1) : roundNumber;
+  useEffect(() => {
+    setLocalPsychicPeeking(false);
+    setGuestClueDraft('');
+    setGuestLocalNeedle(null);
+  }, [viewRoundNumber, effectivePsychicId]);
+
+  // Guest audio fanfare when shutter opens simultaneously!
+  useEffect(() => {
+    if (!sync.isGuest) return;
+    const isNowRevealed = Boolean(sync.publicState?.shutterOpen);
+    if (isNowRevealed && !prevGuestRevealedRef.current && sync.publicState?.targetAngle != null) {
+      const res = calculateWedgeScore(sync.publicState.needleAngle, sync.publicState.targetAngle);
+      if (res.points === 4) {
+        playChime(soundEnabled);
+        window.setTimeout(() => playChime(soundEnabled), 240);
+      } else if (res.points > 0) {
+        playChime(soundEnabled);
+      } else {
+        playBuzzer(soundEnabled);
+      }
+    }
+    prevGuestRevealedRef.current = isNowRevealed;
+  }, [sync.isGuest, sync.publicState?.shutterOpen, sync.publicState?.needleAngle, sync.publicState?.targetAngle, soundEnabled]);
+
+  // Host listens to Guest actions (needle drag/nudge, rival bet, Guest Psychic lock-clue/respin)
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    sync.onAction((from, type, payload) => {
+      const data = (payload ?? {}) as Record<string, unknown>;
+      if (type === 'set-needle' && phase === 'team-guessing') {
+        if (from.id === effectivePsychicId) return; // Psychic can't move the needle!
+        const raw = Number(data.angle);
+        if (Number.isFinite(raw)) {
+          const clamped = Math.max(-88, Math.min(88, Math.round(raw * 2) / 2));
+          setNeedleAngle(clamped);
+        }
+      } else if (type === 'set-rival-pick' && phase === 'team-guessing') {
+        if (from.id === effectivePsychicId) return;
+        const pick = data.pick === 'left' || data.pick === 'right' ? data.pick : null;
+        setRivalPick((prev) => (prev === pick ? null : pick));
+      } else if (type === 'psychic-respin' && from.id === effectivePsychicId && phase !== 'revealed') {
+        setTargetAngle(randomTargetAngle());
+        setSpinOffset((prev) => prev + 360);
+      } else if (
+        type === 'psychic-start-guessing' &&
+        from.id === effectivePsychicId &&
+        (phase === 'psychic-ready' || phase === 'psychic-peeking')
+      ) {
+        if (typeof data.clueText === 'string') {
+          setClueText(data.clueText);
+        }
+        setNeedleAngle(0);
+        setRivalPick(null);
+        setPhase('team-guessing');
+        playClick(soundEnabled);
+      }
+    });
+  }, [sync, phase, effectivePsychicId, soundEnabled]);
+
+  // Clear local optimistic needle once host catches up or dragging ends
+  useEffect(() => {
+    if (!isDragging && sync.isGuest) {
+      setGuestLocalNeedle(null);
+    }
+  }, [sync.publicState?.needleAngle, isDragging, sync.isGuest]);
 
   const handleDeckChange = (nextFilter: DeckFilter) => {
     setDeckFilter(nextFilter);
@@ -193,6 +422,9 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
     const nextAngle = randomTargetAngle();
     setTargetAngle(nextAngle);
     setSpinOffset((prev) => prev + 360);
+    if (sync.isLiveRoom && sync.isHost) {
+      setLocalPsychicPeeking(true);
+    }
     setPhase('psychic-peeking');
     playTick(false, soundEnabled);
     window.setTimeout(() => playChime(soundEnabled), 160);
@@ -208,6 +440,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
   const lockShutterForGuessing = () => {
     setNeedleAngle(0);
     setRivalPick(null);
+    setLocalPsychicPeeking(false);
     setPhase('team-guessing');
     playClick(soundEnabled);
   };
@@ -221,6 +454,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
   const openShutterReveal = () => {
     const wedgeRes = calculateWedgeScore(needleAngle, targetAngle);
     setPhase('revealed');
+    setLocalPsychicPeeking(false);
     setSyncedPlayerIds([]);
     setCatchUpTriggered(false);
     setCoopBonusCardEarned(false);
@@ -237,7 +471,6 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
       const rivalTeam: 0 | 1 = activeTeam === 0 ? 1 : 0;
       const actualSide: 'left' | 'right' | 'center' =
         targetAngle < needleAngle ? 'left' : targetAngle > needleAngle ? 'right' : 'center';
-      // Rival gets +1 if correct AND Psychic's team did NOT hit 4-pt bullseye
       const rivalGetsPoint =
         wedgeRes.points < 4 && rivalPick !== null && rivalPick === actualSide;
 
@@ -247,14 +480,12 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
         if (rivalGetsPoint) {
           next[rivalTeam] += 1;
         }
-        // Catch-Up Rule: score 4 pts AND still strictly trailing -> bonus turn!
         if (wedgeRes.points === 4 && next[activeTeam] < next[rivalTeam]) {
           setCatchUpTriggered(true);
         }
         return next;
       });
     } else {
-      // Official Co-op scoring: 4-pt center scores 3 pts + adds 1 bonus card!
       const coopPts = wedgeRes.points === 4 ? 3 : wedgeRes.points;
       const earnedBonus = wedgeRes.points === 4;
       setCoopScore((s) => s + coopPts);
@@ -267,6 +498,11 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
     if (mode === 'competitive' && !catchUpTriggered) {
       setActiveTeam((t) => (t === 0 ? 1 : 0));
     }
+    if (sync.isLiveRoom && sync.isHost && sync.members.length > 1) {
+      const curIdx = sync.members.findIndex((m) => m.id === effectivePsychicId);
+      const nextMember = sync.members[(curIdx + 1) % sync.members.length];
+      setPsychicMemberId(nextMember.id);
+    }
     setRoundNumber((r) => r + 1);
     drawNextCard();
     setTargetAngle(randomTargetAngle());
@@ -275,6 +511,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
     setRivalPick(null);
     setCatchUpTriggered(false);
     setCoopBonusCardEarned(false);
+    setLocalPsychicPeeking(false);
     setSyncedPlayerIds([]);
     setPhase('psychic-ready');
   };
@@ -292,6 +529,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
     setRivalPick(null);
     setNeedleAngle(0);
     setTargetAngle(randomTargetAngle());
+    setLocalPsychicPeeking(false);
     setSyncedPlayerIds([]);
     setPhase('psychic-ready');
     setDeckQueue(shuffleCards(filteredPool));
@@ -299,10 +537,79 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
+  // === Unified View Model (works identically in Solo, Host Live, and Guest Live!) ===
+  const ps = sync.isGuest ? sync.publicState : null;
+  const viewMode = sync.isGuest ? (ps?.mode ?? 'competitive') : mode;
+  const viewPhase: RoundPhase = sync.isGuest ? (ps?.phase ?? 'psychic-ready') : phase;
+  const viewCard = sync.isGuest
+    ? (ps?.card ?? { left: 'Cold', right: 'Hot', deck: 'classic' as WavelengthDeckId })
+    : currentCard;
+  const viewClueText = sync.isGuest ? (ps?.clueText ?? '') : clueText;
+  const viewNeedleAngle = sync.isGuest
+    ? (guestLocalNeedle ?? ps?.needleAngle ?? 0)
+    : needleAngle;
+  const viewRivalPick = sync.isGuest ? (ps?.rivalPick ?? null) : rivalPick;
+  const viewTeamNames = sync.isGuest ? (ps?.teamNames ?? ['Left Brain', 'Right Brain']) : teamNames;
+  const viewTeamScores = sync.isGuest ? (ps?.teamScores ?? [0, 1]) : teamScores;
+  const viewActiveTeam = sync.isGuest ? (ps?.activeTeam ?? 0) : activeTeam;
+  const viewCatchUp = sync.isGuest ? Boolean(ps?.catchUpTriggered) : catchUpTriggered;
+  const viewCoopScore = sync.isGuest ? (ps?.coopScore ?? 0) : coopScore;
+  const viewCoopCardsLeft = sync.isGuest ? (ps?.coopCardsLeft ?? 7) : coopCardsLeft;
+  const viewCoopBonus = sync.isGuest ? Boolean(ps?.coopBonusCardEarned) : coopBonusCardEarned;
+  const viewPsychicName = sync.isGuest
+    ? (ps?.psychicName ?? null)
+    : (effectivePsychicMember?.name ?? null);
+
+  // Strict Zero-Leak Target Resolution:
+  // - Solo mode (!sync.isLiveRoom): identical to original (peeking or revealed shows targetAngle)
+  // - Live Room (Host OR Guest): ONLY show target wedges if:
+  //   (a) publicState is revealed (`viewPhase === 'revealed'`), OR
+  //   (b) THIS phone is the Psychic (`sync.myPrivate?.isPsychic === true`) AND locally peeking!
+  const amIPsychicInLiveRoom = sync.isLiveRoom && Boolean(sync.myPrivate?.isPsychic);
+  const myPrivateTargetAngle =
+    sync.isLiveRoom && sync.myPrivate?.isPsychic && typeof sync.myPrivate.targetAngle === 'number'
+      ? sync.myPrivate.targetAngle
+      : null;
+
+  const canDisplayWedges = !sync.isLiveRoom
+    ? phase === 'psychic-peeking' || phase === 'revealed'
+    : viewPhase === 'revealed' || (amIPsychicInLiveRoom && localPsychicPeeking);
+
+  const displayTargetAngle: number | null = !sync.isLiveRoom
+    ? targetAngle
+    : viewPhase === 'revealed'
+      ? sync.isGuest
+        ? (ps?.targetAngle ?? null)
+        : targetAngle
+      : amIPsychicInLiveRoom && localPsychicPeeking
+        ? myPrivateTargetAngle
+        : null;
+
+  const shutterOpen = canDisplayWedges && displayTargetAngle !== null;
+
+  const canDragNeedle =
+    viewPhase === 'team-guessing' && (!sync.isLiveRoom || !amIPsychicInLiveRoom);
+
+  const emitNeedleUpdate = useCallback(
+    (clamped: number) => {
+      if (sync.isGuest) {
+        setGuestLocalNeedle(clamped);
+        const now = Date.now();
+        if (now - lastGuestSendRef.current >= 45) {
+          lastGuestSendRef.current = now;
+          sync.sendAction('set-needle', { angle: clamped });
+        }
+      } else {
+        setNeedleAngle(clamped);
+      }
+    },
+    [sync]
+  );
+
   // Pointer drag interaction for the SVG red dial needle
   const updateNeedleFromPointer = useCallback(
     (clientX: number, clientY: number) => {
-      if (phase !== 'team-guessing' || !svgRef.current) return;
+      if (!canDragNeedle || !svgRef.current) return;
       const rect = svgRef.current.getBoundingClientRect();
       const svgX = ((clientX - rect.left) / rect.width) * 400;
       const svgY = ((clientY - rect.top) / rect.height) * 245;
@@ -316,13 +623,13 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
         deg = (Math.atan2(dx, -dy) * 180) / Math.PI;
       }
       const clamped = Math.max(-88, Math.min(88, Math.round(deg * 2) / 2));
-      setNeedleAngle(clamped);
+      emitNeedleUpdate(clamped);
     },
-    [phase]
+    [canDragNeedle, emitNeedleUpdate]
   );
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (phase !== 'team-guessing') return;
+    if (!canDragNeedle) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     setIsDragging(true);
     updateNeedleFromPointer(e.clientX, e.clientY);
@@ -330,7 +637,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!isDragging || phase !== 'team-guessing') return;
+    if (!isDragging || !canDragNeedle) return;
     updateNeedleFromPointer(e.clientX, e.clientY);
   };
 
@@ -339,82 +646,60 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
+    if (sync.isGuest && guestLocalNeedle !== null) {
+      sync.sendAction('set-needle', { angle: guestLocalNeedle });
+    }
     setIsDragging(false);
   };
 
   const nudgeNeedle = (delta: number) => {
-    if (phase !== 'team-guessing') return;
-    setNeedleAngle((prev) => Math.max(-88, Math.min(88, Math.round((prev + delta) * 2) / 2)));
+    if (!canDragNeedle) return;
+    const clamped = Math.max(-88, Math.min(88, Math.round((viewNeedleAngle + delta) * 2) / 2));
+    if (sync.isGuest) {
+      setGuestLocalNeedle(clamped);
+      sync.sendAction('set-needle', { angle: clamped });
+    } else {
+      setNeedleAngle(clamped);
+    }
     playClick(soundEnabled);
   };
 
-  const shutterOpen = phase === 'psychic-peeking' || phase === 'revealed';
-  const revealResult = calculateWedgeScore(needleAngle, targetAngle);
+  const revealResult =
+    displayTargetAngle !== null
+      ? calculateWedgeScore(viewNeedleAngle, displayTargetAngle)
+      : { points: 0 as const, label: 'MISSED THE TARGET', tierColor: '#64748B' };
+
   const actualSide: 'left' | 'right' | 'center' =
-    targetAngle < needleAngle ? 'left' : targetAngle > needleAngle ? 'right' : 'center';
+    displayTargetAngle !== null
+      ? displayTargetAngle < viewNeedleAngle
+        ? 'left'
+        : displayTargetAngle > viewNeedleAngle
+          ? 'right'
+          : 'center'
+      : 'center';
+
   const rivalWonBonus =
-    mode === 'competitive' &&
-    phase === 'revealed' &&
+    viewMode === 'competitive' &&
+    viewPhase === 'revealed' &&
     revealResult.points < 4 &&
-    rivalPick !== null &&
-    rivalPick === actualSide;
+    viewRivalPick !== null &&
+    viewRivalPick === actualSide;
 
   const competitiveWinner =
-    mode === 'competitive' && (teamScores[0] >= 10 || teamScores[1] >= 10)
-      ? teamScores[0] === teamScores[1]
+    viewMode === 'competitive' && (viewTeamScores[0] >= 10 || viewTeamScores[1] >= 10)
+      ? viewTeamScores[0] === viewTeamScores[1]
         ? 'tie'
-        : teamScores[0] > teamScores[1]
+        : viewTeamScores[0] > viewTeamScores[1]
           ? 0
           : 1
       : null;
 
-  const coopFinished = mode === 'coop' && phase === 'revealed' && coopCardsLeft <= 0;
+  const coopFinished = viewMode === 'coop' && viewPhase === 'revealed' && viewCoopCardsLeft <= 0;
 
-  // Build wedge definitions around targetAngle
-  const wedges = useMemo(() => {
-    return [
-      {
-        key: 'l2',
-        start: targetAngle - 22.5,
-        end: targetAngle - 13.5,
-        fill: '#F59E0B',
-        text: '2',
-        textFill: '#1F2430',
-      },
-      {
-        key: 'l3',
-        start: targetAngle - 13.5,
-        end: targetAngle - 4.5,
-        fill: '#EA580C',
-        text: '3',
-        textFill: '#FFFFFF',
-      },
-      {
-        key: 'c4',
-        start: targetAngle - 4.5,
-        end: targetAngle + 4.5,
-        fill: '#0D9488',
-        text: '4',
-        textFill: '#FFFFFF',
-      },
-      {
-        key: 'r3',
-        start: targetAngle + 4.5,
-        end: targetAngle + 13.5,
-        fill: '#EA580C',
-        text: '3',
-        textFill: '#FFFFFF',
-      },
-      {
-        key: 'r2',
-        start: targetAngle + 13.5,
-        end: targetAngle + 22.5,
-        fill: '#F59E0B',
-        text: '2',
-        textFill: '#1F2430',
-      },
-    ];
-  }, [targetAngle]);
+  const wedges = useMemo(
+    () => (displayTargetAngle !== null ? buildWedges(displayTargetAngle) : []),
+    [displayTargetAngle]
+  );
 
   const tickMarks = useMemo(() => {
     const ticks: { deg: number; major: boolean }[] = [];
@@ -431,66 +716,143 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
+  if (sync.isGuest && !ps) {
+    return (
+      <div className="cardstock-card rounded-3xl p-8 text-center space-y-2">
+        <Radio className="w-8 h-8 text-[#0D9488] mx-auto animate-pulse" />
+        <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+          Syncing Wavelength Dial…
+        </h3>
+        <p className="text-sm text-[#525B6E]">
+          Connected to Live Table <span className="font-mono font-bold">{sync.roomCode}</span>. Waiting for Host’s dial state!
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
+      {/* Live Table Psychic Assignment Bar (Host chooses Psychic; Guests see who is Psychic!) */}
+      {sync.isLiveRoom && (
+        <div className="cardstock-card rounded-2xl p-4 bg-[#F0FDFA] border-[#99F6E4]">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0F766E]">
+              <Radio className="w-4 h-4" />
+              Live Multi-Phone Wavelength • Room {sync.roomCode}
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white text-[#115E59] border border-[#99F6E4]">
+              Psychic: {viewPsychicName ?? 'Selecting…'}
+              {amIPsychicInLiveRoom ? ' (YOU!)' : ''}
+            </span>
+          </div>
+
+          {sync.isHost ? (
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-[#115E59]">
+                Tap who is the <strong>Psychic</strong> this round — ONLY their phone receives the secret target wedge!
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {sync.members.map((m) => {
+                  const col = getMarkerColor(m.colorId);
+                  const isSelected = m.id === effectivePsychicId;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setPsychicMemberId(m.id);
+                        setLocalPsychicPeeking(false);
+                        playClick(soundEnabled);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${
+                        isSelected
+                          ? 'bg-[#0F766E] text-white border-[#0F766E] shadow-sm'
+                          : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#FAF7F2]'
+                      }`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-white/70"
+                        style={{ backgroundColor: col.hex }}
+                      />
+                      {m.name}
+                      {m.id === sync.me?.id ? ' (You)' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs font-semibold text-[#115E59]">
+              {amIPsychicInLiveRoom
+                ? 'You are the Psychic! Peek privately at your target below without showing anyone else, then give your clue.'
+                : viewPhase === 'team-guessing'
+                  ? 'You can drag or fine-tune the red needle right from your phone — it syncs live with the whole table!'
+                  : `Waiting for ${viewPsychicName ?? 'the Psychic'} to peek and give a clue…`}
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Top Mode + Scoreboard Strip */}
       <div className="cardstock-card rounded-2xl p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
-            <button
-              type="button"
-              onClick={() => resetFullGame('competitive')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                mode === 'competitive'
-                  ? 'bg-[#0F766E] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              2-Team Race (to 10)
-            </button>
-            <button
-              type="button"
-              onClick={() => resetFullGame('coop')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                mode === 'coop'
-                  ? 'bg-[#0F766E] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              Co-op (7 Cards)
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: `All (${WAVELENGTH_CARDS.length})` },
-                { id: 'classic', label: 'Classic' },
-                { id: 'spicy', label: 'Spicy & Weird' },
-              ] as { id: DeckFilter; label: string }[]
-            ).map((d) => (
+        {sync.isHost && (
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
               <button
-                key={d.id}
                 type="button"
-                onClick={() => handleDeckChange(d.id)}
-                className={`px-2.5 py-1 rounded-full text-xs font-bold border transition ${
-                  deckFilter === d.id
-                    ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                    : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                onClick={() => resetFullGame('competitive')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  viewMode === 'competitive'
+                    ? 'bg-[#0F766E] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
                 }`}
               >
-                {d.label}
+                2-Team Race (to 10)
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => resetFullGame('coop')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  viewMode === 'coop'
+                    ? 'bg-[#0F766E] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                Co-op (7 Cards)
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: `All (${WAVELENGTH_CARDS.length})` },
+                  { id: 'classic', label: 'Classic' },
+                  { id: 'spicy', label: 'Spicy & Weird' },
+                ] as { id: DeckFilter; label: string }[]
+              ).map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => handleDeckChange(d.id)}
+                  className={`px-2.5 py-1 rounded-full text-xs font-bold border transition ${
+                    deckFilter === d.id
+                      ? 'bg-[#1F2430] text-white border-[#1F2430]'
+                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Competitive Scoreboard OR Co-op Status */}
-        {mode === 'competitive' ? (
+        {viewMode === 'competitive' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {([0, 1] as const).map((idx) => {
-              const isActive = activeTeam === idx;
-              const score = teamScores[idx];
+              const isActive = viewActiveTeam === idx;
+              const score = viewTeamScores[idx];
               const pct = Math.min(100, (score / 10) * 100);
               const accent = idx === 0 ? '#1D4ED8' : '#BE123C';
               const softBg = idx === 0 ? '#EFF6FF' : '#FFF1F2';
@@ -506,19 +868,25 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <input
-                        type="text"
-                        value={teamNames[idx]}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setTeamNames((prev) =>
-                            idx === 0 ? [val, prev[1]] : [prev[0], val]
-                          );
-                        }}
-                        aria-label={`Team ${idx + 1} name`}
-                        className="w-32 sm:w-36 px-2 py-0.5 rounded-md border bg-white text-[#1F2430] text-sm font-extrabold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
-                        style={{ borderColor: borderHex }}
-                      />
+                      {sync.isHost ? (
+                        <input
+                          type="text"
+                          value={teamNames[idx]}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setTeamNames((prev) =>
+                              idx === 0 ? [val, prev[1]] : [prev[0], val]
+                            );
+                          }}
+                          aria-label={`Team ${idx + 1} name`}
+                          className="w-32 sm:w-36 px-2 py-0.5 rounded-md border bg-white text-[#1F2430] text-sm font-extrabold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+                          style={{ borderColor: borderHex }}
+                        />
+                      ) : (
+                        <span className="text-sm font-extrabold text-[#1F2430] truncate">
+                          {viewTeamNames[idx]}
+                        </span>
+                      )}
                       {isActive && (
                         <span
                           className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white"
@@ -529,35 +897,39 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                       )}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTeamScores((prev) =>
-                            idx === 0
-                              ? [Math.max(0, prev[0] - 1), prev[1]]
-                              : [prev[0], Math.max(0, prev[1] - 1)]
-                          )
-                        }
-                        className="w-6 h-6 rounded-md bg-white border border-[#D3C9B8] text-[#1F2430] font-bold text-xs hover:bg-[#F5EFE6]"
-                        title="Subtract 1 point"
-                      >
-                        −
-                      </button>
+                      {sync.isHost && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTeamScores((prev) =>
+                              idx === 0
+                                ? [Math.max(0, prev[0] - 1), prev[1]]
+                                : [prev[0], Math.max(0, prev[1] - 1)]
+                            )
+                          }
+                          className="w-6 h-6 rounded-md bg-white border border-[#D3C9B8] text-[#1F2430] font-bold text-xs hover:bg-[#F5EFE6]"
+                          title="Subtract 1 point"
+                        >
+                          −
+                        </button>
+                      )}
                       <span className="font-display text-2xl font-extrabold text-[#1F2430] tabular-nums w-8 text-center">
                         {score}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTeamScores((prev) =>
-                            idx === 0 ? [prev[0] + 1, prev[1]] : [prev[0], prev[1] + 1]
-                          )
-                        }
-                        className="w-6 h-6 rounded-md bg-white border border-[#D3C9B8] text-[#1F2430] font-bold text-xs hover:bg-[#F5EFE6]"
-                        title="Add 1 point"
-                      >
-                        +
-                      </button>
+                      {sync.isHost && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTeamScores((prev) =>
+                              idx === 0 ? [prev[0] + 1, prev[1]] : [prev[0], prev[1] + 1]
+                            )
+                          }
+                          className="w-6 h-6 rounded-md bg-white border border-[#D3C9B8] text-[#1F2430] font-bold text-xs hover:bg-[#F5EFE6]"
+                          title="Add 1 point"
+                        >
+                          +
+                        </button>
+                      )}
                     </div>
                   </div>
                   <div className="h-2 rounded-full bg-white border border-[#E5DFD3] overflow-hidden">
@@ -577,7 +949,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                 Co-op Score
               </div>
               <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
-                {coopScore}
+                {viewCoopScore}
               </div>
             </div>
             <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3">
@@ -585,7 +957,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                 Cards Left
               </div>
               <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
-                {coopCardsLeft}
+                {viewCoopCardsLeft}
               </div>
             </div>
             <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3">
@@ -609,17 +981,19 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
           </div>
           <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
             {competitiveWinner === 'tie'
-              ? `Tied at ${teamScores[0]}–${teamScores[1]}! Play a Sudden-Death Round!`
-              : `${teamNames[competitiveWinner]} Wins ${teamScores[0]}–${teamScores[1]}!`}
+              ? `Tied at ${viewTeamScores[0]}–${viewTeamScores[1]}! Play a Sudden-Death Round!`
+              : `${viewTeamNames[competitiveWinner]} Wins ${viewTeamScores[0]}–${viewTeamScores[1]}!`}
           </h3>
-          <button
-            type="button"
-            onClick={() => resetFullGame('competitive')}
-            className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] transition"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Play New Match
-          </button>
+          {sync.isHost && (
+            <button
+              type="button"
+              onClick={() => resetFullGame('competitive')}
+              className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] transition"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Play New Match
+            </button>
+          )}
         </div>
       )}
 
@@ -627,20 +1001,22 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
         <div className="rounded-2xl bg-[#F0FDFA] border-2 border-[#0D9488] p-5 text-center shadow-sm">
           <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#115E59] mb-1">
             <Trophy className="w-4 h-4" />
-            Co-op Deck Complete • Final Score: {coopScore}
+            Co-op Deck Complete • Final Score: {viewCoopScore}
           </div>
           <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-            {getCoopRank(coopScore).title}
+            {getCoopRank(viewCoopScore).title}
           </h3>
-          <p className="text-sm text-[#525B6E] mt-1">{getCoopRank(coopScore).subtitle}</p>
-          <button
-            type="button"
-            onClick={() => resetFullGame('coop')}
-            className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#0F766E] hover:bg-[#115E59] transition"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Start Fresh 7-Card Co-op
-          </button>
+          <p className="text-sm text-[#525B6E] mt-1">{getCoopRank(viewCoopScore).subtitle}</p>
+          {sync.isHost && (
+            <button
+              type="button"
+              onClick={() => resetFullGame('coop')}
+              className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#0F766E] hover:bg-[#115E59] transition"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Start Fresh 7-Card Co-op
+            </button>
+          )}
         </div>
       )}
 
@@ -650,36 +1026,38 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
         <div className="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F0FDFA] text-[#115E59] border border-[#99F6E4]">
-              Round {roundNumber}
+              Round {viewRoundNumber}
             </span>
             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-white text-[#525B6E] border border-[#E5DFD3]">
-              {currentCard.deck === 'spicy' ? 'Spicy & Weird' : 'Classic'}
+              {viewCard.deck === 'spicy' ? 'Spicy & Weird' : 'Classic'}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={flipCardSides}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] transition"
-              title="Swap left and right poles"
-            >
-              ⇄ Flip Poles
-            </button>
-            <button
-              type="button"
-              onClick={drawNextCard}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] transition"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Skip Card
-            </button>
-          </div>
+          {sync.isHost && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={flipCardSides}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] transition"
+                title="Swap left and right poles"
+              >
+                ⇄ Flip Poles
+              </button>
+              <button
+                type="button"
+                onClick={drawNextCard}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Skip Card
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="p-4 sm:p-6">
           {/* Phase Alert Banner for Psychic Privacy */}
-          {phase === 'psychic-peeking' && (
+          {shutterOpen && viewPhase !== 'revealed' && (
             <div className="mb-4 rounded-xl bg-[#FFF1F2] border-2 border-[#E11D48] px-4 py-2.5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-[#9F1239]">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
@@ -687,7 +1065,14 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
               </div>
               <button
                 type="button"
-                onClick={respinTarget}
+                onClick={() => {
+                  if (sync.isGuest) {
+                    sync.sendAction('psychic-respin');
+                    playTick(false, soundEnabled);
+                  } else {
+                    respinTarget();
+                  }
+                }}
                 className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-[#FDA4AF] text-[#9F1239] hover:bg-[#FFE4E6] transition"
               >
                 <RotateCw className="w-3.5 h-3.5" />
@@ -703,7 +1088,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                 ◀ Left Pole
               </span>
               <div className="font-display text-lg sm:text-2xl font-extrabold text-[#1F2430] leading-tight mt-0.5">
-                {currentCard.left}
+                {viewCard.left}
               </div>
             </div>
             <div className="rounded-2xl bg-[#FFF1F2] border-2 border-[#FDA4AF] p-3.5 sm:p-4 text-center flex flex-col justify-center min-h-[78px]">
@@ -711,13 +1096,13 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                 Right Pole ▶
               </span>
               <div className="font-display text-lg sm:text-2xl font-extrabold text-[#1F2430] leading-tight mt-0.5">
-                {currentCard.right}
+                {viewCard.right}
               </div>
             </div>
           </div>
 
           {/* Optional Psychic Clue Banner / Input */}
-          {phase === 'team-guessing' && (
+          {viewPhase === 'team-guessing' && sync.isHost && (
             <div className="mb-4 max-w-md mx-auto">
               <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1 text-center">
                 Psychic’s Clue (Optional Display)
@@ -731,10 +1116,11 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
               />
             </div>
           )}
-          {phase === 'revealed' && clueText.trim() && (
+          {((viewPhase === 'revealed' && viewClueText.trim()) ||
+            (sync.isGuest && viewPhase === 'team-guessing' && viewClueText.trim())) && (
             <div className="mb-3 text-center">
               <span className="inline-block px-4 py-1.5 rounded-full bg-[#FAF7F2] border border-[#D3C9B8] text-sm font-extrabold text-[#1F2430]">
-                Clue: “{clueText.trim()}”
+                Clue: “{viewClueText.trim()}”
               </span>
             </div>
           )}
@@ -745,7 +1131,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
               ref={svgRef}
               viewBox="0 0 400 245"
               className={`w-full h-auto drop-shadow-sm ${
-                phase === 'team-guessing' ? 'cursor-grab active:cursor-grabbing touch-none' : ''
+                canDragNeedle ? 'cursor-grab active:cursor-grabbing touch-none' : ''
               }`}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
@@ -818,43 +1204,40 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                   strokeDasharray="4 4"
                 />
 
-                {/* TARGET WEDGES WHEEL (2 - 3 - 4 - 3 - 2) */}
-                <g
-                  style={{
-                    transformOrigin: `${CX}px ${CY}px`,
-                    transform: `rotate(${spinOffset}deg)`,
-                    transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)',
-                  }}
-                >
-                  {wedges.map((w) => {
-                    const d = describeAnnularWedge(CX, CY, INNER_R, OUTER_R, w.start, w.end);
-                    if (!d) return null;
-                    const midDeg = (Math.max(-90, w.start) + Math.min(90, w.end)) / 2;
-                    const labelPos = polarToXY(CX, CY, OUTER_R - 22, midDeg);
-                    return (
-                      <g key={w.key}>
-                        <path
-                          d={d}
-                          fill={w.fill}
-                          stroke="#FFFFFF"
-                          strokeWidth="1.2"
-                        />
-                        <text
-                          x={labelPos.x}
-                          y={labelPos.y}
-                          fill={w.textFill}
-                          fontSize="14"
-                          fontWeight="900"
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          transform={`rotate(${midDeg}, ${labelPos.x}, ${labelPos.y})`}
-                        >
-                          {w.text}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </g>
+                {/* TARGET WEDGES WHEEL (2 - 3 - 4 - 3 - 2) — ONLY rendered when authorized! */}
+                {wedges.length > 0 && (
+                  <g
+                    style={{
+                      transformOrigin: `${CX}px ${CY}px`,
+                      transform: `rotate(${spinOffset}deg)`,
+                      transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                  >
+                    {wedges.map((w) => {
+                      const d = describeAnnularWedge(CX, CY, INNER_R, OUTER_R, w.start, w.end);
+                      if (!d) return null;
+                      const midDeg = (Math.max(-90, w.start) + Math.min(90, w.end)) / 2;
+                      const labelPos = polarToXY(CX, CY, OUTER_R - 22, midDeg);
+                      return (
+                        <g key={w.key}>
+                          <path d={d} fill={w.fill} stroke="#FFFFFF" strokeWidth="1.2" />
+                          <text
+                            x={labelPos.x}
+                            y={labelPos.y}
+                            fill={w.textFill}
+                            fontSize="14"
+                            fontWeight="900"
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            transform={`rotate(${midDeg}, ${labelPos.x}, ${labelPos.y})`}
+                          >
+                            {w.text}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </g>
+                )}
 
                 {/* Degree Tick Marks around outer rim */}
                 {tickMarks.map(({ deg, major }) => {
@@ -886,7 +1269,6 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                     d={`M ${CX - OUTER_R - 2} ${CY + 2} A ${OUTER_R + 2} ${OUTER_R + 2} 0 0 1 ${CX + OUTER_R + 2} ${CY + 2} Z`}
                     fill="url(#wl-shutter-grad)"
                   />
-                  {/* Tactile curved shutter ribs */}
                   {[68, 102, 136].map((r) => (
                     <path
                       key={r}
@@ -897,7 +1279,6 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                       strokeWidth="2"
                     />
                   ))}
-                  {/* Shutter Emblem Text */}
                   <text
                     x={CX}
                     y={CY - 88}
@@ -907,7 +1288,9 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                     letterSpacing="2.4"
                     textAnchor="middle"
                   >
-                    {phase === 'psychic-ready' ? 'SHUTTER LOCKED' : 'TARGET HIDDEN'}
+                    {viewPhase === 'psychic-ready' || viewPhase === 'psychic-peeking'
+                      ? 'SHUTTER LOCKED'
+                      : 'TARGET HIDDEN'}
                   </text>
                   <text
                     x={CX}
@@ -917,9 +1300,11 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                     fontWeight="600"
                     textAnchor="middle"
                   >
-                    {phase === 'psychic-ready'
-                      ? 'Psychic taps Spin & Peek below'
-                      : 'Drag the red needle into position'}
+                    {viewPhase === 'team-guessing'
+                      ? 'Drag the red needle into position'
+                      : sync.isLiveRoom && !amIPsychicInLiveRoom
+                        ? `${viewPsychicName ?? 'Psychic'} is peeking on their phone`
+                        : 'Psychic taps Spin & Peek below'}
                   </text>
                 </g>
               </g>
@@ -935,39 +1320,36 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                 strokeLinecap="round"
               />
 
-              {/* TACTILE RED DIAL NEEDLE (Always visible when guessing or revealed!) */}
-              {(phase === 'team-guessing' || phase === 'revealed') && (
+              {/* TACTILE RED DIAL NEEDLE */}
+              {(viewPhase === 'team-guessing' || viewPhase === 'revealed') && (
                 <g
                   style={{
                     transformOrigin: `${CX}px ${CY}px`,
-                    transform: `rotate(${needleAngle}deg)`,
+                    transform: `rotate(${viewNeedleAngle}deg)`,
                     transition: isDragging ? 'none' : 'transform 120ms ease-out',
                   }}
                 >
-                  {/* Soft Needle Shadow */}
                   <polygon
                     points={`${CX - 5},${CY} ${CX + 5},${CY} ${CX + 1.5},${CY - (OUTER_R - 6)} ${CX - 1.5},${CY - (OUTER_R - 6)}`}
                     fill="#000000"
                     fillOpacity="0.22"
                     transform="translate(2, 2)"
                   />
-                  {/* Glossy Crimson Pointer */}
                   <polygon
                     points={`${CX - 5.5},${CY} ${CX + 5.5},${CY} ${CX + 1.8},${CY - (OUTER_R - 4)} ${CX - 1.8},${CY - (OUTER_R - 4)}`}
                     fill="#E11D48"
                     stroke="#881337"
                     strokeWidth="1"
                   />
-                  {/* Tip Highlight Diamond */}
                   <circle
                     cx={CX}
                     cy={CY - (OUTER_R - 14)}
-                    r={phase === 'team-guessing' ? 9 : 6}
+                    r={canDragNeedle ? 9 : 6}
                     fill="#E11D48"
                     stroke="#FFFFFF"
                     strokeWidth="2.5"
                   />
-                  {phase === 'team-guessing' && (
+                  {canDragNeedle && (
                     <circle
                       cx={CX}
                       cy={CY - (OUTER_R - 14)}
@@ -1009,8 +1391,86 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
             </svg>
           </div>
 
-          {/* Fine-Tune Controls during Team Guessing */}
-          {phase === 'team-guessing' && (
+          {/* LIVE ROOM PSYCHIC PRIVATE CONTROLS (Works whether Psychic is Host OR Guest!) */}
+          {sync.isLiveRoom && amIPsychicInLiveRoom && viewPhase !== 'revealed' && (
+            <div className="mt-4 max-w-lg mx-auto rounded-2xl bg-[#FFF1F2] border-2 border-[#FDA4AF] p-4 space-y-3 text-center">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#9F1239]">
+                Your Private Psychic Controls (Hidden from Everyone Else)
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocalPsychicPeeking((p) => !p);
+                    playClick(soundEnabled);
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-sm text-white bg-[#0F766E] hover:bg-[#115E59] shadow-sm transition"
+                >
+                  {localPsychicPeeking ? (
+                    <>
+                      <EyeOff className="w-4 h-4" /> Hide My Target Wedge
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-4 h-4" /> Peek My Secret Target
+                    </>
+                  )}
+                </button>
+
+                {viewPhase !== 'team-guessing' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (sync.isGuest) {
+                        sync.sendAction('psychic-respin');
+                      } else {
+                        respinTarget();
+                      }
+                      playTick(false, soundEnabled);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs bg-white border border-[#FDA4AF] text-[#9F1239] hover:bg-[#FFE4E6]"
+                  >
+                    <RotateCw className="w-3.5 h-3.5" />
+                    Spin New Target
+                  </button>
+                )}
+              </div>
+
+              {viewPhase !== 'team-guessing' && (
+                <div className="pt-2 border-t border-[#FECDD3] space-y-2">
+                  <input
+                    type="text"
+                    value={sync.isHost ? clueText : guestClueDraft}
+                    onChange={(e) =>
+                      sync.isHost ? setClueText(e.target.value) : setGuestClueDraft(e.target.value)
+                    }
+                    placeholder="Optional: type your spoken clue…"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-center text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocalPsychicPeeking(false);
+                      if (sync.isGuest) {
+                        sync.sendAction('psychic-start-guessing', { clueText: guestClueDraft });
+                      } else {
+                        lockShutterForGuessing();
+                      }
+                      playChime(soundEnabled);
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1F2430] hover:bg-[#11151D] transition"
+                  >
+                    <EyeOff className="w-4 h-4" />
+                    Lock Clue &amp; Let Team Dial In!
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Fine-Tune Controls during Team Guessing (Hidden from Live Psychic so they stay poker-faced!) */}
+          {viewPhase === 'team-guessing' && canDragNeedle && (
             <div className="mt-3 max-w-lg mx-auto space-y-4">
               <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4">
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -1027,8 +1487,8 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                   min={-88}
                   max={88}
                   step={0.5}
-                  value={needleAngle}
-                  onChange={(e) => setNeedleAngle(Number(e.target.value))}
+                  value={viewNeedleAngle}
+                  onChange={(e) => emitNeedleUpdate(Number(e.target.value))}
                   aria-label="Fine tune dial needle"
                   className="w-full accent-[#E11D48] cursor-pointer mb-3"
                 />
@@ -1068,20 +1528,24 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
               </div>
 
               {/* Rival Team Left/Right Bonus Picker (Competitive Mode Only) */}
-              {mode === 'competitive' && (
+              {viewMode === 'competitive' && (
                 <div className="rounded-2xl bg-white border-2 border-[#E5DFD3] p-4">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-2.5 text-center">
-                    {teamNames[activeTeam === 0 ? 1 : 0]} Bonus Bet (+1 pt if right &amp; no bullseye)
+                    {viewTeamNames[viewActiveTeam === 0 ? 1 : 0]} Bonus Bet (+1 pt if right &amp; no bullseye)
                   </p>
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => {
-                        setRivalPick((prev) => (prev === 'left' ? null : 'left'));
+                        if (sync.isGuest) {
+                          sync.sendAction('set-rival-pick', { pick: 'left' });
+                        } else {
+                          setRivalPick((prev) => (prev === 'left' ? null : 'left'));
+                        }
                         playClick(soundEnabled);
                       }}
                       className={`py-3 px-4 rounded-xl font-extrabold text-sm border-2 transition ${
-                        rivalPick === 'left'
+                        viewRivalPick === 'left'
                           ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-sm'
                           : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8] hover:bg-[#EFF6FF]'
                       }`}
@@ -1091,11 +1555,15 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setRivalPick((prev) => (prev === 'right' ? null : 'right'));
+                        if (sync.isGuest) {
+                          sync.sendAction('set-rival-pick', { pick: 'right' });
+                        } else {
+                          setRivalPick((prev) => (prev === 'right' ? null : 'right'));
+                        }
                         playClick(soundEnabled);
                       }}
                       className={`py-3 px-4 rounded-xl font-extrabold text-sm border-2 transition ${
-                        rivalPick === 'right'
+                        viewRivalPick === 'right'
                           ? 'bg-[#BE123C] text-white border-[#BE123C] shadow-sm'
                           : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8] hover:bg-[#FFF1F2]'
                       }`}
@@ -1108,9 +1576,9 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
             </div>
           )}
 
-          {/* Primary Action Bar per Phase */}
+          {/* Primary Action Bar per Phase (Solo OR Host controls) */}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            {phase === 'psychic-ready' && (
+            {!sync.isLiveRoom && phase === 'psychic-ready' && (
               <button
                 type="button"
                 onClick={spinAndPeek}
@@ -1121,7 +1589,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
               </button>
             )}
 
-            {phase === 'psychic-peeking' && (
+            {!sync.isLiveRoom && phase === 'psychic-peeking' && (
               <button
                 type="button"
                 onClick={lockShutterForGuessing}
@@ -1132,7 +1600,22 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
               </button>
             )}
 
-            {phase === 'team-guessing' && (
+            {/* In Live Room, if Host is NOT the Psychic and still in psychic-ready, Host can manually start guessing once Guest Psychic speaks clue */}
+            {sync.isLiveRoom &&
+              sync.isHost &&
+              !amIPsychicInLiveRoom &&
+              (phase === 'psychic-ready' || phase === 'psychic-peeking') && (
+                <button
+                  type="button"
+                  onClick={lockShutterForGuessing}
+                  className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl font-extrabold text-base text-white bg-[#1F2430] hover:bg-[#11151D] shadow-md transition active:scale-[0.98]"
+                >
+                  <Sparkles className="w-5 h-5" />
+                  {viewPsychicName} Gave Clue → Start Team Dialing!
+                </button>
+              )}
+
+            {sync.isHost && phase === 'team-guessing' && (
               <button
                 type="button"
                 onClick={openShutterReveal}
@@ -1145,7 +1628,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
           </div>
 
           {/* Dramatic Reveal Result Panel */}
-          {phase === 'revealed' && (
+          {viewPhase === 'revealed' && (
             <div className="mt-5 space-y-4">
               <div
                 className="rounded-2xl border-2 p-5 text-center"
@@ -1172,14 +1655,14 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                 </div>
 
                 <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                  {mode === 'competitive'
-                    ? `${teamNames[activeTeam]} +${revealResult.points} pts`
+                  {viewMode === 'competitive'
+                    ? `${viewTeamNames[viewActiveTeam]} +${revealResult.points} pts`
                     : `Team +${revealResult.points === 4 ? 3 : revealResult.points} pts`}
                 </div>
 
                 {/* Bonus / Catch-Up Details */}
                 <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
-                  {mode === 'competitive' && rivalPick !== null && (
+                  {viewMode === 'competitive' && viewRivalPick !== null && (
                     <span
                       className={`px-3 py-1 rounded-full border ${
                         rivalWonBonus
@@ -1188,21 +1671,21 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                       }`}
                     >
                       {rivalWonBonus
-                        ? `${teamNames[activeTeam === 0 ? 1 : 0]} nailed ${rivalPick.toUpperCase()}! +1 pt`
+                        ? `${viewTeamNames[viewActiveTeam === 0 ? 1 : 0]} nailed ${viewRivalPick.toUpperCase()}! +1 pt`
                         : revealResult.points === 4
                           ? '4-pt Bullseye blocks Left/Right bonus!'
-                          : `${teamNames[activeTeam === 0 ? 1 : 0]} guessed ${rivalPick.toUpperCase()} (0 pts)`}
+                          : `${viewTeamNames[viewActiveTeam === 0 ? 1 : 0]} guessed ${viewRivalPick.toUpperCase()} (0 pts)`}
                     </span>
                   )}
 
-                  {catchUpTriggered && (
+                  {viewCatchUp && (
                     <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]">
                       <Zap className="w-3.5 h-3.5" />
-                      CATCH-UP RULE! Still behind after a 4 — {teamNames[activeTeam]} goes AGAIN!
+                      CATCH-UP RULE! Still behind after a 4 — {viewTeamNames[viewActiveTeam]} goes AGAIN!
                     </span>
                   )}
 
-                  {coopBonusCardEarned && (
+                  {viewCoopBonus && (
                     <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#10B981]">
                       <Sparkles className="w-3.5 h-3.5" />
                       BULLSEYE BONUS! +1 Extra Card added to the Co-op Deck!
@@ -1210,7 +1693,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                   )}
                 </div>
 
-                {!coopFinished && (
+                {sync.isHost && !coopFinished && (
                   <div className="mt-4">
                     <button
                       type="button"
@@ -1218,16 +1701,16 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                       className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
                     >
                       <RefreshCw className="w-4 h-4" />
-                      {catchUpTriggered
-                        ? `Bonus Turn (${teamNames[activeTeam]})`
+                      {viewCatchUp
+                        ? `Bonus Turn (${viewTeamNames[viewActiveTeam]})`
                         : 'Next Round & New Spectrum'}
                     </button>
                   </div>
                 )}
               </div>
 
-              {/* Optional Sync to Party Scorekeeper */}
-              {players.length > 0 && revealResult.points > 0 && (
+              {/* Optional Sync to Party Scorekeeper (Host/Solo) */}
+              {sync.isHost && players.length > 0 && revealResult.points > 0 && (
                 <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4">
                   <div className="flex items-center justify-between gap-2 mb-2.5">
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">

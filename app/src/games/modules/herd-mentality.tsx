@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
   ChevronRight,
   Lock,
   Plus,
+  Radio,
   RotateCcw,
   Shuffle,
   Sparkles,
@@ -14,6 +15,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
+import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playChime, playClick } from '../../utils/audio';
 import {
@@ -24,6 +26,18 @@ import {
 } from '../data/herd-mentality';
 
 const BASE_WIN_TARGET = 8;
+
+interface HerdMentalityPublicState {
+  question: HerdQuestion;
+  round: number;
+  cardIndex: number;
+  deckLength: number;
+  pinkCowHolderId: string | null;
+  pinkCowHolderName: string | null;
+  winTarget: number;
+  awardedThisRound: string[];
+  mooPulseId: number;
+}
 
 function shuffleArray<T>(items: T[]): T[] {
   const copy = [...items];
@@ -80,11 +94,14 @@ function playMooSound(enabled: boolean): void {
 }
 
 const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
+  game,
   players,
   awardPoints,
   openScorekeeper,
   soundEnabled,
 }) => {
+  const sync = useGameSync<HerdMentalityPublicState>(game.id);
+
   const [selectedCategory, setSelectedCategory] = useState<HerdCategory | 'All'>('All');
   const [deck, setDeck] = useState<HerdQuestion[]>(() =>
     shuffleArray(HERD_MENTALITY_QUESTIONS)
@@ -98,8 +115,110 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
   const [awardedThisRound, setAwardedThisRound] = useState<string[]>([]);
   // Fun MOO! nudge banner state
   const [mooActive, setMooActive] = useState(false);
+  const [mooPulseId, setMooPulseId] = useState(0);
+  const lastSeenMooPulseRef = useRef(0);
 
-  const currentQuestion = deck[index];
+  const hostQuestion = deck[index];
+
+  // Effective Pink Cow holder ID (Guest follows Host's publicState)
+  const effectivePinkCowId = sync.isGuest
+    ? sync.publicState?.pinkCowHolderId ?? null
+    : pinkCowHolderId;
+
+  // Compute dynamic winning target (8 Cows, auto-bumps to 9, 10... on ties among eligible players)
+  const { winTarget, winner, tiedEligibleLeaders, blockedHighScorer } = useMemo(() => {
+    const eligible = players.filter((p) => p.id !== effectivePinkCowId);
+    const maxEligible = eligible.reduce((max, p) => Math.max(max, p.score), 0);
+    const eligibleAtTop = eligible.filter((p) => p.score === maxEligible);
+
+    const pinkHolder = players.find((p) => p.id === effectivePinkCowId) ?? null;
+    const blocked =
+      pinkHolder && pinkHolder.score >= BASE_WIN_TARGET ? pinkHolder : null;
+
+    if (maxEligible >= BASE_WIN_TARGET) {
+      if (eligibleAtTop.length === 1) {
+        return {
+          winTarget: maxEligible,
+          winner: eligibleAtTop[0],
+          tiedEligibleLeaders: [],
+          blockedHighScorer: blocked,
+        };
+      }
+      return {
+        winTarget: maxEligible + 1,
+        winner: null,
+        tiedEligibleLeaders: eligibleAtTop,
+        blockedHighScorer: blocked,
+      };
+    }
+
+    return {
+      winTarget: BASE_WIN_TARGET,
+      winner: null,
+      tiedEligibleLeaders: [],
+      blockedHighScorer: blocked,
+    };
+  }, [players, effectivePinkCowId]);
+
+  const effectivePinkCowHolder = players.find((p) => p.id === effectivePinkCowId) ?? null;
+
+  // Host: Broadcast live question, category, Pink Cow owner, and dynamic win target
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    const holderName =
+      players.find((p) => p.id === pinkCowHolderId)?.name ?? null;
+    sync.publishState({
+      question: hostQuestion,
+      round,
+      cardIndex: index,
+      deckLength: deck.length,
+      pinkCowHolderId,
+      pinkCowHolderName: holderName,
+      winTarget,
+      awardedThisRound,
+      mooPulseId,
+    });
+  }, [
+    sync.isLiveRoom,
+    sync.isHost,
+    sync.publishState,
+    sync.members.length,
+    hostQuestion,
+    round,
+    index,
+    deck.length,
+    pinkCowHolderId,
+    players,
+    winTarget,
+    awardedThisRound,
+    mooPulseId,
+  ]);
+
+  // Host: Listen for Guest MOO! nudge button
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    sync.onAction((_from, type) => {
+      if (type === 'moo') {
+        playMooSound(soundEnabled);
+        setMooActive(true);
+        setMooPulseId((n) => n + 1);
+        window.setTimeout(() => setMooActive(false), 1800);
+      }
+    });
+  }, [sync.isLiveRoom, sync.isHost, sync.onAction, soundEnabled]);
+
+  // Guest: Flash MOO! banner when Host broadcasts a new mooPulseId
+  useEffect(() => {
+    if (!sync.isGuest || !sync.publicState) return;
+    const pulse = sync.publicState.mooPulseId;
+    if (pulse > lastSeenMooPulseRef.current) {
+      lastSeenMooPulseRef.current = pulse;
+      playMooSound(soundEnabled);
+      setMooActive(true);
+      const id = window.setTimeout(() => setMooActive(false), 1800);
+      return () => window.clearTimeout(id);
+    }
+  }, [sync.isGuest, sync.publicState?.mooPulseId, soundEnabled]);
 
   const handleSelectCategory = (cat: HerdCategory | 'All') => {
     setSelectedCategory(cat);
@@ -148,8 +267,16 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const triggerMoo = () => {
+    if (sync.isGuest) {
+      sync.sendAction('moo');
+      playMooSound(soundEnabled);
+      setMooActive(true);
+      window.setTimeout(() => setMooActive(false), 1800);
+      return;
+    }
     playMooSound(soundEnabled);
     setMooActive(true);
+    setMooPulseId((n) => n + 1);
     window.setTimeout(() => setMooActive(false), 1800);
   };
 
@@ -171,47 +298,25 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
-  // Compute dynamic winning target (8 Cows, auto-bumps to 9, 10... on ties among eligible players)
-  const { winTarget, winner, tiedEligibleLeaders, blockedHighScorer } = useMemo(() => {
-    const eligible = players.filter((p) => p.id !== pinkCowHolderId);
-    const maxEligible = eligible.reduce((max, p) => Math.max(max, p.score), 0);
-    const eligibleAtTop = eligible.filter((p) => p.score === maxEligible);
-
-    const pinkHolder = players.find((p) => p.id === pinkCowHolderId) ?? null;
-    const blocked =
-      pinkHolder && pinkHolder.score >= BASE_WIN_TARGET ? pinkHolder : null;
-
-    if (maxEligible >= BASE_WIN_TARGET) {
-      if (eligibleAtTop.length === 1) {
-        return {
-          winTarget: maxEligible,
-          winner: eligibleAtTop[0],
-          tiedEligibleLeaders: [],
-          blockedHighScorer: blocked,
-        };
-      }
-      // Tie at 8+ among eligible players -> official rule bumps target to maxEligible + 1
-      return {
-        winTarget: maxEligible + 1,
-        winner: null,
-        tiedEligibleLeaders: eligibleAtTop,
-        blockedHighScorer: blocked,
-      };
-    }
-
-    return {
-      winTarget: BASE_WIN_TARGET,
-      winner: null,
-      tiedEligibleLeaders: [],
-      blockedHighScorer: blocked,
-    };
-  }, [players, pinkCowHolderId]);
-
-  const pinkCowHolder = players.find((p) => p.id === pinkCowHolderId) ?? null;
   const sortedPlayers = useMemo(
     () => [...players].sort((a, b) => b.score - a.score),
     [players]
   );
+
+  // Display fields (Guest uses synced publicState)
+  const displayQuestion = sync.isGuest ? sync.publicState?.question ?? null : hostQuestion;
+  const displayRound = sync.isGuest ? sync.publicState?.round ?? 1 : round;
+  const displayIndex = sync.isGuest ? sync.publicState?.cardIndex ?? 0 : index;
+  const displayDeckLen = sync.isGuest
+    ? sync.publicState?.deckLength ?? HERD_MENTALITY_QUESTIONS.length
+    : deck.length;
+  const displayWinTarget = sync.isGuest ? sync.publicState?.winTarget ?? winTarget : winTarget;
+  const displayAwarded = sync.isGuest
+    ? sync.publicState?.awardedThisRound ?? []
+    : awardedThisRound;
+  const displayPinkHolderName = sync.isGuest
+    ? sync.publicState?.pinkCowHolderName ?? effectivePinkCowHolder?.name ?? null
+    : effectivePinkCowHolder?.name ?? null;
 
   return (
     <div className="space-y-5">
@@ -231,27 +336,29 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
               </h3>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              Reset Scores
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPinkCowHolderId(null);
-                setAwardedThisRound([]);
-                setRound(1);
-                reshuffle();
-              }}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
-            >
-              New Herd Game
-            </button>
-          </div>
+          {!sync.isGuest && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={openScorekeeper}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+              >
+                Reset Scores
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPinkCowHolderId(null);
+                  setAwardedThisRound([]);
+                  setRound(1);
+                  reshuffle();
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
+              >
+                New Herd Game
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -261,7 +368,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
           <Sparkles className="w-5 h-5 text-[#B45309] shrink-0" />
           <p className="text-sm font-bold text-[#92400E]">
             Overtime Tiebreaker! {tiedEligibleLeaders.map((p) => p.name).join(' & ')} are tied — winning target rises to{' '}
-            <span className="underline">{winTarget} Cows</span>!
+            <span className="underline">{displayWinTarget} Cows</span>!
           </p>
         </div>
       )}
@@ -272,36 +379,45 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
           <div className="cardstock-card rounded-2xl overflow-hidden">
             <div className="h-2 w-full bg-[#E11D48]" />
             <div className="p-5 sm:p-7">
-              {/* Category Filter Pills */}
-              <div className="flex flex-wrap items-center gap-1.5 mb-5">
-                {(['All', ...HERD_CATEGORIES] as const).map((cat) => {
-                  const active = selectedCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => handleSelectCategory(cat)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
-                        active
-                          ? 'bg-[#BE123C] text-white border-[#BE123C]'
-                          : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  );
-                })}
-              </div>
+              {/* Category Filter Pills (Host/Solo only) */}
+              {!sync.isGuest && (
+                <div className="flex flex-wrap items-center gap-1.5 mb-5">
+                  {(['All', ...HERD_CATEGORIES] as const).map((cat) => {
+                    const active = selectedCategory === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => handleSelectCategory(cat)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                          active
+                            ? 'bg-[#BE123C] text-white border-[#BE123C]'
+                            : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Meta Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2">
                   <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
-                    Round {round} • {currentQuestion.category}
+                    Round {displayRound}
+                    {displayQuestion ? ` • ${displayQuestion.category}` : ''}
                   </span>
                   <span className="text-xs font-semibold text-[#525B6E] tabular-nums">
-                    {index + 1} / {deck.length}
+                    {displayIndex + 1} / {displayDeckLen}
                   </span>
+                  {sync.isLiveRoom && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                      <Radio className="w-3 h-3 animate-pulse" />
+                      Live
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -318,14 +434,16 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                     <Volume2 className="w-3.5 h-3.5" />
                     {mooActive ? 'MOOOOOO!' : 'MOO!'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={reshuffle}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                  >
-                    <Shuffle className="w-3.5 h-3.5" />
-                    Shuffle
-                  </button>
+                  {!sync.isGuest && (
+                    <button
+                      type="button"
+                      onClick={reshuffle}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                    >
+                      <Shuffle className="w-3.5 h-3.5" />
+                      Shuffle
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -340,7 +458,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                   Write what the majority will say
                 </p>
                 <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] leading-tight">
-                  {currentQuestion.prompt}
+                  {displayQuestion ? displayQuestion.prompt : 'Waiting for Host question…'}
                 </h2>
                 <p className="mt-5 text-xs text-[#525B6E]">
                   Single clearest majority wins <strong className="text-[#1F2430]">+1 Cow</strong> • Tied majority ={' '}
@@ -349,27 +467,29 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                 </p>
               </div>
 
-              {/* Navigation Footer */}
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={prevQuestion}
-                  disabled={index === 0}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] disabled:opacity-40 disabled:cursor-not-allowed transition"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  Previous
-                </button>
+              {/* Navigation Footer (Host/Solo only) */}
+              {!sync.isGuest && (
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={prevQuestion}
+                    disabled={index === 0}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    Previous
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={nextQuestion}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
-                >
-                  Next Question
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={nextQuestion}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
+                  >
+                    Next Question
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -377,7 +497,10 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
           <div className="cardstock-card rounded-2xl p-5 border-2 border-[#FBCFE8] bg-[#FDF2F8]/60">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-[#DB2777] text-white flex items-center justify-center text-2xl shadow-xs shrink-0" aria-hidden="true">
+                <div
+                  className="w-12 h-12 rounded-2xl bg-[#DB2777] text-white flex items-center justify-center text-2xl shadow-xs shrink-0"
+                  aria-hidden="true"
+                >
                   🐄
                 </div>
                 <div>
@@ -385,8 +508,8 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                     The Dreaded Pink Cow
                   </span>
                   <h3 className="font-display text-lg font-extrabold text-[#1F2430]">
-                    {pinkCowHolder
-                      ? `${pinkCowHolder.name} holds the Pink Cow!`
+                    {displayPinkHolderName
+                      ? `${displayPinkHolderName} holds the Pink Cow!`
                       : 'Nobody holds the Pink Cow yet'}
                   </h3>
                   <p className="text-xs text-[#525B6E]">
@@ -397,7 +520,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                 </div>
               </div>
 
-              {pinkCowHolder && (
+              {!sync.isGuest && effectivePinkCowHolder && (
                 <button
                   type="button"
                   onClick={() => setPinkCowHolderId(null)}
@@ -411,25 +534,29 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
           </div>
         </div>
 
-        {/* Right: Quick Majority Scorer & Pink Cow Assigner */}
+        {/* Right: Quick Majority Scorer (Host/Solo) or Live Herd Scoreboard (Guest) */}
         <div className="lg:col-span-5 cardstock-card rounded-2xl p-5 flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-1">
             <div>
               <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                Herd Scoreboard (Target: {winTarget})
+                Herd Scoreboard (Target: {displayWinTarget})
               </h3>
               <p className="text-xs text-[#525B6E]">
-                Tap <strong>+1 Majority</strong> for every player in the winning herd, or pass the Pink Cow.
+                {sync.isGuest
+                  ? 'Live Cow counts & Pink Cow status synced from Host.'
+                  : 'Tap +1 Majority for every player in the winning herd, or pass the Pink Cow.'}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#BE123C] hover:underline shrink-0"
-            >
-              <Trophy className="w-3.5 h-3.5" />
-              Roster
-            </button>
+            {!sync.isGuest && (
+              <button
+                type="button"
+                onClick={openScorekeeper}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#BE123C] hover:underline shrink-0"
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                Roster
+              </button>
+            )}
           </div>
 
           {players.length === 0 ? (
@@ -439,22 +566,24 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
               <p className="text-xs text-[#525B6E] mb-4">
                 Add your table players in the Scorekeeper to award Majority Cows and pass the Pink Cow.
               </p>
-              <button
-                type="button"
-                onClick={openScorekeeper}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
-              >
-                Open Scorekeeper
-              </button>
+              {!sync.isGuest && (
+                <button
+                  type="button"
+                  onClick={openScorekeeper}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
+                >
+                  Open Scorekeeper
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-2.5 mt-4 flex-1">
               {sortedPlayers.map((p) => {
                 const color = getMarkerColor(p.colorId);
-                const hasPinkCow = pinkCowHolderId === p.id;
-                const wonThisRound = awardedThisRound.includes(p.id);
-                const isBlocked = hasPinkCow && p.score >= winTarget;
-                const pct = Math.min(100, Math.round((p.score / winTarget) * 100));
+                const hasPinkCow = effectivePinkCowId === p.id;
+                const wonThisRound = displayAwarded.includes(p.id);
+                const isBlocked = hasPinkCow && p.score >= displayWinTarget;
+                const pct = Math.min(100, Math.round((p.score / displayWinTarget) * 100));
 
                 return (
                   <div
@@ -482,18 +611,23 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                             Pink Cow
                           </span>
                         )}
+                        {sync.isGuest && wonThisRound && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] shrink-0">
+                            +1 R{displayRound}
+                          </span>
+                        )}
                       </div>
 
                       <span className="text-sm font-extrabold text-[#1F2430] tabular-nums shrink-0">
                         {p.score}{' '}
                         <span className="text-xs font-semibold text-[#525B6E]">
-                          / {winTarget}
+                          / {displayWinTarget}
                         </span>
                       </span>
                     </div>
 
                     {/* Progress bar */}
-                    <div className="h-2 w-full rounded-full bg-white/80 border border-[#E5DFD3] overflow-hidden mb-2.5">
+                    <div className="h-2 w-full rounded-full bg-white/80 border border-[#E5DFD3] overflow-hidden mb-2">
                       <div
                         className="h-full rounded-full transition-all duration-300"
                         style={{
@@ -503,43 +637,45 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                       />
                     </div>
 
-                    {/* Actions */}
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => togglePinkCow(p.id)}
-                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
-                          hasPinkCow
-                            ? 'bg-[#DB2777] text-white border-[#DB2777] hover:bg-[#BE185D]'
-                            : 'bg-white text-[#9D174D] border-[#FBCFE8] hover:bg-[#FDF2F8]'
-                        }`}
-                      >
-                        {hasPinkCow ? 'Remove Pink Cow' : 'Give Pink Cow'}
-                      </button>
+                    {/* Host/Solo Actions */}
+                    {!sync.isGuest && (
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => togglePinkCow(p.id)}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+                            hasPinkCow
+                              ? 'bg-[#DB2777] text-white border-[#DB2777] hover:bg-[#BE185D]'
+                              : 'bg-white text-[#9D174D] border-[#FBCFE8] hover:bg-[#FDF2F8]'
+                          }`}
+                        >
+                          {hasPinkCow ? 'Remove Pink Cow' : 'Give Pink Cow'}
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => toggleMajorityAward(p.id)}
-                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                          wonThisRound
-                            ? 'bg-white text-[#065F46] border border-[#059669] hover:bg-[#ECFDF5]'
-                            : 'bg-[#047857] text-white hover:bg-[#065F46]'
-                        }`}
-                      >
-                        {wonThisRound ? (
-                          <>
-                            <Check className="w-3.5 h-3.5" />
-                            +1 Awarded
-                            <Undo2 className="w-3 h-3 ml-0.5 opacity-75" />
-                          </>
-                        ) : (
-                          <>
-                            <Plus className="w-3.5 h-3.5" />
-                            +1 Majority
-                          </>
-                        )}
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleMajorityAward(p.id)}
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                            wonThisRound
+                              ? 'bg-white text-[#065F46] border border-[#059669] hover:bg-[#ECFDF5]'
+                              : 'bg-[#047857] text-white hover:bg-[#065F46]'
+                          }`}
+                        >
+                          {wonThisRound ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              +1 Awarded
+                              <Undo2 className="w-3 h-3 ml-0.5 opacity-75" />
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="w-3.5 h-3.5" />
+                              +1 Majority
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}

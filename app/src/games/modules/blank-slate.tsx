@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Radio,
   RotateCcw,
   Shuffle,
   Sparkles,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import { TimerWidget } from '../../components/TimerWidget';
+import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playChime, playClick } from '../../utils/audio';
 import {
@@ -30,6 +32,21 @@ interface RoundAwardGroup {
   label: string;
 }
 
+interface BlankSlatePublicGroup {
+  id: string;
+  playerNames: string[];
+  pointsEach: number;
+  label: string;
+}
+
+interface BlankSlatePublicState {
+  cue: BlankSlateCue;
+  round: number;
+  cardIndex: number;
+  deckLength: number;
+  roundGroups: BlankSlatePublicGroup[];
+}
+
 function shuffleArray<T>(items: T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -40,22 +57,56 @@ function shuffleArray<T>(items: T[]): T[] {
 }
 
 const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
+  game,
   players,
   awardPoints,
   openScorekeeper,
   openTimer,
   soundEnabled,
 }) => {
+  const sync = useGameSync<BlankSlatePublicState>(game.id);
+
   const [deck, setDeck] = useState<BlankSlateCue[]>(() => shuffleArray(BLANK_SLATE_CUES));
   const [index, setIndex] = useState(0);
   const [round, setRound] = useState(1);
   const [showInlineTimer, setShowInlineTimer] = useState(false);
 
-  // Interactive match-group builder state
+  // Interactive match-group builder state (Host / Solo)
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [roundGroups, setRoundGroups] = useState<RoundAwardGroup[]>([]);
 
-  const currentCue = deck[index];
+  const hostCurrentCue = deck[index];
+
+  // Host broadcasts public cue card, round #, and scored match groups to all connected Guests
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    const publicGroups: BlankSlatePublicGroup[] = roundGroups.map((g) => ({
+      id: g.id,
+      playerNames: g.playerIds.map(
+        (id) => players.find((p) => p.id === id)?.name ?? 'Player'
+      ),
+      pointsEach: g.pointsEach,
+      label: g.label,
+    }));
+    sync.publishState({
+      cue: hostCurrentCue,
+      round,
+      cardIndex: index,
+      deckLength: deck.length,
+      roundGroups: publicGroups,
+    });
+  }, [
+    sync.isLiveRoom,
+    sync.isHost,
+    sync.publishState,
+    sync.members.length,
+    hostCurrentCue,
+    round,
+    index,
+    deck.length,
+    roundGroups,
+    players,
+  ]);
 
   const sortedPlayers = useMemo(
     () => [...players].sort((a, b) => b.score - a.score),
@@ -92,7 +143,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
     const label = isExactPair
       ? 'Exact Pair (+3)'
       : `Crowd Match of ${selectedIds.length} (+1)`;
-    const reason = `Blank Slate R${round}: ${formatCuePlainText(currentCue)} (${label})`;
+    const reason = `Blank Slate R${round}: ${formatCuePlainText(hostCurrentCue)} (${label})`;
 
     selectedIds.forEach((id) => {
       awardPoints(id, pointsEach, reason);
@@ -160,9 +211,200 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
+  // Resolved view values (Guest reads live publicState; Host/Solo reads local state)
+  const displayCue = sync.isGuest ? sync.publicState?.cue ?? null : hostCurrentCue;
+  const displayRound = sync.isGuest ? sync.publicState?.round ?? 1 : round;
+  const displayCardIndex = sync.isGuest ? sync.publicState?.cardIndex ?? 0 : index;
+  const displayDeckLength = sync.isGuest
+    ? sync.publicState?.deckLength ?? BLANK_SLATE_CUES.length
+    : deck.length;
+  const displayPublicGroups = sync.isGuest ? sync.publicState?.roundGroups ?? [] : [];
+
   const selectedCount = selectedIds.length;
   const previewPoints = selectedCount === 2 ? 3 : selectedCount >= 3 ? 1 : 0;
 
+  // Guest View: Huge synced cue card + live round matches + live Race to 25
+  if (sync.isGuest) {
+    return (
+      <div className="space-y-5">
+        {winners.length > 0 && (
+          <div className="rounded-2xl border-2 border-[#FDE68A] bg-[#FFFBEB] p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-[#D97706] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Trophy className="w-6 h-6" />
+              </div>
+              <div>
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
+                  Race to {WIN_TARGET} Complete!
+                </span>
+                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+                  {winners.length === 1
+                    ? `${winners[0].name} Wins with ${winners[0].score} Points!`
+                    : `Tie at ${highestScore} Points: ${winners.map((w) => w.name).join(' & ')}!`}
+                </h3>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="cardstock-card rounded-2xl overflow-hidden">
+          <div className="h-2 w-full bg-[#2563EB]" />
+          <div className="p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
+                  Round {displayRound}
+                </span>
+                <span className="text-xs font-semibold text-[#525B6E] tabular-nums">
+                  Card {displayCardIndex + 1} of {displayDeckLength}
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                <Radio className="w-3.5 h-3.5 animate-pulse" />
+                Live Table Sync
+              </span>
+            </div>
+
+            {!displayCue ? (
+              <div className="whiteboard-frame rounded-2xl px-5 py-12 text-center">
+                <p className="font-display text-2xl font-bold text-[#1F2430]">
+                  Waiting for Host&apos;s Word Cue…
+                </p>
+                <p className="text-xs text-[#525B6E] mt-2">
+                  The cue will appear here automatically as soon as the Host deals!
+                </p>
+              </div>
+            ) : (
+              <div className="whiteboard-frame rounded-2xl px-5 py-12 sm:py-16 text-center">
+                <p className="text-xs font-bold uppercase tracking-widest text-[#525B6E] mb-4">
+                  Write 1 word on your whiteboard to complete the phrase
+                </p>
+
+                <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                  {displayCue.position === 'before' && (
+                    <span
+                      aria-label="Blank"
+                      className="inline-flex items-center justify-center min-w-[140px] sm:min-w-[190px] h-14 sm:h-18 px-4 rounded-xl border-2 border-dashed border-[#2563EB] bg-[#EFF6FF] text-[#1E40AF] font-display text-2xl sm:text-3xl font-extrabold tracking-widest"
+                    >
+                      ______
+                    </span>
+                  )}
+
+                  <span className="font-display text-4xl sm:text-6xl font-extrabold text-[#1F2430] tracking-tight leading-none">
+                    {displayCue.word}
+                  </span>
+
+                  {displayCue.position === 'after' && (
+                    <span
+                      aria-label="Blank"
+                      className="inline-flex items-center justify-center min-w-[140px] sm:min-w-[190px] h-14 sm:h-18 px-4 rounded-xl border-2 border-dashed border-[#2563EB] bg-[#EFF6FF] text-[#1E40AF] font-display text-2xl sm:text-3xl font-extrabold tracking-widest"
+                    >
+                      ______
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-[#525B6E]">
+                  <span className="px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                    Exact Pair (2 players) = +3 pts
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
+                    Crowd Match (3+ players) = +1 pt
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-[#F5EFE6] text-[#525B6E] border border-[#E5DFD3]">
+                    Solo = 0 pts
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {displayPublicGroups.length > 0 && (
+              <div className="mt-5 pt-4 border-t border-[#E5DFD3]">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-2">
+                  Matches Scored in Round {displayRound}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {displayPublicGroups.map((group) => (
+                    <div
+                      key={group.id}
+                      className="inline-flex items-center gap-1.5 text-xs bg-[#FAF7F2] border border-[#E5DFD3] rounded-lg px-3 py-1.5"
+                    >
+                      <span className="font-extrabold text-[#047857]">{group.label}</span>
+                      <span className="text-[#1F2430] font-semibold">
+                        {group.playerNames.join(', ')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Live Race to 25 Leaderboard */}
+        {players.length > 0 && (
+          <div className="cardstock-card rounded-2xl p-5">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 className="font-display text-lg font-bold text-[#1F2430] flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-[#D97706]" />
+                  Live Race to {WIN_TARGET} Points
+                </h3>
+                <p className="text-xs text-[#525B6E]">
+                  Updates automatically as the Host scores each round.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {sortedPlayers.map((p) => {
+                const color = getMarkerColor(p.colorId);
+                const pct = Math.min(100, Math.max(0, Math.round((p.score / WIN_TARGET) * 100)));
+                const reachedGoal = p.score >= WIN_TARGET;
+                return (
+                  <div
+                    key={p.id}
+                    className={`rounded-xl p-3 border transition ${
+                      reachedGoal
+                        ? 'bg-[#FFFBEB] border-[#FDE68A]'
+                        : 'bg-[#FAF7F2] border-[#EDE7DC]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0"
+                          style={{ backgroundColor: color.hex }}
+                        />
+                        <span className="text-sm font-bold text-[#1F2430] truncate">
+                          {p.name}
+                        </span>
+                      </div>
+                      <span className="text-sm font-extrabold text-[#1F2430] tabular-nums">
+                        {p.score}{' '}
+                        <span className="text-xs font-semibold text-[#525B6E]">/ {WIN_TARGET}</span>
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-[#EDE7DC] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: reachedGoal ? '#D97706' : color.hex,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Host & Solo Mode (Solo works 100% identically; Host also broadcasts live!)
   return (
     <div className="space-y-5">
       {/* Winner Celebration Banner when someone hits 25+ */}
@@ -217,6 +459,12 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
                   <span className="text-xs font-semibold text-[#525B6E] tabular-nums">
                     Card {index + 1} of {deck.length}
                   </span>
+                  {sync.isLiveRoom && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                      <Radio className="w-3 h-3 animate-pulse" />
+                      Synced ({sync.members.length})
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -262,7 +510,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
                 </p>
 
                 <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-                  {currentCue.position === 'before' && (
+                  {hostCurrentCue.position === 'before' && (
                     <span
                       aria-label="Blank"
                       className="inline-flex items-center justify-center min-w-[140px] sm:min-w-[190px] h-14 sm:h-18 px-4 rounded-xl border-2 border-dashed border-[#2563EB] bg-[#EFF6FF] text-[#1E40AF] font-display text-2xl sm:text-3xl font-extrabold tracking-widest"
@@ -272,10 +520,10 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
                   )}
 
                   <span className="font-display text-4xl sm:text-6xl font-extrabold text-[#1F2430] tracking-tight leading-none">
-                    {currentCue.word}
+                    {hostCurrentCue.word}
                   </span>
 
-                  {currentCue.position === 'after' && (
+                  {hostCurrentCue.position === 'after' && (
                     <span
                       aria-label="Blank"
                       className="inline-flex items-center justify-center min-w-[140px] sm:min-w-[190px] h-14 sm:h-18 px-4 rounded-xl border-2 border-dashed border-[#2563EB] bg-[#EFF6FF] text-[#1E40AF] font-display text-2xl sm:text-3xl font-extrabold tracking-widest"
@@ -458,7 +706,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
                     ? 'Select at least 2 players'
                     : previewPoints === 3
                       ? 'Award Exact Pair (+3 pts each)'
-                      : `Award Crowd Match (+1 pt each)`}
+                      : 'Award Crowd Match (+1 pt each)'}
                 </button>
               </div>
 

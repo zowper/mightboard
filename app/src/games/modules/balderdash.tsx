@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Shuffle,
   Eye,
@@ -13,9 +13,13 @@ import {
   ArrowRight,
   ListChecks,
   BookOpen,
+  Radio,
+  Send,
+  Lock,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playChime, playClick } from '../../utils/audio';
 import {
@@ -33,6 +37,36 @@ interface BluffEntry {
   isTruth?: boolean;
 }
 
+interface PublicBluffOption {
+  id: string;
+  text: string;
+  /** STRICTLY omitted until phase === 'revealed' */
+  authorName?: string;
+  isTruth?: boolean;
+}
+
+interface BalderdashPublicState {
+  round: number;
+  category: BalderdashCategory;
+  prompt: string;
+  sublabel?: string;
+  dasherId: string | null;
+  dasherName: string;
+  phase: 'writing' | 'reading' | 'revealed';
+  submittedMemberIds: string[];
+  bluffCount: number;
+  presentedOptions: PublicBluffOption[] | null;
+  /** STRICTLY null until phase === 'revealed' */
+  revealedRealAnswer: string | null;
+}
+
+interface BalderdashPrivateState {
+  isDasher: boolean;
+  /** ONLY sent to the Dasher! */
+  realAnswer: string | null;
+  mySubmittedBluff: string | null;
+}
+
 function shuffleItems<T>(arr: readonly T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -43,12 +77,15 @@ function shuffleItems<T>(arr: readonly T[]): T[] {
 }
 
 const BalderdashModule: React.FC<GameCompanionProps> = ({
+  game,
   players,
   awardPoints,
   openScorekeeper,
   openTimer,
   soundEnabled,
 }) => {
+  const sync = useGameSync<BalderdashPublicState, BalderdashPrivateState>(game.id);
+
   const [categoryFilter, setCategoryFilter] = useState<'all' | BalderdashCategory>('all');
   const [deck, setDeck] = useState<BalderdashItem[]>(() => shuffleItems(BALDERDASH_ITEMS));
   const [deckIndex, setDeckIndex] = useState(0);
@@ -65,6 +102,10 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
   const [mixedOrder, setMixedOrder] = useState<BluffEntry[] | null>(null);
   const [truthRevealed, setTruthRevealed] = useState(false);
 
+  // Guest local bluff submission input
+  const [guestBluffDraft, setGuestBluffDraft] = useState('');
+  const [guestSentNotice, setGuestSentNotice] = useState(false);
+
   // Quick round score tracking
   const [roundAwarded, setRoundAwarded] = useState<Record<string, number>>({});
 
@@ -79,10 +120,28 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
     BALDERDASH_CATEGORIES.find((c) => c.id === currentItem.category) ??
     BALDERDASH_CATEGORIES[0];
 
-  const dasher = players.length > 0 ? players[dasherIndex % players.length] : null;
+  const activeRoster = useMemo(() => {
+    if (sync.isLiveRoom && sync.members.length > 0) {
+      return sync.members.map((m) => ({
+        id: m.id,
+        name: m.name,
+        colorId: m.colorId,
+        score: players.find((p) => p.id === m.id)?.score ?? 0,
+      }));
+    }
+    return players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      colorId: p.colorId,
+      score: p.score,
+    }));
+  }, [sync.isLiveRoom, sync.members, players]);
+
+  const dasher =
+    activeRoster.length > 0 ? activeRoster[dasherIndex % activeRoster.length] : null;
   const nonDashers = useMemo(
-    () => (dasher ? players.filter((p) => p.id !== dasher.id) : players),
-    [players, dasher]
+    () => (dasher ? activeRoster.filter((p) => p.id !== dasher.id) : activeRoster),
+    [activeRoster, dasher]
   );
 
   const resetRoundUI = () => {
@@ -99,8 +158,8 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
   const nextPrompt = (advanceDasher = false) => {
     setDeckIndex((i) => i + 1);
     setRound((r) => r + 1);
-    if (advanceDasher && players.length > 0) {
-      setDasherIndex((d) => (d + 1) % players.length);
+    if (advanceDasher && activeRoster.length > 0) {
+      setDasherIndex((d) => (d + 1) % activeRoster.length);
     }
     resetRoundUI();
     playClick(soundEnabled);
@@ -111,39 +170,6 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
     setDeckIndex(0);
     resetRoundUI();
     playChime(soundEnabled);
-  };
-
-  const addBluff = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = bluffInput.trim();
-    if (!cleaned) return;
-
-    const matchedPlayer = nonDashers.find((p) => p.id === selectedAuthorId);
-    const authorName =
-      matchedPlayer?.name ||
-      customAuthorName.trim() ||
-      `Player ${bluffs.length + 1}`;
-
-    setBluffs((prev) => [
-      ...prev,
-      {
-        id: `bluff-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        authorId: matchedPlayer?.id ?? null,
-        authorName,
-        text: cleaned,
-      },
-    ]);
-    setBluffInput('');
-    setCustomAuthorName('');
-    setSelectedAuthorId('');
-    setMixedOrder(null);
-    setTruthRevealed(false);
-    playClick(soundEnabled);
-  };
-
-  const removeBluff = (id: string) => {
-    setBluffs((prev) => prev.filter((b) => b.id !== id));
-    setMixedOrder(null);
   };
 
   const mixWithTruth = () => {
@@ -159,6 +185,403 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
+  // Host receives Guest bluff submissions & Guest Dasher actions!
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    sync.onAction((from, type, payload) => {
+      if (type === 'submit-bluff') {
+        const text = ((payload as { text?: string } | undefined)?.text ?? '').trim();
+        if (!text) return;
+        setBluffs((prev) => {
+          const withoutPrev = prev.filter((b) => b.authorId !== from.id);
+          return [
+            ...withoutPrev,
+            {
+              id: `bluff-${from.id}-${Date.now()}`,
+              authorId: from.id,
+              authorName: from.name,
+              text,
+            },
+          ];
+        });
+        setMixedOrder(null);
+        setTruthRevealed(false);
+        playClick(soundEnabled);
+      } else if (type === 'mix-bluffs' && from.id === dasher?.id) {
+        mixWithTruth();
+      } else if (type === 'reveal-truth' && from.id === dasher?.id) {
+        setTruthRevealed(true);
+        playChime(soundEnabled);
+      }
+    });
+  });
+
+  // Reset Guest's local bluff draft whenever Host starts a new round
+  const guestRoundKey = sync.publicState ? `${sync.publicState.round}-${sync.publicState.prompt}` : '';
+  useEffect(() => {
+    if (!sync.isGuest) return;
+    setGuestBluffDraft('');
+    setGuestSentNotice(false);
+  }, [sync.isGuest, guestRoundKey]);
+
+  // Host publishes Live Table state with STRICT ZERO-LEAK PRIVACY!
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+
+    const currentPhase: 'writing' | 'reading' | 'revealed' = truthRevealed
+      ? 'revealed'
+      : mixedOrder
+        ? 'reading'
+        : 'writing';
+
+    const presentedOptions: PublicBluffOption[] | null = mixedOrder
+      ? mixedOrder.map((entry) =>
+          truthRevealed
+            ? {
+                id: entry.id,
+                text: entry.text,
+                authorName: entry.authorName,
+                isTruth: Boolean(entry.isTruth),
+              }
+            : {
+                // Strictly anonymous during 'reading' phase!
+                id: entry.id,
+                text: entry.text,
+              }
+        )
+      : null;
+
+    const submittedMemberIds = bluffs
+      .map((b) => b.authorId)
+      .filter((id): id is string => Boolean(id));
+
+    const publicState: BalderdashPublicState = {
+      round,
+      category: currentItem.category,
+      prompt: currentItem.prompt,
+      sublabel: currentItem.sublabel,
+      dasherId: dasher?.id ?? null,
+      dasherName: dasher?.name ?? 'Dasher',
+      phase: currentPhase,
+      submittedMemberIds,
+      bluffCount: bluffs.length,
+      presentedOptions,
+      revealedRealAnswer: truthRevealed ? currentItem.realAnswer : null,
+    };
+
+    const privateByMemberId: Record<string, BalderdashPrivateState> = {};
+    sync.members.forEach((m) => {
+      const isDasher = Boolean(dasher && m.id === dasher.id);
+      const myBluff = bluffs.find((b) => b.authorId === m.id)?.text ?? null;
+      privateByMemberId[m.id] = {
+        isDasher,
+        realAnswer: isDasher ? currentItem.realAnswer : null,
+        mySubmittedBluff: myBluff,
+      };
+    });
+
+    sync.publishState(publicState, privateByMemberId);
+  }, [
+    sync.isLiveRoom,
+    sync.isHost,
+    sync.members,
+    sync.publishState,
+    round,
+    currentItem,
+    dasher?.id,
+    dasher?.name,
+    bluffs,
+    mixedOrder,
+    truthRevealed,
+  ]);
+
+  // ==================== GUEST LIVE TABLE VIEW ====================
+  if (sync.isGuest) {
+    const pub = sync.publicState;
+    const priv = sync.myPrivate;
+
+    if (!pub) {
+      return (
+        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+            <Radio className="w-3.5 h-3.5 animate-pulse" />
+            Live Table · Room {sync.roomCode}
+          </div>
+          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+            Syncing Balderdash Prompt…
+          </h3>
+        </div>
+      );
+    }
+
+    const catMeta =
+      BALDERDASH_CATEGORIES.find((c) => c.id === pub.category) ?? BALDERDASH_CATEGORIES[0];
+    const amDasher = Boolean(priv?.isDasher || (sync.me && pub.dasherId === sync.me.id));
+
+    const handleGuestSubmitBluff = (e: React.FormEvent) => {
+      e.preventDefault();
+      const cleaned = guestBluffDraft.trim();
+      if (!cleaned) return;
+      sync.sendAction('submit-bluff', { text: cleaned });
+      setGuestSentNotice(true);
+      playClick(soundEnabled);
+    };
+
+    return (
+      <div className="space-y-5">
+        {/* Guest Status Bar */}
+        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3.5 h-3.5" />
+              Live Table · Round {pub.round}
+            </span>
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
+              Dasher: {pub.dasherName}
+              {amDasher ? ' (You!)' : ''}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={openScorekeeper}
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            Scoreboard
+          </button>
+        </div>
+
+        {/* Public Table Prompt */}
+        <div className="cardstock-card rounded-2xl p-6 sm:p-7">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border"
+              style={{
+                backgroundColor: catMeta.softBg,
+                color: catMeta.softText,
+                borderColor: catMeta.border,
+              }}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              {catMeta.label}
+            </span>
+            <span className="text-xs font-bold text-[#525B6E]">
+              {pub.bluffCount} bluff{pub.bluffCount === 1 ? '' : 's'} submitted
+            </span>
+          </div>
+
+          <div className="whiteboard-frame rounded-2xl p-6 sm:p-8 text-center">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#6B7280] mb-2">
+              {catMeta.promptLead}
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] tracking-tight break-words">
+              {pub.prompt}
+            </h2>
+            {pub.sublabel && (
+              <p className="mt-2 text-sm font-semibold text-[#525B6E]">{pub.sublabel}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Guest Dasher Private Real Answer + Controls */}
+        {amDasher && priv?.realAnswer && (
+          <div className="cardstock-card rounded-2xl p-5 sm:p-6 border-2 border-[#D97706] space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+                <Lock className="w-3.5 h-3.5" />
+                Dasher Eyes Only — Real Answer
+              </span>
+            </div>
+            <p className="font-display text-lg sm:text-xl font-bold text-[#1F2430] leading-snug">
+              {priv.realAnswer}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-[#E5DFD3]">
+              {pub.phase === 'writing' && (
+                <button
+                  type="button"
+                  onClick={() => sync.sendAction('mix-bluffs')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
+                >
+                  <Shuffle className="w-4 h-4" />
+                  Mix {pub.bluffCount} Bluffs + Real Truth
+                </button>
+              )}
+              {pub.phase === 'reading' && (
+                <button
+                  type="button"
+                  onClick={() => sync.sendAction('reveal-truth')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Reveal Truth &amp; Authors!
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Non-Dasher Guest: Submit Fake Bluff directly from phone! */}
+        {!amDasher && pub.phase === 'writing' && (
+          <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-3">
+            <div>
+              <h3 className="font-display text-lg font-bold text-[#1F2430]">
+                Submit Your Fake Bluff Directly to the Mixer!
+              </h3>
+              <p className="text-xs text-[#525B6E]">
+                Invent a convincing fake answer — the Dasher will shuffle it anonymously with the
+                real truth!
+              </p>
+            </div>
+            <form onSubmit={handleGuestSubmitBluff} className="space-y-3">
+              <textarea
+                rows={2}
+                value={guestBluffDraft}
+                onChange={(e) => {
+                  setGuestBluffDraft(e.target.value);
+                  setGuestSentNotice(false);
+                }}
+                placeholder="Write a wildly believable fake answer..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {priv?.mySubmittedBluff ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#047857]">
+                    <Check className="w-4 h-4" />
+                    Submitted: &ldquo;{priv.mySubmittedBluff}&rdquo;
+                  </span>
+                ) : guestSentNotice ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#047857]">
+                    <Check className="w-4 h-4" />
+                    Sent to Host!
+                  </span>
+                ) : (
+                  <span className="text-xs text-[#525B6E]">
+                    You can update your bluff until the Dasher mixes!
+                  </span>
+                )}
+                <button
+                  type="submit"
+                  disabled={!guestBluffDraft.trim()}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#B45309] hover:bg-[#92400E] disabled:opacity-50 shadow-sm transition"
+                >
+                  <Send className="w-4 h-4" />
+                  {priv?.mySubmittedBluff ? 'Update Bluff' : 'Send Bluff'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Shuffled Read-Aloud List (Visible on ALL phones during 'reading' & 'revealed') */}
+        {pub.presentedOptions && (
+          <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-3">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
+              {pub.phase === 'revealed'
+                ? 'Truth & Bluff Authors Revealed!'
+                : 'Write the Number You Believe Is TRUE on Your Whiteboard!'}
+            </p>
+            <div className="space-y-2">
+              {pub.presentedOptions.map((opt, idx) => {
+                const isTruth = pub.phase === 'revealed' && opt.isTruth;
+                return (
+                  <div
+                    key={opt.id}
+                    className={`p-3.5 rounded-xl border-2 transition ${
+                      isTruth
+                        ? 'bg-[#ECFDF5] border-[#059669]'
+                        : 'bg-white border-[#E5DFD3]'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center text-sm font-extrabold shrink-0 ${
+                          isTruth
+                            ? 'bg-[#047857] text-white'
+                            : 'bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm sm:text-base font-semibold text-[#1F2430] leading-snug">
+                          {opt.text}
+                        </p>
+                        {pub.phase === 'revealed' && opt.authorName && (
+                          <p
+                            className={`mt-1 text-xs font-extrabold uppercase tracking-wider ${
+                              isTruth ? 'text-[#065F46]' : 'text-[#7C3AED]'
+                            }`}
+                          >
+                            {isTruth ? '★ REAL OFFICIAL ANSWER' : `Bluff by ${opt.authorName}`}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Standalone Revealed Truth (when Host revealed without Mixer) */}
+        {pub.phase === 'revealed' && !pub.presentedOptions && pub.revealedRealAnswer && (
+          <div className="cardstock-card rounded-2xl p-5 bg-[#ECFDF5] border-2 border-[#059669]">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#065F46] mb-1">
+              The Real Truth!
+            </p>
+            <p className="text-base font-bold text-[#1F2430]">{pub.revealedRealAnswer}</p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ==================== HOST & SOLO VIEW ====================
+  const addBluff = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = bluffInput.trim();
+    if (!cleaned) return;
+
+    const hostIsNotDasher =
+      sync.isLiveRoom && Boolean(sync.me && dasher && dasher.id !== sync.me.id);
+
+    const matchedPlayer = hostIsNotDasher
+      ? activeRoster.find((p) => p.id === sync.me?.id)
+      : nonDashers.find((p) => p.id === selectedAuthorId);
+
+    const authorName =
+      matchedPlayer?.name ||
+      customAuthorName.trim() ||
+      `Player ${bluffs.length + 1}`;
+
+    setBluffs((prev) => {
+      const filtered = matchedPlayer
+        ? prev.filter((b) => b.authorId !== matchedPlayer.id)
+        : prev;
+      return [
+        ...filtered,
+        {
+          id: `bluff-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          authorId: matchedPlayer?.id ?? null,
+          authorName,
+          text: cleaned,
+        },
+      ];
+    });
+    setBluffInput('');
+    setCustomAuthorName('');
+    setSelectedAuthorId('');
+    setMixedOrder(null);
+    setTruthRevealed(false);
+    playClick(soundEnabled);
+  };
+
+  const removeBluff = (id: string) => {
+    setBluffs((prev) => prev.filter((b) => b.id !== id));
+    setMixedOrder(null);
+  };
+
   const givePoints = (playerId: string, delta: number, label: string) => {
     awardPoints(playerId, delta, `Balderdash R${round}: ${label}`);
     setRoundAwarded((prev) => ({
@@ -167,6 +590,9 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
     }));
     playClick(soundEnabled);
   };
+
+  const hostIsDasher =
+    !sync.isLiveRoom || Boolean(sync.me && dasher && dasher.id === sync.me.id);
 
   return (
     <div className="space-y-5">
@@ -177,6 +603,12 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
             <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
               Round {round}
             </span>
+            {sync.isLiveRoom && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                <Radio className="w-3 h-3" />
+                Live · {sync.members.length}
+              </span>
+            )}
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
               Card {(deckIndex % filteredDeck.length) + 1} / {filteredDeck.length}
             </span>
@@ -297,7 +729,9 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#525B6E]">
               <span>
-                Everyone else invents a believable fake answer — then votes on whiteboards!
+                {sync.isLiveRoom
+                  ? 'Guests can submit fake bluffs directly from their phones into the Mixer below!'
+                  : 'Everyone else invents a believable fake answer — then votes on whiteboards!'}
               </span>
               {truthRevealed && (
                 <span className="inline-flex items-center gap-1 font-bold text-[#047857]">
@@ -307,25 +741,40 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
             </div>
           </div>
 
-          {/* Dasher Private Real Answer */}
-          <PrivacyCurtain
-            mode="hold"
-            playerName={dasher?.name ?? 'Dasher'}
-            markerColorId={dasher?.colorId ?? 'marigold'}
-            resetKey={curtainKey}
-            title="Dasher's Secret Real Answer"
-            subtitle="Press and hold to privately verify the real truth (or check if a player accidentally guessed it!)."
-            revealLabel="Hold to Peek at Real Answer"
-          >
-            <div className="space-y-2 text-center py-2">
-              <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                Official Real Answer
-              </span>
-              <p className="font-display text-lg sm:text-xl font-bold text-[#1F2430] leading-snug">
-                {currentItem.realAnswer}
-              </p>
+          {/* Dasher Private Real Answer (Hidden from Host if a Guest is Dasher in Live Table!) */}
+          {hostIsDasher ? (
+            <PrivacyCurtain
+              mode="hold"
+              playerName={dasher?.name ?? 'Dasher'}
+              markerColorId={dasher?.colorId ?? 'marigold'}
+              resetKey={curtainKey}
+              title="Dasher's Secret Real Answer"
+              subtitle="Press and hold to privately verify the real truth (or check if a player accidentally guessed it!)."
+              revealLabel="Hold to Peek at Real Answer"
+            >
+              <div className="space-y-2 text-center py-2">
+                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                  Official Real Answer
+                </span>
+                <p className="font-display text-lg sm:text-xl font-bold text-[#1F2430] leading-snug">
+                  {currentItem.realAnswer}
+                </p>
+              </div>
+            </PrivacyCurtain>
+          ) : (
+            <div className="cardstock-card rounded-2xl p-5 bg-[#EFF6FF] border border-[#BFDBFE] flex items-center gap-3">
+              <Lock className="w-5 h-5 text-[#1D4ED8] shrink-0" />
+              <div className="text-xs text-[#1E3A8A]">
+                <p className="font-extrabold">
+                  Real Answer Sent Privately to {dasher?.name}&apos;s Phone!
+                </p>
+                <p className="mt-0.5">
+                  Hidden from your screen so you can invent your own bluff and play fairly this
+                  round.
+                </p>
+              </div>
             </div>
-          </PrivacyCurtain>
+          )}
 
           {/* Optional Digital Bluff Mixer */}
           <div className="cardstock-card rounded-2xl p-5 sm:p-6">
@@ -334,10 +783,12 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                 <ListChecks className="w-5 h-5 text-[#D97706]" />
                 <div>
                   <h3 className="font-display text-lg font-bold text-[#1F2430] leading-tight">
-                    Digital Bluff Mixer (Optional)
+                    Digital Bluff Mixer {sync.isLiveRoom ? '(Live)' : '(Optional)'}
                   </h3>
                   <p className="text-xs text-[#525B6E]">
-                    Enter player bluffs so the app shuffles the Real Answer in anonymously!
+                    {sync.isLiveRoom
+                      ? 'Guest bluffs arrive automatically — add yours and shuffle the real truth in!'
+                      : 'Enter player bluffs so the app shuffles the Real Answer in anonymously!'}
                   </p>
                 </div>
               </div>
@@ -356,7 +807,16 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                   <>
                     <form onSubmit={addBluff} className="space-y-3">
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                        {nonDashers.length > 0 ? (
+                        {!hostIsDasher && sync.me ? (
+                          <div className="sm:col-span-4 flex flex-col justify-end">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-1">
+                              Your Bluff
+                            </span>
+                            <div className="px-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-sm font-bold text-[#1F2430]">
+                              {sync.me.name}
+                            </div>
+                          </div>
+                        ) : nonDashers.length > 0 ? (
                           <div className="sm:col-span-4">
                             <label className="block text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-1">
                               Bluff Author
@@ -420,25 +880,33 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                           Collected Bluffs ({bluffs.length}) — kept hidden once mixed:
                         </p>
                         <div className="space-y-1.5">
-                          {bluffs.map((b) => (
-                            <div
-                              key={b.id}
-                              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-sm"
-                            >
-                              <div className="min-w-0">
-                                <span className="font-bold text-[#1F2430]">{b.authorName}:</span>{' '}
-                                <span className="text-[#525B6E]">{b.text}</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => removeBluff(b.id)}
-                                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#BE123C] hover:bg-white transition shrink-0"
-                                aria-label="Remove bluff"
+                          {bluffs.map((b) => {
+                            const hideOtherBluffText =
+                              !hostIsDasher && sync.me && b.authorId !== sync.me.id;
+                            return (
+                              <div
+                                key={b.id}
+                                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-sm"
                               >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          ))}
+                                <div className="min-w-0">
+                                  <span className="font-bold text-[#1F2430]">
+                                    {b.authorName}:
+                                  </span>{' '}
+                                  <span className="text-[#525B6E]">
+                                    {hideOtherBluffText ? '✓ Bluff locked in' : b.text}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => removeBluff(b.id)}
+                                  className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#BE123C] hover:bg-white transition shrink-0"
+                                  aria-label="Remove bluff"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -571,7 +1039,6 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
 
         {/* Right Sidebar: Dasher Selector + Balderdash Scoring Helper */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Scoring Guide & Interactive Scorer */}
           <div className="cardstock-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
             <div>
               <div className="flex items-center justify-between mb-2">
@@ -588,7 +1055,6 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                 </button>
               </div>
 
-              {/* Official Scoring Guide */}
               <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3 text-xs text-[#78350F] space-y-1 mb-4">
                 <p className="font-extrabold text-[#92400E] uppercase tracking-wider text-[11px]">
                   Balderdash Scoring Guide
@@ -609,14 +1075,14 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
               </div>
 
               {/* Dasher Rotation Picker */}
-              {players.length > 0 && (
+              {activeRoster.length > 0 && (
                 <div className="mb-4">
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5">
                     Current Dasher
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {players.map((p, idx) => {
-                      const active = idx === dasherIndex % players.length;
+                    {activeRoster.map((p, idx) => {
+                      const active = idx === dasherIndex % activeRoster.length;
                       const c = getMarkerColor(p.colorId);
                       return (
                         <button
@@ -651,13 +1117,13 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
               )}
 
               {/* Per-Player Quick Award Buttons */}
-              {players.length === 0 ? (
+              {activeRoster.length === 0 ? (
                 <p className="text-xs text-[#525B6E]">
                   Open the Scorekeeper to add players and tap instant +2 / +3 Balderdash payouts!
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {players.map((p) => {
+                  {activeRoster.map((p) => {
                     const isDasher = dasher?.id === p.id;
                     const color = getMarkerColor(p.colorId);
                     const earned = roundAwarded[p.id] || 0;

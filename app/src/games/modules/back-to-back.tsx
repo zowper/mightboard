@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Eye,
   EyeOff,
   Layers,
+  Radio,
   RefreshCw,
   Shuffle,
   Sparkles,
@@ -12,8 +13,9 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
-import type { GameCompanionProps } from '../../types/game';
+import type { GameCompanionProps, MarkerColorId } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import { useGameSync } from '../../hooks/useGameSync';
 import { playBuzzer, playChime, playClick } from '../../utils/audio';
 import { getMarkerColor } from '../../utils/colors';
 import {
@@ -32,6 +34,36 @@ interface RoundRecord {
   tier: BackToBackTier;
   cluesUsed: number;
   outcome: RoundOutcome;
+}
+
+interface BackToBackPublicState {
+  slateMode: SlateMode;
+  totalRounds: number;
+  currentRound: number;
+  phase: RoundPhase;
+  tier: BackToBackTier;
+  theme: string;
+  revealedCount: number;
+  /** Strictly ONLY face-up slates in digital mode! */
+  revealedSlates: string[];
+  /** Strictly null until bonusSlatesRevealed === true! */
+  bonusSlates: string[] | null;
+  /** Strictly null until mystery word is solved (bonus / resolved)! */
+  mysteryWord: string | null;
+  clueGiverMemberId: string | null;
+  clueGiverName: string | null;
+  clueGiverColorId: MarkerColorId;
+  history: RoundRecord[];
+  totalScore: number;
+  gameFinished: boolean;
+}
+
+interface BackToBackPrivateState {
+  isClueGiver: boolean;
+  mysteryWord?: string;
+  theme?: string;
+  tier?: BackToBackTier;
+  allFiveClues?: string[];
 }
 
 function shuffleArray<T>(items: T[]): T[] {
@@ -88,11 +120,14 @@ const TIER_META: Record<
 };
 
 const BackToBackCompanion: React.FC<GameCompanionProps> = ({
+  game,
   players,
   awardPoints,
   openTimer,
   soundEnabled,
 }) => {
+  const sync = useGameSync<BackToBackPublicState, BackToBackPrivateState>(game.id);
+
   const [tierFilter, setTierFilter] = useState<'all' | BackToBackTier>('all');
   const [slateMode, setSlateMode] = useState<SlateMode>('physical');
   const [totalRounds, setTotalRounds] = useState<number>(8);
@@ -106,7 +141,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
   const [phase, setPhase] = useState<RoundPhase>('prepare');
   const [revealedCount, setRevealedCount] = useState<number>(1);
 
-  // Digital 5-Slate Mode clues
+  // Digital 5-Slate Mode clues (shared for solo/host clue-giver OR guest clue-giver local draft)
   const [draftClues, setDraftClues] = useState<[string, string, string, string, string]>([
     '',
     '',
@@ -121,6 +156,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
   // History of 8 (or N) double-sided tokens
   const [history, setHistory] = useState<RoundRecord[]>([]);
   const [clueGiverIdx, setClueGiverIdx] = useState<number>(0);
+  const [selectedLiveClueGiverId, setSelectedLiveClueGiverId] = useState<string | null>(null);
   const [wordVisibleAtEnd, setWordVisibleAtEnd] = useState<boolean>(false);
 
   const filteredPool = useMemo(() => {
@@ -129,8 +165,24 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
   }, [tierFilter]);
 
   const currentWord = wordQueue[wordIdx % wordQueue.length] ?? filteredPool[0];
-  const currentClueGiver = players.length > 0 ? players[clueGiverIdx % players.length] : null;
-  const clueGiverColor = getMarkerColor(currentClueGiver?.colorId ?? 'cobalt');
+
+  // Determine active Clue-Giver (in Live Room: from sync.members; in Solo: from players)
+  const liveClueGiver = useMemo(() => {
+    if (!sync.isLiveRoom || !sync.isHost || sync.members.length === 0) return null;
+    if (selectedLiveClueGiverId) {
+      const found = sync.members.find((m) => m.id === selectedLiveClueGiverId);
+      if (found) return found;
+    }
+    return sync.members[clueGiverIdx % sync.members.length];
+  }, [sync.isLiveRoom, sync.isHost, sync.members, selectedLiveClueGiverId, clueGiverIdx]);
+
+  const soloClueGiver = players.length > 0 ? players[clueGiverIdx % players.length] : null;
+  const activeClueGiverName = sync.isLiveRoom
+    ? (liveClueGiver?.name ?? 'Clue-Giver')
+    : (soloClueGiver?.name ?? 'Clue-Giver');
+  const activeClueGiverColorId: MarkerColorId = sync.isLiveRoom
+    ? (liveClueGiver?.colorId ?? 'cobalt')
+    : (soloClueGiver?.colorId ?? 'cobalt');
 
   const totalScore = useMemo(
     () =>
@@ -142,6 +194,114 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
   );
 
   const gameFinished = history.length >= totalRounds;
+
+  // Host publishes live state & strictly private Mystery Word + 5 clues ONLY to Clue-Giver!
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    const isWordPublic = phase === 'bonus' || phase === 'resolved';
+    const publicPayload: BackToBackPublicState = {
+      slateMode,
+      totalRounds,
+      currentRound,
+      phase,
+      tier: currentWord.tier,
+      theme: currentWord.theme,
+      revealedCount,
+      revealedSlates:
+        slateMode === 'digital' && phase !== 'prepare'
+          ? shuffledSlates.slice(0, revealedCount)
+          : [],
+      bonusSlates:
+        slateMode === 'digital' && bonusSlatesRevealed
+          ? shuffledSlates.slice(revealedCount)
+          : null,
+      mysteryWord: isWordPublic ? currentWord.word : null,
+      clueGiverMemberId: liveClueGiver?.id ?? null,
+      clueGiverName: liveClueGiver?.name ?? null,
+      clueGiverColorId: liveClueGiver?.colorId ?? 'cobalt',
+      history,
+      totalScore,
+      gameFinished,
+    };
+
+    const privateMap: Record<string, BackToBackPrivateState | null> = {};
+    sync.members.forEach((m) => {
+      if (liveClueGiver && m.id === liveClueGiver.id) {
+        privateMap[m.id] = {
+          isClueGiver: true,
+          mysteryWord: currentWord.word,
+          theme: currentWord.theme,
+          tier: currentWord.tier,
+          allFiveClues: shuffledSlates.length === 5 ? shuffledSlates : undefined,
+        };
+      } else {
+        privateMap[m.id] = { isClueGiver: false };
+      }
+    });
+
+    sync.publishState(publicPayload, privateMap);
+  }, [
+    sync.isLiveRoom,
+    sync.isHost,
+    sync.members,
+    sync.publishState,
+    slateMode,
+    totalRounds,
+    currentRound,
+    phase,
+    currentWord.word,
+    currentWord.tier,
+    currentWord.theme,
+    revealedCount,
+    shuffledSlates,
+    bonusSlatesRevealed,
+    liveClueGiver,
+    history,
+    totalScore,
+    gameFinished,
+  ]);
+
+  // Host receives Guest Clue-Giver actions (submit-slates, start-physical-guessing, skip-word)
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    sync.onAction((from, type, payload) => {
+      if (!liveClueGiver || from.id !== liveClueGiver.id) return;
+      const data = (payload ?? {}) as Record<string, unknown>;
+      if (type === 'submit-slates' && phase === 'prepare') {
+        const raw = Array.isArray(data.clues) ? data.clues : [];
+        const cleaned = raw.map((c) => String(c ?? '').trim()).filter(Boolean);
+        if (cleaned.length >= 5) {
+          setShuffledSlates(shuffleArray(cleaned.slice(0, 5)));
+          setRevealedCount(1);
+          setBonusSlatesRevealed(false);
+          setBonusGuessInput('');
+          setPhase('guessing');
+          playChime(soundEnabled);
+        }
+      } else if (type === 'start-physical-guessing' && phase === 'prepare') {
+        setRevealedCount(1);
+        setPhase('guessing');
+        playChime(soundEnabled);
+      } else if (type === 'skip-word' && phase === 'prepare') {
+        setWordIdx((prev) => {
+          if (prev + 1 >= wordQueue.length) {
+            setWordQueue(shuffleArray(filteredPool));
+            return 0;
+          }
+          return prev + 1;
+        });
+        playClick(soundEnabled);
+      }
+    });
+  }, [sync, liveClueGiver, phase, wordQueue.length, filteredPool, soundEnabled]);
+
+  // Reset Guest's local draft clues on new round
+  const viewCurrentRound = sync.isGuest ? (sync.publicState?.currentRound ?? 1) : currentRound;
+  useEffect(() => {
+    if (sync.isGuest) {
+      setDraftClues(['', '', '', '', '']);
+    }
+  }, [viewCurrentRound, sync.isGuest]);
 
   const handleTierChange = (next: 'all' | BackToBackTier) => {
     setTierFilter(next);
@@ -172,7 +332,12 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
   const lockDigitalSlates = () => {
     const cleaned = draftClues.map((c) => c.trim()).filter(Boolean);
     if (cleaned.length < 5) return;
-    setShuffledSlates(shuffleArray(cleaned));
+    if (sync.isGuest) {
+      sync.sendAction('submit-slates', { clues: cleaned.slice(0, 5) });
+      playChime(soundEnabled);
+      return;
+    }
+    setShuffledSlates(shuffleArray(cleaned.slice(0, 5)));
     setRevealedCount(1);
     setBonusSlatesRevealed(false);
     setBonusGuessInput('');
@@ -191,10 +356,8 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
     const hiddenLeft = 5 - revealedCount;
     playChime(soundEnabled);
     if (hiddenLeft > 0) {
-      // Unlock the signature Back to Back bonus phase!
       setPhase('bonus');
     } else {
-      // Solved on the 5th clue -> 1 pt locked, no face-down slates left
       finalizeRound('single');
     }
   };
@@ -221,7 +384,6 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
     setWordVisibleAtEnd(true);
     setPhase('resolved');
 
-    // Sync cooperative points to party players if roster is set
     const pts = outcome === 'back-to-back' ? 2 : outcome === 'single' ? 1 : 0;
     if (pts > 0 && players.length > 0) {
       players.forEach((p) => {
@@ -237,6 +399,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
   const advanceNextRound = () => {
     setCurrentRound((r) => r + 1);
     setClueGiverIdx((i) => i + 1);
+    setSelectedLiveClueGiverId(null);
     skipWord();
     setDraftClues(['', '', '', '', '']);
     setShuffledSlates([]);
@@ -252,6 +415,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
     setHistory([]);
     setCurrentRound(1);
     setClueGiverIdx(0);
+    setSelectedLiveClueGiverId(null);
     setDraftClues(['', '', '', '', '']);
     setShuffledSlates([]);
     setRevealedCount(1);
@@ -264,71 +428,193 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
-  const hiddenRemaining = 5 - revealedCount;
+  // === Unified View Model ===
+  const ps = sync.isGuest ? sync.publicState : null;
+  const viewSlateMode: SlateMode = sync.isGuest ? (ps?.slateMode ?? 'physical') : slateMode;
+  const viewTotalRounds = sync.isGuest ? (ps?.totalRounds ?? 8) : totalRounds;
+  const viewPhase: RoundPhase = sync.isGuest ? (ps?.phase ?? 'prepare') : phase;
+  const viewRevealedCount = sync.isGuest ? (ps?.revealedCount ?? 1) : revealedCount;
+  const viewHistory = sync.isGuest ? (ps?.history ?? []) : history;
+  const viewTotalScore = sync.isGuest ? (ps?.totalScore ?? 0) : totalScore;
+  const viewGameFinished = sync.isGuest ? Boolean(ps?.gameFinished) : gameFinished;
+  const viewClueGiverName = sync.isGuest ? (ps?.clueGiverName ?? 'Clue-Giver') : activeClueGiverName;
+  const viewClueGiverColor = getMarkerColor(
+    sync.isGuest ? (ps?.clueGiverColorId ?? 'cobalt') : activeClueGiverColorId
+  );
+
+  // Strict Zero-Leak Private Role Check:
+  const amIClueGiver = !sync.isLiveRoom || Boolean(sync.myPrivate?.isClueGiver);
+  const mySecretWord = !sync.isLiveRoom
+    ? currentWord.word
+    : sync.myPrivate?.isClueGiver
+      ? (sync.myPrivate.mysteryWord ?? null)
+      : null;
+  const mySecretTier: BackToBackTier = !sync.isLiveRoom
+    ? currentWord.tier
+    : (sync.myPrivate?.tier ?? ps?.tier ?? currentWord.tier);
+  const mySecretTheme = !sync.isLiveRoom
+    ? currentWord.theme
+    : (sync.myPrivate?.theme ?? ps?.theme ?? currentWord.theme);
+
+  const publicMysteryWord = !sync.isLiveRoom
+    ? currentWord.word
+    : sync.isGuest
+      ? (ps?.mysteryWord ?? null)
+      : phase === 'bonus' || phase === 'resolved'
+        ? currentWord.word
+        : null;
+
+  const viewRevealedSlates = sync.isGuest
+    ? (ps?.revealedSlates ?? [])
+    : shuffledSlates.slice(0, revealedCount);
+  const viewBonusSlates = sync.isGuest
+    ? (ps?.bonusSlates ?? null)
+    : bonusSlatesRevealed
+      ? shuffledSlates.slice(revealedCount)
+      : null;
+  const viewBonusSlatesRevealed = sync.isGuest
+    ? Boolean(ps?.bonusSlates !== null)
+    : bonusSlatesRevealed;
+
+  const hiddenRemaining = 5 - viewRevealedCount;
   const filledDigitalCount = draftClues.filter((c) => c.trim().length > 0).length;
+
+  if (sync.isGuest && !ps) {
+    return (
+      <div className="cardstock-card rounded-3xl p-8 text-center space-y-2">
+        <Radio className="w-8 h-8 text-[#2563EB] mx-auto animate-pulse" />
+        <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+          Syncing Back to Back…
+        </h3>
+        <p className="text-sm text-[#525B6E]">
+          Connected to Live Table <span className="font-mono font-bold">{sync.roomCode}</span>. Waiting for Host’s table state!
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
-      {/* Top Controls & 8-Round Double-Sided Token Tray */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          {/* Workflow Mode Toggle */}
-          <div className="flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
-            <button
-              type="button"
-              onClick={() => {
-                setSlateMode('physical');
-                playClick(soundEnabled);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                slateMode === 'physical'
-                  ? 'bg-[#1D4ED8] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              5 Physical Whiteboards
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSlateMode('digital');
-                playClick(soundEnabled);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                slateMode === 'digital'
-                  ? 'bg-[#1D4ED8] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              Digital 5-Slate Deck
-            </button>
+      {/* Live Table Clue-Giver Assignment Strip */}
+      {sync.isLiveRoom && (
+        <div className="cardstock-card rounded-2xl p-4 bg-[#EFF6FF] border-[#BFDBFE]">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1E40AF]">
+              <Radio className="w-4 h-4" />
+              Live Multi-Phone Back to Back • Room {sync.roomCode}
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white text-[#1E40AF] border border-[#BFDBFE]">
+              Clue-Giver: {viewClueGiverName}
+              {amIClueGiver ? ' (YOU!)' : ''}
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['all', 'family', 'classic', 'tricky'] as const).map((tier) => (
+          {sync.isHost ? (
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-[#1E40AF]">
+                Tap who is the <strong>Clue-Giver</strong> this round — ONLY their phone receives the secret Mystery Word!
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {sync.members.map((m) => {
+                  const col = getMarkerColor(m.colorId);
+                  const isSelected = liveClueGiver?.id === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedLiveClueGiverId(m.id);
+                        playClick(soundEnabled);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${
+                        isSelected
+                          ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-sm'
+                          : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#FAF7F2]'
+                      }`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-white/70"
+                        style={{ backgroundColor: col.hex }}
+                      />
+                      {m.name}
+                      {m.id === sync.me?.id ? ' (You)' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs font-semibold text-[#1E40AF]">
+              {amIClueGiver
+                ? 'You are the Clue-Giver! Peek at your Mystery Word privately below and craft 5 killer single-word clues.'
+                : `${viewClueGiverName} is the Clue-Giver this round — get ready to deduce their 5 shuffled clues!`}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Top Controls & 8-Round Double-Sided Token Tray */}
+      <div className="cardstock-card rounded-2xl p-4 sm:p-5">
+        {sync.isHost && (
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            {/* Workflow Mode Toggle */}
+            <div className="flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
               <button
-                key={tier}
                 type="button"
-                onClick={() => handleTierChange(tier)}
-                className={`px-2.5 py-1 rounded-full text-xs font-bold border transition ${
-                  tierFilter === tier
-                    ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                    : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                onClick={() => {
+                  setSlateMode('physical');
+                  playClick(soundEnabled);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  slateMode === 'physical'
+                    ? 'bg-[#1D4ED8] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
                 }`}
               >
-                {tier === 'all' ? `All (${BACK_TO_BACK_WORDS.length})` : TIER_META[tier].label}
+                5 Physical Whiteboards
               </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => openTimer(90, false)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] hover:bg-[#DBEAFE] transition"
-            >
-              <TimerIcon className="w-3.5 h-3.5" />
-              90s Timer
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSlateMode('digital');
+                  playClick(soundEnabled);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  slateMode === 'digital'
+                    ? 'bg-[#1D4ED8] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                Digital 5-Slate Deck
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(['all', 'family', 'classic', 'tricky'] as const).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => handleTierChange(tier)}
+                  className={`px-2.5 py-1 rounded-full text-xs font-bold border transition ${
+                    tierFilter === tier
+                      ? 'bg-[#1F2430] text-white border-[#1F2430]'
+                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                  }`}
+                >
+                  {tier === 'all' ? `All (${BACK_TO_BACK_WORDS.length})` : TIER_META[tier].label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => openTimer(90, false)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] hover:bg-[#DBEAFE] transition"
+              >
+                <TimerIcon className="w-3.5 h-3.5" />
+                90s Timer
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* 8 Double-Sided Back to Back Tokens Bar */}
         <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5">
@@ -337,32 +623,37 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
               <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
                 Double-Sided Score Tokens
               </span>
-              <div className="inline-flex items-center gap-1 text-[11px] font-bold">
-                {([6, 8, 10] as const).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => resetSession(n)}
-                    className={`px-2 py-0.5 rounded-md border ${
-                      totalRounds === n
-                        ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                        : 'bg-white text-[#525B6E] border-[#D3C9B8] hover:text-[#1F2430]'
-                    }`}
-                  >
-                    {n} Rds
-                  </button>
-                ))}
-              </div>
+              {sync.isHost && (
+                <div className="inline-flex items-center gap-1 text-[11px] font-bold">
+                  {([6, 8, 10] as const).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => resetSession(n)}
+                      className={`px-2 py-0.5 rounded-md border ${
+                        viewTotalRounds === n
+                          ? 'bg-[#1F2430] text-white border-[#1F2430]'
+                          : 'bg-white text-[#525B6E] border-[#D3C9B8] hover:text-[#1F2430]'
+                      }`}
+                    >
+                      {n} Rds
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="font-display text-xl font-extrabold text-[#1F2430] tabular-nums">
-              {totalScore} <span className="text-xs font-sans font-bold text-[#525B6E]">/ {totalRounds * 2} pts</span>
+              {viewTotalScore}{' '}
+              <span className="text-xs font-sans font-bold text-[#525B6E]">
+                / {viewTotalRounds * 2} pts
+              </span>
             </div>
           </div>
 
           <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-            {Array.from({ length: totalRounds }, (_, i) => {
-              const rec = history[i];
-              const isCurrent = i === history.length && !gameFinished;
+            {Array.from({ length: viewTotalRounds }, (_, i) => {
+              const rec = viewHistory[i];
+              const isCurrent = i === viewHistory.length && !viewGameFinished;
               return (
                 <div
                   key={i}
@@ -398,24 +689,24 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
       </div>
 
       {/* End-of-Game Cooperative Rank Banner */}
-      {gameFinished ? (
+      {viewGameFinished ? (
         <div className="cardstock-card rounded-3xl p-6 sm:p-8 text-center border-2 border-[#2563EB]">
           <div className="mx-auto mb-3 w-14 h-14 rounded-2xl bg-[#FEF3C7] border border-[#F59E0B] text-[#B45309] flex items-center justify-center">
             <Trophy className="w-7 h-7" />
           </div>
           <span className="text-xs font-extrabold uppercase tracking-widest text-[#1D4ED8]">
-            {totalRounds}-Round Cooperative Finish
+            {viewTotalRounds}-Round Cooperative Finish
           </span>
           <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] mt-1">
-            {totalScore} / {totalRounds * 2} Points — {getCoopBenchmark(totalScore, totalRounds).title}
+            {viewTotalScore} / {viewTotalRounds * 2} Points —{' '}
+            {getCoopBenchmark(viewTotalScore, viewTotalRounds).title}
           </h3>
           <p className="text-sm text-[#525B6E] mt-1.5 max-w-md mx-auto">
-            {getCoopBenchmark(totalScore, totalRounds).subtitle}
+            {getCoopBenchmark(viewTotalScore, viewTotalRounds).subtitle}
           </p>
 
-          {/* Round Recap */}
           <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-left max-w-2xl mx-auto">
-            {history.map((r) => (
+            {viewHistory.map((r) => (
               <div
                 key={r.round}
                 className="rounded-xl p-2.5 bg-[#FAF7F2] border border-[#E5DFD3] text-xs"
@@ -439,165 +730,213 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => resetSession(totalRounds)}
-            className="mt-6 inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-md transition"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Play Another {totalRounds}-Round Game
-          </button>
+          {sync.isHost && (
+            <button
+              type="button"
+              onClick={() => resetSession(viewTotalRounds)}
+              className="mt-6 inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-md transition"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Play Another {viewTotalRounds}-Round Game
+            </button>
+          )}
         </div>
       ) : (
         <>
           {/* PHASE 1: Clue-Giver Preparation & Secret Mystery Word */}
-          {phase === 'prepare' && (
+          {viewPhase === 'prepare' && (
             <div className="space-y-4">
-              <PrivacyCurtain
-                mode={slateMode === 'physical' ? 'hold' : 'tap'}
-                playerName={currentClueGiver?.name ?? 'Clue-Giver'}
-                markerColorId={currentClueGiver?.colorId ?? 'cobalt'}
-                title={`Round ${currentRound}: Clue-Giver’s Secret Word`}
-                subtitle={
-                  slateMode === 'physical'
-                    ? 'Clue-Giver: hold to peek at your Mystery Word, then write 5 DIFFERENT single-word clues on 5 whiteboards and shuffle them face-down!'
-                    : 'Clue-Giver: tap to reveal your Mystery Word and enter your 5 single-word clues below. The app will blindly shuffle them!'
-                }
-                revealLabel={
-                  slateMode === 'physical'
-                    ? 'Hold to Peek Mystery Word'
-                    : 'Tap to View Word & Enter 5 Clues'
-                }
-                doneLabel="Hide Secret Screen"
-                resetKey={`${currentRound}-${slateMode}`}
-              >
-                <div className="text-center">
-                  <div className="flex flex-wrap items-center justify-center gap-2 mb-2">
-                    <span
-                      className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border"
-                      style={{
-                        backgroundColor: TIER_META[currentWord.tier].bg,
-                        color: TIER_META[currentWord.tier].text,
-                        borderColor: TIER_META[currentWord.tier].border,
-                      }}
-                    >
-                      {TIER_META[currentWord.tier].label} Tier
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3]">
-                      Theme: {currentWord.theme}
-                    </span>
-                  </div>
-
-                  <div className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-[#1F2430] my-3">
-                    {currentWord.word}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={skipWord}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-[#FAF7F2] border border-[#D3C9B8] text-[#1F2430] hover:bg-[#EAE1D3] transition"
+              {amIClueGiver && mySecretWord ? (
+                <>
+                  <PrivacyCurtain
+                    mode={viewSlateMode === 'physical' ? 'hold' : 'tap'}
+                    playerName={viewClueGiverName}
+                    markerColorId={
+                      sync.isGuest ? (ps?.clueGiverColorId ?? 'cobalt') : activeClueGiverColorId
+                    }
+                    title={`Round ${viewCurrentRound}: Your Secret Mystery Word`}
+                    subtitle={
+                      viewSlateMode === 'physical'
+                        ? 'Clue-Giver: hold to peek at your Mystery Word, then write 5 DIFFERENT single-word clues on 5 whiteboards and shuffle them face-down!'
+                        : 'Clue-Giver: tap to reveal your Mystery Word and enter your 5 single-word clues below. The app will blindly shuffle them!'
+                    }
+                    revealLabel={
+                      viewSlateMode === 'physical'
+                        ? 'Hold to Peek Mystery Word'
+                        : 'Tap to View Word & Enter 5 Clues'
+                    }
+                    doneLabel="Hide Secret Screen"
+                    resetKey={`${viewCurrentRound}-${viewSlateMode}-${viewClueGiverName}`}
                   >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    Draw Different Word
-                  </button>
+                    <div className="text-center">
+                      <div className="flex flex-wrap items-center justify-center gap-2 mb-2">
+                        <span
+                          className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border"
+                          style={{
+                            backgroundColor: TIER_META[mySecretTier].bg,
+                            color: TIER_META[mySecretTier].text,
+                            borderColor: TIER_META[mySecretTier].border,
+                          }}
+                        >
+                          {TIER_META[mySecretTier].label} Tier
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3]">
+                          Theme: {mySecretTheme}
+                        </span>
+                      </div>
 
-                  {slateMode === 'digital' && (
-                    <div className="mt-5 text-left max-w-md mx-auto space-y-2.5">
-                      <p className="text-xs font-bold text-[#525B6E] text-center">
-                        Write 5 single-word clues (no shared roots with {currentWord.word}):
-                      </p>
-                      {draftClues.map((val, idx) => (
-                        <div key={idx} className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-lg bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] flex items-center justify-center text-xs font-extrabold shrink-0">
-                            {idx + 1}
-                          </span>
-                          <input
-                            type="text"
-                            value={val}
-                            onChange={(e) => {
-                              const next = [...draftClues] as [
-                                string,
-                                string,
-                                string,
-                                string,
-                                string,
-                              ];
-                              next[idx] = e.target.value;
-                              setDraftClues(next);
-                            }}
-                            placeholder={`Clue #${idx + 1} (single word)`}
-                            className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-                          />
-                        </div>
-                      ))}
+                      <div className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-[#1F2430] my-3">
+                        {mySecretWord}
+                      </div>
 
                       <button
                         type="button"
-                        disabled={filledDigitalCount < 5}
-                        onClick={lockDigitalSlates}
-                        className="w-full mt-3 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-[#94A3B8] transition"
+                        onClick={() => {
+                          if (sync.isGuest) {
+                            sync.sendAction('skip-word');
+                            playClick(soundEnabled);
+                          } else {
+                            skipWord();
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-[#FAF7F2] border border-[#D3C9B8] text-[#1F2430] hover:bg-[#EAE1D3] transition"
                       >
-                        <Shuffle className="w-4 h-4" />
-                        {filledDigitalCount < 5
-                          ? `Enter ${5 - filledDigitalCount} More Clue${5 - filledDigitalCount === 1 ? '' : 's'}`
-                          : 'Shuffle & Lock 5 Slates Face-Down'}
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Draw Different Word
+                      </button>
+
+                      {viewSlateMode === 'digital' && (
+                        <div className="mt-5 text-left max-w-md mx-auto space-y-2.5">
+                          <p className="text-xs font-bold text-[#525B6E] text-center">
+                            Write 5 single-word clues (no shared roots with {mySecretWord}):
+                          </p>
+                          {draftClues.map((val, idx) => (
+                            <div key={idx} className="flex items-center gap-2">
+                              <span className="w-6 h-6 rounded-lg bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] flex items-center justify-center text-xs font-extrabold shrink-0">
+                                {idx + 1}
+                              </span>
+                              <input
+                                type="text"
+                                value={val}
+                                onChange={(e) => {
+                                  const next = [...draftClues] as [
+                                    string,
+                                    string,
+                                    string,
+                                    string,
+                                    string,
+                                  ];
+                                  next[idx] = e.target.value;
+                                  setDraftClues(next);
+                                }}
+                                placeholder={`Clue #${idx + 1} (single word)`}
+                                className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                              />
+                            </div>
+                          ))}
+
+                          <button
+                            type="button"
+                            disabled={filledDigitalCount < 5}
+                            onClick={lockDigitalSlates}
+                            className="w-full mt-3 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-[#94A3B8] transition"
+                          >
+                            <Shuffle className="w-4 h-4" />
+                            {filledDigitalCount < 5
+                              ? `Enter ${5 - filledDigitalCount} More Clue${5 - filledDigitalCount === 1 ? '' : 's'}`
+                              : 'Shuffle & Lock 5 Slates Face-Down'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </PrivacyCurtain>
+
+                  {viewSlateMode === 'physical' && (
+                    <div className="cardstock-card rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+                      <div>
+                        <h4 className="font-display text-lg font-extrabold text-[#1F2430] flex items-center gap-2">
+                          <Layers className="w-5 h-5 text-[#2563EB]" />
+                          5 Whiteboards Written &amp; Shuffled?
+                        </h4>
+                        <p className="text-xs sm:text-sm text-[#525B6E] mt-0.5">
+                          Shuffle all 5 whiteboards face-down so nobody—not even {viewClueGiverName}—knows the order, then start flipping!
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (sync.isGuest) {
+                            sync.sendAction('start-physical-guessing');
+                            playChime(soundEnabled);
+                          } else {
+                            startPhysicalGuessing();
+                          }
+                        }}
+                        className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
+                      >
+                        <Eye className="w-4 h-4" />
+                        Flip Clue #1 &amp; Start
                       </button>
                     </div>
                   )}
-                </div>
-              </PrivacyCurtain>
-
-              {slateMode === 'physical' && (
-                <div className="cardstock-card rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-                  <div>
-                    <h4 className="font-display text-lg font-extrabold text-[#1F2430] flex items-center gap-2">
-                      <Layers className="w-5 h-5 text-[#2563EB]" />
-                      5 Whiteboards Written &amp; Shuffled?
-                    </h4>
-                    <p className="text-xs sm:text-sm text-[#525B6E] mt-0.5">
-                      Shuffle all 5 whiteboards face-down so nobody—not even{' '}
-                      {currentClueGiver?.name ?? 'the Clue-Giver'}—knows the order, then start flipping!
-                    </p>
+                </>
+              ) : (
+                /* Non-Clue-Giver Waiting Screen in Live Room (including Host when Guest is Clue-Giver!) */
+                <div className="cardstock-card rounded-3xl p-6 sm:p-8 text-center space-y-4">
+                  <div className="mx-auto w-14 h-14 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] flex items-center justify-center">
+                    <Layers className="w-7 h-7" />
                   </div>
-                  <button
-                    type="button"
-                    onClick={startPhysicalGuessing}
-                    className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-                  >
-                    <Eye className="w-4 h-4" />
-                    Flip Clue #1 &amp; Start
-                  </button>
+                  <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
+                    Round {viewCurrentRound} of {viewTotalRounds} • Clue-Giver Writing
+                  </span>
+                  <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                    {viewClueGiverName} Is Crafting 5 Secret Clues…
+                  </h3>
+                  <p className="text-sm text-[#525B6E] max-w-md mx-auto">
+                    {viewSlateMode === 'digital'
+                      ? `${viewClueGiverName} received the secret Mystery Word on their own phone and is typing 5 single-word clues right now!`
+                      : `${viewClueGiverName} received the secret Mystery Word on their phone and is writing 5 shuffled clues on physical whiteboards!`}
+                  </p>
+                  {sync.isHost && viewSlateMode === 'physical' && (
+                    <button
+                      type="button"
+                      onClick={startPhysicalGuessing}
+                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
+                    >
+                      <Eye className="w-4 h-4" />
+                      5 Whiteboards Ready → Flip Clue #1!
+                    </button>
+                  )}
                 </div>
               )}
             </div>
           )}
 
           {/* PHASE 2 & 3 & 4: 5-Slate Reveal Table + Back-to-Back Bonus Stage */}
-          {phase !== 'prepare' && (
+          {viewPhase !== 'prepare' && (
             <div className="cardstock-card rounded-3xl overflow-hidden">
               <div
                 className="h-2 w-full"
-                style={{ backgroundColor: clueGiverColor.hex }}
+                style={{ backgroundColor: viewClueGiverColor.hex }}
               />
               <div className="p-5 sm:p-6 space-y-5">
                 {/* Round Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-xs font-extrabold uppercase tracking-wider text-[#1D4ED8]">
-                      Round {currentRound} of {totalRounds} •{' '}
-                      {currentClueGiver ? `${currentClueGiver.name}’s 5 Slates` : '5 Shuffled Slates'}
+                      Round {viewCurrentRound} of {viewTotalRounds} • {viewClueGiverName}’s 5 Slates
                     </span>
                     <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                      {phase === 'guessing'
-                        ? `Clue ${revealedCount} of 5 Revealed`
-                        : phase === 'bonus'
+                      {viewPhase === 'guessing'
+                        ? `Clue ${viewRevealedCount} of 5 Revealed`
+                        : viewPhase === 'bonus'
                           ? 'BACK TO BACK BONUS SHOT!'
                           : 'Round Complete!'}
                     </h3>
                   </div>
 
-                  {/* Clue-Giver quick word peek toggle during guessing */}
-                  {phase !== 'resolved' && (
+                  {/* Clue-Giver ONLY quick word peek toggle during guessing! */}
+                  {viewPhase !== 'resolved' && amIClueGiver && mySecretWord && (
                     <button
                       type="button"
                       onPointerDown={() => setWordVisibleAtEnd(true)}
@@ -608,7 +947,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                       {wordVisibleAtEnd ? (
                         <>
                           <Eye className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                          {currentWord.word}
+                          {mySecretWord}
                         </>
                       ) : (
                         <>
@@ -623,9 +962,11 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                 {/* 5 Visual Clue Slates Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                   {[0, 1, 2, 3, 4].map((idx) => {
-                    const isRevealed = idx < revealedCount;
-                    const isBonusRevealed = bonusSlatesRevealed && !isRevealed;
-                    const isNextToFlip = phase === 'guessing' && idx === revealedCount;
+                    const isRevealed = idx < viewRevealedCount;
+                    const isBonusRevealed = viewBonusSlatesRevealed && !isRevealed;
+                    const isNextToFlip = viewPhase === 'guessing' && idx === viewRevealedCount;
+                    const revealedText = viewRevealedSlates[idx];
+                    const bonusText = viewBonusSlates ? viewBonusSlates[idx - viewRevealedCount] : undefined;
 
                     return (
                       <div
@@ -635,7 +976,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                             ? 'bg-white border-[#2563EB] shadow-sm'
                             : isBonusRevealed
                               ? 'bg-[#FFFBEB] border-[#D97706]'
-                              : phase === 'bonus'
+                              : viewPhase === 'bonus'
                                 ? 'bg-[#FEF3C7]/60 border-[#D97706] border-dashed'
                                 : isNextToFlip
                                   ? 'bg-[#EFF6FF]/60 border-[#93C5FD] border-dashed'
@@ -647,9 +988,9 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                         </span>
 
                         {isRevealed ? (
-                          slateMode === 'digital' ? (
+                          viewSlateMode === 'digital' ? (
                             <span className="font-display text-xl font-extrabold text-[#1F2430] break-words">
-                              {shuffledSlates[idx]}
+                              {revealedText}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#EFF6FF] text-[#1E40AF]">
@@ -657,10 +998,10 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                             </span>
                           )
                         ) : isBonusRevealed ? (
-                          slateMode === 'digital' ? (
+                          viewSlateMode === 'digital' ? (
                             <div>
                               <span className="font-display text-lg font-extrabold text-[#92400E] break-words">
-                                {shuffledSlates[idx]}
+                                {bonusText}
                               </span>
                               <div className="text-[10px] font-bold text-[#B45309] mt-0.5">
                                 Hidden Clue!
@@ -671,7 +1012,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                               Unrevealed Bonus Slate
                             </span>
                           )
-                        ) : phase === 'bonus' ? (
+                        ) : viewPhase === 'bonus' ? (
                           <span className="text-xs font-extrabold text-[#B45309]">
                             ? Hidden Clue ?
                           </span>
@@ -684,7 +1025,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                 </div>
 
                 {/* PHASE 2 ACTIONS: Guessing the Mystery Word */}
-                {phase === 'guessing' && (
+                {viewPhase === 'guessing' && (
                   <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#525B6E]">
                       <span>
@@ -697,46 +1038,48 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        onClick={handleMysteryWordGuessed}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
-                      >
-                        <CheckCircle2 className="w-5 h-5" />
-                        We Guessed the Mystery Word! (+1 pt{hiddenRemaining > 0 ? ' + Bonus Shot!' : ''})
-                      </button>
+                    {sync.isHost && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          onClick={handleMysteryWordGuessed}
+                          className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
+                        >
+                          <CheckCircle2 className="w-5 h-5" />
+                          We Guessed the Mystery Word! (+1 pt{hiddenRemaining > 0 ? ' + Bonus Shot!' : ''})
+                        </button>
 
-                      {revealedCount < 5 ? (
-                        <button
-                          type="button"
-                          onClick={flipNextSlate}
-                          className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-                        >
-                          <Eye className="w-5 h-5" />
-                          Wrong Guess → Flip Clue #{revealedCount + 1}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => finalizeRound('miss')}
-                          className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
-                        >
-                          <XCircle className="w-5 h-5" />
-                          Out of Clues — Missed (0 pts)
-                        </button>
-                      )}
-                    </div>
+                        {revealedCount < 5 ? (
+                          <button
+                            type="button"
+                            onClick={flipNextSlate}
+                            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
+                          >
+                            <Eye className="w-5 h-5" />
+                            Wrong Guess → Flip Clue #{revealedCount + 1}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => finalizeRound('miss')}
+                            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
+                          >
+                            <XCircle className="w-5 h-5" />
+                            Out of Clues — Missed (0 pts)
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 
                 {/* PHASE 3 ACTIONS: The Back to Back Bonus Guess! */}
-                {phase === 'bonus' && (
+                {viewPhase === 'bonus' && (
                   <div className="rounded-2xl bg-[#FFFBEB] border-2 border-[#D97706] p-5 space-y-4">
                     <div className="text-center">
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#D97706] text-white mb-2">
                         <Zap className="w-3.5 h-3.5" />
-                        1 Point Locked In — Mystery Word: {currentWord.word}!
+                        1 Point Locked In — Mystery Word: {publicMysteryWord}!
                       </span>
                       <h4 className="font-display text-2xl font-extrabold text-[#1F2430]">
                         Can You Nail a Hidden Clue for 2 Points?
@@ -749,7 +1092,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                       </p>
                     </div>
 
-                    {slateMode === 'digital' && !bonusSlatesRevealed && (
+                    {sync.isHost && viewSlateMode === 'digital' && !viewBonusSlatesRevealed && (
                       <div className="max-w-md mx-auto flex gap-2">
                         <input
                           type="text"
@@ -771,50 +1114,54 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => finalizeRound('back-to-back')}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#B45309] hover:bg-[#92400E] shadow-md transition"
-                      >
-                        <Sparkles className="w-5 h-5" />
-                        NAILED IT! BACK TO BACK (+2 pts!)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => finalizeRound('single')}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-[#1F2430] bg-white border-2 border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                      >
-                        Missed Bonus — Keep +1 Point
-                      </button>
-                    </div>
+                    {sync.isHost && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          onClick={() => finalizeRound('back-to-back')}
+                          className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#B45309] hover:bg-[#92400E] shadow-md transition"
+                        >
+                          <Sparkles className="w-5 h-5" />
+                          NAILED IT! BACK TO BACK (+2 pts!)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => finalizeRound('single')}
+                          className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-[#1F2430] bg-white border-2 border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                        >
+                          Missed Bonus — Keep +1 Point
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
                 {/* PHASE 4: Round Summary & Next Round */}
-                {phase === 'resolved' && !gameFinished && (
+                {viewPhase === 'resolved' && !viewGameFinished && (
                   <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-5 text-center space-y-3">
                     <div className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
                       Mystery Word Was
                     </div>
                     <div className="font-display text-3xl font-extrabold text-[#1F2430]">
-                      {currentWord.word}
+                      {publicMysteryWord}
                     </div>
                     <div className="text-sm font-bold text-[#1D4ED8]">
-                      {history[history.length - 1]?.outcome === 'back-to-back'
+                      {viewHistory[viewHistory.length - 1]?.outcome === 'back-to-back'
                         ? '★ BACK TO BACK! Gold 2-Point Token Earned!'
-                        : history[history.length - 1]?.outcome === 'single'
+                        : viewHistory[viewHistory.length - 1]?.outcome === 'single'
                           ? '✓ Silver 1-Point Token Earned!'
                           : 'Tough word! Zero points this round — bounce back next turn!'}
                     </div>
-                    <button
-                      type="button"
-                      onClick={advanceNextRound}
-                      className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-                    >
-                      <RefreshCw className="w-4 h-4" />
-                      Start Round {currentRound + 1} (Rotate Clue-Giver)
-                    </button>
+                    {sync.isHost && (
+                      <button
+                        type="button"
+                        onClick={advanceNextRound}
+                        className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        Start Round {viewCurrentRound + 1} (Rotate Clue-Giver)
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

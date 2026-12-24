@@ -1,19 +1,25 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   CheckCircle2,
   Eye,
+  EyeOff,
   Grid3X3,
   Layers,
+  Pause,
+  Play,
+  Radio,
   RefreshCw,
   RotateCcw,
+  ShieldAlert,
   Timer,
   XCircle,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
-import { TimerWidget } from '../../components/TimerWidget';
-import { playBuzzer, playChime, playClick } from '../../utils/audio';
+import { TimerWidget, formatTimerClock } from '../../components/TimerWidget';
+import { useGameSync } from '../../hooks/useGameSync';
+import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 import {
   CROSS_CLUES_MODES,
   CROSS_CLUES_WORDS,
@@ -41,6 +47,38 @@ interface BoardState {
   coordDeck: string[];
   deckCursor: number;
   seed: number;
+}
+
+interface SyncedInlineTimer {
+  running: boolean;
+  endAtMs: number | null;
+  remainingSeconds: number;
+  totalSeconds: number;
+  finished: boolean;
+}
+
+interface CrossCluesPublicState {
+  size: CrossCluesGridSize;
+  colWords: string[];
+  rowWords: string[];
+  cells: Record<string, CellData>;
+  remainingOpenCount: number;
+  twoCardHand: boolean;
+  gameEnded: boolean;
+  revealMissed: boolean;
+  seed: number;
+  timer: SyncedInlineTimer;
+}
+
+interface AssignedCoordinateView {
+  coord: string;
+  colWord: string;
+  rowWord: string;
+}
+
+interface CrossCluesPrivateState {
+  coords: AssignedCoordinateView[];
+  unassignedCount: number;
 }
 
 function shuffleArray<T>(items: T[]): T[] {
@@ -84,11 +122,25 @@ function createBoard(size: CrossCluesGridSize): BoardState {
   };
 }
 
+function createInitialTimer(size: CrossCluesGridSize): SyncedInlineTimer {
+  const secs = CROSS_CLUES_MODES[size].timerSeconds;
+  return {
+    running: false,
+    endAtMs: null,
+    remainingSeconds: secs,
+    totalSeconds: secs,
+    finished: false,
+  };
+}
+
 const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
+  game,
   players,
   openTimer,
   soundEnabled,
 }) => {
+  const sync = useGameSync<CrossCluesPublicState, CrossCluesPrivateState>(game.id);
+
   const [board, setBoard] = useState<BoardState>(() => createBoard(4));
   const [twoCardHand, setTwoCardHand] = useState<boolean>(
     () => players.length > 0 && players.length <= 3
@@ -100,21 +152,251 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   const [gameEnded, setGameEnded] = useState(false);
   const [revealMissed, setRevealMissed] = useState(false);
 
-  const modeConfig = CROSS_CLUES_MODES[board.size];
+  // Live Multi-Phone state (Host assigns disjoint secret coordinates per connected member)
+  const [assignments, setAssignments] = useState<Record<string, string[]>>({});
+  const [liveTimer, setLiveTimer] = useState<SyncedInlineTimer>(() => createInitialTimer(4));
+  const [hideMySecret, setHideMySecret] = useState(false);
+
+  // Clock-skew-proof display seconds for Guests when timer is running
+  const [guestDisplaySeconds, setGuestDisplaySeconds] = useState<number>(300);
+  const guestTimerAnchorRef = useRef<{ remaining: number; receivedAt: number; running: boolean }>({
+    remaining: 300,
+    receivedAt: Date.now(),
+    running: false,
+  });
+
+  const soundRef = useRef(soundEnabled);
+  soundRef.current = soundEnabled;
+
+  // Host inline synced timer tick
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost || !liveTimer.running || !liveTimer.endAtMs) return;
+    const endAt = liveTimer.endAtMs;
+    const id = window.setInterval(() => {
+      const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      setLiveTimer((prev) => {
+        if (!prev.running) return prev;
+        if (rem <= 0) {
+          playBuzzer(soundRef.current);
+          return { ...prev, running: false, endAtMs: null, remainingSeconds: 0, finished: true };
+        }
+        if (rem !== prev.remainingSeconds) {
+          if (rem <= 5) playTick(true, soundRef.current);
+          else if (rem <= 10) playTick(false, soundRef.current);
+          return { ...prev, remainingSeconds: rem };
+        }
+        return prev;
+      });
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [sync.isLiveRoom, sync.isHost, liveTimer.running, liveTimer.endAtMs]);
+
+  // Guest synced timer anchor & local 1s tick
+  useEffect(() => {
+    if (!sync.isGuest || !sync.publicState?.timer) return;
+    const t = sync.publicState.timer;
+    guestTimerAnchorRef.current = {
+      remaining: t.remainingSeconds,
+      receivedAt: Date.now(),
+      running: t.running,
+    };
+    setGuestDisplaySeconds(t.remainingSeconds);
+
+    if (!t.running) return;
+    const id = window.setInterval(() => {
+      const anchor = guestTimerAnchorRef.current;
+      if (!anchor.running) return;
+      const elapsed = Math.floor((Date.now() - anchor.receivedAt) / 1000);
+      setGuestDisplaySeconds(Math.max(0, anchor.remaining - elapsed));
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [
+    sync.isGuest,
+    sync.publicState?.timer?.running,
+    sync.publicState?.timer?.remainingSeconds,
+    sync.publicState?.timer?.endAtMs,
+  ]);
+
+  // Host: Keep per-member disjoint coordinate assignments topped up whenever board, members, or hand size changes
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    const targetHandSize = twoCardHand ? 2 : 1;
+
+    setAssignments((prev) => {
+      const memberIds = sync.members.map((m) => m.id);
+      const next: Record<string, string[]> = {};
+      const claimed = new Set<string>();
+
+      // Preserve existing still-open assignments for currently connected members
+      memberIds.forEach((mid) => {
+        const existing = (prev[mid] ?? []).filter(
+          (coord) => board.cells[coord]?.status === 'open' && !claimed.has(coord)
+        );
+        const trimmed = existing.slice(0, targetHandSize);
+        trimmed.forEach((c) => claimed.add(c));
+        next[mid] = trimmed;
+      });
+
+      // Fill any member slots from remaining unassigned open coordinates in shuffled deck order
+      const unassignedPool = board.coordDeck.filter(
+        (coord) => board.cells[coord]?.status === 'open' && !claimed.has(coord)
+      );
+      let poolIdx = 0;
+
+      // Round-robin fill so everyone gets at least 1 card before anyone gets a 2nd
+      for (let slot = 0; slot < targetHandSize; slot += 1) {
+        for (const mid of memberIds) {
+          if (next[mid].length <= slot && poolIdx < unassignedPool.length) {
+            const coord = unassignedPool[poolIdx];
+            poolIdx += 1;
+            next[mid] = [...next[mid], coord];
+            claimed.add(coord);
+          }
+        }
+      }
+
+      if (JSON.stringify(prev) === JSON.stringify(next)) return prev;
+      return next;
+    });
+  }, [sync.isLiveRoom, sync.isHost, sync.members, board.cells, board.coordDeck, twoCardHand]);
+
+  const resolveCoordinate = useCallback(
+    (coord: string, status: CellStatus, clueWord?: string) => {
+      setBoard((prev) => {
+        const existing = prev.cells[coord];
+        if (!existing) return prev;
+        return {
+          ...prev,
+          cells: {
+            ...prev.cells,
+            [coord]: {
+              ...existing,
+              status,
+              clueWord:
+                status === 'solved' ? clueWord?.trim() || existing.clueWord : undefined,
+            },
+          },
+        };
+      });
+
+      if (status === 'solved') {
+        playChime(soundRef.current);
+      } else if (status === 'missed') {
+        playBuzzer(soundRef.current);
+      } else {
+        playClick(soundRef.current);
+      }
+    },
+    []
+  );
+
+  // Host: Listen for Guest actions ('next-coordinate' / 'claim-solved')
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    sync.onAction((from, type, payload) => {
+      const data = (payload ?? {}) as {
+        coord?: string;
+        outcome?: 'solved' | 'missed';
+        clueWord?: string;
+      };
+      if (type === 'claim-solved' || type === 'next-coordinate') {
+        const memberCoords = assignments[from.id] ?? [];
+        const targetCoord =
+          data.coord && memberCoords.includes(data.coord)
+            ? data.coord
+            : memberCoords[0];
+        if (!targetCoord) return;
+        const outcome: CellStatus =
+          type === 'claim-solved'
+            ? 'solved'
+            : data.outcome === 'missed'
+              ? 'missed'
+              : 'solved';
+        resolveCoordinate(targetCoord, outcome, data.clueWord);
+      }
+    });
+  }, [sync.isLiveRoom, sync.isHost, sync.onAction, assignments, resolveCoordinate]);
+
+  // Host: Publish public grid + strictly private per-member coordinates
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+
+    const openCoords = Object.values(board.cells).filter((c) => c.status === 'open');
+    const assignedCount = Object.values(assignments).reduce(
+      (sum, list) => sum + list.length,
+      0
+    );
+    const unassignedCount = Math.max(0, openCoords.length - assignedCount);
+
+    const publicState: CrossCluesPublicState = {
+      size: board.size,
+      colWords: board.colWords,
+      rowWords: board.rowWords,
+      cells: board.cells,
+      remainingOpenCount: openCoords.length,
+      twoCardHand,
+      gameEnded,
+      revealMissed,
+      seed: board.seed,
+      timer: liveTimer,
+    };
+
+    const privateMap: Record<string, CrossCluesPrivateState | null> = {};
+    sync.members.forEach((m) => {
+      const coords = (assignments[m.id] ?? [])
+        .filter((coord) => board.cells[coord]?.status === 'open')
+        .map((coord) => {
+          const cell = board.cells[coord];
+          return {
+            coord,
+            colWord: board.colWords[cell.colIndex],
+            rowWord: board.rowWords[cell.rowIndex],
+          };
+        });
+      privateMap[m.id] = { coords, unassignedCount };
+    });
+
+    sync.publishState(publicState, privateMap);
+  }, [
+    sync.isLiveRoom,
+    sync.isHost,
+    sync.members,
+    sync.publishState,
+    board,
+    assignments,
+    twoCardHand,
+    gameEnded,
+    revealMissed,
+    liveTimer,
+  ]);
+
+  // Unified display values (Guest reads publicState; Host/Solo reads local state)
+  const viewSize = sync.isGuest ? sync.publicState?.size ?? 4 : board.size;
+  const viewColWords = sync.isGuest ? sync.publicState?.colWords ?? [] : board.colWords;
+  const viewRowWords = sync.isGuest ? sync.publicState?.rowWords ?? [] : board.rowWords;
+  const viewCells = sync.isGuest ? sync.publicState?.cells ?? {} : board.cells;
+  const viewGameEnded = sync.isGuest ? sync.publicState?.gameEnded ?? false : gameEnded;
+  const viewRevealMissed = sync.isGuest ? sync.publicState?.revealMissed ?? false : revealMissed;
+  const viewTimer = sync.isGuest
+    ? sync.publicState?.timer ?? createInitialTimer(viewSize)
+    : liveTimer;
+  const viewTimerSeconds = sync.isGuest ? guestDisplaySeconds : liveTimer.remainingSeconds;
+
+  const modeConfig = CROSS_CLUES_MODES[viewSize];
 
   const { solvedCount, missedCount, openCount } = useMemo(() => {
     let solved = 0;
     let missed = 0;
     let open = 0;
-    Object.values(board.cells).forEach((cell) => {
+    Object.values(viewCells).forEach((cell) => {
       if (cell.status === 'solved') solved += 1;
       else if (cell.status === 'missed') missed += 1;
       else open += 1;
     });
     return { solvedCount: solved, missedCount: missed, openCount: open };
-  }, [board.cells]);
+  }, [viewCells]);
 
-  // Coordinates in the shuffled deck that are still 'open' (not yet resolved)
+  // Solo mode deck helpers
   const remainingOpenDeck = useMemo(
     () =>
       board.coordDeck
@@ -123,17 +405,18 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
     [board.coordDeck, board.deckCursor, board.cells]
   );
 
-  // Active secret hand (1 card normally, or 2 cards for 2-3 players)
-  const activeHandCoords = useMemo(() => {
+  const activeSoloHandCoords = useMemo(() => {
     const handSize = twoCardHand ? 2 : 1;
     return remainingOpenDeck.slice(0, handSize);
   }, [remainingOpenDeck, twoCardHand]);
 
-  const isBoardComplete = openCount === 0 || gameEnded;
-  const rank = getCrossCluesRank(board.size, solvedCount);
+  const isBoardComplete = (Object.keys(viewCells).length > 0 && openCount === 0) || viewGameEnded;
+  const rank = getCrossCluesRank(viewSize, solvedCount);
 
   const startNewBoard = (size: CrossCluesGridSize) => {
     setBoard(createBoard(size));
+    setAssignments({});
+    setLiveTimer(createInitialTimer(size));
     setSelectedCellCoord(null);
     setCellClueInput('');
     setSecretClueInput('');
@@ -142,39 +425,34 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
-  const resolveCoordinate = (
-    coord: string,
-    status: CellStatus,
-    clueWord?: string
-  ) => {
-    setBoard((prev) => {
-      const existing = prev.cells[coord];
-      if (!existing) return prev;
-      return {
+  const toggleLiveTimer = () => {
+    if (liveTimer.running) {
+      setLiveTimer((prev) => ({
         ...prev,
-        cells: {
-          ...prev.cells,
-          [coord]: {
-            ...existing,
-            status,
-            clueWord: status === 'solved' ? clueWord?.trim() || existing.clueWord : undefined,
-          },
-        },
-      };
-    });
-
-    if (status === 'solved') {
-      playChime(soundEnabled);
-    } else if (status === 'missed') {
-      playBuzzer(soundEnabled);
-    } else {
+        running: false,
+        endAtMs: null,
+      }));
       playClick(soundEnabled);
+    } else {
+      const startFrom = liveTimer.remainingSeconds > 0 ? liveTimer.remainingSeconds : liveTimer.totalSeconds;
+      setLiveTimer((prev) => ({
+        ...prev,
+        running: true,
+        finished: false,
+        remainingSeconds: startFrom,
+        endAtMs: Date.now() + startFrom * 1000,
+      }));
+      playChime(soundEnabled);
     }
+  };
+
+  const resetLiveTimer = () => {
+    setLiveTimer(createInitialTimer(board.size));
+    playClick(soundEnabled);
   };
 
   const cycleToNextOpenCard = () => {
     if (remainingOpenDeck.length <= 1) return;
-    // Move the front open card to the end of the deck so another player can peek a different coordinate
     setBoard((prev) => {
       const front = remainingOpenDeck[0];
       const nextDeck = prev.coordDeck.filter((c) => c !== front);
@@ -190,6 +468,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const handleCellClick = (coord: string) => {
+    if (sync.isGuest) return;
     playClick(soundEnabled);
     if (selectedCellCoord === coord) {
       setSelectedCellCoord(null);
@@ -200,69 +479,99 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
     setCellClueInput(board.cells[coord]?.clueWord ?? '');
   };
 
-  const selectedCell = selectedCellCoord ? board.cells[selectedCellCoord] : null;
+  const handleMyLiveCoordAction = (coord: string, outcome: 'solved' | 'missed') => {
+    if (sync.isGuest) {
+      sync.sendAction('next-coordinate', {
+        coord,
+        outcome,
+        clueWord: outcome === 'solved' ? secretClueInput.trim() : undefined,
+      });
+      setSecretClueInput('');
+      playClick(soundEnabled);
+    } else {
+      resolveCoordinate(coord, outcome, secretClueInput);
+      setSecretClueInput('');
+    }
+  };
+
+  const selectedCell = !sync.isGuest && selectedCellCoord ? board.cells[selectedCellCoord] : null;
+  const myLivePrivate = sync.myPrivate;
 
   return (
     <div className="space-y-5">
-      {/* Top Mode & Progress Bar */}
+      {/* Top Mode & Progress Bar (Host controls vs Guest live header) */}
       <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {([3, 4, 5] as CrossCluesGridSize[]).map((size) => {
-            const cfg = CROSS_CLUES_MODES[size];
-            const active = board.size === size;
-            return (
+        {sync.isGuest ? (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#0F766E] text-white">
+              {modeConfig.label}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3.5 h-3.5 animate-pulse" />
+              Live Table • Your Secret Card Below
+            </span>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {([3, 4, 5] as CrossCluesGridSize[]).map((size) => {
+                const cfg = CROSS_CLUES_MODES[size];
+                const active = board.size === size;
+                return (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => startNewBoard(size)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition ${
+                      active
+                        ? 'bg-[#0F766E] text-white border-[#0F766E] shadow-xs'
+                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                    }`}
+                  >
+                    {cfg.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               <button
-                key={size}
                 type="button"
-                onClick={() => startNewBoard(size)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition ${
-                  active
-                    ? 'bg-[#0F766E] text-white border-[#0F766E] shadow-xs'
+                onClick={() => {
+                  setTwoCardHand((v) => !v);
+                  playClick(soundEnabled);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition ${
+                  twoCardHand
+                    ? 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]'
                     : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
                 }`}
+                title="Official 2–3 player rule: hold 2 coordinates at a time"
               >
-                {cfg.label}
+                <Layers className="w-3.5 h-3.5" />
+                {twoCardHand ? '2-Card Hand (2–3p)' : '1-Card Hand (4+p)'}
               </button>
-            );
-          })}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setTwoCardHand((v) => !v);
-              playClick(soundEnabled);
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition ${
-              twoCardHand
-                ? 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]'
-                : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-            }`}
-            title="Official 2–3 player rule: peek 2 coordinates at a time"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            {twoCardHand ? '2-Card Hand (2–3p)' : '1-Card Hand (4+p)'}
-          </button>
+              <button
+                type="button"
+                onClick={() => openTimer(modeConfig.timerSeconds, true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+              >
+                <Timer className="w-3.5 h-3.5 text-[#0D9488]" />
+                {modeConfig.timerSeconds / 60}m Drawer
+              </button>
 
-          <button
-            type="button"
-            onClick={() => openTimer(modeConfig.timerSeconds, true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-          >
-            <Timer className="w-3.5 h-3.5 text-[#0D9488]" />
-            {modeConfig.timerSeconds / 60}m Drawer
-          </button>
-
-          <button
-            type="button"
-            onClick={() => startNewBoard(board.size)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#0F766E] hover:bg-[#115E59] transition"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            New Grid
-          </button>
-        </div>
+              <button
+                type="button"
+                onClick={() => startNewBoard(board.size)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#0F766E] hover:bg-[#115E59] transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                New Grid
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {/* End-of-Game Co-op Rank Banner */}
@@ -292,26 +601,28 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {missedCount > 0 && (
+          {!sync.isGuest && (
+            <div className="flex flex-wrap items-center gap-2">
+              {missedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setRevealMissed((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  {revealMissed ? 'Hide Missed Cells' : `Reveal ${missedCount} Missed`}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setRevealMissed((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                onClick={() => startNewBoard(board.size)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0F766E] hover:bg-[#115E59] transition"
               >
-                <Eye className="w-3.5 h-3.5" />
-                {revealMissed ? 'Hide Missed Cells' : `Reveal ${missedCount} Missed`}
+                <RotateCcw className="w-3.5 h-3.5" />
+                Play Next Grid
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => startNewBoard(board.size)}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0F766E] hover:bg-[#115E59] transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Play Next Grid
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -328,7 +639,9 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
                     {modeConfig.label} Code-Word Grid
                   </h3>
                   <p className="text-xs text-[#525B6E]">
-                    Tap any cell to mark Solved (and optionally log the clue) or Discard Missed.
+                    {sync.isGuest
+                      ? 'Shared live table grid — updates instantly as clues are solved!'
+                      : 'Tap any cell to mark Solved (and optionally log the clue) or Discard Missed.'}
                   </p>
                 </div>
 
@@ -345,107 +658,114 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
                 </div>
               </div>
 
-              {/* Responsive Matrix Table */}
-              <div className="overflow-x-auto pb-1">
-                <div
-                  className="grid gap-1.5 sm:gap-2 min-w-[340px]"
-                  style={{
-                    gridTemplateColumns: `minmax(76px, 0.95fr) repeat(${board.size}, minmax(0, 1fr))`,
-                  }}
-                >
-                  {/* Top-left corner cell */}
-                  <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] flex flex-col items-center justify-center p-2 text-center">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                      Axis
-                    </span>
-                    <span className="font-display text-xs font-extrabold text-[#0F766E]">
-                      A–{COL_LETTERS[board.size - 1]} × 1–{board.size}
-                    </span>
-                  </div>
-
-                  {/* Column Headers */}
-                  {board.colWords.map((word, cIdx) => (
-                    <div
-                      key={`col-${COL_LETTERS[cIdx]}`}
-                      className="rounded-xl bg-[#F0FDFA] border border-[#99F6E4] px-1.5 py-2.5 text-center flex flex-col items-center justify-center"
-                    >
-                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#0F766E] text-white text-xs font-extrabold mb-1">
-                        {COL_LETTERS[cIdx]}
+              {viewColWords.length === 0 ? (
+                <div className="whiteboard-frame rounded-2xl p-10 text-center">
+                  <p className="font-display text-xl font-bold text-[#1F2430]">
+                    Syncing Code-Word Grid from Host…
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto pb-1">
+                  <div
+                    className="grid gap-1.5 sm:gap-2 min-w-[340px]"
+                    style={{
+                      gridTemplateColumns: `minmax(76px, 0.95fr) repeat(${viewSize}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {/* Top-left corner cell */}
+                    <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] flex flex-col items-center justify-center p-2 text-center">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                        Axis
                       </span>
-                      <span className="text-xs sm:text-sm font-extrabold text-[#115E59] leading-tight break-words">
-                        {word}
+                      <span className="font-display text-xs font-extrabold text-[#0F766E]">
+                        A–{COL_LETTERS[viewSize - 1]} × 1–{viewSize}
                       </span>
                     </div>
-                  ))}
 
-                  {/* Grid Rows */}
-                  {board.rowWords.map((rowWord, rIdx) => (
-                    <React.Fragment key={`row-${rIdx + 1}`}>
-                      {/* Row Header */}
-                      <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-2 py-2.5 flex flex-col items-center justify-center text-center">
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#B45309] text-white text-xs font-extrabold mb-1">
-                          {rIdx + 1}
+                    {/* Column Headers */}
+                    {viewColWords.map((word, cIdx) => (
+                      <div
+                        key={`col-${COL_LETTERS[cIdx]}`}
+                        className="rounded-xl bg-[#F0FDFA] border border-[#99F6E4] px-1.5 py-2.5 text-center flex flex-col items-center justify-center"
+                      >
+                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#0F766E] text-white text-xs font-extrabold mb-1">
+                          {COL_LETTERS[cIdx]}
                         </span>
-                        <span className="text-xs sm:text-sm font-extrabold text-[#92400E] leading-tight break-words">
-                          {rowWord}
+                        <span className="text-xs sm:text-sm font-extrabold text-[#115E59] leading-tight break-words">
+                          {word}
                         </span>
                       </div>
+                    ))}
 
-                      {/* Cells */}
-                      {board.colWords.map((_, cIdx) => {
-                        const coord = `${COL_LETTERS[cIdx]}${rIdx + 1}`;
-                        const cell = board.cells[coord];
-                        const isSelected = selectedCellCoord === coord;
+                    {/* Grid Rows */}
+                    {viewRowWords.map((rowWord, rIdx) => (
+                      <React.Fragment key={`row-${rIdx + 1}`}>
+                        {/* Row Header */}
+                        <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-2 py-2.5 flex flex-col items-center justify-center text-center">
+                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#B45309] text-white text-xs font-extrabold mb-1">
+                            {rIdx + 1}
+                          </span>
+                          <span className="text-xs sm:text-sm font-extrabold text-[#92400E] leading-tight break-words">
+                            {rowWord}
+                          </span>
+                        </div>
 
-                        // Per official rules, missed cards are discarded silently without showing WHICH cell failed,
-                        // unless the game is over and revealMissed is toggled on!
-                        const showAsMissed = cell.status === 'missed' && revealMissed;
-                        const isSolved = cell.status === 'solved';
+                        {/* Cells */}
+                        {viewColWords.map((_, cIdx) => {
+                          const coord = `${COL_LETTERS[cIdx]}${rIdx + 1}`;
+                          const cell = viewCells[coord];
+                          if (!cell) return null;
+                          const isSelected = !sync.isGuest && selectedCellCoord === coord;
 
-                        return (
-                          <button
-                            key={coord}
-                            type="button"
-                            onClick={() => handleCellClick(coord)}
-                            className={`min-h-[64px] sm:min-h-[76px] rounded-xl border-2 p-1.5 flex flex-col items-center justify-center text-center transition ${
-                              isSolved
-                                ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
-                                : showAsMissed
-                                  ? 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
-                                  : isSelected
-                                    ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF] shadow-xs'
-                                    : 'bg-white border-[#E5DFD3] text-[#1F2430] hover:border-[#0D9488] hover:bg-[#FAF7F2]'
-                            }`}
-                          >
-                            <span className="text-[11px] font-extrabold tracking-wide opacity-75">
-                              {coord}
-                            </span>
+                          const showAsMissed = cell.status === 'missed' && viewRevealMissed;
+                          const isSolved = cell.status === 'solved';
 
-                            {isSolved ? (
-                              <>
-                                <CheckCircle2 className="w-4 h-4 text-[#059669] mt-0.5" />
-                                {cell.clueWord && (
-                                  <span className="text-[11px] font-bold leading-tight mt-0.5 line-clamp-1 max-w-full">
-                                    {cell.clueWord}
-                                  </span>
-                                )}
-                              </>
-                            ) : showAsMissed ? (
-                              <XCircle className="w-4 h-4 text-[#E11D48] mt-0.5" />
-                            ) : (
-                              <span className="text-[10px] font-semibold text-[#6B7280] mt-0.5">
-                                Open
+                          return (
+                            <button
+                              key={coord}
+                              type="button"
+                              disabled={sync.isGuest}
+                              onClick={() => handleCellClick(coord)}
+                              className={`min-h-[64px] sm:min-h-[76px] rounded-xl border-2 p-1.5 flex flex-col items-center justify-center text-center transition disabled:cursor-default ${
+                                isSolved
+                                  ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+                                  : showAsMissed
+                                    ? 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
+                                    : isSelected
+                                      ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF] shadow-xs'
+                                      : 'bg-white border-[#E5DFD3] text-[#1F2430] hover:border-[#0D9488] hover:bg-[#FAF7F2]'
+                              }`}
+                            >
+                              <span className="text-[11px] font-extrabold tracking-wide opacity-75">
+                                {coord}
                               </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </React.Fragment>
-                  ))}
-                </div>
-              </div>
 
-              {/* Inline Cell Action Drawer when user clicks any cell */}
+                              {isSolved ? (
+                                <>
+                                  <CheckCircle2 className="w-4 h-4 text-[#059669] mt-0.5" />
+                                  {cell.clueWord && (
+                                    <span className="text-[11px] font-bold leading-tight mt-0.5 line-clamp-1 max-w-full">
+                                      {cell.clueWord}
+                                    </span>
+                                  )}
+                                </>
+                              ) : showAsMissed ? (
+                                <XCircle className="w-4 h-4 text-[#E11D48] mt-0.5" />
+                              ) : (
+                                <span className="text-[10px] font-semibold text-[#6B7280] mt-0.5">
+                                  Open
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Inline Cell Action Drawer (Host/Solo only) */}
               {selectedCell && (
                 <div className="mt-4 rounded-xl bg-[#FAF7F2] border-2 border-[#D3C9B8] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -529,7 +849,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
                   </span>
                 </div>
 
-                {!isBoardComplete && (
+                {!sync.isGuest && !isBoardComplete && (
                   <button
                     type="button"
                     onClick={() => {
@@ -546,190 +866,377 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
           </div>
         </div>
 
-        {/* Right: Secret Coordinate Dealer (PrivacyCurtain) + Built-in Timer */}
+        {/* Right: Secret Coordinate Panel (Live Multi-Phone personal card OR Solo PrivacyCurtain) + Timer */}
         <div className="xl:col-span-5 space-y-4">
-          {/* PrivacyCurtain Coordinate Deck */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                Secret Coordinate Deck ({remainingOpenDeck.length} left)
-              </span>
-              <button
-                type="button"
-                onClick={() => setCurtainMode((m) => (m === 'hold' ? 'tap' : 'hold'))}
-                className="text-xs font-bold text-[#0F766E] hover:underline"
-              >
-                Mode: {curtainMode === 'hold' ? 'Hold to Peek' : 'Tap to Toggle'}
-              </button>
-            </div>
+          {sync.isLiveRoom ? (
+            /* LIVE TABLE MODE: Each phone (Host AND Guests) sees ONLY their own private coordinate(s)! */
+            <div className="cardstock-card rounded-2xl overflow-hidden">
+              <div className="h-2 w-full bg-[#0F766E]" />
+              <div className="p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F0FDFA] text-[#115E59] border border-[#99F6E4]">
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    {sync.me?.name ? `${sync.me.name}'s Private Hand` : 'Your Private Hand'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHideMySecret((v) => !v)}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#525B6E] hover:text-[#1F2430]"
+                  >
+                    {hideMySecret ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    {hideMySecret ? 'Show Card' : 'Shield Screen'}
+                  </button>
+                </div>
 
-            {activeHandCoords.length === 0 ? (
-              <div className="cardstock-card rounded-2xl p-6 text-center">
-                <p className="font-display text-xl font-bold text-[#1F2430] mb-1">
-                  All Coordinates Played!
-                </p>
-                <p className="text-xs text-[#525B6E]">
-                  Check your final team rank banner above or deal a fresh grid.
-                </p>
-              </div>
-            ) : (
-              <PrivacyCurtain
-                mode={curtainMode}
-                markerColorId="teal"
-                title="Peek Your Secret Coordinate"
-                subtitle="Only the active clue-giver should look! Give ONE word connecting both Code Words."
-                revealLabel="Peek Coordinate"
-                doneLabel="Hide Coordinate"
-                resetKey={`${board.seed}-${activeHandCoords.join('-')}`}
-              >
-                <div className="space-y-3">
-                  {activeHandCoords.map((coord, idx) => {
-                    const cell = board.cells[coord];
-                    const colWord = board.colWords[cell.colIndex];
-                    const rowWord = board.rowWords[cell.rowIndex];
+                {!myLivePrivate || myLivePrivate.coords.length === 0 ? (
+                  <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-6 text-center">
+                    <p className="font-display text-lg font-bold text-[#1F2430]">
+                      {isBoardComplete
+                        ? 'All Coordinates Played!'
+                        : 'No Open Coordinates Left to Deal'}
+                    </p>
+                    <p className="text-xs text-[#525B6E] mt-1">
+                      Help teammates guess their remaining coordinates on the grid!
+                    </p>
+                  </div>
+                ) : hideMySecret ? (
+                  <div className="rounded-xl border-2 border-dashed border-[#D3C9B8] bg-[#FAF7F2] p-8 text-center">
+                    <EyeOff className="w-7 h-7 text-[#525B6E] mx-auto mb-2" />
+                    <p className="text-sm font-bold text-[#1F2430] mb-3">
+                      Your secret coordinate is shielded
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setHideMySecret(false)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0F766E] hover:bg-[#115E59] transition"
+                    >
+                      Tap to Reveal My Coordinate
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <input
+                      type="text"
+                      value={secretClueInput}
+                      onChange={(e) => setSecretClueInput(e.target.value)}
+                      placeholder="Optional clue word to record when solved..."
+                      className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+                    />
 
-                    return (
+                    {myLivePrivate.coords.map((item, idx) => (
                       <div
-                        key={coord}
-                        className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-center"
+                        key={item.coord}
+                        className="rounded-xl bg-[#FAF7F2] border-2 border-[#99F6E4] p-4 text-center"
                       >
-                        {activeHandCoords.length > 1 && (
+                        {myLivePrivate.coords.length > 1 && (
                           <span className="text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
-                            Option {idx + 1}
+                            Secret Card {idx + 1}
                           </span>
                         )}
                         <div className="font-display text-4xl font-extrabold text-[#0F766E] tracking-tight my-1">
-                          {coord}
+                          {item.coord}
                         </div>
-                        <div className="flex items-center justify-center gap-2 text-sm font-extrabold text-[#1F2430]">
-                          <span className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] text-[#115E59] border border-[#99F6E4]">
-                            {colWord}
+                        <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-extrabold text-[#1F2430] mb-3.5">
+                          <span className="px-3 py-1 rounded-lg bg-[#F0FDFA] text-[#115E59] border border-[#99F6E4]">
+                            {item.colWord}
                           </span>
                           <span className="text-[#525B6E]">×</span>
-                          <span className="px-2.5 py-1 rounded-lg bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                            {rowWord}
+                          <span className="px-3 py-1 rounded-lg bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+                            {item.rowWord}
                           </span>
                         </div>
 
-                        {/* Quick Resolve Controls inside curtain (shown in Tap mode so Hold mode stays crisp) */}
-                        {curtainMode === 'tap' && (
-                          <div className="mt-3 pt-3 border-t border-[#E5DFD3] space-y-2">
-                            <input
-                              type="text"
-                              value={secretClueInput}
-                              onChange={(e) => setSecretClueInput(e.target.value)}
-                              placeholder="Optional clue word to record..."
-                              className="w-full px-3 py-1.5 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
-                            />
-                            <div className="grid grid-cols-2 gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  resolveCoordinate(coord, 'solved', secretClueInput);
-                                  setSecretClueInput('');
-                                }}
-                                className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] transition"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                Mark Solved
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  resolveCoordinate(coord, 'missed');
-                                  setSecretClueInput('');
-                                }}
-                                className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
-                              >
-                                <XCircle className="w-3.5 h-3.5" />
-                                Discard Missed
-                              </button>
-                            </div>
+                        {!isBoardComplete && (
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleMyLiveCoordAction(item.coord, 'solved')}
+                              className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] transition"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Claim Solved &amp; Next
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMyLiveCoordAction(item.coord, 'missed')}
+                              className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              Discard Missed
+                            </button>
                           </div>
                         )}
                       </div>
-                    );
-                  })}
+                    ))}
+
+                    <p className="text-[11px] text-[#525B6E] text-center">
+                      Only your phone sees this coordinate • {myLivePrivate.unassignedCount} cards left in draw pile
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            /* SOLO MODE: 100% unchanged Pass-and-Play PrivacyCurtain */
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
+                  Secret Coordinate Deck ({remainingOpenDeck.length} left)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCurtainMode((m) => (m === 'hold' ? 'tap' : 'hold'))}
+                  className="text-xs font-bold text-[#0F766E] hover:underline"
+                >
+                  Mode: {curtainMode === 'hold' ? 'Hold to Peek' : 'Tap to Toggle'}
+                </button>
+              </div>
+
+              {activeSoloHandCoords.length === 0 ? (
+                <div className="cardstock-card rounded-2xl p-6 text-center">
+                  <p className="font-display text-xl font-bold text-[#1F2430] mb-1">
+                    All Coordinates Played!
+                  </p>
+                  <p className="text-xs text-[#525B6E]">
+                    Check your final team rank banner above or deal a fresh grid.
+                  </p>
                 </div>
-              </PrivacyCurtain>
-            )}
+              ) : (
+                <PrivacyCurtain
+                  mode={curtainMode}
+                  markerColorId="teal"
+                  title="Peek Your Secret Coordinate"
+                  subtitle="Only the active clue-giver should look! Give ONE word connecting both Code Words."
+                  revealLabel="Peek Coordinate"
+                  doneLabel="Hide Coordinate"
+                  resetKey={`${board.seed}-${activeSoloHandCoords.join('-')}`}
+                >
+                  <div className="space-y-3">
+                    {activeSoloHandCoords.map((coord, idx) => {
+                      const cell = board.cells[coord];
+                      const colWord = board.colWords[cell.colIndex];
+                      const rowWord = board.rowWords[cell.rowIndex];
 
-            {/* Quick Silent Controls outside the curtain (works smoothly with Hold to Peek!) */}
-            {activeHandCoords.length > 0 && !isBoardComplete && (
-              <div className="cardstock-card rounded-2xl p-3.5 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#525B6E]">
-                    Resolve Secret Card{activeHandCoords.length > 1 ? 's' : ''} (without revealing):
-                  </span>
-                  {remainingOpenDeck.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={cycleToNextOpenCard}
-                      className="px-2.5 py-1 rounded-lg text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                    >
-                      Cycle Next Card
-                    </button>
-                  )}
-                </div>
-
-                <input
-                  type="text"
-                  value={secretClueInput}
-                  onChange={(e) => setSecretClueInput(e.target.value)}
-                  placeholder="Optional winning clue word (e.g. Vet)..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
-                />
-
-                <div className="space-y-1.5">
-                  {activeHandCoords.map((coord, idx) => (
-                    <div
-                      key={`resolve-${coord}`}
-                      className="flex items-center justify-between gap-2"
-                    >
-                      {activeHandCoords.length > 1 && (
-                        <span className="text-xs font-extrabold text-[#1F2430]">
-                          Option {idx + 1}:
-                        </span>
-                      )}
-                      <div className="flex items-center gap-1.5 flex-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            resolveCoordinate(coord, 'solved', secretClueInput);
-                            setSecretClueInput('');
-                          }}
-                          className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] transition"
+                      return (
+                        <div
+                          key={coord}
+                          className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-center"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Mark Solved
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            resolveCoordinate(coord, 'missed');
-                            setSecretClueInput('');
-                          }}
-                          className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
-                        >
-                          <XCircle className="w-3.5 h-3.5" />
-                          Discard Missed
-                        </button>
+                          {activeSoloHandCoords.length > 1 && (
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
+                              Option {idx + 1}
+                            </span>
+                          )}
+                          <div className="font-display text-4xl font-extrabold text-[#0F766E] tracking-tight my-1">
+                            {coord}
+                          </div>
+                          <div className="flex items-center justify-center gap-2 text-sm font-extrabold text-[#1F2430]">
+                            <span className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] text-[#115E59] border border-[#99F6E4]">
+                              {colWord}
+                            </span>
+                            <span className="text-[#525B6E]">×</span>
+                            <span className="px-2.5 py-1 rounded-lg bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+                              {rowWord}
+                            </span>
+                          </div>
+
+                          {curtainMode === 'tap' && (
+                            <div className="mt-3 pt-3 border-t border-[#E5DFD3] space-y-2">
+                              <input
+                                type="text"
+                                value={secretClueInput}
+                                onChange={(e) => setSecretClueInput(e.target.value)}
+                                placeholder="Optional clue word to record..."
+                                className="w-full px-3 py-1.5 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+                              />
+                              <div className="grid grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    resolveCoordinate(coord, 'solved', secretClueInput);
+                                    setSecretClueInput('');
+                                  }}
+                                  className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] transition"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  Mark Solved
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    resolveCoordinate(coord, 'missed');
+                                    setSecretClueInput('');
+                                  }}
+                                  className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
+                                >
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  Discard Missed
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </PrivacyCurtain>
+              )}
+
+              {activeSoloHandCoords.length > 0 && !isBoardComplete && (
+                <div className="cardstock-card rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#525B6E]">
+                      Resolve Secret Card{activeSoloHandCoords.length > 1 ? 's' : ''} (without revealing):
+                    </span>
+                    {remainingOpenDeck.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={cycleToNextOpenCard}
+                        className="px-2.5 py-1 rounded-lg text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                      >
+                        Cycle Next Card
+                      </button>
+                    )}
+                  </div>
+
+                  <input
+                    type="text"
+                    value={secretClueInput}
+                    onChange={(e) => setSecretClueInput(e.target.value)}
+                    placeholder="Optional winning clue word (e.g. Vet)..."
+                    className="w-full px-3 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+                  />
+
+                  <div className="space-y-1.5">
+                    {activeSoloHandCoords.map((coord, idx) => (
+                      <div
+                        key={`resolve-${coord}`}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        {activeSoloHandCoords.length > 1 && (
+                          <span className="text-xs font-extrabold text-[#1F2430]">
+                            Option {idx + 1}:
+                          </span>
+                        )}
+                        <div className="flex items-center gap-1.5 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              resolveCoordinate(coord, 'solved', secretClueInput);
+                              setSecretClueInput('');
+                            }}
+                            className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] transition"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Mark Solved
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              resolveCoordinate(coord, 'missed');
+                              setSecretClueInput('');
+                            }}
+                            className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            Discard Missed
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Countdown Timer: Lockstep Synchronized in Live Table Mode; Classic TimerWidget in Solo Mode */}
+          {sync.isLiveRoom ? (
+            <div className="cardstock-card rounded-2xl p-5">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
+                  <Timer className="w-4 h-4 text-[#0D9488]" />
+                  Synced {modeConfig.label} Timer
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#065F46]">
+                  <Radio className="w-3 h-3 animate-pulse" />
+                  {viewTimer.running ? 'Running' : viewTimer.finished ? "Time's Up!" : 'Ready'}
+                </span>
+              </div>
+
+              <div className="whiteboard-frame rounded-2xl py-5 px-4 text-center">
+                <div
+                  className={`font-display text-5xl font-extrabold tabular-nums tracking-tight ${
+                    viewTimer.finished || (viewTimerSeconds > 0 && viewTimerSeconds <= 10)
+                      ? 'text-[#BE123C]'
+                      : 'text-[#1F2430]'
+                  }`}
+                >
+                  {formatTimerClock(viewTimerSeconds)}
+                </div>
+                <div className="mt-3 h-2 w-full rounded-full bg-[#EDE7DC] overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${
+                        viewTimer.totalSeconds > 0
+                          ? Math.round((viewTimerSeconds / viewTimer.totalSeconds) * 100)
+                          : 0
+                      }%`,
+                      backgroundColor:
+                        viewTimerSeconds <= 10 ? '#E11D48' : '#0D9488',
+                    }}
+                  />
                 </div>
               </div>
-            )}
-          </div>
 
-          {/* Built-in 5-Minute / 10-Minute Countdown Timer */}
-          <TimerWidget
-            key={`cc-timer-${board.size}-${board.seed}`}
-            initialSeconds={modeConfig.timerSeconds}
-            soundEnabled={soundEnabled}
-            compact
-            label={`${modeConfig.label} Countdown (${modeConfig.timerSeconds / 60}m)`}
-          />
+              {sync.isHost && (
+                <div className="mt-3 flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleLiveTimer}
+                    className={`flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm text-white shadow-xs transition ${
+                      liveTimer.running
+                        ? 'bg-[#B45309] hover:bg-[#92400E]'
+                        : 'bg-[#0F766E] hover:bg-[#115E59]'
+                    }`}
+                  >
+                    {liveTimer.running ? (
+                      <>
+                        <Pause className="w-4 h-4 fill-current" />
+                        Pause Timer
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-4 h-4 fill-current" />
+                        {liveTimer.finished
+                          ? 'Restart Timer'
+                          : liveTimer.remainingSeconds < liveTimer.totalSeconds
+                            ? 'Resume Timer'
+                            : 'Start Synced Timer'}
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetLiveTimer}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    Reset
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <TimerWidget
+              key={`cc-timer-${board.size}-${board.seed}`}
+              initialSeconds={modeConfig.timerSeconds}
+              soundEnabled={soundEnabled}
+              compact
+              label={`${modeConfig.label} Countdown (${modeConfig.timerSeconds / 60}m)`}
+            />
+          )}
         </div>
       </div>
     </div>

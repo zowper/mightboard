@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PartyProvider, useParty } from './context/PartyContext';
 import { LeaderboardProvider, useLeaderboard } from './context/LeaderboardContext';
+import { RoomProvider, useRoom } from './context/RoomContext';
 import { TopNav } from './components/TopNav';
 import { GameLibrary } from './components/GameLibrary';
 import { GameWorkspace, type WorkspaceTab } from './components/GameWorkspace';
@@ -9,7 +10,9 @@ import { TimerDrawer } from './components/TimerWidget';
 import { PartyToolkit } from './components/PartyToolkit';
 import { GiftBoxModal } from './components/GiftBoxModal';
 import { HallOfFameModal } from './components/HallOfFameModal';
+import { RoomModal } from './components/RoomModal';
 import { getAllGames, getGameBySlug } from './games/registry';
+import { normalizeRoomCode } from './sync/transport';
 
 interface ParsedRoute {
   slug: string | null;
@@ -42,9 +45,29 @@ function parseRouteFromLocation(): ParsedRoute {
 function AppShell() {
   const { setGiftGuideOpen } = useParty();
   const { setHallOfFameOpen } = useLeaderboard();
+  const {
+    setPendingJoinCode,
+    setRoomModalOpen,
+    notifyHostRouteGame,
+    registerHostGameFollower,
+  } = useRoom();
+
   const allGames = useMemo(() => getAllGames(), []);
   const [route, setRoute] = useState<ParsedRoute>(() => parseRouteFromLocation());
   const [navNonce, setNavNonce] = useState(0);
+
+  // Detect ?room=CODE on initial load and open Join modal pre-filled
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const rawCode = params.get('room');
+    if (rawCode) {
+      const clean = normalizeRoomCode(rawCode);
+      if (clean.length === 4) {
+        setPendingJoinCode(clean);
+        setRoomModalOpen(true);
+      }
+    }
+  }, [setPendingJoinCode, setRoomModalOpen]);
 
   useEffect(() => {
     const onRouteChange = () => {
@@ -57,6 +80,11 @@ function AppShell() {
       window.removeEventListener('popstate', onRouteChange);
     };
   }, []);
+
+  // Sync Host's active game route to RoomContext
+  useEffect(() => {
+    notifyHostRouteGame(route.slug);
+  }, [route.slug, notifyHostRouteGame]);
 
   const navigateHome = useCallback(() => {
     setRoute({ slug: null, tab: 'play' });
@@ -78,6 +106,21 @@ function AppShell() {
     },
     []
   );
+
+  // Auto-follow Host's active game on Guest phones (without overriding local tab if already on that game)
+  useEffect(() => {
+    return registerHostGameFollower((hostSlug) => {
+      setRoute((prev) => {
+        if (prev.slug === hostSlug) return prev;
+        if (hostSlug) {
+          window.location.hash = `/game/${encodeURIComponent(hostSlug)}`;
+          return { slug: hostSlug, tab: 'play' };
+        }
+        window.location.hash = '/';
+        return { slug: null, tab: 'play' };
+      });
+    });
+  }, [registerHostGameFollower]);
 
   const activeEntry = route.slug ? getGameBySlug(route.slug) : undefined;
 
@@ -108,7 +151,14 @@ function AppShell() {
             Mightboard Games • Melinda&apos;s Whiteboard Party Box
           </span>
           <div className="flex flex-wrap items-center gap-3">
-            <span>100% Offline-Ready PWA • 20 Games for 12 Whiteboards</span>
+            <span>100% Offline-Ready PWA • Live Multi-Phone Sync</span>
+            <button
+              type="button"
+              onClick={() => setRoomModalOpen(true)}
+              className="font-bold text-[#1D4ED8] hover:underline"
+            >
+              Live Table
+            </button>
             <button
               type="button"
               onClick={() => setHallOfFameOpen(true)}
@@ -135,6 +185,7 @@ function AppShell() {
       <HallOfFameModal
         onOpenGameLeaderboard={(slug) => navigateToGame(slug, 'leaderboard')}
       />
+      <RoomModal />
     </div>
   );
 }
@@ -143,7 +194,9 @@ export function App() {
   return (
     <PartyProvider>
       <LeaderboardProvider>
-        <AppShell />
+        <RoomProvider>
+          <AppShell />
+        </RoomProvider>
       </LeaderboardProvider>
     </PartyProvider>
   );

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Sparkles,
   Shuffle,
@@ -11,8 +11,10 @@ import {
   Users,
   Volume2,
   RotateCcw,
+  Radio,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
+import { useGameSync } from '../../hooks/useGameSync';
 import {
   ALL_MEDIUM_CARDS,
   MEDIUM_ESP_CARDS,
@@ -43,6 +45,30 @@ interface RoundHistoryItem {
   partners: string;
 }
 
+interface MediumRoundOutcome {
+  status: 'meld' | 'miss';
+  points: number;
+  attempt: AttemptNumber | 'miss';
+  message: string;
+}
+
+interface MediumPublicState {
+  round: number;
+  wordA: MediumWordCard | null;
+  wordB: MediumWordCard | null;
+  partnerAName: string;
+  partnerBName: string;
+  attempt: AttemptNumber;
+  attempt2Words: [string, string];
+  attempt3Words: [string, string];
+  roundOutcome: MediumRoundOutcome | null;
+  crystalCracks: number;
+  countdownPhase: number | 'REVEAL' | null;
+  countdownEndAtMs: number | null;
+  countdownSyncedAtMs: number | null;
+  history: RoundHistoryItem[];
+}
+
 const ATTEMPT_POINTS: Record<AttemptNumber, number> = {
   1: 5,
   2: 3,
@@ -50,11 +76,14 @@ const ATTEMPT_POINTS: Record<AttemptNumber, number> = {
 };
 
 const MediumCompanion: React.FC<GameCompanionProps> = ({
+  game,
   players,
   awardPoints,
   openScorekeeper,
   soundEnabled,
 }) => {
+  const sync = useGameSync<MediumPublicState>(game.id);
+
   // Deck & Thematic Set Selection
   const [selectedSetIds, setSelectedSetIds] = useState<string[]>(() =>
     MEDIUM_WORD_SETS.map((s) => s.id)
@@ -85,17 +114,14 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
   const [attempt, setAttempt] = useState<AttemptNumber>(1);
   const [attempt2Words, setAttempt2Words] = useState<[string, string]>(['', '']);
   const [attempt3Words, setAttempt3Words] = useState<[string, string]>(['', '']);
-  const [roundOutcome, setRoundOutcome] = useState<{
-    status: 'meld' | 'miss';
-    points: number;
-    attempt: AttemptNumber | 'miss';
-    message: string;
-  } | null>(null);
+  const [roundOutcome, setRoundOutcome] = useState<MediumRoundOutcome | null>(null);
   const [history, setHistory] = useState<RoundHistoryItem[]>([]);
 
   // 3-2-1 Synchronized Countdown
   const [countdownStep, setCountdownStep] = useState<number | 'REVEAL' | null>(null);
+  const [countdownEndAtMs, setCountdownEndAtMs] = useState<number | null>(null);
   const countdownTimerRef = useRef<number | null>(null);
+  const lastGuestCountdownPhaseRef = useRef<number | 'REVEAL' | null>(null);
 
   // Crystal Ball Crack Counter (0..3)
   const [crystalCracks, setCrystalCracks] = useState(0);
@@ -130,6 +156,112 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
     };
   }, []);
 
+  const stopCountdown = useCallback(() => {
+    if (countdownTimerRef.current !== null) {
+      window.clearTimeout(countdownTimerRef.current);
+      countdownTimerRef.current = null;
+    }
+    setCountdownStep(null);
+    setCountdownEndAtMs(null);
+  }, []);
+
+  const startCountdown = useCallback(() => {
+    stopCountdown();
+    const endAt = Date.now() + 2550;
+    setCountdownEndAtMs(endAt);
+    setCountdownStep(3);
+    playTick(false, soundEnabled);
+
+    countdownTimerRef.current = window.setTimeout(() => {
+      setCountdownStep(2);
+      playTick(false, soundEnabled);
+
+      countdownTimerRef.current = window.setTimeout(() => {
+        setCountdownStep(1);
+        playTick(true, soundEnabled);
+
+        countdownTimerRef.current = window.setTimeout(() => {
+          setCountdownStep('REVEAL');
+          setCountdownEndAtMs(null);
+          playChime(soundEnabled);
+
+          countdownTimerRef.current = window.setTimeout(() => {
+            setCountdownStep(null);
+          }, 2200);
+        }, 850);
+      }, 850);
+    }, 850);
+  }, [soundEnabled, stopCountdown]);
+
+  // Receive guest actions (e.g. any player triggering 3-2-1 countdown from their phone)
+  useEffect(() => {
+    if (!sync.isHost) return;
+    sync.onAction((_from, type) => {
+      if (type === 'trigger-countdown') {
+        startCountdown();
+      }
+    });
+  }, [sync, startCountdown]);
+
+  // Guest audio cue when Host's 3-2-1 phase ticks
+  useEffect(() => {
+    if (!sync.isGuest) return;
+    const phase = sync.publicState?.countdownPhase ?? null;
+    if (phase !== lastGuestCountdownPhaseRef.current) {
+      lastGuestCountdownPhaseRef.current = phase;
+      if (phase === 3 || phase === 2) playTick(false, soundEnabled);
+      else if (phase === 1) playTick(true, soundEnabled);
+      else if (phase === 'REVEAL') playChime(soundEnabled);
+    }
+  }, [sync.isGuest, sync.publicState?.countdownPhase, soundEnabled]);
+
+  const partnerAName = useMemo(
+    () => players.find((p) => p.id === partnerAId)?.name ?? 'Left Partner',
+    [players, partnerAId]
+  );
+  const partnerBName = useMemo(
+    () => players.find((p) => p.id === partnerBId)?.name ?? 'Right Partner',
+    [players, partnerBId]
+  );
+
+  // Host publishes live public table state whenever relevant state updates
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    sync.publishState({
+      round,
+      wordA,
+      wordB,
+      partnerAName,
+      partnerBName,
+      attempt,
+      attempt2Words,
+      attempt3Words,
+      roundOutcome,
+      crystalCracks,
+      countdownPhase: countdownStep,
+      countdownEndAtMs,
+      countdownSyncedAtMs: countdownEndAtMs ? Date.now() : null,
+      history,
+    });
+  }, [
+    sync.isLiveRoom,
+    sync.isHost,
+    sync.publishState,
+    round,
+    wordA,
+    wordB,
+    partnerAName,
+    partnerBName,
+    attempt,
+    attempt2Words,
+    attempt3Words,
+    roundOutcome,
+    crystalCracks,
+    countdownStep,
+    countdownEndAtMs,
+    history,
+  ]);
+
   const drawFromDeck = (count: number): MediumWordCard[] => {
     let workingDeck = deck;
     let cursor = deckIndex;
@@ -144,7 +276,6 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
     const nextCursor = cursor + count;
     setDeckIndex(nextCursor);
 
-    // Subtle Crystal Ball trigger when drawing deep in the bottom third of the deck
     const progress = nextCursor / workingDeck.length;
     if (progress > 0.68 && crystalCracks < 3 && Math.random() < 0.22) {
       setCrystalCracks((c) => Math.min(3, c + 1));
@@ -221,42 +352,8 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
     setSelectedSetIds((prev) => {
       const exists = prev.includes(setId);
       if (exists && prev.length <= 1) return prev;
-      const next = exists ? prev.filter((id) => id !== setId) : [...prev, setId];
-      return next;
+      return exists ? prev.filter((id) => id !== setId) : [...prev, setId];
     });
-  };
-
-  const stopCountdown = () => {
-    if (countdownTimerRef.current !== null) {
-      window.clearTimeout(countdownTimerRef.current);
-      countdownTimerRef.current = null;
-    }
-    setCountdownStep(null);
-  };
-
-  const startCountdown = () => {
-    stopCountdown();
-    setCountdownStep(3);
-    playTick(false, soundEnabled);
-
-    countdownTimerRef.current = window.setTimeout(() => {
-      setCountdownStep(2);
-      playTick(false, soundEnabled);
-
-      countdownTimerRef.current = window.setTimeout(() => {
-        setCountdownStep(1);
-        playTick(true, soundEnabled);
-
-        countdownTimerRef.current = window.setTimeout(() => {
-          setCountdownStep('REVEAL');
-          playChime(soundEnabled);
-
-          countdownTimerRef.current = window.setTimeout(() => {
-            setCountdownStep(null);
-          }, 2200);
-        }, 850);
-      }, 850);
-    }, 850);
   };
 
   const getActivePartnerNames = () => {
@@ -337,6 +434,289 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
+  // ============================================================================
+  // GUEST LIVE VIEW (Simultaneous multi-phone spectator & active pair view)
+  // ============================================================================
+  if (sync.isGuest) {
+    const pub = sync.publicState;
+    if (!pub) {
+      return (
+        <div className="cardstock-card rounded-2xl p-8 text-center space-y-2">
+          <Radio className="w-8 h-8 text-[#6D28D9] mx-auto animate-pulse" />
+          <h3 className="font-display text-xl font-bold text-[#1F2430]">
+            Connected to Room {sync.roomCode}
+          </h3>
+          <p className="text-sm text-[#525B6E]">
+            Waiting for Host to deal the starting Medium words…
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-5">
+        {/* Live Header */}
+        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+              <Radio className="w-3.5 h-3.5" />
+              Live Table • Round {pub.round}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
+              <Users className="w-3.5 h-3.5 text-[#6D28D9]" />
+              Active Pair: {pub.partnerAName} &amp; {pub.partnerBName}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={openScorekeeper}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+          >
+            <Trophy className="w-3.5 h-3.5 text-[#D97706]" />
+            Scoreboard
+          </button>
+        </div>
+
+        {/* Shatter Warning */}
+        {pub.crystalCracks >= 3 && (
+          <div className="rounded-2xl border-2 border-[#E11D48] bg-[#FFF1F2] px-5 py-3.5 text-[#9F1239] font-display font-bold text-sm sm:text-base flex items-center gap-2.5">
+            <span className="text-xl">🔮</span>
+            <span>The 3rd Crystal Ball Shattered! Final round so every pair gets equal turns.</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 space-y-5">
+            {/* Giant Active Two Words */}
+            <div className="cardstock-card rounded-2xl p-5 sm:p-6">
+              <h2 className="font-display text-xl font-bold text-[#1F2430] mb-1">
+                Psychic Pair Words
+              </h2>
+              <p className="text-xs text-[#525B6E] mb-4">
+                Bridge both concepts on the synchronized 3-2-1 countdown!
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="whiteboard-frame rounded-2xl p-5 text-center">
+                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-2">
+                    <span>{pub.partnerAName}</span>
+                    {pub.wordA && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+                        {pub.wordA.setName}
+                      </span>
+                    )}
+                  </div>
+                  <div className="py-5 font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] tracking-tight break-words">
+                    {pub.wordA ? pub.wordA.word : 'Waiting…'}
+                  </div>
+                </div>
+
+                <div className="whiteboard-frame rounded-2xl p-5 text-center">
+                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-2">
+                    <span>{pub.partnerBName}</span>
+                    {pub.wordB && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
+                        {pub.wordB.setName}
+                      </span>
+                    )}
+                  </div>
+                  <div className="py-5 font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] tracking-tight break-words">
+                    {pub.wordB ? pub.wordB.word : 'Waiting…'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Synchronized 3-2-1 Countdown Display + Trigger */}
+              <div className="mt-5 pt-5 border-t border-[#E5DFD3] flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-16 h-16 rounded-2xl flex items-center justify-center font-display text-2xl font-extrabold border-2 transition-all ${
+                      pub.countdownPhase === 'REVEAL'
+                        ? 'bg-[#047857] text-white border-[#065F46] scale-110 shadow-md'
+                        : pub.countdownPhase !== null
+                          ? 'bg-[#6D28D9] text-white border-[#5B21B6] scale-105 animate-pulse'
+                          : 'bg-[#FAF7F2] text-[#6D28D9] border-[#DDD6FE]'
+                    }`}
+                  >
+                    {pub.countdownPhase === 'REVEAL'
+                      ? 'GO!'
+                      : pub.countdownPhase !== null
+                        ? pub.countdownPhase
+                        : '3·2·1'}
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-[#1F2430]">
+                      {pub.countdownPhase === 'REVEAL'
+                        ? 'SHOUT OR FLIP WHITEBOARDS NOW!'
+                        : pub.countdownPhase !== null
+                          ? `Lock eyes… ${pub.countdownPhase}…`
+                          : 'Synchronized 3-2-1 Mind-Meld Cue'}
+                    </p>
+                    <p className="text-xs text-[#525B6E]">
+                      Counts down in lockstep across every connected phone.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => sync.sendAction('trigger-countdown')}
+                  disabled={pub.countdownPhase !== null}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 shadow-sm transition"
+                >
+                  <Volume2 className="w-4 h-4" />
+                  3 · 2 · 1 Count!
+                </button>
+              </div>
+            </div>
+
+            {/* Attempt Ladder */}
+            <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display text-lg font-bold text-[#1F2430]">
+                  3-Attempt Mind-Meld Ladder
+                </h3>
+                <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+                  Attempt {pub.attempt} of 3 • {ATTEMPT_POINTS[pub.attempt]} pts
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                {([1, 2, 3] as AttemptNumber[]).map((step) => {
+                  const isCurrent = !pub.roundOutcome && pub.attempt === step;
+                  const isPast = pub.attempt > step;
+                  const isWonHere =
+                    pub.roundOutcome?.status === 'meld' && pub.roundOutcome.attempt === step;
+                  return (
+                    <div
+                      key={step}
+                      className={`rounded-xl p-3 text-center border-2 ${
+                        isWonHere
+                          ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+                          : isCurrent
+                            ? 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]'
+                            : isPast
+                              ? 'bg-[#FAF7F2] border-[#E5DFD3] text-[#6B7280] line-through'
+                              : 'bg-white border-[#E5DFD3] text-[#1F2430]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-extrabold uppercase tracking-wider">
+                        Attempt {step}
+                      </div>
+                      <div className="font-display text-2xl font-extrabold mt-0.5">
+                        {ATTEMPT_POINTS[step]} {ATTEMPT_POINTS[step] === 1 ? 'pt' : 'pts'}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {pub.attempt >= 2 &&
+                !pub.roundOutcome &&
+                ((pub.attempt === 2 && (pub.attempt2Words[0] || pub.attempt2Words[1])) ||
+                  (pub.attempt === 3 && (pub.attempt3Words[0] || pub.attempt3Words[1]))) && (
+                  <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 text-center text-sm font-bold text-[#1F2430]">
+                    Bridge Words:{' '}
+                    <span className="text-[#5B21B6]">
+                      {(pub.attempt === 2 ? pub.attempt2Words[0] : pub.attempt3Words[0]) || '—'}
+                    </span>{' '}
+                    +{' '}
+                    <span className="text-[#1E40AF]">
+                      {(pub.attempt === 2 ? pub.attempt2Words[1] : pub.attempt3Words[1]) || '—'}
+                    </span>
+                  </div>
+                )}
+
+              {pub.roundOutcome && (
+                <div
+                  className={`rounded-xl border-2 p-4 text-sm font-bold ${
+                    pub.roundOutcome.status === 'meld'
+                      ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+                      : 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
+                  }`}
+                >
+                  {pub.roundOutcome.message}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 space-y-5">
+            {/* Crystal Ball Meter */}
+            <div className="cardstock-card rounded-2xl p-5">
+              <h3 className="font-display text-lg font-bold text-[#1F2430] mb-1">
+                Crystal Ball Meter
+              </h3>
+              <p className="text-xs text-[#525B6E] mb-3">
+                3rd crack shatters the Crystal Ball and starts the final round.
+              </p>
+              <div className="grid grid-cols-3 gap-2.5">
+                {[1, 2, 3].map((slot) => {
+                  const cracked = pub.crystalCracks >= slot;
+                  return (
+                    <div
+                      key={slot}
+                      className={`rounded-xl py-3 px-2 border-2 text-center ${
+                        cracked
+                          ? slot === 3
+                            ? 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
+                            : 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]'
+                          : 'bg-[#FAF7F2] border-dashed border-[#D3C9B8] text-[#525B6E]'
+                      }`}
+                    >
+                      <div className="text-2xl leading-none mb-1">
+                        {cracked ? (slot === 3 ? '💥' : '🔮') : '⚪'}
+                      </div>
+                      <div className="text-[11px] font-extrabold uppercase tracking-wider">
+                        {slot === 3 ? 'Shatter!' : `Crack ${slot}`}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Recent Melds */}
+            {pub.history.length > 0 && (
+              <div className="cardstock-card rounded-2xl p-5">
+                <h3 className="font-display text-base font-bold text-[#1F2430] mb-2.5">
+                  Recent Mind Melds
+                </h3>
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {pub.history.map((item) => (
+                    <div
+                      key={item.round}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-bold text-[#1F2430]">
+                          {item.wordA} + {item.wordB}
+                        </span>
+                        <span className="text-[#525B6E] ml-1.5">({item.partners})</span>
+                      </div>
+                      <span
+                        className={`shrink-0 font-extrabold px-2 py-0.5 rounded-full ${
+                          item.points > 0
+                            ? 'bg-[#ECFDF5] text-[#065F46]'
+                            : 'bg-[#FFF1F2] text-[#9F1239]'
+                        }`}
+                      >
+                        {item.points > 0 ? `+${item.points} pts` : 'Miss'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // SOLO & HOST VIEW (100% preserved Solo behavior + live broadcast when Hosting)
+  // ============================================================================
   const remainingCards = Math.max(0, deck.length - deckIndex);
 
   return (
@@ -348,6 +728,12 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
             <Sparkles className="w-3.5 h-3.5" />
             Round {round}
           </span>
+          {sync.isLiveRoom && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3 h-3" />
+              Syncing {sync.members.length} phones
+            </span>
+          )}
           <span className="text-xs font-semibold text-[#525B6E]">
             {remainingCards} / {deck.length} cards left ({selectedSetIds.length} sets)
           </span>
@@ -517,10 +903,9 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
 
             {/* Two Giant Word Tiles */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
-              {/* Left Partner Word */}
               <div className="whiteboard-frame rounded-2xl p-5 flex flex-col justify-between text-center relative">
                 <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-2">
-                  <span>Left Partner Word</span>
+                  <span>{partnerAName}</span>
                   {wordA && (
                     <span className="px-2 py-0.5 rounded-full bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
                       {wordA.setName}
@@ -539,10 +924,9 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
                 </button>
               </div>
 
-              {/* Right Partner Word */}
               <div className="whiteboard-frame rounded-2xl p-5 flex flex-col justify-between text-center relative">
                 <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-2">
-                  <span>Right Partner Word</span>
+                  <span>{partnerBName}</span>
                   {wordB && (
                     <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
                       {wordB.setName}
@@ -677,7 +1061,6 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               </span>
             </div>
 
-            {/* 3 Step Pills */}
             <div className="grid grid-cols-3 gap-2.5 mb-4">
               {([1, 2, 3] as AttemptNumber[]).map((step) => {
                 const isCurrent = !roundOutcome && attempt === step;
@@ -748,7 +1131,6 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               </div>
             )}
 
-            {/* Outcome or Action Buttons */}
             {roundOutcome ? (
               <div
                 className={`rounded-xl border-2 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
@@ -795,7 +1177,6 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
 
         {/* RIGHT COLUMN: Active Pair Awarder + Crystal Ball Meter + ESP Cards + Recent Melds */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Active Pair & Scorekeeper Integration */}
           <div className="cardstock-card rounded-2xl p-5">
             <div className="flex items-center justify-between gap-2 mb-3">
               <h3 className="font-display text-lg font-bold text-[#1F2430] flex items-center gap-2">
@@ -862,7 +1243,6 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
                   </button>
                 )}
 
-                {/* Live Mini Roster */}
                 <div className="pt-2 border-t border-[#E5DFD3] flex flex-wrap gap-1.5">
                   {players.map((p) => {
                     const color = getMarkerColor(p.colorId);

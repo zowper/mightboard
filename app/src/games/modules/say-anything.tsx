@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Shuffle,
   Lock,
@@ -12,9 +12,11 @@ import {
   Crown,
   Eye,
   Coins,
+  Radio,
 } from 'lucide-react';
 import type { GameCompanionProps, MarkerColorId } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playChime, playClick } from '../../utils/audio';
 import {
@@ -30,6 +32,30 @@ interface AnswerSlot {
   label: string;
   colorId: MarkerColorId;
   playerId: string | null;
+}
+
+interface SayAnythingPublicState {
+  round: number;
+  prompt: SayAnythingPrompt;
+  judgeId: string | null;
+  judgeName: string;
+  phase: 'answering' | 'betting' | 'revealed';
+  slots: { slotNumber: number; id: string; label: string; colorId: MarkerColorId }[];
+  /** STRICTLY null until phase === 'revealed'! */
+  pickedSlot: {
+    slotNumber: number;
+    id: string;
+    label: string;
+    note: string;
+  } | null;
+}
+
+interface SayAnythingPrivateState {
+  isJudge: boolean;
+  lockedSlotId: string | null;
+  lockedSlotNumber: number | null;
+  lockedSlotLabel: string | null;
+  lockedNote: string;
 }
 
 function shufflePrompts<T>(arr: readonly T[]): T[] {
@@ -56,12 +82,15 @@ const SLOT_COLORS: MarkerColorId[] = [
 ];
 
 const SayAnythingModule: React.FC<GameCompanionProps> = ({
+  game,
   players,
   awardPoints,
   openScorekeeper,
   openTimer,
   soundEnabled,
 }) => {
+  const sync = useGameSync<SayAnythingPublicState, SayAnythingPrivateState>(game.id);
+
   const [vibeFilter, setVibeFilter] = useState<'all' | SayAnythingVibe>('all');
   const [deck, setDeck] = useState<SayAnythingPrompt[]>(() =>
     shufflePrompts(SAY_ANYTHING_PROMPTS)
@@ -71,12 +100,16 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   const [judgeIndex, setJudgeIndex] = useState(0);
   const [fallbackSlotCount, setFallbackSlotCount] = useState(5);
 
-  // Select-O-Matic secret state
+  // Select-O-Matic secret state (Host authoritative)
   const [curtainKey, setCurtainKey] = useState(0);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [pickNote, setPickNote] = useState('');
   const [pickLocked, setPickLocked] = useState(false);
   const [pickRevealed, setPickRevealed] = useState(false);
+
+  // Guest Judge local draft before locking
+  const [guestSelectedSlotId, setGuestSelectedSlotId] = useState<string | null>(null);
+  const [guestNoteDraft, setGuestNoteDraft] = useState('');
 
   // Betting chips on winning answer (0, 1, or 2 per non-Judge player)
   const [winningChips, setWinningChips] = useState<Record<string, 0 | 1 | 2>>({});
@@ -92,10 +125,26 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   const vibeMeta =
     SAY_ANYTHING_VIBES.find((v) => v.id === currentPrompt.vibe) ?? SAY_ANYTHING_VIBES[0];
 
-  const judgePlayer = players.length > 0 ? players[judgeIndex % players.length] : null;
+  const activeRoster = useMemo(() => {
+    if (sync.isLiveRoom && sync.members.length > 0) {
+      return sync.members.map((m) => ({
+        id: m.id,
+        name: m.name,
+        colorId: m.colorId,
+      }));
+    }
+    return players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      colorId: p.colorId,
+    }));
+  }, [sync.isLiveRoom, sync.members, players]);
+
+  const judgePlayer =
+    activeRoster.length > 0 ? activeRoster[judgeIndex % activeRoster.length] : null;
   const nonJudgePlayers = useMemo(
-    () => (judgePlayer ? players.filter((p) => p.id !== judgePlayer.id) : players),
-    [players, judgePlayer]
+    () => (judgePlayer ? activeRoster.filter((p) => p.id !== judgePlayer.id) : activeRoster),
+    [activeRoster, judgePlayer]
   );
 
   const slots: AnswerSlot[] = useMemo(() => {
@@ -125,6 +174,362 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   );
   const judgeBonus = Math.min(3, totalWinningChips);
 
+  // Host receives Guest Judge's private Select-O-Matic pick & reveal!
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    sync.onAction((from, type, payload) => {
+      if (from.id !== judgePlayer?.id) return;
+      if (type === 'judge-pick') {
+        const data = payload as { slotId?: string; slot?: string; note?: string } | undefined;
+        const targetId = data?.slotId ?? data?.slot;
+        if (!targetId) return;
+        setSelectedSlotId(targetId);
+        setPickNote((data?.note ?? '').trim());
+        setPickLocked(true);
+        setPickRevealed(false);
+        playChime(soundEnabled);
+      } else if (type === 'unlock-pick') {
+        setPickLocked(false);
+        setPickRevealed(false);
+        playClick(soundEnabled);
+      } else if (type === 'reveal-pick' && selectedSlotId) {
+        setPickRevealed(true);
+        playChime(soundEnabled);
+      }
+    });
+  });
+
+  // Reset Guest Judge draft when round/prompt changes
+  const guestPromptKey = sync.publicState
+    ? `${sync.publicState.round}-${sync.publicState.prompt.id}`
+    : '';
+  useEffect(() => {
+    if (!sync.isGuest) return;
+    setGuestSelectedSlotId(null);
+    setGuestNoteDraft('');
+  }, [sync.isGuest, guestPromptKey]);
+
+  // Host publishes Live Table state with STRICT ZERO-LEAK PRIVACY!
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+
+    const currentPhase: 'answering' | 'betting' | 'revealed' = pickRevealed
+      ? 'revealed'
+      : pickLocked
+        ? 'betting'
+        : 'answering';
+
+    const publicState: SayAnythingPublicState = {
+      round,
+      prompt: currentPrompt,
+      judgeId: judgePlayer?.id ?? null,
+      judgeName: judgePlayer?.name ?? 'Judge',
+      phase: currentPhase,
+      slots: slots.map((s) => ({
+        slotNumber: s.slotNumber,
+        id: s.id,
+        label: s.label,
+        colorId: s.colorId,
+      })),
+      // STRICTLY null until pickRevealed === true!
+      pickedSlot:
+        pickRevealed && chosenSlot
+          ? {
+              slotNumber: chosenSlot.slotNumber,
+              id: chosenSlot.id,
+              label: chosenSlot.label,
+              note: pickNote.trim(),
+            }
+          : null,
+    };
+
+    const privateByMemberId: Record<string, SayAnythingPrivateState> = {};
+    sync.members.forEach((m) => {
+      const isJudge = Boolean(judgePlayer && m.id === judgePlayer.id);
+      privateByMemberId[m.id] = {
+        isJudge,
+        lockedSlotId: isJudge && pickLocked ? selectedSlotId : null,
+        lockedSlotNumber: isJudge && pickLocked ? chosenSlot?.slotNumber ?? null : null,
+        lockedSlotLabel: isJudge && pickLocked ? chosenSlot?.label ?? null : null,
+        lockedNote: isJudge && pickLocked ? pickNote.trim() : '',
+      };
+    });
+
+    sync.publishState(publicState, privateByMemberId);
+  }, [
+    sync.isLiveRoom,
+    sync.isHost,
+    sync.members,
+    sync.publishState,
+    round,
+    currentPrompt,
+    judgePlayer?.id,
+    judgePlayer?.name,
+    slots,
+    pickLocked,
+    pickRevealed,
+    selectedSlotId,
+    chosenSlot,
+    pickNote,
+  ]);
+
+  // ==================== GUEST LIVE TABLE VIEW ====================
+  if (sync.isGuest) {
+    const pub = sync.publicState;
+    const priv = sync.myPrivate;
+
+    if (!pub) {
+      return (
+        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA]">
+            <Radio className="w-3.5 h-3.5 animate-pulse" />
+            Live Table · Room {sync.roomCode}
+          </div>
+          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+            Syncing Say Anything Prompt…
+          </h3>
+        </div>
+      );
+    }
+
+    const vMeta =
+      SAY_ANYTHING_VIBES.find((v) => v.id === pub.prompt.vibe) ?? SAY_ANYTHING_VIBES[0];
+    const amJudge = Boolean(priv?.isJudge || (sync.me && pub.judgeId === sync.me.id));
+
+    return (
+      <div className="space-y-5">
+        {/* Guest Status Bar */}
+        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3.5 h-3.5" />
+              Live Table · Round {pub.round}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+              <Crown className="w-3.5 h-3.5" />
+              Judge: {pub.judgeName}
+              {amJudge ? ' (You!)' : ''}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={openScorekeeper}
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            Scoreboard
+          </button>
+        </div>
+
+        {/* Public Judge Prompt */}
+        <div className="cardstock-card rounded-2xl p-6 sm:p-8">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border"
+              style={{
+                backgroundColor: vMeta.softBg,
+                color: vMeta.softText,
+                borderColor: vMeta.border,
+              }}
+            >
+              <Heart className="w-3.5 h-3.5" />
+              {vMeta.label}
+            </span>
+            <span className="text-xs font-bold text-[#525B6E] uppercase tracking-wider">
+              {pub.phase === 'answering'
+                ? 'Write Answers'
+                : pub.phase === 'betting'
+                  ? 'Place 2 Bets!'
+                  : 'Pick Revealed!'}
+            </span>
+          </div>
+
+          <div className="whiteboard-frame rounded-2xl p-6 sm:p-9 text-center">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#6B7280] mb-3">
+              {pub.judgeName} asks the table:
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] leading-snug">
+              &ldquo;{pub.prompt.text}&rdquo;
+            </h2>
+          </div>
+        </div>
+
+        {/* Guest Judge's Private Select-O-Matic */}
+        {amJudge && pub.phase === 'answering' && (
+          <div className="cardstock-card rounded-2xl p-5 sm:p-6 border-2 border-[#EA580C] space-y-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA] mb-1.5">
+                <Crown className="w-3.5 h-3.5" />
+                Your Private Select-O-Matic (Judge Only)
+              </span>
+              <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
+                Tap Your Single Favorite Whiteboard!
+              </h3>
+              <p className="text-xs text-[#525B6E]">
+                Nobody else — not even the Host — will see your pick until you tap Reveal!
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {pub.slots.map((slot) => {
+                const active = guestSelectedSlotId === slot.id;
+                const color = getMarkerColor(slot.colorId);
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => {
+                      setGuestSelectedSlotId(slot.id);
+                      playClick(soundEnabled);
+                    }}
+                    className={`p-3 rounded-xl border-2 text-left transition flex items-center gap-2.5 ${
+                      active
+                        ? 'text-white shadow-sm'
+                        : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#1F2430] hover:bg-white'
+                    }`}
+                    style={
+                      active
+                        ? { backgroundColor: color.buttonBg, borderColor: color.buttonBg }
+                        : undefined
+                    }
+                  >
+                    <span
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${
+                        active
+                          ? 'bg-white/20 text-white'
+                          : 'bg-white text-[#1F2430] border border-[#D3C9B8]'
+                      }`}
+                    >
+                      #{slot.slotNumber}
+                    </span>
+                    <span className="font-bold text-sm truncate">{slot.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-1">
+                Optional Short Answer Label (shown on reveal)
+              </label>
+              <input
+                type="text"
+                value={guestNoteDraft}
+                onChange={(e) => setGuestNoteDraft(e.target.value)}
+                placeholder="e.g. Teleporting to the fridge..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={!guestSelectedSlotId}
+              onClick={() => {
+                if (!guestSelectedSlotId) return;
+                sync.sendAction('judge-pick', {
+                  slotId: guestSelectedSlotId,
+                  note: guestNoteDraft.trim(),
+                });
+                playChime(soundEnabled);
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 shadow-sm transition"
+            >
+              <Lock className="w-4 h-4" />
+              Lock My Secret Pick!
+            </button>
+          </div>
+        )}
+
+        {/* Guest Judge Locked Confirmation + Reveal Button */}
+        {amJudge && pub.phase === 'betting' && (
+          <div className="cardstock-card rounded-2xl p-6 border-2 border-[#EA580C] text-center space-y-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EA580C] text-white">
+              <Lock className="w-3.5 h-3.5" />
+              Your Pick Is Privately Locked!
+            </span>
+            {priv?.lockedSlotLabel && (
+              <p className="text-sm font-bold text-[#1F2430]">
+                Secretly chosen: <span className="text-[#EA580C]">#{priv.lockedSlotNumber} {priv.lockedSlotLabel}</span>
+                {priv.lockedNote ? ` — “${priv.lockedNote}”` : ''}
+              </p>
+            )}
+            <p className="text-xs text-[#525B6E]">
+              Wait while everyone places their 2 betting chips on the whiteboards, then reveal!
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => sync.sendAction('reveal-pick')}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
+              >
+                <Eye className="w-4 h-4" />
+                Reveal My Pick to Everyone!
+              </button>
+              <button
+                type="button"
+                onClick={() => sync.sendAction('unlock-pick')}
+                className="px-4 py-3 rounded-xl font-bold text-xs text-[#525B6E] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+              >
+                Change Pick
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Non-Judge Guest Status Banners */}
+        {!amJudge && pub.phase === 'answering' && (
+          <div className="cardstock-card rounded-2xl p-5 bg-[#FAF7F2] text-center space-y-1.5">
+            <p className="font-display text-lg font-bold text-[#1F2430]">
+              Write Your Answer on Your Whiteboard!
+            </p>
+            <p className="text-xs text-[#525B6E]">
+              Set it face-up in the center (no duplicates!) while <strong>{pub.judgeName}</strong>{' '}
+              secretly picks their favorite.
+            </p>
+          </div>
+        )}
+
+        {!amJudge && pub.phase === 'betting' && (
+          <div className="cardstock-card rounded-2xl p-6 border-2 border-[#EA580C] text-center space-y-2">
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
+              <Coins className="w-6 h-6" />
+            </div>
+            <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+              {pub.judgeName}&apos;s Pick Is LOCKED — Place Your 2 Chips!
+            </h3>
+            <p className="text-sm text-[#525B6E] max-w-md mx-auto">
+              Stack both tokens on 1 answer for +2 potential points, or split across 2 answers!
+            </p>
+          </div>
+        )}
+
+        {/* Revealed Pick Celebration on ALL Guest Phones */}
+        {pub.phase === 'revealed' && pub.pickedSlot && (
+          <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center border-2 border-[#059669] bg-[#ECFDF5]/60 space-y-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#047857] text-white">
+              <Sparkles className="w-3.5 h-3.5" />
+              {pub.judgeName}&apos;s Favorite Answer!
+            </span>
+            <div className="flex items-center justify-center gap-3 flex-wrap">
+              <span className="px-3.5 py-1.5 rounded-xl bg-[#1F2430] text-white font-display text-2xl font-extrabold">
+                #{pub.pickedSlot.slotNumber}
+              </span>
+              <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
+                {pub.pickedSlot.label}
+              </h3>
+            </div>
+            {pub.pickedSlot.note && (
+              <p className="text-base font-bold text-[#065F46] italic">
+                &ldquo;{pub.pickedSlot.note}&rdquo;
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ==================== HOST & SOLO VIEW ====================
   const resetRoundPick = () => {
     setSelectedSlotId(null);
     setPickNote('');
@@ -138,8 +543,8 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   const nextPrompt = (advanceJudge = false) => {
     setDeckIdx((i) => i + 1);
     setRound((r) => r + 1);
-    if (advanceJudge && players.length > 0) {
-      setJudgeIndex((j) => (j + 1) % players.length);
+    if (advanceJudge && activeRoster.length > 0) {
+      setJudgeIndex((j) => (j + 1) % activeRoster.length);
     }
     resetRoundPick();
     playClick(soundEnabled);
@@ -172,12 +577,10 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   const commitRoundScores = () => {
     if (roundScored || !chosenSlot) return;
 
-    // +1 to Winning Author
     if (chosenSlot.playerId) {
       awardPoints(chosenSlot.playerId, 1, `Say Anything R${round}: Judge's Favorite`);
     }
 
-    // +1 per winning chip placed by each non-Judge player
     nonJudgePlayers.forEach((p) => {
       const chips = winningChips[p.id] || 0;
       if (chips > 0) {
@@ -189,7 +592,6 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
       }
     });
 
-    // +1 per winning chip for Judge, capped at 3 pts!
     if (judgePlayer && judgeBonus > 0) {
       awardPoints(judgePlayer.id, judgeBonus, `Say Anything R${round}: Judge Bonus (max 3)`);
     }
@@ -197,6 +599,9 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
     setRoundScored(true);
     playChime(soundEnabled);
   };
+
+  const hostIsJudge =
+    !sync.isLiveRoom || Boolean(sync.me && judgePlayer && judgePlayer.id === sync.me.id);
 
   return (
     <div className="space-y-5">
@@ -207,6 +612,12 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
             <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA]">
               Round {round}
             </span>
+            {sync.isLiveRoom && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                <Radio className="w-3 h-3" />
+                Live · {sync.members.length}
+              </span>
+            )}
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
               Prompt {(deckIdx % filteredDeck.length) + 1} / {filteredDeck.length}
             </span>
@@ -325,98 +736,117 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
 
           {/* Secret Select-O-Matic Stage */}
           {!pickLocked ? (
-            <PrivacyCurtain
-              mode="tap"
-              playerName={judgePlayer?.name ?? 'Judge'}
-              markerColorId={judgePlayer?.colorId ?? 'coral'}
-              resetKey={curtainKey}
-              title={
-                judgePlayer
-                  ? `Select-O-Matic: Hand to ${judgePlayer.name}`
-                  : 'Select-O-Matic: Judge Eyes Only'
-              }
-              subtitle="After reading every whiteboard aloud, open this screen to secretly lock in your #1 favorite answer!"
-              revealLabel="Open Secret Select-O-Matic"
-              doneLabel={selectedSlotId ? 'Lock Secret Pick & Hide Screen' : 'Close Without Locking'}
-              onDone={() => {
-                if (selectedSlotId) handleLockPick();
-              }}
-            >
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    Tap Your Single Favorite Whiteboard
-                  </p>
-                  {nonJudgePlayers.length < 2 && (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold text-[#525B6E]">Slots:</span>
-                      <select
-                        value={fallbackSlotCount}
-                        onChange={(e) => setFallbackSlotCount(Number(e.target.value))}
-                        className="px-2 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold"
-                      >
-                        {[3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => (
-                          <option key={n} value={n}>
-                            1–{n}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
+            !hostIsJudge ? (
+              /* Live Table where a GUEST is the Judge — Host waits fairly without peeking! */
+              <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center border-2 border-[#EA580C]/40 space-y-3">
+                <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
+                  <Crown className="w-6 h-6" />
                 </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {slots.map((slot) => {
-                    const active = selectedSlotId === slot.id;
-                    const color = getMarkerColor(slot.colorId);
-                    return (
-                      <button
-                        key={slot.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedSlotId(slot.id);
-                          playClick(soundEnabled);
-                        }}
-                        className={`p-3 rounded-xl border-2 text-left transition flex items-center gap-2.5 ${
-                          active
-                            ? 'text-white shadow-sm'
-                            : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#1F2430] hover:bg-white'
-                        }`}
-                        style={
-                          active
-                            ? { backgroundColor: color.buttonBg, borderColor: color.buttonBg }
-                            : undefined
-                        }
-                      >
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${
-                            active
-                              ? 'bg-white/20 text-white'
-                              : 'bg-white text-[#1F2430] border border-[#D3C9B8]'
-                          }`}
-                        >
-                          #{slot.slotNumber}
-                        </span>
-                        <span className="font-bold text-sm truncate">{slot.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-1">
-                    Optional Short Answer Label (shown on reveal)
-                  </label>
-                  <input
-                    type="text"
-                    value={pickNote}
-                    onChange={(e) => setPickNote(e.target.value)}
-                    placeholder="e.g. Teleporting to the fridge..."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
-                  />
-                </div>
+                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+                  Waiting for {judgePlayer?.name} to Lock Their Pick!
+                </h3>
+                <p className="text-sm text-[#525B6E] max-w-md mx-auto">
+                  The Select-O-Matic is open privately on{' '}
+                  <strong>{judgePlayer?.name}&apos;s phone</strong> so you can write your own
+                  answer and bet fairly!
+                </p>
               </div>
-            </PrivacyCurtain>
+            ) : (
+              <PrivacyCurtain
+                mode="tap"
+                playerName={judgePlayer?.name ?? 'Judge'}
+                markerColorId={judgePlayer?.colorId ?? 'coral'}
+                resetKey={curtainKey}
+                title={
+                  judgePlayer
+                    ? sync.isLiveRoom
+                      ? `Select-O-Matic: Your Secret Pick (${judgePlayer.name})`
+                      : `Select-O-Matic: Hand to ${judgePlayer.name}`
+                    : 'Select-O-Matic: Judge Eyes Only'
+                }
+                subtitle="After reading every whiteboard aloud, open this screen to secretly lock in your #1 favorite answer!"
+                revealLabel="Open Secret Select-O-Matic"
+                doneLabel={selectedSlotId ? 'Lock Secret Pick & Hide Screen' : 'Close Without Locking'}
+                onDone={() => {
+                  if (selectedSlotId) handleLockPick();
+                }}
+              >
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
+                      Tap Your Single Favorite Whiteboard
+                    </p>
+                    {nonJudgePlayers.length < 2 && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-[#525B6E]">Slots:</span>
+                        <select
+                          value={fallbackSlotCount}
+                          onChange={(e) => setFallbackSlotCount(Number(e.target.value))}
+                          className="px-2 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold"
+                        >
+                          {[3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => (
+                            <option key={n} value={n}>
+                              1–{n}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {slots.map((slot) => {
+                      const active = selectedSlotId === slot.id;
+                      const color = getMarkerColor(slot.colorId);
+                      return (
+                        <button
+                          key={slot.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSlotId(slot.id);
+                            playClick(soundEnabled);
+                          }}
+                          className={`p-3 rounded-xl border-2 text-left transition flex items-center gap-2.5 ${
+                            active
+                              ? 'text-white shadow-sm'
+                              : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#1F2430] hover:bg-white'
+                          }`}
+                          style={
+                            active
+                              ? { backgroundColor: color.buttonBg, borderColor: color.buttonBg }
+                              : undefined
+                          }
+                        >
+                          <span
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${
+                              active
+                                ? 'bg-white/20 text-white'
+                                : 'bg-white text-[#1F2430] border border-[#D3C9B8]'
+                            }`}
+                          >
+                            #{slot.slotNumber}
+                          </span>
+                          <span className="font-bold text-sm truncate">{slot.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-1">
+                      Optional Short Answer Label (shown on reveal)
+                    </label>
+                    <input
+                      type="text"
+                      value={pickNote}
+                      onChange={(e) => setPickNote(e.target.value)}
+                      placeholder="e.g. Teleporting to the fridge..."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+                    />
+                  </div>
+                </div>
+              </PrivacyCurtain>
+            )
           ) : !pickRevealed ? (
             /* Locked Mystery Banner While Players Place 2 Bets */
             <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center border-2 border-[#EA580C] space-y-4">
@@ -446,16 +876,18 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                   <Eye className="w-5 h-5" />
                   Reveal Judge&apos;s Pick!
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPickLocked(false);
-                    setCurtainKey((k) => k + 1);
-                  }}
-                  className="px-4 py-3.5 rounded-xl font-bold text-xs text-[#525B6E] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                >
-                  Change Pick
-                </button>
+                {hostIsJudge && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickLocked(false);
+                      setCurtainKey((k) => k + 1);
+                    }}
+                    className="px-4 py-3.5 rounded-xl font-bold text-xs text-[#525B6E] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                  >
+                    Change Pick
+                  </button>
+                )}
               </div>
             </div>
           ) : (
@@ -503,14 +935,14 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
             </div>
 
             {/* Judge Selector */}
-            {players.length > 0 && (
+            {activeRoster.length > 0 && (
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5">
                   Round {round} Judge
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {players.map((p, idx) => {
-                    const active = idx === judgeIndex % players.length;
+                  {activeRoster.map((p, idx) => {
+                    const active = idx === judgeIndex % activeRoster.length;
                     const c = getMarkerColor(p.colorId);
                     return (
                       <button
@@ -544,7 +976,6 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
               </div>
             )}
 
-            {/* Official Rules Mini Box */}
             <div className="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3 text-xs text-[#7C2D12] space-y-1">
               <p className="font-extrabold uppercase tracking-wider text-[11px] text-[#9A3412]">
                 Say Anything Scoring
@@ -554,8 +985,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
               <p>• <strong>Judge Bonus</strong> — +1 pt per chip on their favorite (<strong>max 3 pts</strong>)</p>
             </div>
 
-            {/* Betting Chip Tally (after reveal) */}
-            {players.length === 0 ? (
+            {activeRoster.length === 0 ? (
               <p className="text-xs text-[#525B6E]">
                 Add players in the Scorekeeper drawer to track Judge rotations and auto-award
                 winning bets + capped Judge bonuses!

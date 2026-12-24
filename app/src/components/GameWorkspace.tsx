@@ -15,6 +15,7 @@ import { useLeaderboard } from '../context/LeaderboardContext';
 import { RulesView } from './RulesView';
 import { TimerWidget } from './TimerWidget';
 import { LeaderboardPanel } from './LeaderboardPanel';
+import { LiveTableBanner } from './LiveTableBanner';
 
 export type WorkspaceTab = 'play' | 'rules' | 'leaderboard';
 
@@ -47,6 +48,8 @@ export function GameWorkspace({
 
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+      <LiveTableBanner />
+
       {/* Top Breadcrumb + Quick Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <button

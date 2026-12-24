@@ -1,17 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Coins,
   Eye,
   Info,
   Plus,
+  Radio,
   RefreshCw,
+  Send,
   Sparkles,
   Timer as TimerIcon,
   Trash2,
   Trophy,
 } from 'lucide-react';
 import type { GameCompanionProps, MarkerColorId } from '../../types/game';
+import { useGameSync } from '../../hooks/useGameSync';
 import { playBuzzer, playChime, playClick } from '../../utils/audio';
 import { getMarkerColor, MARKER_COLORS } from '../../utils/colors';
 import {
@@ -42,7 +45,39 @@ interface BettingSlot {
 interface PlayerBet {
   playerId: string;
   slotId: string;
-  extraChips: number; // Optional chips staked on top of permanent base token (Rounds 2–7)
+  extraChips: number;
+}
+
+interface PayoutEntry {
+  authorBonus: number;
+  betWinnings: number;
+  lostChips: number;
+  netDelta: number;
+}
+
+interface WitsPublicState {
+  roundNumber: number;
+  phase: RoundPhase;
+  question: string;
+  category: WitsQuestion['category'];
+  unit?: string;
+  /** STRICT ZERO-LEAK: only populated when phase === 'revealed'! */
+  revealedAnswer: number | null;
+  revealedFact: string | null;
+  bettors: {
+    id: string;
+    name: string;
+    colorId: MarkerColorId;
+    chips: number;
+    hasSubmittedGuess: boolean;
+  }[];
+  /** Populated in 'betting' & 'revealed' phases (keeps guesses secret during 'guesses' phase!) */
+  slots: BettingSlot[];
+  bets: PlayerBet[];
+  winningSlotId: string | null;
+  payoutsBanked: boolean;
+  payoutSummary: Record<string, PayoutEntry> | null;
+  gameFinished: boolean;
 }
 
 function shuffleQuestions(list: WitsQuestion[]): WitsQuestion[] {
@@ -55,18 +90,12 @@ function shuffleQuestions(list: WitsQuestion[]): WitsQuestion[] {
 }
 
 function formatNumber(val: number): string {
-  // Don't put commas inside 4-digit years like 1995 or 1886 unless >= 10,000 or formatted nicely
   if (Number.isInteger(val) && val >= 1000 && val <= 2100) {
     return String(val);
   }
   return val.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
-/**
- * Sorts valid numeric whiteboard guesses lowest -> highest, merges duplicates,
- * and assigns authentic Wits & Wagers Vegas odds (2:1 center stepping outward to 3:1, 4:1, 5:1)
- * plus the permanent far-left 6:1 "ALL TOO HIGH" spot!
- */
 function buildSortedVegasMat(bettors: BettorPlayer[]): BettingSlot[] {
   const grouped = new Map<number, { ids: string[]; names: string[] }>();
 
@@ -89,9 +118,6 @@ function buildSortedVegasMat(bettors: BettorPlayer[]): BettingSlot[] {
 
   const guessSlots: BettingSlot[] = sortedValues.map((val, idx) => {
     const entry = grouped.get(val)!;
-    // Median calculation matching authentic Wits & Wagers mat:
-    // Odd count: single center slot is 2:1, stepping outward 3:1, 4:1, 5:1
-    // Even count: two middle slots are 3:1 (or center-most 2:1 when small), symmetric outward
     let odds: number;
     if (count === 1) {
       odds = 2;
@@ -135,7 +161,6 @@ function findWinningSlotId(slots: BettingSlot[], trueAnswer: number): string {
   if (validUnderOrEqual.length === 0) {
     return 'all-too-high';
   }
-  // Sorted ascending, so the last one <= trueAnswer is the closest without going over!
   return validUnderOrEqual[validUnderOrEqual.length - 1].slotId;
 }
 
@@ -159,12 +184,15 @@ function buildInitialBettors(players: GameCompanionProps['players']): BettorPlay
 }
 
 const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
+  game,
   players,
   awardPoints,
   openScorekeeper,
   openTimer,
   soundEnabled,
 }) => {
+  const sync = useGameSync<WitsPublicState, null>(game.id);
+
   const [questionQueue, setQuestionQueue] = useState<WitsQuestion[]>(() =>
     shuffleQuestions(WITS_AND_WAGERS_QUESTIONS)
   );
@@ -185,6 +213,34 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
   const [extraStakeInput, setExtraStakeInput] = useState<number>(0);
   const [payoutsBanked, setPayoutsBanked] = useState<boolean>(false);
 
+  // Guest local guess submission & bet stake controls
+  const [guestGuessDraft, setGuestGuessDraft] = useState<string>('');
+  const [guestSubmittedVal, setGuestSubmittedVal] = useState<string | null>(null);
+  const [guestExtraStake, setGuestExtraStake] = useState<number>(0);
+
+  // Sync connected room members into bettors when Hosting a Live Table (preserving manual players + chips + guesses!)
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost || sync.members.length === 0) return;
+    setBettors((prev) => {
+      const existingById = new Map(prev.map((b) => [b.id, b]));
+      const memberIds = new Set(sync.members.map((m) => m.id));
+      const syncedMembers: BettorPlayer[] = sync.members.slice(0, 12).map((m) => {
+        const old = existingById.get(m.id);
+        return {
+          id: m.id,
+          name: m.name,
+          colorId: m.colorId,
+          linkedPlayerId: players.find((p) => p.id === m.id || p.name === m.name)?.id,
+          chips: old?.chips ?? 0,
+          guessInput: old?.guessInput ?? '',
+        };
+      });
+      // Preserve any custom manual players Host added
+      const manualExtras = prev.filter((b) => b.id.startsWith('ww-custom-') && !memberIds.has(b.id));
+      return [...syncedMembers, ...manualExtras].slice(0, 12);
+    });
+  }, [sync.isLiveRoom, sync.isHost, sync.members, players]);
+
   const categories = useMemo(
     () => [
       'All',
@@ -199,16 +255,153 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
     []
   );
 
-  const currentQuestion = questionQueue[questionIdx % questionQueue.length] ?? WITS_AND_WAGERS_QUESTIONS[0];
+  const currentQuestion =
+    questionQueue[questionIdx % questionQueue.length] ?? WITS_AND_WAGERS_QUESTIONS[0];
   const slots = useMemo(() => buildSortedVegasMat(bettors), [bettors]);
-  const numericGuessCount = slots.length - 1; // excluding All Too High
+  const numericGuessCount = slots.length - 1;
   const winningSlotId = useMemo(
     () => findWinningSlotId(slots, currentQuestion.answer),
     [slots, currentQuestion.answer]
   );
-
   const winningSlot = slots.find((s) => s.slotId === winningSlotId);
   const selectedBettor = bettors.find((b) => b.id === selectedBettorId) ?? bettors[0];
+
+  const roundPayouts = useMemo(() => {
+    const map = new Map<string, PayoutEntry>();
+
+    bettors.forEach((b) => {
+      const isAuthor = winningSlot?.authorIds.includes(b.id) ?? false;
+      const authorBonus = isAuthor ? 3 : 0;
+      let betWinnings = 0;
+      let lostChips = 0;
+
+      const myBets = bets.filter((x) => x.playerId === b.id);
+      myBets.forEach((bet) => {
+        const totalStake = 1 + bet.extraChips;
+        if (bet.slotId === winningSlotId && winningSlot) {
+          betWinnings += totalStake * winningSlot.odds;
+        } else {
+          lostChips += bet.extraChips;
+        }
+      });
+
+      map.set(b.id, {
+        authorBonus,
+        betWinnings,
+        lostChips,
+        netDelta: authorBonus + betWinnings - lostChips,
+      });
+    });
+    return map;
+  }, [bettors, bets, winningSlot, winningSlotId]);
+
+  const gameFinished = roundNumber >= 7 && phase === 'revealed' && payoutsBanked;
+
+  // Host publishes live public table state (strictly hiding answer/fact until 'revealed'!)
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    const isRevealed = phase === 'revealed';
+    const payoutObj: Record<string, PayoutEntry> | null = isRevealed
+      ? Object.fromEntries(roundPayouts.entries())
+      : null;
+
+    const publicPayload: WitsPublicState = {
+      roundNumber,
+      phase,
+      question: currentQuestion.question,
+      category: currentQuestion.category,
+      unit: currentQuestion.unit,
+      revealedAnswer: isRevealed ? currentQuestion.answer : null,
+      revealedFact: isRevealed ? currentQuestion.fact : null,
+      bettors: bettors.map((b) => ({
+        id: b.id,
+        name: b.name,
+        colorId: b.colorId,
+        chips: b.chips,
+        hasSubmittedGuess: b.guessInput.replace(/,/g, '').trim() !== '',
+      })),
+      slots: phase === 'guesses' ? [] : slots,
+      bets,
+      winningSlotId: isRevealed ? winningSlotId : null,
+      payoutsBanked,
+      payoutSummary: payoutObj,
+      gameFinished,
+    };
+
+    sync.publishState(publicPayload);
+  }, [
+    sync.isLiveRoom,
+    sync.isHost,
+    sync.publishState,
+    roundNumber,
+    phase,
+    currentQuestion.question,
+    currentQuestion.category,
+    currentQuestion.unit,
+    currentQuestion.answer,
+    currentQuestion.fact,
+    bettors,
+    slots,
+    bets,
+    winningSlotId,
+    payoutsBanked,
+    roundPayouts,
+    gameFinished,
+  ]);
+
+  // Host handles Guest actions: submit-guess, toggle-bet, clear-bets!
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    sync.onAction((from, type, payload) => {
+      const data = (payload ?? {}) as Record<string, unknown>;
+      if (type === 'submit-guess' && phase === 'guesses') {
+        const cleaned = String(data.value ?? '').replace(/,/g, '').trim();
+        if (cleaned !== '' && Number.isFinite(Number(cleaned))) {
+          setBettors((prev) =>
+            prev.map((b) => (b.id === from.id ? { ...b, guessInput: cleaned } : b))
+          );
+          playClick(soundEnabled);
+        }
+      } else if (type === 'toggle-bet' && phase === 'betting') {
+        const slotId = typeof data.slotId === 'string' ? data.slotId : '';
+        const reqExtra = Math.max(0, Math.floor(Number(data.extraChips) || 0));
+        if (!slotId) return;
+        const playerObj = bettors.find((b) => b.id === from.id);
+        if (!playerObj) return;
+
+        setBets((prev) => {
+          const myBets = prev.filter((b) => b.playerId === from.id);
+          const existingIdx = prev.findIndex(
+            (b) => b.playerId === from.id && b.slotId === slotId
+          );
+          if (myBets.length >= 2) {
+            if (existingIdx !== -1) {
+              return prev.filter((_, i) => i !== existingIdx);
+            }
+            return prev;
+          }
+          const alreadyStaked = myBets.reduce((s, b) => s + b.extraChips, 0);
+          const avail = Math.max(0, playerObj.chips - alreadyStaked);
+          const stake = roundNumber >= 2 ? Math.min(avail, reqExtra) : 0;
+          return [...prev, { playerId: from.id, slotId, extraChips: stake }];
+        });
+        playClick(soundEnabled);
+      } else if (type === 'clear-bets' && phase === 'betting') {
+        setBets((prev) => prev.filter((b) => b.playerId !== from.id));
+        playClick(soundEnabled);
+      }
+    });
+  }, [sync, phase, bettors, roundNumber, soundEnabled]);
+
+  // Reset Guest local guess draft when round changes
+  const viewRoundNumber = sync.isGuest ? (sync.publicState?.roundNumber ?? 1) : roundNumber;
+  useEffect(() => {
+    if (sync.isGuest) {
+      setGuestGuessDraft('');
+      setGuestSubmittedVal(null);
+      setGuestExtraStake(0);
+    }
+  }, [viewRoundNumber, sync.isGuest]);
 
   const handleCategoryChange = (cat: string) => {
     setCategoryFilter(cat);
@@ -273,15 +466,23 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
-  const getPlayerBets = (playerId: string) => bets.filter((b) => b.playerId === playerId);
-  const getPlayerStakedExtra = (playerId: string) =>
-    getPlayerBets(playerId).reduce((sum, b) => sum + b.extraChips, 0);
+  const getPlayerBets = (playerId: string, betList: PlayerBet[]) =>
+    betList.filter((b) => b.playerId === playerId);
+  const getPlayerStakedExtra = (playerId: string, betList: PlayerBet[]) =>
+    getPlayerBets(playerId, betList).reduce((sum, b) => sum + b.extraChips, 0);
 
   const toggleTokenOnSlot = (slotId: string) => {
-    if (!selectedBettor || phase !== 'betting') return;
-    const myBets = getPlayerBets(selectedBettor.id);
+    if (sync.isGuest) {
+      if (viewPhase !== 'betting') return;
+      sync.sendAction('toggle-bet', { slotId, extraChips: guestExtraStake });
+      setGuestExtraStake(0);
+      playClick(soundEnabled);
+      return;
+    }
 
-    // If player already has a token on this slot and already placed 2 tokens, clicking removes 1 token from it
+    if (!selectedBettor || phase !== 'betting') return;
+    const myBets = getPlayerBets(selectedBettor.id, bets);
+
     const existingIdx = bets.findIndex(
       (b) => b.playerId === selectedBettor.id && b.slotId === slotId
     );
@@ -293,8 +494,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
       return;
     }
 
-    // Clamp optional extra chips to remaining available chips
-    const availChips = Math.max(0, selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id));
+    const availChips = Math.max(0, selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id, bets));
     const stake = roundNumber >= 2 ? Math.min(availChips, Math.max(0, extraStakeInput)) : 0;
 
     setBets((prev) => [...prev, { playerId: selectedBettor.id, slotId, extraChips: stake }]);
@@ -303,42 +503,14 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const clearPlayerBets = (playerId: string) => {
+    if (sync.isGuest) {
+      sync.sendAction('clear-bets');
+      playClick(soundEnabled);
+      return;
+    }
     setBets((prev) => prev.filter((b) => b.playerId !== playerId));
     playClick(soundEnabled);
   };
-
-  // Compute detailed round payouts for every player
-  const roundPayouts = useMemo(() => {
-    const map = new Map<
-      string,
-      { authorBonus: number; betWinnings: number; lostChips: number; netDelta: number }
-    >();
-
-    bettors.forEach((b) => {
-      const isAuthor = winningSlot?.authorIds.includes(b.id) ?? false;
-      const authorBonus = isAuthor ? 3 : 0;
-      let betWinnings = 0;
-      let lostChips = 0;
-
-      const myBets = bets.filter((x) => x.playerId === b.id);
-      myBets.forEach((bet) => {
-        const totalStake = 1 + bet.extraChips; // 1 permanent base token + any extra chips stacked
-        if (bet.slotId === winningSlotId && winningSlot) {
-          betWinnings += totalStake * winningSlot.odds;
-        } else {
-          lostChips += bet.extraChips; // Permanent base token always returns; staked extra chips go to bank
-        }
-      });
-
-      map.set(b.id, {
-        authorBonus,
-        betWinnings,
-        lostChips,
-        netDelta: authorBonus + betWinnings - lostChips,
-      });
-    });
-    return map;
-  }, [bettors, bets, winningSlot, winningSlotId]);
 
   const revealAnswer = () => {
     setPhase('revealed');
@@ -393,12 +565,51 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
+  const submitGuestGuess = () => {
+    const cleaned = guestGuessDraft.replace(/,/g, '').trim();
+    if (cleaned === '' || !Number.isFinite(Number(cleaned))) return;
+    sync.sendAction('submit-guess', { value: cleaned });
+    setGuestSubmittedVal(cleaned);
+    playChime(soundEnabled);
+  };
+
+  // === Unified View Model ===
+  const ps = sync.isGuest ? sync.publicState : null;
+  const viewPhase: RoundPhase = sync.isGuest ? (ps?.phase ?? 'guesses') : phase;
+  const viewQuestion = sync.isGuest ? (ps?.question ?? '') : currentQuestion.question;
+  const viewCategory = sync.isGuest ? (ps?.category ?? 'Trivia') : currentQuestion.category;
+  const viewUnit = sync.isGuest ? ps?.unit : currentQuestion.unit;
+  const viewRevealedAnswer = sync.isGuest ? (ps?.revealedAnswer ?? null) : currentQuestion.answer;
+  const viewRevealedFact = sync.isGuest ? (ps?.revealedFact ?? null) : currentQuestion.fact;
+  const viewBettors = sync.isGuest ? (ps?.bettors ?? []) : bettors;
+  const viewSlots = sync.isGuest ? (ps?.slots ?? []) : slots;
+  const viewBets = sync.isGuest ? (ps?.bets ?? []) : bets;
+  const viewWinningSlotId = sync.isGuest ? (ps?.winningSlotId ?? null) : winningSlotId;
+  const viewWinningSlot = viewSlots.find((s) => s.slotId === viewWinningSlotId);
+  const viewPayoutsBanked = sync.isGuest ? Boolean(ps?.payoutsBanked) : payoutsBanked;
+  const viewGameFinished = sync.isGuest ? Boolean(ps?.gameFinished) : gameFinished;
+
   const sortedLeaderboard = useMemo(
-    () => [...bettors].sort((a, b) => b.chips - a.chips),
-    [bettors]
+    () => [...viewBettors].sort((a, b) => b.chips - a.chips),
+    [viewBettors]
   );
 
-  const gameFinished = roundNumber >= 7 && phase === 'revealed' && payoutsBanked;
+  const guestSelfBettor =
+    sync.isGuest && sync.me ? viewBettors.find((b) => b.id === sync.me?.id) ?? null : null;
+
+  if (sync.isGuest && !ps) {
+    return (
+      <div className="cardstock-card rounded-3xl p-8 text-center space-y-2">
+        <Radio className="w-8 h-8 text-[#059669] mx-auto animate-pulse" />
+        <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+          Syncing Wits &amp; Wagers Casino…
+        </h3>
+        <p className="text-sm text-[#525B6E]">
+          Connected to Live Table <span className="font-mono font-bold">{sync.roomCode}</span>. Waiting for Host’s trivia question!
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -407,9 +618,14 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              Round {Math.min(roundNumber, 7)} of 7
+              Round {Math.min(viewRoundNumber, 7)} of 7
             </span>
-            {roundNumber === 7 && (
+            {sync.isLiveRoom && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]">
+                <Radio className="w-3.5 h-3.5" /> Live Table {sync.roomCode}
+              </span>
+            )}
+            {viewRoundNumber === 7 && (
               <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]">
                 FINAL ROUND — GO ALL-IN!
               </span>
@@ -417,14 +633,16 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openTimer(30, false)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5]"
-            >
-              <TimerIcon className="w-3.5 h-3.5" />
-              30s Bet Timer
-            </button>
+            {sync.isHost && (
+              <button
+                type="button"
+                onClick={() => openTimer(30, false)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5]"
+              >
+                <TimerIcon className="w-3.5 h-3.5" />
+                30s Bet Timer
+              </button>
+            )}
             <button
               type="button"
               onClick={openScorekeeper}
@@ -432,34 +650,38 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
             >
               Scorekeeper
             </button>
-            <button
-              type="button"
-              onClick={resetFullGame}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6]"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              New 7-Rd Game
-            </button>
+            {sync.isHost && (
+              <button
+                type="button"
+                onClick={resetFullGame}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6]"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                New 7-Rd Game
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Category Filter Pills */}
-        <div className="flex flex-wrap gap-1.5">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => handleCategoryChange(cat)}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
-                categoryFilter === cat
-                  ? 'bg-[#047857] text-white border-[#047857]'
-                  : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-              }`}
-            >
-              {cat === 'All' ? `All (${WITS_AND_WAGERS_QUESTIONS.length})` : cat}
-            </button>
-          ))}
-        </div>
+        {/* Category Filter Pills (Host only) */}
+        {sync.isHost && (
+          <div className="flex flex-wrap gap-1.5">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => handleCategoryChange(cat)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                  categoryFilter === cat
+                    ? 'bg-[#047857] text-white border-[#047857]'
+                    : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                {cat === 'All' ? `All (${WITS_AND_WAGERS_QUESTIONS.length})` : cat}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Live Chip Stacks Strip */}
         <div className="flex flex-wrap gap-2 pt-1">
@@ -484,7 +706,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
       </div>
 
       {/* 7-Round Final Champion Banner */}
-      {gameFinished && sortedLeaderboard[0] && (
+      {viewGameFinished && sortedLeaderboard[0] && (
         <div className="rounded-3xl bg-[#ECFDF5] border-2 border-[#059669] p-6 text-center shadow-sm">
           <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-[#065F46] mb-1">
             <Trophy className="w-4 h-4" />
@@ -493,14 +715,16 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
             {sortedLeaderboard[0].name} Wins with {sortedLeaderboard[0].chips} Chips!
           </h3>
-          <button
-            type="button"
-            onClick={resetFullGame}
-            className="mt-4 inline-flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] transition"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Deal Another 7-Round Table
-          </button>
+          {sync.isHost && (
+            <button
+              type="button"
+              onClick={resetFullGame}
+              className="mt-4 inline-flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] transition"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Deal Another 7-Round Table
+            </button>
+          )}
         </div>
       )}
 
@@ -508,9 +732,9 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
       <div className="cardstock-card rounded-3xl overflow-hidden">
         <div className="bg-[#065F46] px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-extrabold uppercase tracking-widest text-[#A7F3D0]">
-            {currentQuestion.category} • Numerical Trivia
+            {viewCategory} • Numerical Trivia
           </span>
-          {phase === 'guesses' && (
+          {sync.isHost && phase === 'guesses' && (
             <button
               type="button"
               onClick={skipQuestion}
@@ -524,144 +748,208 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
 
         <div className="p-5 sm:p-7 text-center">
           <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] leading-snug max-w-2xl mx-auto">
-            {currentQuestion.question}
+            {viewQuestion}
           </h2>
-          {currentQuestion.unit && phase !== 'revealed' && (
+          {viewUnit && viewPhase !== 'revealed' && (
             <p className="mt-2 text-xs font-bold uppercase tracking-wider text-[#525B6E]">
-              Answer in: <span className="text-[#047857]">{currentQuestion.unit}</span>
+              Answer in: <span className="text-[#047857]">{viewUnit}</span>
             </p>
           )}
 
           {/* REVEALED ANSWER BANNER */}
-          {phase === 'revealed' && (
+          {viewPhase === 'revealed' && viewRevealedAnswer !== null && (
             <div className="mt-5 rounded-2xl bg-[#ECFDF5] border-2 border-[#059669] p-5 max-w-xl mx-auto">
               <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#065F46]">
                 Official Verified Answer
               </span>
               <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] mt-1 tabular-nums">
-                {formatNumber(currentQuestion.answer)}{' '}
-                {currentQuestion.unit && (
-                  <span className="text-lg font-sans font-bold text-[#047857]">
-                    {currentQuestion.unit}
-                  </span>
+                {formatNumber(viewRevealedAnswer)}{' '}
+                {viewUnit && (
+                  <span className="text-lg font-sans font-bold text-[#047857]">{viewUnit}</span>
                 )}
               </div>
-              <p className="mt-2 text-xs sm:text-sm text-[#1F2430] flex items-start justify-center gap-1.5">
-                <Info className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                <span>{currentQuestion.fact}</span>
-              </p>
+              {viewRevealedFact && (
+                <p className="mt-2 text-xs sm:text-sm text-[#1F2430] flex items-start justify-center gap-1.5">
+                  <Info className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
+                  <span>{viewRevealedFact}</span>
+                </p>
+              )}
             </div>
           )}
         </div>
       </div>
 
-      {/* PHASE 1: COLLECT WHITEBOARD GUESSES */}
-      {phase === 'guesses' && (
-        <div className="cardstock-card rounded-2xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+      {/* PHASE 1: COLLECT WHITEBOARD GUESSES (Host full entry + Guest personal submission!) */}
+      {viewPhase === 'guesses' && (
+        sync.isGuest ? (
+          <div className="cardstock-card rounded-2xl p-5 space-y-4">
+            <div className="text-center">
               <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
-                1. Enter Everyone’s Whiteboard Guess
+                Submit Your Numerical Guess!
               </h3>
-              <p className="text-xs text-[#525B6E]">
-                Everyone writes a number secretly, flips simultaneously, then enter them below to auto-sort the Vegas mat!
+              <p className="text-xs text-[#525B6E] mt-0.5">
+                Write your guess on your whiteboard AND optionally send it directly to Host’s Vegas Mat below!
               </p>
             </div>
-            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-              {numericGuessCount} Unique Guess{numericGuessCount === 1 ? '' : 'es'} Ready
-            </span>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {bettors.map((b) => {
-              const col = getMarkerColor(b.colorId);
-              return (
-                <div
-                  key={b.id}
-                  className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3]"
-                >
-                  <span
-                    className="w-3.5 h-3.5 rounded-full shrink-0"
-                    style={{ backgroundColor: col.hex }}
-                  />
-                  <input
-                    type="text"
-                    value={b.name}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setBettors((prev) =>
-                        prev.map((x) => (x.id === b.id ? { ...x, name: val } : x))
-                      );
-                    }}
-                    aria-label="Player name"
-                    className="w-28 sm:w-32 px-2.5 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#059669]"
-                  />
-                  <input
-                    type="number"
-                    step="any"
-                    value={b.guessInput}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setBettors((prev) =>
-                        prev.map((x) => (x.id === b.id ? { ...x, guessInput: val } : x))
-                      );
-                    }}
-                    placeholder="Number guess…"
-                    aria-label={`${b.name}'s numeric guess`}
-                    className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#059669]"
-                  />
-                  {bettors.length > 2 && (
-                    <button
-                      type="button"
-                      onClick={() => removeBettor(b.id)}
-                      className="p-1.5 rounded-lg text-[#64748B] hover:text-[#BE123C] hover:bg-white"
-                      title="Remove player"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {bettors.length < 12 && (
-            <div className="flex gap-2">
+            <div className="max-w-sm mx-auto flex gap-2">
               <input
-                type="text"
-                value={newBettorName}
-                onChange={(e) => setNewBettorName(e.target.value)}
+                type="number"
+                step="any"
+                value={guestGuessDraft}
+                onChange={(e) => setGuestGuessDraft(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') addBettor();
+                  if (e.key === 'Enter') submitGuestGuess();
                 }}
-                placeholder="Add another player / team (up to 12)…"
-                className="flex-1 px-3.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                placeholder={viewUnit ? `Enter ${viewUnit}…` : 'Enter number…'}
+                aria-label="Your numerical trivia guess"
+                className="flex-1 px-4 py-3 rounded-xl border-2 border-[#D3C9B8] bg-white text-[#1F2430] text-lg font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#059669]"
               />
               <button
                 type="button"
-                onClick={addBettor}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs text-white bg-[#1F2430] hover:bg-[#11151D] transition"
+                disabled={guestGuessDraft.trim() === ''}
+                onClick={submitGuestGuess}
+                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] disabled:bg-[#94A3B8] transition"
               >
-                <Plus className="w-4 h-4" />
-                Add
+                <Send className="w-4 h-4" />
+                Send
               </button>
             </div>
-          )}
 
-          <button
-            type="button"
-            disabled={numericGuessCount === 0}
-            onClick={lockGuessesAndBuildMat}
-            className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl font-extrabold text-base text-white bg-[#047857] hover:bg-[#065F46] disabled:bg-[#94A3B8] shadow-md transition"
-          >
-            <Sparkles className="w-5 h-5" />
-            Sort Guesses &amp; Open Vegas Betting Mat!
-          </button>
-        </div>
+            {guestSubmittedVal !== null && (
+              <div className="text-center">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Guess Sent to Host: {guestSubmittedVal} (you can update it until betting starts!)
+                </span>
+              </div>
+            )}
+
+            {/* Who has submitted so far */}
+            <div className="pt-3 border-t border-[#E5DFD3] flex flex-wrap justify-center gap-1.5">
+              {(ps?.bettors ?? []).map((b) => (
+                <span
+                  key={b.id}
+                  className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
+                    b.hasSubmittedGuess
+                      ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                      : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3]'
+                  }`}
+                >
+                  {b.name} {b.hasSubmittedGuess ? '✓' : '…'}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="cardstock-card rounded-2xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
+                  1. Enter Everyone’s Whiteboard Guess
+                </h3>
+                <p className="text-xs text-[#525B6E]">
+                  {sync.isLiveRoom
+                    ? 'Connected Guests can send their numbers right from their phones — or enter/edit any player’s guess here!'
+                    : 'Everyone writes a number secretly, flips simultaneously, then enter them below to auto-sort the Vegas mat!'}
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
+                {numericGuessCount} Unique Guess{numericGuessCount === 1 ? '' : 'es'} Ready
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {bettors.map((b) => {
+                const col = getMarkerColor(b.colorId);
+                return (
+                  <div
+                    key={b.id}
+                    className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3]"
+                  >
+                    <span
+                      className="w-3.5 h-3.5 rounded-full shrink-0"
+                      style={{ backgroundColor: col.hex }}
+                    />
+                    <input
+                      type="text"
+                      value={b.name}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setBettors((prev) =>
+                          prev.map((x) => (x.id === b.id ? { ...x, name: val } : x))
+                        );
+                      }}
+                      aria-label="Player name"
+                      className="w-28 sm:w-32 px-2.5 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                    />
+                    <input
+                      type="number"
+                      step="any"
+                      value={b.guessInput}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setBettors((prev) =>
+                          prev.map((x) => (x.id === b.id ? { ...x, guessInput: val } : x))
+                        );
+                      }}
+                      placeholder="Number guess…"
+                      aria-label={`${b.name}'s numeric guess`}
+                      className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                    />
+                    {bettors.length > 2 && !sync.members.some((m) => m.id === b.id) && (
+                      <button
+                        type="button"
+                        onClick={() => removeBettor(b.id)}
+                        className="p-1.5 rounded-lg text-[#64748B] hover:text-[#BE123C] hover:bg-white"
+                        title="Remove player"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {bettors.length < 12 && (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newBettorName}
+                  onChange={(e) => setNewBettorName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') addBettor();
+                  }}
+                  placeholder="Add another player / team (up to 12)…"
+                  className="flex-1 px-3.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                />
+                <button
+                  type="button"
+                  onClick={addBettor}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs text-white bg-[#1F2430] hover:bg-[#11151D] transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  Add
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={numericGuessCount === 0}
+              onClick={lockGuessesAndBuildMat}
+              className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl font-extrabold text-base text-white bg-[#047857] hover:bg-[#065F46] disabled:bg-[#94A3B8] shadow-md transition"
+            >
+              <Sparkles className="w-5 h-5" />
+              Sort Guesses &amp; Open Vegas Betting Mat!
+            </button>
+          </div>
+        )
       )}
 
       {/* PHASE 2 & 3: LIVE SORTED VEGAS ODDS MAT */}
-      {phase !== 'guesses' && (
+      {viewPhase !== 'guesses' && (
         <div className="space-y-4">
           {/* Interactive Emerald Casino Baize Mat */}
           <div className="rounded-3xl bg-[#064E3B] border-4 border-[#D97706] p-4 sm:p-6 shadow-lg space-y-5">
@@ -674,7 +962,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                   Vegas Betting Mat
                 </h3>
               </div>
-              {phase === 'betting' && (
+              {sync.isHost && viewPhase === 'betting' && (
                 <button
                   type="button"
                   onClick={() => {
@@ -690,9 +978,9 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
 
             {/* Sorted Odds Slots Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              {slots.map((slot) => {
-                const isWinner = phase === 'revealed' && slot.slotId === winningSlotId;
-                const slotBets = bets.filter((b) => b.slotId === slot.slotId);
+              {viewSlots.map((slot) => {
+                const isWinner = viewPhase === 'revealed' && slot.slotId === viewWinningSlotId;
+                const slotBets = viewBets.filter((b) => b.slotId === slot.slotId);
                 const oddsBadgeBg =
                   slot.odds === 6
                     ? '#BE123C'
@@ -708,12 +996,12 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                   <button
                     key={slot.slotId}
                     type="button"
-                    disabled={phase !== 'betting'}
+                    disabled={viewPhase !== 'betting'}
                     onClick={() => toggleTokenOnSlot(slot.slotId)}
                     className={`relative rounded-2xl p-4 text-left border-2 transition flex flex-col justify-between min-h-[144px] ${
                       isWinner
                         ? 'bg-[#FEF3C7] border-[#F59E0B] ring-4 ring-[#FDE68A]/70 scale-[1.02] shadow-xl'
-                        : phase === 'betting'
+                        : viewPhase === 'betting'
                           ? 'bg-white border-[#D3C9B8] hover:border-[#F59E0B] hover:-translate-y-0.5 cursor-pointer'
                           : 'bg-white/95 border-[#D3C9B8] opacity-80'
                     }`}
@@ -758,11 +1046,11 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                     <div className="mt-3 pt-2 border-t border-[#E5DFD3] flex flex-wrap gap-1 min-h-[26px]">
                       {slotBets.length === 0 ? (
                         <span className="text-[10px] font-semibold text-[#7A8294]">
-                          {phase === 'betting' ? 'Tap to place token' : 'No bets'}
+                          {viewPhase === 'betting' ? 'Tap to place token' : 'No bets'}
                         </span>
                       ) : (
                         slotBets.map((bet, idx) => {
-                          const p = bettors.find((b) => b.id === bet.playerId);
+                          const p = viewBettors.find((b) => b.id === bet.playerId);
                           const col = getMarkerColor(p?.colorId);
                           return (
                             <span
@@ -782,8 +1070,8 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               })}
             </div>
 
-            {/* Interactive Player Wager Selector Bar (Betting Phase) */}
-            {phase === 'betting' && selectedBettor && (
+            {/* Interactive Player Wager Selector Bar (Host picks any player; Guest bets for themselves!) */}
+            {viewPhase === 'betting' && sync.isHost && selectedBettor && (
               <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
@@ -801,7 +1089,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 <div className="flex flex-wrap gap-1.5">
                   {bettors.map((b) => {
                     const col = getMarkerColor(b.colorId);
-                    const count = getPlayerBets(b.id).length;
+                    const count = getPlayerBets(b.id, bets).length;
                     const active = b.id === selectedBettor.id;
                     return (
                       <button
@@ -840,7 +1128,10 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                     <span className="text-xs font-bold text-[#525B6E]">
                       Stack extra chips on {selectedBettor.name}’s next token (Available:{' '}
                       <strong>
-                        {Math.max(0, selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id))}
+                        {Math.max(
+                          0,
+                          selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id, bets)
+                        )}
                       </strong>
                       ):
                     </span>
@@ -849,7 +1140,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       min={0}
                       max={Math.max(
                         0,
-                        selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id)
+                        selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id, bets)
                       )}
                       value={extraStakeInput}
                       onChange={(e) => setExtraStakeInput(Math.max(0, Number(e.target.value) || 0))}
@@ -860,7 +1151,10 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       type="button"
                       onClick={() =>
                         setExtraStakeInput(
-                          Math.max(0, selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id))
+                          Math.max(
+                            0,
+                            selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id, bets)
+                          )
                         )
                       }
                       className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B] hover:bg-[#FDE68A]"
@@ -872,8 +1166,67 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               </div>
             )}
 
-            {/* DRAMATIC REVEAL ANSWER BUTTON */}
-            {phase === 'betting' && (
+            {/* Guest Personal Betting Controls during Betting Phase */}
+            {viewPhase === 'betting' && sync.isGuest && guestSelfBettor && (
+              <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
+                    Tap 1 or 2 Odds Cards Above to Place Your Tokens ({getPlayerBets(guestSelfBettor.id, viewBets).length}/2 placed)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => clearPlayerBets(guestSelfBettor.id)}
+                    className="text-xs font-bold text-[#BE123C] hover:underline"
+                  >
+                    Clear My Bets
+                  </button>
+                </div>
+
+                {viewRoundNumber >= 2 && guestSelfBettor.chips > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E5DFD3]">
+                    <span className="text-xs font-bold text-[#525B6E]">
+                      Stack extra chips on your next token (Available:{' '}
+                      <strong>
+                        {Math.max(
+                          0,
+                          guestSelfBettor.chips - getPlayerStakedExtra(guestSelfBettor.id, viewBets)
+                        )}
+                      </strong>
+                      ):
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={Math.max(
+                        0,
+                        guestSelfBettor.chips - getPlayerStakedExtra(guestSelfBettor.id, viewBets)
+                      )}
+                      value={guestExtraStake}
+                      onChange={(e) => setGuestExtraStake(Math.max(0, Number(e.target.value) || 0))}
+                      aria-label="Extra chips to wager"
+                      className="w-20 px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-extrabold tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGuestExtraStake(
+                          Math.max(
+                            0,
+                            guestSelfBettor.chips - getPlayerStakedExtra(guestSelfBettor.id, viewBets)
+                          )
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B] hover:bg-[#FDE68A]"
+                    >
+                      ALL-IN!
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* DRAMATIC REVEAL ANSWER BUTTON (Host) */}
+            {sync.isHost && viewPhase === 'betting' && (
               <div className="text-center pt-1">
                 <button
                   type="button"
@@ -888,39 +1241,45 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           </div>
 
           {/* PHASE 3: AUTOMATIC PAYOUT LEDGER */}
-          {phase === 'revealed' && (
+          {viewPhase === 'revealed' && (
             <div className="cardstock-card rounded-2xl p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="font-display text-xl font-extrabold text-[#1F2430]">
-                    Round {roundNumber} Payout Summary
+                    Round {viewRoundNumber} Payout Summary
                   </h4>
                   <p className="text-xs text-[#525B6E]">
-                    {winningSlot?.isAllTooHigh
+                    {viewWinningSlot?.isAllTooHigh
                       ? 'Every guess went over! The 6:1 ALL TOO HIGH spot wins!'
-                      : `Winning Guess: ${formatNumber(winningSlot!.value!)} by ${winningSlot!.authorNames.join(' & ')} (+3 Author Bonus + ${winningSlot!.odds}:1 bets!)`}
+                      : viewWinningSlot
+                        ? `Winning Guess: ${formatNumber(viewWinningSlot.value!)} by ${viewWinningSlot.authorNames.join(' & ')} (+3 Author Bonus + ${viewWinningSlot.odds}:1 bets!)`
+                        : 'Answer revealed!'}
                   </p>
                 </div>
 
-                {!payoutsBanked ? (
-                  <button
-                    type="button"
-                    onClick={bankChipsAndSync}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
-                  >
-                    <Coins className="w-4 h-4" />
-                    Bank Chips &amp; Sync Scores
-                  </button>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                    <CheckCircle2 className="w-4 h-4" /> Chips Banked!
-                  </span>
+                {sync.isHost && (
+                  !viewPayoutsBanked ? (
+                    <button
+                      type="button"
+                      onClick={bankChipsAndSync}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
+                    >
+                      <Coins className="w-4 h-4" />
+                      Bank Chips &amp; Sync Scores
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                      <CheckCircle2 className="w-4 h-4" /> Chips Banked!
+                    </span>
+                  )
                 )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {bettors.map((b) => {
-                  const pay = roundPayouts.get(b.id);
+                {viewBettors.map((b) => {
+                  const pay = sync.isGuest
+                    ? ps?.payoutSummary?.[b.id]
+                    : roundPayouts.get(b.id);
                   const col = getMarkerColor(b.colorId);
                   if (!pay) return null;
                   return (
@@ -962,7 +1321,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 })}
               </div>
 
-              {!gameFinished && (
+              {sync.isHost && !viewGameFinished && (
                 <div className="text-center pt-1">
                   <button
                     type="button"

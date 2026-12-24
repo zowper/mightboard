@@ -16,9 +16,11 @@ import {
   ArrowRight,
   Lock,
   Palette,
+  Radio,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 import {
@@ -701,7 +703,6 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
     const count = monster.eyeCount;
     const style = monster.eyeStyle;
 
-    // Eye positions based on count
     const positions: [number, number][] =
       count === 1
         ? [[200, 158]]
@@ -978,7 +979,6 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
       case 'wings-bat':
       case 'wings-angel':
       case 'wings-butterfly':
-        // Small front paws so held item still sits naturally
         return (
           <g stroke={INK} strokeWidth="3.5" fill={monster.bodyColor}>
             <ellipse cx="128" cy="204" rx="14" ry="10" />
@@ -1052,7 +1052,6 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
   };
 
   const renderHeldItem = () => {
-    // Positioned clearly at x~322, y~198
     switch (monster.heldItem) {
       case 'none':
         return null;
@@ -1288,7 +1287,6 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
       {renderBodyShape(false)}
       {renderPattern()}
 
-      {/* Soft contrasting belly patch */}
       <ellipse
         cx="200"
         cy="226"
@@ -1312,6 +1310,55 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
 
 type Phase = 'briefing' | 'studying' | 'sketching' | 'reveal';
 
+interface SyncedClock {
+  running: boolean;
+  endAtMs: number | null;
+  remainingSeconds: number;
+  totalSeconds: number;
+}
+
+interface MonsPublicState {
+  round: number;
+  phase: Phase;
+  witnessId: string | null;
+  witnessName: string;
+  difficulty: MonsterDifficulty;
+  isProcedural: boolean;
+  peekTimer: SyncedClock;
+  sketchTimer: SyncedClock;
+  witnessPickId: string | null;
+  witnessPickName: string | null;
+  /** STRICTLY null until phase === 'reveal' */
+  revealedMonster: MonsterSpec | null;
+}
+
+interface MonsPrivateState {
+  isWitness: boolean;
+  /** ONLY populated for the Witness during phase === 'studying' */
+  monster: MonsterSpec | null;
+}
+
+function useLiveSeconds(clock: SyncedClock | null | undefined): number {
+  const [secs, setSecs] = useState<number>(clock?.remainingSeconds ?? 0);
+  useEffect(() => {
+    if (!clock) {
+      setSecs(0);
+      return;
+    }
+    if (!clock.running || !clock.endAtMs) {
+      setSecs(clock.remainingSeconds);
+      return;
+    }
+    const update = () => {
+      setSecs(Math.max(0, Math.ceil((clock.endAtMs! - Date.now()) / 1000)));
+    };
+    update();
+    const id = window.setInterval(update, 250);
+    return () => window.clearInterval(id);
+  }, [clock?.running, clock?.endAtMs, clock?.remainingSeconds]);
+  return secs;
+}
+
 function shuffleMonsters(list: MonsterSpec[]): MonsterSpec[] {
   const copy = [...list];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -1321,12 +1368,22 @@ function shuffleMonsters(list: MonsterSpec[]): MonsterSpec[] {
   return copy;
 }
 
+const formatClock = (sec: number) => {
+  const safe = Math.max(0, Math.floor(sec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+};
+
 const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
+  game,
   players,
   awardPoints,
   openScorekeeper,
   soundEnabled,
 }) => {
+  const sync = useGameSync<MonsPublicState, MonsPrivateState>(game.id);
+
   const [difficultyFilter, setDifficultyFilter] = useState<'All' | MonsterDifficulty>('All');
   const [deck, setDeck] = useState<MonsterSpec[]>(() => shuffleMonsters(CURATED_MONSTERS));
   const [deckIdx, setDeckIdx] = useState(0);
@@ -1340,10 +1397,13 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
 
   // 20-second Witness Peek countdown
   const [peekRemaining, setPeekRemaining] = useState(20);
+  const [peekEndAtMs, setPeekEndAtMs] = useState<number | null>(null);
+
   // 2-minute Sketch Artist countdown
   const [sketchDuration, setSketchDuration] = useState(120);
   const [sketchRemaining, setSketchRemaining] = useState(120);
   const [sketchRunning, setSketchRunning] = useState(false);
+  const [sketchEndAtMs, setSketchEndAtMs] = useState<number | null>(null);
 
   // Scoring state
   const [witnessPickId, setWitnessPickId] = useState<string | null>(null);
@@ -1362,22 +1422,42 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
   const currentMonster: MonsterSpec =
     customMonster ?? filteredDeck[deckIdx % filteredDeck.length];
 
-  const witnessPlayer = players.length > 0 ? players[witnessIndex % players.length] : null;
+  // In Live Table mode, rotate Witness across connected members (synced with players)
+  const activeRoster = useMemo(() => {
+    if (sync.isLiveRoom && sync.members.length > 0) {
+      return sync.members.map((m) => ({
+        id: m.id,
+        name: m.name,
+        colorId: m.colorId,
+      }));
+    }
+    return players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      colorId: p.colorId,
+    }));
+  }, [sync.isLiveRoom, sync.members, players]);
+
+  const witnessPlayer =
+    activeRoster.length > 0 ? activeRoster[witnessIndex % activeRoster.length] : null;
   const sketchArtists = useMemo(
-    () => (witnessPlayer ? players.filter((p) => p.id !== witnessPlayer.id) : players),
-    [players, witnessPlayer]
+    () => (witnessPlayer ? activeRoster.filter((p) => p.id !== witnessPlayer.id) : activeRoster),
+    [activeRoster, witnessPlayer]
   );
 
-  // 20-Second Witness Peek Timer — auto-hides the monster at 0!
+  // 20-Second Witness Peek Timer (Host / Solo authoritative) — auto-hides the monster at 0!
   useEffect(() => {
+    if (sync.isGuest) return;
     if (phase !== 'studying') return;
     const id = window.setInterval(() => {
       setPeekRemaining((prev) => {
         if (prev <= 1) {
           playBuzzer(soundRef.current);
+          setPeekEndAtMs(null);
           setPhase('sketching');
           setSketchRemaining(sketchDuration);
           setSketchRunning(false);
+          setSketchEndAtMs(null);
           return 0;
         }
         const next = prev - 1;
@@ -1387,15 +1467,17 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [phase, sketchDuration]);
+  }, [sync.isGuest, phase, sketchDuration]);
 
-  // 2-Minute Sketch Artist Timer
+  // 2-Minute Sketch Artist Timer (Host / Solo authoritative)
   useEffect(() => {
+    if (sync.isGuest) return;
     if (phase !== 'sketching' || !sketchRunning) return;
     const id = window.setInterval(() => {
       setSketchRemaining((prev) => {
         if (prev <= 1) {
           setSketchRunning(false);
+          setSketchEndAtMs(null);
           playBuzzer(soundRef.current);
           return 0;
         }
@@ -1406,23 +1488,28 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [phase, sketchRunning]);
+  }, [sync.isGuest, phase, sketchRunning]);
 
   const startWitnessSighting = () => {
     setPeekRemaining(20);
+    setPeekEndAtMs(Date.now() + 20 * 1000);
     setPhase('studying');
     playChime(soundEnabled);
   };
 
   const finishSightingEarly = () => {
+    setPeekEndAtMs(null);
     setPhase('sketching');
     setSketchRemaining(sketchDuration);
     setSketchRunning(false);
+    setSketchEndAtMs(null);
     playClick(soundEnabled);
   };
 
   const revealMonster = () => {
     setSketchRunning(false);
+    setSketchEndAtMs(null);
+    setPeekEndAtMs(null);
     setPhase('reveal');
     playChime(soundEnabled);
   };
@@ -1436,6 +1523,8 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     setGroupWinnerIds([]);
     setRoundAwarded(false);
     setSketchRunning(false);
+    setSketchEndAtMs(null);
+    setPeekEndAtMs(null);
     setSketchRemaining(sketchDuration);
     playClick(soundEnabled);
   };
@@ -1450,6 +1539,8 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     setGroupWinnerIds([]);
     setRoundAwarded(false);
     setSketchRunning(false);
+    setSketchEndAtMs(null);
+    setPeekEndAtMs(null);
     playChime(soundEnabled);
   };
 
@@ -1459,9 +1550,383 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     setDeckIdx(0);
     setPhase('briefing');
     setCurtainKey((k) => k + 1);
+    setPeekEndAtMs(null);
+    setSketchEndAtMs(null);
     playChime(soundEnabled);
   };
 
+  // Host receives Guest Witness actions (start sighting, hide early, set witness pick)
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+    sync.onAction((from, type, payload) => {
+      if (type === 'start-sighting' && phase === 'briefing' && from.id === witnessPlayer?.id) {
+        startWitnessSighting();
+      } else if (
+        type === 'finish-sighting' &&
+        phase === 'studying' &&
+        from.id === witnessPlayer?.id
+      ) {
+        finishSightingEarly();
+      } else if (type === 'set-witness-pick' && from.id === witnessPlayer?.id) {
+        const pid = (payload as { playerId?: string } | undefined)?.playerId;
+        if (pid) {
+          setWitnessPickId(pid);
+          playClick(soundRef.current);
+        }
+      }
+    });
+  });
+
+  // Host publishes Live Table state with STRICT ZERO-LEAK PRIVACY!
+  useEffect(() => {
+    if (!sync.isLiveRoom || !sync.isHost) return;
+
+    const witnessPickName =
+      witnessPickId ? activeRoster.find((p) => p.id === witnessPickId)?.name ?? null : null;
+
+    const publicState: MonsPublicState = {
+      round,
+      phase,
+      witnessId: witnessPlayer?.id ?? null,
+      witnessName: witnessPlayer?.name ?? 'Witness',
+      difficulty: currentMonster.difficulty,
+      isProcedural: Boolean(customMonster),
+      peekTimer: {
+        running: phase === 'studying',
+        endAtMs: phase === 'studying' ? peekEndAtMs : null,
+        remainingSeconds: peekRemaining,
+        totalSeconds: 20,
+      },
+      sketchTimer: {
+        running: phase === 'sketching' && sketchRunning,
+        endAtMs: phase === 'sketching' && sketchRunning ? sketchEndAtMs : null,
+        remainingSeconds: sketchRemaining,
+        totalSeconds: sketchDuration,
+      },
+      witnessPickId,
+      witnessPickName,
+      // ZERO monster data leaked into publicState until phase === 'reveal'!
+      revealedMonster: phase === 'reveal' ? currentMonster : null,
+    };
+
+    const privateByMemberId: Record<string, MonsPrivateState> = {};
+    sync.members.forEach((m) => {
+      const isWitness = Boolean(witnessPlayer && m.id === witnessPlayer.id);
+      privateByMemberId[m.id] = {
+        isWitness,
+        // Monster sent ONLY to Witness AND ONLY during active 20-second sighting!
+        monster: isWitness && phase === 'studying' ? currentMonster : null,
+      };
+    });
+
+    sync.publishState(publicState, privateByMemberId);
+  }, [
+    sync.isLiveRoom,
+    sync.isHost,
+    sync.members,
+    sync.publishState,
+    round,
+    phase,
+    witnessPlayer?.id,
+    witnessPlayer?.name,
+    currentMonster,
+    customMonster,
+    peekEndAtMs,
+    peekRemaining,
+    sketchRunning,
+    sketchEndAtMs,
+    sketchRemaining,
+    sketchDuration,
+    witnessPickId,
+    activeRoster,
+  ]);
+
+  // Guest synchronized countdown hooks
+  const guestPeekSecs = useLiveSeconds(sync.publicState?.peekTimer);
+  const guestSketchSecs = useLiveSeconds(sync.publicState?.sketchTimer);
+  const traits = useMemo(() => describeMonsterTraits(currentMonster), [currentMonster]);
+
+  // ==================== GUEST LIVE TABLE VIEW ====================
+  if (sync.isGuest) {
+    const pub = sync.publicState;
+    const priv = sync.myPrivate;
+
+    if (!pub) {
+      return (
+        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+            <Radio className="w-3.5 h-3.5 animate-pulse" />
+            Live Table · Room {sync.roomCode}
+          </div>
+          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+            Connecting to Host&apos;s MonsDRAWsity Case File…
+          </h3>
+          <p className="text-sm text-[#525B6E]">
+            Grab a whiteboard and colored markers! The round will appear right here automatically.
+          </p>
+        </div>
+      );
+    }
+
+    const amWitness = Boolean(priv?.isWitness || (sync.me && pub.witnessId === sync.me.id));
+    const guestTraits = pub.revealedMonster ? describeMonsterTraits(pub.revealedMonster) : [];
+    const guestArtists = sync.members.filter((m) => m.id !== pub.witnessId);
+
+    return (
+      <div className="space-y-5">
+        {/* Guest Live Status Bar */}
+        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3.5 h-3.5" />
+              Live Table · Round {pub.round}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+              <Eye className="w-3.5 h-3.5" />
+              Witness: {pub.witnessName}
+              {amWitness ? ' (You!)' : ''}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={openScorekeeper}
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            Scoreboard
+          </button>
+        </div>
+
+        {/* GUEST PHASE: BRIEFING */}
+        {pub.phase === 'briefing' && (
+          <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center space-y-4">
+            {amWitness ? (
+              <>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+                  <Eye className="w-3.5 h-3.5" />
+                  You Are the Witness! · {pub.difficulty}
+                </span>
+                <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                  Ready for Your 20-Second Sighting?
+                </h3>
+                <p className="text-sm text-[#525B6E] max-w-md mx-auto">
+                  The bizarre monster will appear <strong>ONLY on your phone</strong> for 20
+                  seconds, then auto-hide automatically!
+                </p>
+                <button
+                  type="button"
+                  onClick={() => sync.sendAction('start-sighting')}
+                  className="inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-xl font-extrabold text-base text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-md transition"
+                >
+                  <Eye className="w-5 h-5" />
+                  Start My 20-Second Sighting!
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-[#F5F3FF] border border-[#DDD6FE] text-[#6D28D9] flex items-center justify-center">
+                  <Palette className="w-7 h-7" />
+                </div>
+                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+                  Grab Your Whiteboard &amp; Colored Markers!
+                </h3>
+                <p className="text-sm text-[#525B6E] max-w-md mx-auto">
+                  Waiting for <strong>{pub.witnessName}</strong> to begin their secret 20-second
+                  monster sighting on their phone.
+                </p>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* GUEST PHASE: 20-SECOND SIGHTING */}
+        {pub.phase === 'studying' && (
+          amWitness && priv?.monster ? (
+            <div className="cardstock-card rounded-2xl overflow-hidden border-2 border-[#7C3AED]">
+              <div className="bg-[#F5F3FF] px-5 py-3.5 border-b border-[#DDD6FE] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#6D28D9] text-white">
+                    <Eye className="w-3.5 h-3.5" />
+                    Your Eyes Only!
+                  </span>
+                  <span className="font-display font-bold text-[#1F2430] text-base">
+                    {priv.monster.name}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`font-display text-2xl font-extrabold tabular-nums ${
+                      guestPeekSecs <= 5 ? 'text-[#BE123C]' : 'text-[#5B21B6]'
+                    }`}
+                  >
+                    {guestPeekSecs}s
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => sync.sendAction('finish-sighting')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                    Hide Early
+                  </button>
+                </div>
+              </div>
+              <div className="h-2.5 w-full bg-[#EDE9FE]">
+                <div
+                  className={`h-full transition-all duration-300 ease-linear ${
+                    guestPeekSecs <= 5 ? 'bg-[#E11D48]' : 'bg-[#7C3AED]'
+                  }`}
+                  style={{ width: `${(guestPeekSecs / 20) * 100}%` }}
+                />
+              </div>
+              <div className="p-4 sm:p-6 bg-white flex flex-col items-center">
+                <div className="w-full max-w-lg rounded-2xl overflow-hidden border-2 border-[#E5DFD3]">
+                  <MonsterSvg monster={priv.monster} />
+                </div>
+                <p className="mt-3 text-xs font-semibold text-[#525B6E]">
+                  Auto-locks at 0s — memorize colors, shape, eyes, hat, limbs &amp; props!
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center space-y-4">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+                <Lock className="w-3.5 h-3.5" />
+                Sighting in Progress
+              </span>
+              <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                {pub.witnessName} is memorizing the monster…
+              </h3>
+              <div className="font-display text-5xl font-extrabold tabular-nums text-[#5B21B6]">
+                {guestPeekSecs}s
+              </div>
+              <p className="text-sm text-[#525B6E] max-w-md mx-auto">
+                Grab your whiteboards &amp; colored markers — sketching begins the instant the
+                countdown hits zero!
+              </p>
+            </div>
+          )
+        )}
+
+        {/* GUEST PHASE: 2-MINUTE SKETCHING */}
+        {pub.phase === 'sketching' && (
+          <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center space-y-5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
+              <Timer className="w-3.5 h-3.5" />
+              2-Minute Sketching Frenzy
+            </span>
+            <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+              {amWitness ? 'Describe It From Memory!' : 'Sketch What the Witness Describes!'}
+            </h3>
+            <div className="py-5 px-4 rounded-2xl bg-[#FAF7F2] border-2 border-[#E5DFD3]">
+              <div
+                className={`font-display text-6xl font-extrabold tabular-nums ${
+                  guestSketchSecs <= 10 ? 'text-[#BE123C]' : 'text-[#1F2430]'
+                }`}
+              >
+                {formatClock(guestSketchSecs)}
+              </div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#525B6E] mt-1">
+                {guestSketchSecs === 0
+                  ? 'Markers Down! Hold Up Your Whiteboards!'
+                  : pub.sketchTimer.running
+                    ? 'Synced Live Timer Running'
+                    : 'Waiting for Host to Start Timer'}
+              </p>
+            </div>
+
+            {amWitness && guestArtists.length > 0 && (
+              <div className="text-left rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-2.5">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                  Tap Your Secret Witness Pick (before reveal!)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {guestArtists.map((m) => {
+                    const selected = pub.witnessPickId === m.id;
+                    const c = getMarkerColor(m.colorId);
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => sync.sendAction('set-witness-pick', { playerId: m.id })}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border-2 transition ${
+                          selected
+                            ? 'text-white shadow-sm'
+                            : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                        }`}
+                        style={
+                          selected
+                            ? { backgroundColor: c.buttonBg, borderColor: c.buttonBg }
+                            : undefined
+                        }
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full"
+                          style={{ backgroundColor: selected ? '#FFFFFF' : c.hex }}
+                        />
+                        {m.name}
+                        {selected && <Check className="w-3.5 h-3.5" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* GUEST PHASE: DRAMATIC SIMULTANEOUS REVEAL */}
+        {pub.phase === 'reveal' && pub.revealedMonster && (
+          <div className="cardstock-card rounded-2xl overflow-hidden">
+            <div className="bg-[#ECFDF5] px-5 py-3.5 border-b border-[#A7F3D0] flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
+                  Official Monster Reveal — Compare Whiteboards!
+                </span>
+                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+                  {pub.revealedMonster.name}
+                </h3>
+                <p className="text-xs font-semibold text-[#525B6E]">
+                  {pub.revealedMonster.species}
+                </p>
+              </div>
+              {pub.witnessPickName && (
+                <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+                  Witness Pick: {pub.witnessPickName}
+                </span>
+              )}
+            </div>
+
+            <div className="p-4 sm:p-6 bg-white space-y-4">
+              <div className="max-w-lg mx-auto rounded-2xl overflow-hidden border-2 border-[#E5DFD3]">
+                <MonsterSvg monster={pub.revealedMonster} />
+              </div>
+
+              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] px-4 py-3 text-center">
+                <p className="text-sm font-medium text-[#1F2430] italic">
+                  &ldquo;{pub.revealedMonster.witnessNote}&rdquo;
+                </p>
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-1.5">
+                {guestTraits.map((t) => (
+                  <span
+                    key={t.label}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-white border border-[#E5DFD3] text-[#1F2430]"
+                  >
+                    <span className="font-bold text-[#525B6E]">{t.label}:</span>
+                    <span className="font-extrabold">{t.value}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ==================== HOST & SOLO VIEW ====================
   const toggleGroupWinner = (playerId: string) => {
     setGroupWinnerIds((prev) =>
       prev.includes(playerId) ? prev.filter((id) => id !== playerId) : [...prev, playerId]
@@ -1489,19 +1954,17 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
 
   const advanceNextRound = () => {
     setRound((r) => r + 1);
-    if (players.length > 0) {
-      setWitnessIndex((w) => (w + 1) % players.length);
+    if (activeRoster.length > 0) {
+      setWitnessIndex((w) => (w + 1) % activeRoster.length);
     }
     drawNextCurated();
   };
 
-  const formatClock = (sec: number) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  };
-
-  const traits = useMemo(() => describeMonsterTraits(currentMonster), [currentMonster]);
+  // In Live Table mode, Host plays fairly: if a Guest is the Witness, Host NEVER sees the monster before Reveal!
+  const hostIsWitness =
+    !sync.isLiveRoom || Boolean(sync.me && witnessPlayer && witnessPlayer.id === sync.me.id);
+  const hostVisibleMonster =
+    !sync.isLiveRoom ? currentMonster : sync.myPrivate?.monster ?? null;
 
   return (
     <div className="space-y-5">
@@ -1511,6 +1974,12 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
           <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
             Round {round}
           </span>
+          {sync.isLiveRoom && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3 h-3" />
+              Live · {sync.members.length}
+            </span>
+          )}
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
             {customMonster
               ? 'Infinite Weird Generator'
@@ -1557,43 +2026,75 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
       {phase === 'briefing' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-8">
-            <PrivacyCurtain
-              mode="tap"
-              playerName={witnessPlayer?.name}
-              markerColorId={witnessPlayer?.colorId ?? 'plum'}
-              resetKey={curtainKey}
-              title={
-                witnessPlayer
-                  ? `Hand Device to ${witnessPlayer.name} (Witness)`
-                  : 'Hand Device to the Witness'
-              }
-              subtitle="Sketch Artists look away! Once the Witness opens this folder and starts the 20-second sighting, the monster will vanish automatically."
-              revealLabel="Open Witness Briefing"
-              doneLabel="Close Without Viewing"
-            >
-              <div className="text-center py-4 space-y-4">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE] text-xs font-extrabold uppercase tracking-wider">
-                  <Palette className="w-3.5 h-3.5" />
-                  Case File Ready · {currentMonster.difficulty} Difficulty
+            {sync.isLiveRoom && !hostIsWitness ? (
+              /* Live Table where a GUEST is the Witness: Host plays fairly as a Sketch Artist! */
+              <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center space-y-4">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-[#F5F3FF] border border-[#DDD6FE] text-[#6D28D9] flex items-center justify-center">
+                  <Radio className="w-7 h-7" />
                 </div>
+                <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                  Zero-Peek Live Table Mode
+                </span>
                 <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-                  Ready for Your 20-Second Sighting?
+                  {witnessPlayer?.name} Is the Witness on Their Phone!
                 </h3>
                 <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-                  Memorize the <strong>colors</strong>, <strong>body shape</strong>,{' '}
-                  <strong>eye count</strong>, <strong>limbs</strong>, and{' '}
-                  <strong>silly props</strong>. The image auto-hides the moment 20 seconds runs out!
+                  The monster stays hidden from your screen so you can sketch fairly too!{' '}
+                  <strong>{witnessPlayer?.name}</strong> can tap{' '}
+                  <strong>Start 20-Second Sighting</strong> on their phone, or you can trigger it
+                  for them below.
                 </p>
                 <button
                   type="button"
                   onClick={startWitnessSighting}
-                  className="inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-xl font-extrabold text-base text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-md transition active:scale-[0.98]"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition"
                 >
-                  <Eye className="w-5 h-5" />
-                  Start 20-Second Sighting!
+                  <Eye className="w-4 h-4" />
+                  Send Monster to {witnessPlayer?.name}&apos;s Phone (20s)
                 </button>
               </div>
-            </PrivacyCurtain>
+            ) : (
+              <PrivacyCurtain
+                mode="tap"
+                playerName={witnessPlayer?.name}
+                markerColorId={witnessPlayer?.colorId ?? 'plum'}
+                resetKey={curtainKey}
+                title={
+                  witnessPlayer
+                    ? sync.isLiveRoom
+                      ? `You Are the Witness (${witnessPlayer.name})`
+                      : `Hand Device to ${witnessPlayer.name} (Witness)`
+                    : 'Hand Device to the Witness'
+                }
+                subtitle="Sketch Artists look away! Once the Witness opens this folder and starts the 20-second sighting, the monster will vanish automatically."
+                revealLabel="Open Witness Briefing"
+                doneLabel="Close Without Viewing"
+              >
+                <div className="text-center py-4 space-y-4">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE] text-xs font-extrabold uppercase tracking-wider">
+                    <Palette className="w-3.5 h-3.5" />
+                    Case File Ready · {currentMonster.difficulty} Difficulty
+                  </div>
+                  <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                    Ready for Your 20-Second Sighting?
+                  </h3>
+                  <p className="text-sm text-[#525B6E] max-w-md mx-auto">
+                    Memorize the <strong>colors</strong>, <strong>body shape</strong>,{' '}
+                    <strong>eye count</strong>, <strong>limbs</strong>, and{' '}
+                    <strong>silly props</strong>. The image auto-hides the moment 20 seconds runs
+                    out!
+                  </p>
+                  <button
+                    type="button"
+                    onClick={startWitnessSighting}
+                    className="inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-xl font-extrabold text-base text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-md transition active:scale-[0.98]"
+                  >
+                    <Eye className="w-5 h-5" />
+                    Start 20-Second Sighting!
+                  </button>
+                </div>
+              </PrivacyCurtain>
+            )}
           </div>
 
           {/* Setup Sidebar */}
@@ -1602,14 +2103,14 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
               <h3 className="font-display text-base font-bold text-[#1F2430] mb-2">
                 Choose Active Witness
               </h3>
-              {players.length === 0 ? (
+              {activeRoster.length === 0 ? (
                 <p className="text-xs text-[#525B6E]">
                   Add players in the Scorekeeper to rotate the Witness automatically.
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
-                  {players.map((p, idx) => {
-                    const active = idx === witnessIndex % players.length;
+                  {activeRoster.map((p, idx) => {
+                    const active = idx === witnessIndex % activeRoster.length;
                     const c = getMarkerColor(p.colorId);
                     return (
                       <button
@@ -1686,56 +2187,79 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
 
       {/* PHASE 2: 20-SECOND LIVE WITNESS SIGHTING */}
       {phase === 'studying' && (
-        <div className="cardstock-card rounded-2xl overflow-hidden border-2 border-[#7C3AED]">
-          <div className="bg-[#F5F3FF] px-5 py-3.5 border-b border-[#DDD6FE] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#6D28D9] text-white">
-                <Eye className="w-3.5 h-3.5" />
-                Witness Eyes Only!
-              </span>
-              <span className="font-display font-bold text-[#1F2430] text-base">
-                {currentMonster.name}
-              </span>
+        hostIsWitness && hostVisibleMonster ? (
+          <div className="cardstock-card rounded-2xl overflow-hidden border-2 border-[#7C3AED]">
+            <div className="bg-[#F5F3FF] px-5 py-3.5 border-b border-[#DDD6FE] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#6D28D9] text-white">
+                  <Eye className="w-3.5 h-3.5" />
+                  Witness Eyes Only!
+                </span>
+                <span className="font-display font-bold text-[#1F2430] text-base">
+                  {hostVisibleMonster.name}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span
+                  className={`font-display text-2xl font-extrabold tabular-nums ${
+                    peekRemaining <= 5 ? 'text-[#BE123C]' : 'text-[#5B21B6]'
+                  }`}
+                >
+                  {peekRemaining}s
+                </span>
+                <button
+                  type="button"
+                  onClick={finishSightingEarly}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                  Hide Early
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <span
-                className={`font-display text-2xl font-extrabold tabular-nums ${
-                  peekRemaining <= 5 ? 'text-[#BE123C]' : 'text-[#5B21B6]'
+            <div className="h-2.5 w-full bg-[#EDE9FE]">
+              <div
+                className={`h-full transition-all duration-1000 ease-linear ${
+                  peekRemaining <= 5 ? 'bg-[#E11D48]' : 'bg-[#7C3AED]'
                 }`}
-              >
-                {peekRemaining}s
-              </span>
-              <button
-                type="button"
-                onClick={finishSightingEarly}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
-              >
-                <EyeOff className="w-3.5 h-3.5" />
-                Hide Early
-              </button>
+                style={{ width: `${(peekRemaining / 20) * 100}%` }}
+              />
+            </div>
+
+            <div className="p-4 sm:p-6 bg-white flex flex-col items-center">
+              <div className="w-full max-w-lg rounded-2xl overflow-hidden border-2 border-[#E5DFD3] shadow-inner">
+                <MonsterSvg monster={hostVisibleMonster} />
+              </div>
+              <p className="mt-3 text-xs font-semibold text-[#525B6E]">
+                Auto-locks when the countdown hits 0 — memorize colors, eyes, hat, limbs &amp; props!
+              </p>
             </div>
           </div>
-
-          {/* Live 20s Progress Bar */}
-          <div className="h-2.5 w-full bg-[#EDE9FE]">
-            <div
-              className={`h-full transition-all duration-1000 ease-linear ${
-                peekRemaining <= 5 ? 'bg-[#E11D48]' : 'bg-[#7C3AED]'
-              }`}
-              style={{ width: `${(peekRemaining / 20) * 100}%` }}
-            />
-          </div>
-
-          <div className="p-4 sm:p-6 bg-white flex flex-col items-center">
-            <div className="w-full max-w-lg rounded-2xl overflow-hidden border-2 border-[#E5DFD3] shadow-inner">
-              <MonsterSvg monster={currentMonster} />
+        ) : (
+          /* Host is NOT the Witness in Live Table: Host does NOT see the monster! */
+          <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center space-y-4 border-2 border-[#7C3AED]">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+              <Lock className="w-3.5 h-3.5" />
+              Hidden From Your Screen — {witnessPlayer?.name} Is Studying!
+            </span>
+            <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+              Grab Your Whiteboard &amp; Colored Markers!
+            </h3>
+            <div className="font-display text-6xl font-extrabold tabular-nums text-[#5B21B6]">
+              {peekRemaining}s
             </div>
-            <p className="mt-3 text-xs font-semibold text-[#525B6E]">
-              Auto-locks when the countdown hits 0 — memorize colors, eyes, hat, limbs &amp; props!
-            </p>
+            <button
+              type="button"
+              onClick={finishSightingEarly}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+            >
+              <EyeOff className="w-3.5 h-3.5" />
+              End Sighting Early
+            </button>
           </div>
-        </div>
+        )
       )}
 
       {/* PHASE 3: 2-MINUTE SKETCHING FRENZY & SECRET WITNESS PICK */}
@@ -1778,7 +2302,9 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      if (sketchRemaining === 0) setSketchRemaining(sketchDuration);
+                      const nextSecs = sketchRemaining === 0 ? sketchDuration : sketchRemaining;
+                      setSketchRemaining(nextSecs);
+                      setSketchEndAtMs(Date.now() + nextSecs * 1000);
                       setSketchRunning(true);
                       playChime(soundEnabled);
                     }}
@@ -1792,7 +2318,10 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setSketchRunning(false)}
+                    onClick={() => {
+                      setSketchRunning(false);
+                      setSketchEndAtMs(null);
+                    }}
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-[#B45309] hover:bg-[#92400E] shadow-sm transition"
                   >
                     <Pause className="w-4 h-4 fill-current" />
@@ -1804,6 +2333,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   type="button"
                   onClick={() => {
                     setSketchRunning(false);
+                    setSketchEndAtMs(null);
                     setSketchRemaining(sketchDuration);
                   }}
                   className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl font-bold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
@@ -1817,6 +2347,9 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   onClick={() => {
                     setSketchDuration((d) => d + 30);
                     setSketchRemaining((r) => r + 30);
+                    if (sketchRunning && sketchEndAtMs) {
+                      setSketchEndAtMs(sketchEndAtMs + 30 * 1000);
+                    }
                     playClick(soundEnabled);
                   }}
                   className="inline-flex items-center gap-1 px-3.5 py-3 rounded-xl font-bold text-xs text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
@@ -1938,7 +2471,6 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 </p>
               </div>
 
-              {/* Detail Checklist for Laughs */}
               <div className="mt-4">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#525B6E] mb-2">
                   Did Everyone Remember These Details?
@@ -1982,7 +2514,6 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 </p>
               ) : (
                 <>
-                  {/* Group Vote Winner(s) */}
                   <div>
                     <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5">
                       1. Group Vote Winner(s) (+1 pt each · ties allowed)
@@ -2051,7 +2582,6 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                     </div>
                   </div>
 
-                  {/* Payout Summary */}
                   <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5 space-y-1.5 text-xs">
                     <p className="font-extrabold text-[#1F2430] flex items-center gap-1.5">
                       <Award className="w-4 h-4 text-[#D97706]" />
@@ -2062,7 +2592,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                       <strong className="text-[#1F2430]">
                         {groupWinnerIds.length > 0
                           ? groupWinnerIds
-                              .map((id) => players.find((p) => p.id === id)?.name)
+                              .map((id) => activeRoster.find((p) => p.id === id)?.name)
                               .filter(Boolean)
                               .join(', ')
                           : 'None selected'}
@@ -2072,7 +2602,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                       Witness Pick (+1):{' '}
                       <strong className="text-[#1F2430]">
                         {witnessPickId
-                          ? players.find((p) => p.id === witnessPickId)?.name
+                          ? activeRoster.find((p) => p.id === witnessPickId)?.name
                           : 'None selected'}
                       </strong>
                     </p>
@@ -2123,7 +2653,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 type="button"
                 onClick={() => {
                   setRound((r) => r + 1);
-                  if (players.length > 0) setWitnessIndex((w) => (w + 1) % players.length);
+                  if (activeRoster.length > 0) setWitnessIndex((w) => (w + 1) % activeRoster.length);
                   spawnInfiniteMonster();
                 }}
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl font-bold text-xs text-white bg-[#6D28D9] hover:bg-[#5B21B6] transition"
