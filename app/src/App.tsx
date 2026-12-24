@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PartyProvider, useParty } from './context/PartyContext';
 import { LeaderboardProvider, useLeaderboard } from './context/LeaderboardContext';
 import { RoomProvider, useRoom } from './context/RoomContext';
@@ -19,14 +19,28 @@ interface ParsedRoute {
   tab: WorkspaceTab;
 }
 
+const SLUG_ALIASES: Record<string, string> = {
+  medium: 'word-bridges',
+  'phantom-ink': 'invisible-ink',
+};
+
+function resolveGameEntry(slug: string | null) {
+  if (!slug) return undefined;
+  return (
+    getGameBySlug(slug) ??
+    (SLUG_ALIASES[slug] ? getGameBySlug(SLUG_ALIASES[slug]) : undefined)
+  );
+}
+
 function parseRouteFromLocation(): ParsedRoute {
   // Support #/game/:slug and #/game/:slug/:tab (offline/static friendly) as well as /game/:slug
   const hashMatch = window.location.hash.match(
     /^#\/game\/([^/?#]+)(?:\/(play|rules|leaderboard))?/
   );
   if (hashMatch && hashMatch[1]) {
+    const rawSlug = decodeURIComponent(hashMatch[1]);
     return {
-      slug: decodeURIComponent(hashMatch[1]),
+      slug: resolveGameEntry(rawSlug)?.definition.id ?? rawSlug,
       tab: (hashMatch[2] as WorkspaceTab) || 'play',
     };
   }
@@ -34,8 +48,9 @@ function parseRouteFromLocation(): ParsedRoute {
     /\/game\/([^/?#]+)(?:\/(play|rules|leaderboard))?/
   );
   if (pathMatch && pathMatch[1]) {
+    const rawSlug = decodeURIComponent(pathMatch[1]);
     return {
-      slug: decodeURIComponent(pathMatch[1]),
+      slug: resolveGameEntry(rawSlug)?.definition.id ?? rawSlug,
       tab: (pathMatch[2] as WorkspaceTab) || 'play',
     };
   }
@@ -54,7 +69,8 @@ function AppShell() {
 
   const allGames = useMemo(() => getAllGames(), []);
   const [route, setRoute] = useState<ParsedRoute>(() => parseRouteFromLocation());
-  const [navNonce, setNavNonce] = useState(0);
+  const routeSlugRef = useRef<string | null>(route.slug);
+  routeSlugRef.current = route.slug;
 
   // Detect ?room=CODE on initial load and open Join modal pre-filled
   useEffect(() => {
@@ -81,10 +97,19 @@ function AppShell() {
     };
   }, []);
 
+  const activeEntry = resolveGameEntry(route.slug);
+
   // Sync Host's active game route to RoomContext
   useEffect(() => {
-    notifyHostRouteGame(route.slug);
-  }, [route.slug, notifyHostRouteGame]);
+    notifyHostRouteGame(activeEntry?.definition.id ?? null);
+  }, [activeEntry?.definition.id, notifyHostRouteGame]);
+
+  // Keep browser tab title accurate for active game
+  useEffect(() => {
+    document.title = activeEntry
+      ? `${activeEntry.definition.title} — Mightboard Games`
+      : "Mightboard Games — Melinda's Whiteboard Party Box";
+  }, [activeEntry]);
 
   const navigateHome = useCallback(() => {
     setRoute({ slug: null, tab: 'play' });
@@ -97,12 +122,32 @@ function AppShell() {
 
   const navigateToGame = useCallback(
     (slug: string, tab: WorkspaceTab = 'play') => {
-      const encoded = encodeURIComponent(slug);
+      const resolvedSlug = resolveGameEntry(slug)?.definition.id ?? slug;
+      const encoded = encodeURIComponent(resolvedSlug);
       const nextHash = tab === 'play' ? `/game/${encoded}` : `/game/${encoded}/${tab}`;
-      setRoute({ slug, tab });
-      setNavNonce((n) => n + 1);
-      window.location.hash = nextHash;
+      setRoute({ slug: resolvedSlug, tab });
+      if (window.location.hash !== `#${nextHash}`) {
+        window.location.hash = nextHash;
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    []
+  );
+
+  const handleWorkspaceTabChange = useCallback(
+    (tab: WorkspaceTab) => {
+      const currentSlug = routeSlugRef.current;
+      if (!currentSlug) return;
+      const encoded = encodeURIComponent(currentSlug);
+      const nextHash = tab === 'play' ? `#/game/${encoded}` : `#/game/${encoded}/${tab}`;
+      setRoute((prev) => (prev.tab === tab ? prev : { ...prev, tab }));
+      if (window.location.hash !== nextHash) {
+        try {
+          window.history.replaceState(null, '', nextHash);
+        } catch {
+          window.location.hash = nextHash.slice(1);
+        }
+      }
     },
     []
   );
@@ -110,19 +155,19 @@ function AppShell() {
   // Auto-follow Host's active game on Guest phones (without overriding local tab if already on that game)
   useEffect(() => {
     return registerHostGameFollower((hostSlug) => {
-      setRoute((prev) => {
-        if (prev.slug === hostSlug) return prev;
-        if (hostSlug) {
-          window.location.hash = `/game/${encodeURIComponent(hostSlug)}`;
-          return { slug: hostSlug, tab: 'play' };
-        }
+      const resolvedHostSlug = hostSlug
+        ? resolveGameEntry(hostSlug)?.definition.id ?? hostSlug
+        : null;
+      if (routeSlugRef.current === resolvedHostSlug) return;
+      if (resolvedHostSlug) {
+        window.location.hash = `/game/${encodeURIComponent(resolvedHostSlug)}`;
+        setRoute({ slug: resolvedHostSlug, tab: 'play' });
+      } else {
         window.location.hash = '/';
-        return { slug: null, tab: 'play' };
-      });
+        setRoute({ slug: null, tab: 'play' });
+      }
     });
   }, [registerHostGameFollower]);
-
-  const activeEntry = route.slug ? getGameBySlug(route.slug) : undefined;
 
   return (
     <div className="min-h-screen flex flex-col paper-canvas text-[#1F2430]">
@@ -134,9 +179,10 @@ function AppShell() {
       <div className="flex-1">
         {activeEntry ? (
           <GameWorkspace
-            key={`${activeEntry.definition.id}-${route.tab}-${navNonce}`}
+            key={activeEntry.definition.id}
             entry={activeEntry}
             initialTab={route.tab}
+            onTabChange={handleWorkspaceTabChange}
             onBack={navigateHome}
           />
         ) : (
@@ -150,7 +196,7 @@ function AppShell() {
           <span className="font-semibold text-[#1F2430]">
             Mightboard Games • Melinda&apos;s Whiteboard Party Box
           </span>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <span>100% Offline-Ready PWA • Live Multi-Phone Sync</span>
             <button
               type="button"

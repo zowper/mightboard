@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Calendar,
@@ -26,7 +26,7 @@ import {
   computePlayerStandings,
   getLeaderboardConfig,
 } from '../utils/leaderboardConfig';
-import { getMarkerColor, getNextAvailableColor } from '../utils/colors';
+import { getAccessibleBadgeBg, getMarkerColor, getNextAvailableColor } from '../utils/colors';
 
 function getTodayIso(): string {
   const now = new Date();
@@ -57,6 +57,7 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
 
   const config = useMemo(() => getLeaderboardConfig(game.id), [game.id]);
   const allEntries = getEntriesForGame(game.id);
+  const badgeBg = getAccessibleBadgeBg(game.accentColor);
 
   const [viewMode, setViewMode] = useState<'standings' | 'sessions'>(config.defaultView);
   const [sortOrder, setSortOrder] = useState<'best' | 'newest'>('best');
@@ -64,6 +65,23 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setViewMode(config.defaultView);
+    setActiveFilter('all');
+    setFormOpen(false);
+    setEditingId(null);
+    setConfirmDeleteId(null);
+  }, [game.id, config.defaultView]);
+
+  useEffect(() => {
+    if (!formOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFormOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [formOpen]);
 
   // Form state
   const [formDate, setFormDate] = useState<string>(getTodayIso);
@@ -627,7 +645,7 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className="px-2.5 py-0.5 rounded-lg text-sm font-extrabold text-white tabular-nums"
-                          style={{ backgroundColor: game.accentColor }}
+                          style={{ backgroundColor: badgeBg }}
                         >
                           {metric.display}
                         </span>
@@ -761,6 +779,7 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
           <form
             onSubmit={handleSaveEntry}
             role="dialog"
+            aria-modal="true"
             aria-label={editingId ? 'Edit Game Night Entry' : 'Log Game Night'}
             className="relative z-10 w-full max-w-2xl bg-[#FAF7F2] rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[90vh] flex flex-col"
           >

@@ -17,6 +17,8 @@ import {
   Radio,
   Users,
   Palette,
+  Shuffle,
+  Flag,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
@@ -41,6 +43,15 @@ function shuffle<T>(list: T[]): T[] {
   }
   return copy;
 }
+
+type TeamKey = 'teamA' | 'teamB' | 'teamC' | 'teamD';
+
+const TEAM_META: { key: TeamKey; label: string; short: string; bg: string; hover: string }[] = [
+  { key: 'teamA', label: 'Team A', short: 'A', bg: '#C2410C', hover: '#9A3412' },
+  { key: 'teamB', label: 'Team B', short: 'B', bg: '#1D4ED8', hover: '#1E40AF' },
+  { key: 'teamC', label: 'Team C', short: 'C', bg: '#047857', hover: '#065F46' },
+  { key: 'teamD', label: 'Team D', short: 'D', bg: '#6D28D9', hover: '#5B21B6' },
+];
 
 const TRACK_SQUARES: { index: number; label: string; category: PictionaryCategoryId }[] = [
   { index: 0, label: 'Start', category: 'AP' },
@@ -76,14 +87,16 @@ interface SyncedSketchTimer {
 interface PictionaryPublicState {
   selectedCategory: PictionaryCategoryId;
   allPlayActive: boolean;
-  picturistMemberId: string | null;
-  picturistName: string;
+  picturistMemberIds: string[];
+  picturistNamesLabel: string;
   revealedToTable: boolean;
   revealedWord: string | null; // STRICTLY null until revealedToTable === true!
   roundCount: number;
   gotItStreak: number;
   dieValue: number;
-  teamPositions: { teamA: number; teamB: number };
+  teamCount: 2 | 3 | 4;
+  teamPositions: Record<TeamKey, number>;
+  winningTeam: TeamKey | null;
   recentResults: { word: string; category: PictionaryCategoryId; hit: boolean }[];
   timer: SyncedSketchTimer;
   previewSecs: number | null;
@@ -252,7 +265,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
 }) => {
   const sync = useGameSync<PictionaryPublicState, PictionaryPrivateState>(game.id);
 
-  // Per-category shuffled decks so prompts never repeat
+  // Per-category shuffled decks so prompts never repeat until exhausted
   const [decks, setDecks] = useState<Record<PictionaryCategoryId, PictionaryPrompt[]>>(() => ({
     P: shuffle(PICTIONARY_PROMPTS_BY_CATEGORY.P),
     O: shuffle(PICTIONARY_PROMPTS_BY_CATEGORY.O),
@@ -270,12 +283,13 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
 
   const [selectedCategory, setSelectedCategory] = useState<PictionaryCategoryId>('AP');
   const [currentPrompt, setCurrentPrompt] = useState<PictionaryPrompt>(() => decks.AP[0]);
+  const [drawnCount, setDrawnCount] = useState(1);
   const [peekMode, setPeekMode] = useState<'hold' | 'tap'>('hold');
   const [curtainKey, setCurtainKey] = useState(0);
   const [revealedToTable, setRevealedToTable] = useState(false);
 
-  // Live Multi-Phone Picturist & All Play Toggle
-  const [picturistMemberId, setPicturistMemberId] = useState<string>('');
+  // Live Multi-Phone Picturist(s) & All Play Toggle (Zero-leak: only selected Picturists see prompt!)
+  const [picturistMemberIds, setPicturistMemberIds] = useState<string[]>([]);
   const [manualAllPlay, setManualAllPlay] = useState<boolean>(false);
   const [hideOwnPrompt, setHideOwnPrompt] = useState<boolean>(false);
 
@@ -293,11 +307,11 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
   const [guestFinished, setGuestFinished] = useState(false);
   const guestLocalEndRef = useRef<number | null>(null);
 
-  // 5-second Preview Countdown
+  // 5-second Preview Countdown (transitions cleanly into 60s sketch timer!)
   const [previewSecs, setPreviewSecs] = useState<number | null>(null);
   const previewTimerRef = useRef<number | null>(null);
 
-  // Category/Die Roller
+  // Die Roller (1–6)
   const [dieValue, setDieValue] = useState<number>(6);
   const [rollingDie, setRollingDie] = useState(false);
   const rollIntervalRef = useRef<number | null>(null);
@@ -312,11 +326,15 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     () => players[0]?.id ?? ''
   );
 
-  // Lightweight 2-Team Board Track
-  const [teamPositions, setTeamPositions] = useState<{ teamA: number; teamB: number }>({
+  // Official 2–4 Team Virtual Pictionary Board Track
+  const [teamCount, setTeamCount] = useState<2 | 3 | 4>(2);
+  const [teamPositions, setTeamPositions] = useState<Record<TeamKey, number>>({
     teamA: 0,
     teamB: 0,
+    teamC: 0,
+    teamD: 0,
   });
+  const [winningTeam, setWinningTeam] = useState<TeamKey | null>(null);
 
   useEffect(() => {
     if (players.length > 0 && !players.some((p) => p.id === selectedAwardPlayerId)) {
@@ -324,13 +342,17 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     }
   }, [players, selectedAwardPlayerId]);
 
-  // Keep valid Picturist member selected in Live Room
+  // Keep valid Picturist member(s) selected in Live Room
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
-    if (sync.members.length > 0 && !sync.members.some((m) => m.id === picturistMemberId)) {
-      setPicturistMemberId(sync.members[0].id);
+    if (sync.members.length === 0) return;
+    const valid = picturistMemberIds.filter((id) => sync.members.some((m) => m.id === id));
+    if (valid.length === 0) {
+      setPicturistMemberIds([sync.members[0].id]);
+    } else if (valid.length !== picturistMemberIds.length) {
+      setPicturistMemberIds(valid);
     }
-  }, [sync.isLiveRoom, sync.isHost, sync.members, picturistMemberId]);
+  }, [sync.isLiveRoom, sync.isHost, sync.members, picturistMemberIds]);
 
   // Host Timer Ticker
   useEffect(() => {
@@ -358,7 +380,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     return () => window.clearInterval(id);
   }, [timerRunning, timerEndAtMs]);
 
-  // Guest Lockstep Timer Ticker
+  // Guest Lockstep Timer Sync
   useEffect(() => {
     if (!sync.isGuest) return;
     const t = sync.publicState?.timer;
@@ -388,7 +410,13 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       const endAt = guestLocalEndRef.current;
       if (!endAt) return;
       const secs = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      setGuestRemaining(secs);
+      setGuestRemaining((prev) => {
+        if (secs !== prev) {
+          if (secs === 0) playBuzzer(soundRef.current);
+          else if (secs <= 5) playTick(true, soundRef.current);
+        }
+        return secs;
+      });
       if (secs <= 0) {
         setGuestFinished(true);
         guestLocalEndRef.current = null;
@@ -448,6 +476,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
         setCursors((prev) => ({ ...prev, [cat]: idx + 1 }));
       }
 
+      setDrawnCount((n) => n + 1);
       setSelectedCategory(cat);
       setRevealedToTable(false);
       setHideOwnPrompt(false);
@@ -460,11 +489,11 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
   const isAllPlayActive =
     manualAllPlay || currentPrompt.category === 'AP' || !!currentPrompt.allPlayTriangle;
 
-  // Receive actions from Guest Picturist (skip-word, start-timer, pause-timer)
+  // Receive actions ONLY from designated active Picturist(s)
   useEffect(() => {
     if (!sync.isHost) return;
     sync.onAction((from, type) => {
-      const allowed = isAllPlayActive || from.id === picturistMemberId;
+      const allowed = picturistMemberIds.includes(from.id);
       if (!allowed) return;
       if (type === 'skip-word') {
         drawPromptFromCategory(selectedCategory);
@@ -476,33 +505,36 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     });
   }, [
     sync,
-    isAllPlayActive,
-    picturistMemberId,
+    picturistMemberIds,
     selectedCategory,
     drawPromptFromCategory,
     startSketchTimer,
     pauseSketchTimer,
   ]);
 
-  // Host publishes strictly zero-leak publicState + privateByMemberId
+  // Host publishes strictly ZERO-LEAK publicState + privateByMemberId
+  // CRITICAL: Even in All Play, ONLY designated Picturist(s) receive the secret word — NEVER guessers!
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
-    const picturistName =
-      sync.members.find((m) => m.id === picturistMemberId)?.name ??
-      sync.me?.name ??
-      'Picturist';
+    const activeNames = sync.members
+      .filter((m) => picturistMemberIds.includes(m.id))
+      .map((m) => m.name);
+    const picturistNamesLabel =
+      activeNames.length > 0 ? activeNames.join(' & ') : sync.me?.name ?? 'Picturist';
 
     const publicPayload: PictionaryPublicState = {
       selectedCategory: currentPrompt.category,
       allPlayActive: isAllPlayActive,
-      picturistMemberId: picturistMemberId || null,
-      picturistName,
+      picturistMemberIds,
+      picturistNamesLabel,
       revealedToTable,
       revealedWord: revealedToTable ? currentPrompt.word : null,
       roundCount,
       gotItStreak,
       dieValue,
+      teamCount,
       teamPositions,
+      winningTeam,
       recentResults,
       timer: {
         running: timerRunning,
@@ -517,10 +549,10 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
 
     const privateMap: Record<string, PictionaryPrivateState> = {};
     sync.members.forEach((m) => {
-      const canSeePrompt = isAllPlayActive || m.id === picturistMemberId;
+      const isDesignatedPicturist = picturistMemberIds.includes(m.id);
       privateMap[m.id] = {
-        isPicturist: canSeePrompt,
-        prompt: canSeePrompt ? currentPrompt : null,
+        isPicturist: isDesignatedPicturist,
+        prompt: isDesignatedPicturist ? currentPrompt : null,
       };
     });
 
@@ -533,12 +565,14 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     sync.publishState,
     currentPrompt,
     isAllPlayActive,
-    picturistMemberId,
+    picturistMemberIds,
     revealedToTable,
     roundCount,
     gotItStreak,
     dieValue,
+    teamCount,
     teamPositions,
+    winningTeam,
     recentResults,
     timerRunning,
     timerEndAtMs,
@@ -548,7 +582,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     previewSecs,
   ]);
 
-  const rollRandomCategoryAndDie = () => {
+  const rollDieOnly = () => {
     if (rollingDie) return;
     setRollingDie(true);
     let ticks = 0;
@@ -565,18 +599,31 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
           rollIntervalRef.current = null;
         }
         setRollingDie(false);
-        const cats: PictionaryCategoryId[] = ['P', 'O', 'A', 'D', 'AP'];
-        const picked = cats[Math.floor(Math.random() * cats.length)];
-        drawPromptFromCategory(picked);
         playChime(soundEnabled);
       }
     }, 65);
   };
 
-  const startFiveSecondPreview = () => {
+  const pickRandomCategory = () => {
+    const cats: PictionaryCategoryId[] = ['P', 'O', 'A', 'D', 'AP'];
+    const picked = cats[Math.floor(Math.random() * cats.length)];
+    drawPromptFromCategory(picked);
+  };
+
+  const cancelPreview = () => {
     if (previewTimerRef.current !== null) {
       window.clearInterval(previewTimerRef.current);
+      previewTimerRef.current = null;
     }
+    setPreviewSecs(null);
+  };
+
+  const startFiveSecondPreview = () => {
+    if (previewSecs !== null) {
+      cancelPreview();
+      return;
+    }
+    resetSketchTimer();
     setPreviewSecs(5);
     playTick(false, soundEnabled);
 
@@ -587,24 +634,41 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
             window.clearInterval(previewTimerRef.current);
             previewTimerRef.current = null;
           }
-          playChime(soundEnabled);
+          // Automatically launch the 60s sketching clock per official rules!
+          startSketchTimer();
           return null;
         }
-        playTick(prev <= 2, soundEnabled);
+        playTick(prev <= 2, soundRef.current);
         return prev - 1;
       });
     }, 1000);
   };
 
+  const toggleMemberAsPicturist = (memberId: string) => {
+    if (isAllPlayActive) {
+      setPicturistMemberIds((prev) => {
+        if (prev.includes(memberId)) {
+          return prev.length > 1 ? prev.filter((id) => id !== memberId) : prev;
+        }
+        return [...prev, memberId];
+      });
+    } else {
+      setPicturistMemberIds([memberId]);
+    }
+    playClick(soundEnabled);
+  };
+
   const rotatePicturist = () => {
     if (sync.members.length < 2) return;
-    const idx = sync.members.findIndex((m) => m.id === picturistMemberId);
+    const primary = picturistMemberIds[0] ?? sync.members[0].id;
+    const idx = sync.members.findIndex((m) => m.id === primary);
     const next = sync.members[(idx + 1) % sync.members.length];
-    setPicturistMemberId(next.id);
+    setPicturistMemberIds([next.id]);
     playClick(soundEnabled);
   };
 
   const handleGotIt = () => {
+    cancelPreview();
     setRecentResults((prev) => [
       { word: currentPrompt.word, category: currentPrompt.category, hit: true },
       ...prev.slice(0, 7),
@@ -625,6 +689,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const handleMissed = () => {
+    cancelPreview();
     setRecentResults((prev) => [
       { word: currentPrompt.word, category: currentPrompt.category, hit: false },
       ...prev.slice(0, 7),
@@ -636,7 +701,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     setRevealedToTable(true);
   };
 
-  const advanceTeamOnTrack = (team: 'teamA' | 'teamB', steps: number) => {
+  const advanceTeamOnTrack = (team: TeamKey, steps: number) => {
     setTeamPositions((prev) => {
       const nextPos = Math.min(TRACK_SQUARES.length - 1, Math.max(0, prev[team] + steps));
       const square = TRACK_SQUARES[nextPos];
@@ -648,9 +713,10 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
-  const totalUsed = useMemo(
-    () => Object.values(cursors).reduce((sum, n) => sum + n, 0),
-    [cursors]
+  const activeTeams = useMemo(() => TEAM_META.slice(0, teamCount), [teamCount]);
+  const teamsAtFinish = useMemo(
+    () => activeTeams.filter((t) => teamPositions[t.key] >= TRACK_SQUARES.length - 1),
+    [activeTeams, teamPositions]
   );
 
   // ============================================================================
@@ -675,6 +741,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
 
     const catMeta = PICTIONARY_CATEGORY_MAP[pub.selectedCategory];
     const amPicturist = !!priv?.isPicturist && !!priv.prompt;
+    const guestTeams = TEAM_META.slice(0, pub.teamCount);
 
     return (
       <div className="space-y-5">
@@ -691,17 +758,16 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
             >
               {catMeta.shortLabel} • {catMeta.name}
             </span>
-            {pub.allPlayActive ? (
+            {pub.allPlayActive && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
                 <Play className="w-3 h-3 fill-current" />
                 ALL PLAY!
               </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-                <Palette className="w-3.5 h-3.5 text-[#EA580C]" />
-                Picturist: {pub.picturistName}
-              </span>
             )}
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
+              <Palette className="w-3.5 h-3.5 text-[#EA580C]" />
+              Picturist{pub.picturistMemberIds.length > 1 ? 's' : ''}: {pub.picturistNamesLabel}
+            </span>
           </div>
           <button
             type="button"
@@ -712,6 +778,16 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
             Scores
           </button>
         </div>
+
+        {pub.winningTeam && (
+          <div className="rounded-2xl border-2 border-[#059669] bg-[#ECFDF5] px-5 py-4 text-[#065F46] font-display text-xl font-extrabold flex items-center gap-2.5">
+            <Flag className="w-5 h-5" />
+            <span>
+              🏆 {TEAM_META.find((t) => t.key === pub.winningTeam)?.label ?? 'Winner'} crossed Finish
+              and won Pictionary!
+            </span>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 space-y-5">
@@ -758,7 +834,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                 ) : (
                   <div className="whiteboard-frame rounded-2xl py-8 px-5">
                     <p className="text-xs font-bold uppercase tracking-widest text-[#6B7280] mb-2">
-                      Sketch this — NO letters, numbers, or talking!
+                      Sketch this — NO letters, numbers, talking, or gestures!
                     </p>
                     <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] tracking-tight">
                       {priv.prompt.word}
@@ -800,7 +876,9 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                   <Palette className="w-7 h-7" />
                 </div>
                 <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                  Guess What {pub.picturistName} Is Drawing!
+                  {pub.allPlayActive
+                    ? `ALL PLAY! Guess What ${pub.picturistNamesLabel} Are Drawing!`
+                    : `Guess What ${pub.picturistNamesLabel} Is Drawing!`}
                 </h3>
                 <p className="text-sm text-[#525B6E] max-w-md mx-auto">
                   Category: <strong className="text-[#1F2430]">{catMeta.name}</strong>. Shout out
@@ -827,8 +905,6 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
               <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
                 {TRACK_SQUARES.map((sq) => {
                   const sqCat = PICTIONARY_CATEGORY_MAP[sq.category];
-                  const hasA = pub.teamPositions.teamA === sq.index;
-                  const hasB = pub.teamPositions.teamB === sq.index;
                   return (
                     <div
                       key={sq.index}
@@ -840,16 +916,18 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                       }}
                     >
                       <span className="text-[10px] font-extrabold leading-tight">{sq.label}</span>
-                      <div className="flex items-center gap-1 mt-1">
-                        {hasA && (
-                          <span className="w-4 h-4 rounded-full bg-[#EA580C] text-white text-[9px] font-extrabold flex items-center justify-center">
-                            A
-                          </span>
-                        )}
-                        {hasB && (
-                          <span className="w-4 h-4 rounded-full bg-[#2563EB] text-white text-[9px] font-extrabold flex items-center justify-center">
-                            B
-                          </span>
+                      <div className="flex flex-wrap items-center justify-center gap-0.5 mt-1">
+                        {guestTeams.map(
+                          (team) =>
+                            pub.teamPositions[team.key] === sq.index && (
+                              <span
+                                key={team.key}
+                                className="w-4 h-4 rounded-full text-white text-[9px] font-extrabold flex items-center justify-center"
+                                style={{ backgroundColor: team.bg }}
+                              >
+                                {team.short}
+                              </span>
+                            )
                         )}
                       </div>
                     </div>
@@ -919,24 +997,29 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
   // ============================================================================
   const catMeta = PICTIONARY_CATEGORY_MAP[currentPrompt.category];
 
-  // In Live Host mode, check if Host is allowed to see the secret prompt via myPrivate
+  // In Live Host mode, check if Host is one of the designated Picturist(s) via myPrivate
   const hostCanSeePrompt = !sync.isLiveRoom || !!sync.myPrivate?.isPicturist;
-  const activePicturistName =
-    sync.members.find((m) => m.id === picturistMemberId)?.name ?? 'Picturist';
+  const activePicturistNames =
+    sync.members
+      .filter((m) => picturistMemberIds.includes(m.id))
+      .map((m) => m.name)
+      .join(' & ') || 'Picturist';
 
   return (
     <div className="space-y-5">
-      {/* Live Table Picturist Selector Bar (only in Live Room Host mode) */}
+      {/* Live Table Picturist Selector Bar (Zero-leak All Play multi-Picturist support!) */}
       {sync.isLiveRoom && sync.isHost && (
         <div className="cardstock-card rounded-2xl p-4 sm:p-5 border-2 border-[#EA580C]/30 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
                 <Radio className="w-3 h-3" />
                 Live Multi-Phone Mode
               </span>
               <span className="text-xs font-semibold text-[#525B6E]">
-                Prompt is delivered privately ONLY to the active Picturist&apos;s phone!
+                {isAllPlayActive
+                  ? 'All Play: Tap EVERY team’s Picturist below — Guessers NEVER see the word!'
+                  : 'Prompt is delivered privately ONLY to the active Picturist’s phone!'}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -968,22 +1051,19 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
 
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mr-1 flex items-center gap-1">
-              <Users className="w-3.5 h-3.5" /> Picturist:
+              <Users className="w-3.5 h-3.5" />
+              {isAllPlayActive ? 'All-Play Picturists:' : 'Picturist:'}
             </span>
             {sync.members.map((m) => {
               const color = getMarkerColor(m.colorId);
-              const selected = m.id === picturistMemberId;
+              const selected = picturistMemberIds.includes(m.id);
               return (
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => {
-                    setPicturistMemberId(m.id);
-                    setManualAllPlay(false);
-                    playClick(soundEnabled);
-                  }}
+                  onClick={() => toggleMemberAsPicturist(m.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border-2 transition ${
-                    selected && !isAllPlayActive
+                    selected
                       ? 'bg-[#1F2430] text-white border-[#1F2430]'
                       : 'bg-white text-[#1F2430] border-[#E5DFD3] hover:bg-[#FAF7F2]'
                   }`}
@@ -1001,29 +1081,65 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
         </div>
       )}
 
-      {/* Category Selector & Random Roll Bar */}
+      {/* Finish Winner Banner */}
+      {winningTeam && (
+        <div className="rounded-2xl border-2 border-[#059669] bg-[#ECFDF5] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-[#065F46]">
+            <Flag className="w-6 h-6 shrink-0" />
+            <div>
+              <h3 className="font-display text-xl font-extrabold">
+                🏆 {TEAM_META.find((t) => t.key === winningTeam)?.label} Wins Pictionary!
+              </h3>
+              <p className="text-xs font-semibold text-[#047857]">
+                Crossed the Finish square and nailed the final sketch!
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setWinningTeam(null);
+              setTeamPositions({ teamA: 0, teamB: 0, teamC: 0, teamD: 0 });
+              drawPromptFromCategory('AP');
+            }}
+            className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
+          >
+            New Track Race
+          </button>
+        </div>
+      )}
+
+      {/* Category Selector & Die Roller Bar */}
       <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-bold text-[#1F2430]">
-              Choose Category or Roll Random
+              Choose Category or Roll Die
             </h2>
             <p className="text-xs text-[#525B6E]">
-              {ALL_PICTIONARY_PROMPTS.length} curated drawing prompts ({totalUsed} drawn so far •
-              Round {roundCount})
+              {ALL_PICTIONARY_PROMPTS.length} curated prompts ({drawnCount} drawn • Round{' '}
+              {roundCount})
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={rollRandomCategoryAndDie}
+              onClick={rollDieOnly}
               disabled={rollingDie}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D] shadow-xs transition ${
                 rollingDie ? 'animate-wobble' : ''
               }`}
             >
               <Dices className="w-4 h-4" />
-              Roll Die ({dieValue}) &amp; Category
+              Roll Die: {dieValue}
+            </button>
+            <button
+              type="button"
+              onClick={pickRandomCategory}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+            >
+              <Shuffle className="w-3.5 h-3.5 text-[#EA580C]" />
+              Random Cat.
             </button>
             <button
               type="button"
@@ -1103,10 +1219,14 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                 <button
                   type="button"
                   onClick={startFiveSecondPreview}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA] hover:bg-[#FFEDD5]"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                    previewSecs !== null
+                      ? 'bg-[#C2410C] text-white border-[#C2410C]'
+                      : 'bg-[#FFF7ED] text-[#9A3412] border-[#FED7AA] hover:bg-[#FFEDD5]'
+                  }`}
                 >
                   <Clock className="w-3.5 h-3.5" />
-                  {previewSecs !== null ? `Preview: ${previewSecs}s` : '5s Preview'}
+                  {previewSecs !== null ? `Preview: ${previewSecs}s (Cancel)` : '5s Preview → 60s'}
                 </button>
               </div>
             </div>
@@ -1129,7 +1249,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                 </button>
               </div>
             ) : sync.isLiveRoom && !hostCanSeePrompt ? (
-              /* Fair-play Host Guesser Card when a Guest is the active Picturist */
+              /* Fair-play Host Guesser Card when Guest(s) are the active Picturist(s) */
               <div className="cardstock-card rounded-2xl p-8 text-center space-y-3 border-2 border-dashed border-[#D3C9B8]">
                 <div
                   className="mx-auto w-14 h-14 rounded-2xl flex items-center justify-center border-2"
@@ -1142,15 +1262,15 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                   <Palette className="w-7 h-7" />
                 </div>
                 <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                  Prompt Sent Privately to {activePicturistName}&apos;s Phone!
+                  Prompt Sent Privately to {activePicturistNames}!
                 </h3>
                 <p className="text-sm text-[#525B6E] max-w-md mx-auto">
                   Hidden on your screen so you can guess fairly! Start the 60s timer when{' '}
-                  <strong>{activePicturistName}</strong> is ready to draw.
+                  <strong>{activePicturistNames}</strong> is ready to sketch.
                 </p>
               </div>
             ) : sync.isLiveRoom && sync.myPrivate?.prompt ? (
-              /* Live Host IS Picturist (or All Play): reads strictly from sync.myPrivate */
+              /* Live Host IS Picturist: reads strictly from sync.myPrivate */
               <div
                 className="cardstock-card rounded-2xl p-6 border-2 text-center space-y-3"
                 style={{ borderColor: catMeta.hex }}
@@ -1186,7 +1306,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                 )}
               </div>
             ) : (
-              /* Solo Mode PrivacyCurtain (100% preserved) */
+              /* Solo Mode PrivacyCurtain */
               <PrivacyCurtain
                 mode={peekMode}
                 markerColorId={
@@ -1199,7 +1319,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                         : 'coral'
                 }
                 title="Picturist Eyes Only"
-                subtitle="Remember: NO letters, NO numbers, NO talking, and NO gestures!"
+                subtitle="Remember: NO letters, NO numbers, NO talking, and NO gestures! Homophones are OK."
                 revealLabel={
                   peekMode === 'hold' ? 'Hold to Peek at Drawing Prompt' : 'Tap to Reveal Prompt'
                 }
@@ -1312,35 +1432,45 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
             )}
           </div>
 
-          {/* Virtual Mini Pictionary Board Track */}
-          <div className="cardstock-card rounded-2xl p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          {/* Virtual 2–4 Team Pictionary Board Track */}
+          <div className="cardstock-card rounded-2xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-display text-base font-bold text-[#1F2430]">
-                  Mini Pictionary Track (Optional)
+                  Virtual Pictionary Track (2–4 Teams)
                 </h3>
                 <p className="text-xs text-[#525B6E]">
-                  Advance by your die roll ({dieValue}) after guessing right!
+                  Start on AP (Opening All Play), then roll &amp; advance +{dieValue} only after a
+                  correct guess!
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
+                <div className="inline-flex rounded-lg border border-[#D3C9B8] bg-[#FAF7F2] p-0.5">
+                  {([2, 3, 4] as const).map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      onClick={() => {
+                        setTeamCount(cnt);
+                        playClick(soundEnabled);
+                      }}
+                      className={`px-2 py-1 rounded-md text-[11px] font-bold transition ${
+                        teamCount === cnt
+                          ? 'bg-[#1F2430] text-white'
+                          : 'text-[#1F2430] hover:bg-white'
+                      }`}
+                    >
+                      {cnt}T
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
-                  onClick={() => advanceTeamOnTrack('teamA', dieValue)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-[#C2410C] hover:bg-[#9A3412]"
-                >
-                  Team A +{dieValue}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => advanceTeamOnTrack('teamB', dieValue)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF]"
-                >
-                  Team B +{dieValue}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTeamPositions({ teamA: 0, teamB: 0 })}
+                  onClick={() => {
+                    setTeamPositions({ teamA: 0, teamB: 0, teamC: 0, teamD: 0 });
+                    setWinningTeam(null);
+                    playClick(soundEnabled);
+                  }}
                   className="p-1.5 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
                   title="Reset track"
                 >
@@ -1349,15 +1479,53 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activeTeams.map((team) => (
+                <button
+                  key={team.key}
+                  type="button"
+                  onClick={() => advanceTeamOnTrack(team.key, dieValue)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-white transition shadow-xs"
+                  style={{ backgroundColor: team.bg }}
+                >
+                  {team.label} +{dieValue}
+                </button>
+              ))}
+            </div>
+
+            {teamsAtFinish.length > 0 && !winningTeam && (
+              <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#92400E]">
+                  🏁 On Finish Square! Guess the final word (or another team&apos;s All Play) to win:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {teamsAtFinish.map((team) => (
+                    <button
+                      key={team.key}
+                      type="button"
+                      onClick={() => {
+                        setWinningTeam(team.key);
+                        playChime(soundEnabled);
+                      }}
+                      className="px-3 py-1 rounded-lg text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
+                    >
+                      🏆 {team.label} Wins!
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
               {TRACK_SQUARES.map((sq) => {
                 const sqCat = PICTIONARY_CATEGORY_MAP[sq.category];
-                const hasA = teamPositions.teamA === sq.index;
-                const hasB = teamPositions.teamB === sq.index;
                 return (
-                  <div
+                  <button
                     key={sq.index}
-                    className="rounded-lg p-1.5 text-center border flex flex-col items-center justify-between min-h-[54px]"
+                    type="button"
+                    onClick={() => drawPromptFromCategory(sq.category)}
+                    title={`Click to draw a ${sqCat.name} prompt`}
+                    className="rounded-lg p-1.5 text-center border flex flex-col items-center justify-between min-h-[54px] hover:brightness-95 transition"
                     style={{
                       backgroundColor: sqCat.softBg,
                       borderColor: sqCat.borderHex,
@@ -1365,25 +1533,22 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                     }}
                   >
                     <span className="text-[10px] font-extrabold leading-tight">{sq.label}</span>
-                    <div className="flex items-center gap-1 mt-1">
-                      {hasA && (
-                        <span
-                          className="w-4 h-4 rounded-full bg-[#EA580C] text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs"
-                          title="Team A"
-                        >
-                          A
-                        </span>
-                      )}
-                      {hasB && (
-                        <span
-                          className="w-4 h-4 rounded-full bg-[#2563EB] text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs"
-                          title="Team B"
-                        >
-                          B
-                        </span>
+                    <div className="flex flex-wrap items-center justify-center gap-0.5 mt-1">
+                      {activeTeams.map(
+                        (team) =>
+                          teamPositions[team.key] === sq.index && (
+                            <span
+                              key={team.key}
+                              className="w-4 h-4 rounded-full text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs"
+                              style={{ backgroundColor: team.bg }}
+                              title={team.label}
+                            >
+                              {team.short}
+                            </span>
+                          )
                       )}
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>

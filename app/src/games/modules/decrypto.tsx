@@ -206,6 +206,8 @@ function computeGameOverStatus(
 
 const DecryptoModule: React.FC<GameCompanionProps> = ({
   game,
+  players,
+  awardPoints,
   openScorekeeper,
   soundEnabled,
 }) => {
@@ -216,6 +218,8 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
   const [activeTeamTab, setActiveTeamTab] = useState<TeamKey>('white');
   const [vaultResetKey, setVaultResetKey] = useState(0);
   const [showAllKeywordsFinale, setShowAllKeywordsFinale] = useState(false);
+  const [confirmEarlyKeywordReveal, setConfirmEarlyKeywordReveal] = useState(false);
+  const [winAwardedToScorekeeper, setWinAwardedToScorekeeper] = useState(false);
 
   // Live Table team & Encryptor seat map (memberId -> { team, isEncryptor })
   const [seatMap, setSeatMap] = useState<Record<string, DecryptoSeatAssignment>>({});
@@ -264,13 +268,16 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     const code = team.codeDeck[team.codePointer % team.codeDeck.length];
 
     setCodeRevealedThisRound((prev) => ({ ...prev, [teamKey]: true }));
+    setClueInputs((prev) => ({ ...prev, [teamKey]: clues }));
 
-    if (!loggedThisRound[teamKey]) {
+    const hasAnyClue = clues.some((c) => c.trim().length > 0);
+    if (hasAnyClue) {
+      // Replace any entries for this exact round so clues can be edited/added safely after reveal
       const nextCols = {
-        1: [...team.columns[1]],
-        2: [...team.columns[2]],
-        3: [...team.columns[3]],
-        4: [...team.columns[4]],
+        1: team.columns[1].filter((entry) => entry.round !== round),
+        2: team.columns[2].filter((entry) => entry.round !== round),
+        3: team.columns[3].filter((entry) => entry.round !== round),
+        4: team.columns[4].filter((entry) => entry.round !== round),
       };
       code.forEach((digit, idx) => {
         const cleaned = (clues[idx] ?? '').trim();
@@ -426,7 +433,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
             <Users className="w-5 h-5 text-[#1D4ED8]" />
             <div>
               <h3 className="font-display text-base sm:text-lg font-bold text-[#1F2430] leading-tight">
-                Your Spy Seat &amp; Private Team Vault
+                Your Codebreaker Seat &amp; Private Team Vault
               </h3>
               <p className="text-xs text-[#525B6E]">
                 Join White or Black Team to unlock ONLY your team&apos;s 4 secret keywords — toggle
@@ -579,7 +586,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                       <span className="w-11 h-11 rounded-2xl bg-[#1F2430] text-white font-display text-2xl font-extrabold flex items-center justify-center shadow-sm">
                         {digit}
                       </span>
-                      {i < 2 && <span className="font-extrabold text-[#94A3B8]">—</span>}
+                      {i < 2 && <span className="font-extrabold text-[#525B6E]">—</span>}
                     </div>
                   ))}
                 </div>
@@ -801,7 +808,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                   </div>
                   <div className="p-2.5 space-y-1.5 flex-1">
                     {entries.length === 0 ? (
-                      <p className="text-xs text-[#94A3B8] italic text-center pt-4">No clues yet</p>
+                      <p className="text-xs text-[#525B6E] italic text-center pt-4">No clues yet</p>
                     ) : (
                       entries.map((item, i) => (
                         <div
@@ -871,6 +878,16 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     setCodeRevealedThisRound({ white: false, black: false });
     setLoggedThisRound({ white: false, black: false });
     setShowAllKeywordsFinale(false);
+    setConfirmEarlyKeywordReveal(false);
+    setWinAwardedToScorekeeper(false);
+    // Clear Encryptor flags while preserving White/Black team assignments for fast rematches
+    setSeatMap((prev) => {
+      const next: Record<string, DecryptoSeatAssignment> = {};
+      Object.entries(prev).forEach(([id, seat]) => {
+        next[id] = { ...seat, isEncryptor: false };
+      });
+      return next;
+    });
     setVaultResetKey((k) => k + 1);
     playChime(soundEnabled);
   };
@@ -931,6 +948,14 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     setClueInputs({ white: ['', '', ''], black: ['', '', ''] });
     setCodeRevealedThisRound({ white: false, black: false });
     setLoggedThisRound({ white: false, black: false });
+    // Clear Encryptor roles so previous round's Encryptors don't peek at next round's secret code!
+    setSeatMap((prev) => {
+      const next: Record<string, DecryptoSeatAssignment> = {};
+      Object.entries(prev).forEach(([id, seat]) => {
+        next[id] = { ...seat, isEncryptor: false };
+      });
+      return next;
+    });
     setVaultResetKey((k) => k + 1);
     playChime(soundEnabled);
   };
@@ -1085,7 +1110,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
       {/* Victory / Defeat / Tiebreaker Banner */}
       {gameOverStatus && (
         <div
-          className={`cardstock-card rounded-2xl p-5 border-2 text-center space-y-2 ${
+          className={`cardstock-card rounded-2xl p-5 border-2 text-center space-y-2.5 ${
             gameOverStatus.tone === 'cobalt'
               ? 'bg-[#EFF6FF] border-[#2563EB]'
               : gameOverStatus.tone === 'amber'
@@ -1100,6 +1125,46 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
             {gameOverStatus.title}
           </h3>
           <p className="text-sm text-[#525B6E] max-w-xl mx-auto">{gameOverStatus.detail}</p>
+          {(!codeRevealedThisRound.white || !codeRevealedThisRound.black) && round <= 8 && (
+            <p className="text-xs font-bold text-[#92400E]">
+              Reminder: finish BOTH White &amp; Black transmissions in Round {round} before
+              finalizing in case both teams trigger end-game in the same round!
+            </p>
+          )}
+          {gameOverStatus.tone !== 'amber' &&
+            (() => {
+              const winningTeam: TeamKey = gameOverStatus.tone === 'cobalt' ? 'white' : 'black';
+              const winnerIds = Object.entries(seatMap)
+                .filter(([, s]) => s.team === winningTeam)
+                .map(([id]) => id)
+                .filter((id) => players.some((p) => p.id === id));
+              if (winnerIds.length === 0) return null;
+              return !winAwardedToScorekeeper ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    winnerIds.forEach((id) =>
+                      awardPoints(
+                        id,
+                        1,
+                        `Decrypto Win (${winningTeam === 'white' ? 'White' : 'Black'} Team)`
+                      )
+                    );
+                    setWinAwardedToScorekeeper(true);
+                    playChime(soundEnabled);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
+                >
+                  <Trophy className="w-3.5 h-3.5" />
+                  Award +1 Win to {winningTeam === 'white' ? 'White' : 'Black'} Team in Scorekeeper
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-xs font-bold text-[#065F46]">
+                  <Check className="w-3.5 h-3.5" />
+                  Team Victory Recorded in Scorekeeper!
+                </span>
+              );
+            })()}
         </div>
       )}
 
@@ -1162,6 +1227,29 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
           </button>
         </div>
 
+        {/* Official 4-Step Round Flow Strip */}
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider">
+          {[
+            '1. Encryptor Draws Code',
+            round === 1 ? '2. Skip Interception (R1)' : '2. Rival Intercepts First',
+            '3. Own Team Decodes',
+            '4. Reveal & Log #1–#4',
+          ].map((label, idx) => (
+            <span
+              key={label}
+              className={`px-2.5 py-1 rounded-lg border ${
+                idx === 1 && round === 1
+                  ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
+                  : idx === 3 && codeRevealedThisRound[activeTeamTab]
+                    ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                    : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3]'
+              }`}
+            >
+              {label}
+            </span>
+          ))}
+        </div>
+
         {/* Solo Mode Guarded Vaults (In Live Table mode, each team views secrets privately in their own Personal Vault above!) */}
         {!sync.isLiveRoom && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -1210,7 +1298,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                       <span className="w-12 h-12 rounded-2xl bg-[#1F2430] text-white font-display text-2xl font-extrabold flex items-center justify-center shadow-sm">
                         {digit}
                       </span>
-                      {i < 2 && <span className="font-extrabold text-[#94A3B8]">—</span>}
+                      {i < 2 && <span className="font-extrabold text-[#525B6E]">—</span>}
                     </div>
                   ))}
                 </div>
@@ -1293,8 +1381,10 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
               >
                 <Plus className="w-4 h-4" />
                 {loggedThisRound[activeTeamTab]
-                  ? `Revealed (${formatCode(currentCode)})`
-                  : 'Reveal True Code & Log to #1–#4'}
+                  ? `Update Logged Clues (${formatCode(currentCode)})`
+                  : codeRevealedThisRound[activeTeamTab]
+                    ? `Log Clues to #1–#4 (${formatCode(currentCode)})`
+                    : 'Reveal True Code & Log to #1–#4'}
               </button>
             </div>
           </div>
@@ -1331,7 +1421,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                   </div>
                   <div className="p-2.5 space-y-1.5 flex-1">
                     {entries.length === 0 ? (
-                      <p className="text-xs text-[#94A3B8] italic text-center pt-5">
+                      <p className="text-xs text-[#525B6E] italic text-center pt-5">
                         No clues logged yet
                       </p>
                     ) : (
@@ -1371,24 +1461,58 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setShowAllKeywordsFinale((v) => !v);
-              playClick(soundEnabled);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-          >
-            {showAllKeywordsFinale ? (
-              <>
-                <EyeOff className="w-3.5 h-3.5" /> Hide All Keywords
-              </>
-            ) : (
-              <>
-                <Eye className="w-3.5 h-3.5" /> Reveal All 8 Keywords
-              </>
-            )}
-          </button>
+          {showAllKeywordsFinale ? (
+            <button
+              type="button"
+              onClick={() => {
+                setShowAllKeywordsFinale(false);
+                setConfirmEarlyKeywordReveal(false);
+                playClick(soundEnabled);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+            >
+              <EyeOff className="w-3.5 h-3.5" /> Hide All Keywords
+            </button>
+          ) : !gameOverStatus && !confirmEarlyKeywordReveal ? (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmEarlyKeywordReveal(true);
+                playClick(soundEnabled);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+            >
+              <Eye className="w-3.5 h-3.5" /> Reveal All 8 Keywords
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              {!gameOverStatus && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmEarlyKeywordReveal(false)}
+                  className="px-3 py-2 rounded-xl text-xs font-bold text-[#525B6E] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                >
+                  Cancel
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAllKeywordsFinale(true);
+                  setConfirmEarlyKeywordReveal(false);
+                  playClick(soundEnabled);
+                }}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition ${
+                  gameOverStatus
+                    ? 'text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                    : 'text-white bg-[#BE123C] hover:bg-[#9F1239]'
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                {gameOverStatus ? 'Reveal All 8 Keywords' : 'Confirm: Reveal Early'}
+              </button>
+            </div>
+          )}
         </div>
 
         {showAllKeywordsFinale && (

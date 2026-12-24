@@ -387,7 +387,7 @@ async function main() {
   const indivDir = path.join(opts.out, 'individual');
   fs.mkdirSync(indivDir, { recursive: true });
 
-  console.log(`=== Melinda's Game Night Print Studio ===`);
+  console.log(`=== Mightboard Games Print Studio ===`);
   console.log(`Catalog:  ${opts.catalog} (${games.length} games)`);
   console.log(`Artwork:  ${realCount}/${games.length} real game artworks found in ${opts.assets}`);
   console.log(`Cover:    ${coverPath ? path.basename(coverPath) : 'styled festive SVG fallback'}`);

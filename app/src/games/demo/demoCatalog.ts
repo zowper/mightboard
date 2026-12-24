@@ -86,22 +86,22 @@ Play continues until at least one player reaches **25 points** at the end of a r
     },
     cardRules: {
       overview:
-        'One Psychic secretly sees a hidden bullseye on a spectrum (like Cold ↔ Hot) and gives a single clue. Their team rotates the dial to land on the bullseye while the rival team bets Left or Right.',
+        'One Broadcaster secretly sees a hidden bullseye on a spectrum (like Cold ↔ Hot) and gives a single clue. Their team rotates the dial to land on the bullseye while the rival team bets Left or Right.',
       setup: [
         'Split into two teams (toggle Team Mode in the Scorekeeper!).',
         'Give the opposing team a whiteboard to write "LEFT" or "RIGHT" for their bonus bet.',
-        'Hand the phone to Round 1’s Psychic.',
+        'Hand the phone to Round 1’s Broadcaster.',
       ],
       howToPlay: [
-        'The Psychic draws a Spectrum Card and holds the Privacy Curtain to peek at the secret target zone.',
-        'The Psychic gives ONE verbal clue that sits right at the target’s spot on the spectrum (no numbers or percentages!).',
-        'The Psychic’s team discusses and drags the dial needle to their final guess.',
+        'The Broadcaster draws a Spectrum Card and holds the Privacy Curtain to peek at the secret target zone.',
+        'The Broadcaster gives ONE verbal clue that sits right at the target’s spot on the spectrum (no numbers or percentages!).',
+        'The Broadcaster’s team discusses and drags the dial needle to their final guess.',
         'Before revealing, the opposing team holds up their whiteboard betting LEFT or RIGHT of the needle.',
         'Reveal the hidden target zone and award points!',
       ],
       scoringAndWin: [
         'Bullseye center: +4 pts • Adjacent wedge: +3 pts • Outer wedge: +2 pts.',
-        'Opposing team scores +1 pt if their Left/Right bet is correct (unless the Psychic’s team hit a 4-pt bullseye).',
+        'Opposing team scores +1 pt if their Left/Right bet is correct (unless the Broadcaster’s team hit a 4-pt bullseye).',
         'First team to 10 points wins!',
       ],
       appCompanionTip:
@@ -109,7 +109,7 @@ Play continues until at least one player reaches **25 points** at the end of a r
     },
     fullRulesMarkdown: `## Full Tabletop Rules
 
-### Giving a Great Psychic Clue
+### Giving a Great Broadcaster Clue
 - Your clue can be a word, phrase, person, movie, or everyday object — anything that sits cleanly on the spectrum.
 - **No numbers, percentages, or meta-hints** (don’t say "8 out of 10" or "slightly left of center").
 - Once you speak your clue, stay poker-faced while your team debates!

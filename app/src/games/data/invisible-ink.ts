@@ -1,12 +1,12 @@
-export interface PhantomObjectCard {
+export interface InvisibleInkObjectCard {
   id: number;
   objects: [string, string, string, string, string, string];
 }
 
 /**
- * 30 six-word Spirit Object Cards = 180 unique tangible Secret Objects.
+ * 30 six-word Scribe Object Cards = 180 unique tangible Secret Objects.
  */
-export const PHANTOM_OBJECT_CARDS: PhantomObjectCard[] = [
+export const INVISIBLE_INK_OBJECT_CARDS: InvisibleInkObjectCard[] = [
   { id: 1, objects: ['Umbrella', 'Telescope', 'Toaster', 'Violin', 'Pineapple', 'Snowglobe'] },
   { id: 2, objects: ['Bicycle', 'Compass', 'Cactus', 'Teapot', 'Hammock', 'Hourglass'] },
   { id: 3, objects: ['Lighthouse', 'Origami', 'Trampoline', 'Backpack', 'Accordion', 'Candle'] },
@@ -23,28 +23,30 @@ export const PHANTOM_OBJECT_CARDS: PhantomObjectCard[] = [
   { id: 14, objects: ['Ferris Wheel', 'Cinnamon Roll', 'Wheelbarrow', 'Trophy', 'Sponge', 'Peacock'] },
   { id: 15, objects: ['Hot Air Balloon', 'Pickle', 'Sewing Machine', 'Crown', 'Frisbee', 'Firefly'] },
   { id: 16, objects: ['Sandcastle', 'Dumpling', 'Lawnmower', 'Harp', 'Flashlight', 'Chameleon'] },
-  { id: 17, objects: ['Drawbridge', 'Marshmallow', 'Traffic Light', 'Broomstick', 'Whistle', 'Dolphin'] },
+  { id: 17, objects: ['Drawbridge', 'Marshmallow', 'Traffic Light', 'Broom', 'Whistle', 'Dolphin'] },
   { id: 18, objects: ['Greenhouse', 'Cheeseburger', 'Vending Machine', 'Scroll', 'Yo-Yo', 'Raccoon'] },
   { id: 19, objects: ['Observatory', 'Ice Cream Cone', 'Washing Machine', 'Feather', 'Dice', 'Koala'] },
-  { id: 20, objects: ['Skyscraper', 'Taco', 'Chainsaw', 'Crystal Ball', 'Paperclip', 'Toucan'] },
+  { id: 20, objects: ['Skyscraper', 'Taco', 'Lawn Chair', 'Birdhouse', 'Paperclip', 'Toucan'] },
   { id: 21, objects: ['Campfire', 'Bagel', 'Shopping Cart', 'Pocket Watch', 'Rubber Duck', 'Walrus'] },
-  { id: 22, objects: ['Aquarium', 'Nachos', 'Fire Hydrant', 'Magic Wand', 'Toothbrush', 'Seahorse'] },
+  { id: 22, objects: ['Aquarium', 'Nachos', 'Fire Hydrant', 'Jump Rope', 'Toothbrush', 'Seahorse'] },
   { id: 23, objects: ['Fountain', 'Popsicle', 'Helicopter', 'Treasure Chest', 'Stapler', 'Armadillo'] },
-  { id: 24, objects: ['Pyramid', 'Lemonade', 'Ambulance', 'Cauldron', 'Sunglasses', 'Dragonfly'] },
+  { id: 24, objects: ['Pyramid', 'Lemonade', 'Ambulance', 'Soup Pot', 'Sunglasses', 'Dragonfly'] },
   { id: 25, objects: ['Maze', 'Fortune Cookie', 'Bulldozer', 'Quill', 'Alarm Clock', 'Platypus'] },
   { id: 26, objects: ['Hammock Chair', 'Fondue', 'Spaceship', 'Music Box', 'Paintbrush', 'Narwhal'] },
-  { id: 27, objects: ['Bridge', 'Smores', 'Forklift', 'Hourglass Timer', 'Corkscrew', 'Albatross'] },
-  { id: 28, objects: ['Waterfall', 'Gingerbread', 'Tractor', 'Telescope Lens', 'Scissors', 'Manatee'] },
+  { id: 27, objects: ['Bridge', 'Smores', 'Forklift', 'Kitchen Timer', 'Corkscrew', 'Albatross'] },
+  { id: 28, objects: ['Waterfall', 'Gingerbread', 'Tractor', 'Magnifying Glass', 'Scissors', 'Manatee'] },
   { id: 29, objects: ['Glacier', 'Donut', 'Sailboat', 'Locket', 'Tape Measure', 'Meerkat'] },
   { id: 30, objects: ['Canyon', 'Pizza', 'Train', 'Snowboard', 'Thermometer', 'Sloth'] },
 ];
 
-export const ALL_PHANTOM_OBJECTS: string[] = PHANTOM_OBJECT_CARDS.flatMap((c) => c.objects);
+export const ALL_INVISIBLE_INK_OBJECTS: string[] = INVISIBLE_INK_OBJECT_CARDS.flatMap(
+  (c) => c.objects
+);
 
 /**
- * 110 atmospheric, creative Phantom Ink Question Cards.
+ * 110 clever, upbeat Invisible Ink Detective Question Cards.
  */
-export const PHANTOM_QUESTIONS: string[] = [
+export const INVISIBLE_INK_QUESTIONS: string[] = [
   'What is it mostly made of?',
   'What color is it usually?',
   'Where would you most likely find it?',
@@ -57,7 +59,7 @@ export const PHANTOM_QUESTIONS: string[] = [
   'What room of a house does it belong in?',
   'What season reminds you of it?',
   'What happens if you drop it from a roof?',
-  'What happens if you throw it into the ocean?',
+  'What happens if you toss it into a pool?',
   'What is a word that rhymes with something related to it?',
   'What fictional character would own this?',
   'What celebrity would love this?',
@@ -73,7 +75,7 @@ export const PHANTOM_QUESTIONS: string[] = [
   'What job or profession needs it?',
   'What emotion does it give you?',
   'What country or place is it famous in?',
-  'What is it afraid of?',
+  'What does it try to avoid?',
   'What is it used for?',
   'What movie genre does it belong in?',
   'What musical instrument matches its vibe?',
@@ -82,14 +84,14 @@ export const PHANTOM_QUESTIONS: string[] = [
   'How heavy is it?',
   'What would a dog think of it?',
   'What would a cat do to it?',
-  'What would an alien mistake it for?',
+  'What would a visitor from Mars mistake it for?',
   'What would a toddler do with it?',
-  'What would a pirate do with it?',
+  'What would a sailor do with it?',
   'What happens if you leave it in the sun?',
   'What happens if you put it in the freezer?',
-  'What happens if you set it on fire?',
+  'What happens if you warm it up?',
   'What happens if it gets wet?',
-  'What could you replace it with in an emergency?',
+  'What could you replace it with in a pinch?',
   'What part of the body interacts with it?',
   'What time of day do you use it?',
   'What weather is best for it?',
@@ -100,21 +102,21 @@ export const PHANTOM_QUESTIONS: string[] = [
   'What decade or era feels most like it?',
   'What store aisle would it live in?',
   'What cartoon character reminds you of it?',
-  'What fairytale would feature it?',
+  'What classic storybook would feature it?',
   'What song title fits it?',
   'What board game could use it as a piece?',
   'What would it say if it could talk?',
   'How expensive is a fancy one?',
-  'What is a cheap version of it made from?',
+  'What is a budget version of it made from?',
   'What material is it NEVER made of?',
-  'What happens when it breaks?',
+  'What happens when it wears out?',
   'How do you clean it?',
   'How do you carry it?',
-  'Where do you hide it?',
-  'What is a terrible gift to pair with it?',
+  'Where do you store it?',
+  'What is a funny gift to pair with it?',
   'What is a wonderful gift to pair with it?',
-  'What smells worse than it?',
-  'What tastes similar to it (or its vibe)?',
+  'What smells stronger than it?',
+  'What snack has a similar vibe?',
   'What texture describes its surface?',
   'What kind of music does it listen to?',
   'What vehicle matches its energy?',
@@ -123,12 +125,12 @@ export const PHANTOM_QUESTIONS: string[] = [
   'What would happen if there were a million of them?',
   'What would happen if it were the size of a house?',
   'What would happen if it shrank to the size of a pea?',
-  'What keeps it working or alive?',
+  'What keeps it working or going?',
   'What ruins it instantly?',
   'What does it remind a grandparent of?',
   'What does it look like from far away?',
   'What does it look like up close?',
-  'What kind of weather destroys it?',
+  'What kind of weather is worst for it?',
   'What container holds it?',
   'What tool fixes it?',
   'What is it often confused with?',
@@ -137,7 +139,7 @@ export const PHANTOM_QUESTIONS: string[] = [
   'What famous landmark shares its vibe?',
   'What superhero gadget is it closest to?',
   'What video game item is it closest to?',
-  'What campfire story could involve it?',
+  'What road trip story could involve it?',
   'What smell would ruin it?',
   'What happens if you shake it?',
   'What happens if you spin it?',
@@ -146,12 +148,12 @@ export const PHANTOM_QUESTIONS: string[] = [
   'What would you pack alongside it for a trip?',
   'What kind of party needs it?',
   'What outdoor place would you see it?',
-  'What indoor place would be weird for it?',
+  'What indoor place would be funny for it?',
   'What historical figure would love it?',
-  'What fairy-tale creature would guard it?',
-  'What snack has a similar crunch or softness?',
+  'What cartoon mascot would guard it?',
+  'What treat has a similar crunch or softness?',
   'What piece of clothing matches its style?',
-  'What would a magician pull out instead of it?',
+  'What would a street juggler toss instead of it?',
   'What would you shout if you suddenly found one?',
   'What noise happens when it hits the floor?',
   'What makes someone smile when they see it?',

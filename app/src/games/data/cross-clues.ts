@@ -54,7 +54,7 @@ export function getCrossCluesRank(size: CrossCluesGridSize, solved: number): Cro
   if (solved >= thresholds.awesome) {
     return {
       tier: 'Awesome',
-      headline: 'Awesome Telepathy!',
+      headline: 'Awesome Mind-Sync!',
       description: 'Master-level word fusion across the whole grid.',
       badgeBg: '#ECFDF5',
       badgeText: '#065F46',
@@ -92,41 +92,41 @@ export function getCrossCluesRank(size: CrossCluesGridSize, solved: number): Cro
 }
 
 /**
- * 240 evocative, concrete, association-rich Code Words for Cross Clues.
+ * 264 evocative, concrete, association-rich Code Words for Cross Clues.
  * Carefully curated with zero duplicates so any two words spark creative one-word bridges.
  */
 export const CROSS_CLUES_WORDS: string[] = [
   'Bear', 'Doctor', 'Volcano', 'Pirate', 'Circus', 'Astronaut', 'Honey', 'Submarine',
-  'Vampire', 'Lighthouse', 'Telescope', 'Flamingo', 'Castle', 'Diamond', 'Guitar', 'Glacier',
+  'Tangerine', 'Lighthouse', 'Telescope', 'Flamingo', 'Castle', 'Diamond', 'Guitar', 'Glacier',
   'Detective', 'Rainbow', 'Cactus', 'Compass', 'Mermaid', 'Thunder', 'Pancake', 'Pyramid',
-  'Museum', 'Ninja', 'Balloon', 'Anchor', 'Wizard', 'Chocolate', 'Jungle', 'Rocket',
+  'Museum', 'Ninja', 'Balloon', 'Anchor', 'Walnut', 'Chocolate', 'Jungle', 'Rocket',
   'Penguin', 'Library', 'Shadow', 'Crown', 'Carnival', 'Robot', 'Breeze', 'Treasure',
   'Dragon', 'Coffee', 'Safari', 'Mirror', 'Subway', 'Comet', 'Parrot', 'Lantern',
   'Chef', 'Island', 'Fossil', 'Violin', 'Snowman', 'Tornado', 'Knight', 'Popcorn',
   'Theater', 'Dolphin', 'Hammer', 'Phoenix', 'Garden', 'Magnet', 'Cowboy', 'Umbrella',
-  'Volleyball', 'Canyon', 'Sushi', 'Clock', 'Ghost', 'Bridge', 'Orchestra', 'Squirrel',
-  'Candle', 'Helicopter', 'Trophy', 'Waterfall', 'Monster', 'Pretzel', 'Galaxy', 'Sheriff',
+  'Volleyball', 'Canyon', 'Sushi', 'Clock', 'Glove', 'Bridge', 'Orchestra', 'Squirrel',
+  'Candle', 'Helicopter', 'Trophy', 'Waterfall', 'Muffin', 'Pretzel', 'Galaxy', 'Sheriff',
   'Origami', 'Whale', 'Bunker', 'Lemon', 'Acrobat', 'Train', 'Puddle', 'Jester',
   'Coral', 'Bakery', 'Laser', 'Owl', 'Hammock', 'Scorpion', 'Passport', 'Fireworks',
   'Monarch', 'Cheese', 'Shipwreck', 'Pianist', 'Zeppelin', 'Kangaroo', 'Cabin', 'Emerald',
   'Pilot', 'Noodle', 'Oasis', 'Mask', 'Cheetah', 'Suitcase', 'Meteor', 'Swamp',
   'Painter', 'Cinnamon', 'Suburb', 'Trampoline', 'Viking', 'Peacock', 'Battery', 'Meadow',
   'Captain', 'Donut', 'Cave', 'Tuxedo', 'Octopus', 'Tractor', 'Eclipse', 'Rodeo',
-  'Tailor', 'Mango', 'Harbor', 'Boomerang', 'Alchemist', 'Fox', 'Sundial', 'Waffle',
-  'Gladiator', 'Acorn', 'Stadium', 'Whistle', 'Mummy', 'Lobster', 'Skyscraper', 'Bonsai',
+  'Tailor', 'Mango', 'Harbor', 'Boomerang', 'Architect', 'Fox', 'Sundial', 'Waffle',
+  'Gladiator', 'Acorn', 'Stadium', 'Whistle', 'Marshmallow', 'Lobster', 'Skyscraper', 'Bonsai',
   'Surgeon', 'Berry', 'Desert', 'Kite', 'Samurai', 'Hedgehog', 'Viaduct', 'Velvet',
   'Magician', 'Avocado', 'Airport', 'Keyhole', 'Centaur', 'Zebra', 'Attic', 'Marble',
-  'Lifeguard', 'Pickle', 'Glade', 'Siren', 'Gargoyle', 'Giraffe', 'Greenhouse', 'Sapphire',
+  'Lifeguard', 'Pickle', 'Glade', 'Siren', 'Gondola', 'Giraffe', 'Greenhouse', 'Sapphire',
   'Librarian', 'Biscuit', 'Summit', 'Hourglass', 'Outlaw', 'Koala', 'Ferry', 'Mosaic',
-  'Barista', 'Pumpkin', 'Lagoon', 'Pendulum', 'Yeti', 'Walrus', 'Arcade', 'Tapestry',
+  'Barista', 'Pumpkin', 'Lagoon', 'Pendulum', 'Yogurt', 'Walrus', 'Arcade', 'Tapestry',
   'Plumber', 'Truffle', 'Tundra', 'Bell', 'Sphinx', 'Raccoon', 'Vineyard', 'Ribbon',
   'Butcher', 'Caramel', 'Reef', 'Saddle', 'Pegasus', 'Otter', 'Aquarium', 'Confetti',
-  'Jockey', 'Coconut', 'Geyser', 'Tuba', 'Kraken', 'Toucan', 'Observatory', 'Chalk',
-  'Sailor', 'Mustard', 'Orchard', 'Scarf', 'Goblin', 'Bison', 'Cathedral', 'Domino',
+  'Jockey', 'Coconut', 'Geyser', 'Tuba', 'Kayak', 'Toucan', 'Observatory', 'Chalk',
+  'Sailor', 'Mustard', 'Orchard', 'Scarf', 'Gazelle', 'Bison', 'Cathedral', 'Domino',
   'Clown', 'Ginger', 'Prairie', 'Pinwheel', 'Griffin', 'Gecko', 'Planetarium', 'Locket',
-  'Dentist', 'Almond', 'Cliff', 'Trombone', 'Troll', 'Llama', 'Marina', 'Crayon',
+  'Dentist', 'Almond', 'Cliff', 'Trombone', 'Tulip', 'Llama', 'Marina', 'Crayon',
   'Firefighter', 'Olive', 'Fjord', 'Loom', 'Genie', 'Meerkat', 'Boardwalk', 'Quilt',
   'Judge', 'Basil', 'Crater', 'Banjo', 'Elf', 'Sloth', 'Monastery', 'Stethoscope',
-  'Farmer', 'Chili', 'Savanna', 'Kaleidoscope', 'Cyclops', 'Porcupine', 'Labyrinth', 'Feather',
+  'Farmer', 'Chili', 'Savanna', 'Kaleidoscope', 'Carousel', 'Porcupine', 'Labyrinth', 'Feather',
   'Barber', 'Maple', 'Estuary', 'Metronome', 'Valkyrie', 'Badger', 'Bazaar', 'Snowglobe',
 ];

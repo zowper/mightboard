@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dices,
   Sparkles,
@@ -73,20 +73,73 @@ export function PartyToolkit() {
   const [coinResult, setCoinResult] = useState<'Heads' | 'Tails'>('Heads');
   const [flipCount, setFlipCount] = useState(0);
 
+  // Refs to ensure animations & audio intervals always clean up on close/unmount/tab-change
+  const diceIntervalRef = useRef<number | null>(null);
+  const playerIntervalRef = useRef<number | null>(null);
+  const spinIntervalRef = useRef<number | null>(null);
+  const coinTimeoutRef = useRef<number | null>(null);
+
+  const clearAllAnimations = useCallback(() => {
+    if (diceIntervalRef.current !== null) {
+      window.clearInterval(diceIntervalRef.current);
+      diceIntervalRef.current = null;
+      setDiceRolling(false);
+    }
+    if (playerIntervalRef.current !== null) {
+      window.clearInterval(playerIntervalRef.current);
+      playerIntervalRef.current = null;
+      setPickingPlayer(false);
+    }
+    if (spinIntervalRef.current !== null) {
+      window.clearInterval(spinIntervalRef.current);
+      spinIntervalRef.current = null;
+      setSpinning(false);
+    }
+    if (coinTimeoutRef.current !== null) {
+      window.clearTimeout(coinTimeoutRef.current);
+      coinTimeoutRef.current = null;
+      setFlipping(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!toolkitOpen) {
+      clearAllAnimations();
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setToolkitOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [toolkitOpen, setToolkitOpen, clearAllAnimations]);
+
+  useEffect(() => {
+    return () => clearAllAnimations();
+  }, [clearAllAnimations]);
+
   if (!toolkitOpen) return null;
 
   const rollDice = (countOverride?: 1 | 2 | 3) => {
+    if (diceIntervalRef.current !== null) {
+      window.clearInterval(diceIntervalRef.current);
+    }
     const count = countOverride ?? diceCount;
     setDiceRolling(true);
     let ticks = 0;
-    const interval = window.setInterval(() => {
+    diceIntervalRef.current = window.setInterval(() => {
       ticks += 1;
       setDiceValues(
         Array.from({ length: count }, () => Math.floor(Math.random() * 6) + 1)
       );
       playClick(soundEnabled);
       if (ticks >= 8) {
-        window.clearInterval(interval);
+        if (diceIntervalRef.current !== null) {
+          window.clearInterval(diceIntervalRef.current);
+          diceIntervalRef.current = null;
+        }
         setDiceRolling(false);
         playChime(soundEnabled);
       }
@@ -95,18 +148,25 @@ export function PartyToolkit() {
 
   const pickFirstPlayer = () => {
     if (players.length === 0) return;
+    if (playerIntervalRef.current !== null) {
+      window.clearInterval(playerIntervalRef.current);
+    }
+    const snapshot = [...players];
     setPickingPlayer(true);
     setChosenPlayerId(null);
     let steps = 0;
     const totalSteps = 12 + Math.floor(Math.random() * 6);
-    const interval = window.setInterval(() => {
-      const idx = steps % players.length;
-      setHighlightedPlayerId(players[idx].id);
+    playerIntervalRef.current = window.setInterval(() => {
+      const idx = steps % snapshot.length;
+      setHighlightedPlayerId(snapshot[idx].id);
       playClick(soundEnabled);
       steps += 1;
       if (steps >= totalSteps) {
-        window.clearInterval(interval);
-        const winner = players[Math.floor(Math.random() * players.length)];
+        if (playerIntervalRef.current !== null) {
+          window.clearInterval(playerIntervalRef.current);
+          playerIntervalRef.current = null;
+        }
+        const winner = snapshot[Math.floor(Math.random() * snapshot.length)];
         setHighlightedPlayerId(winner.id);
         setChosenPlayerId(winner.id);
         setPickingPlayer(false);
@@ -116,11 +176,15 @@ export function PartyToolkit() {
   };
 
   const spinWheel = () => {
+    if (spinIntervalRef.current !== null) {
+      window.clearInterval(spinIntervalRef.current);
+    }
+    const activeMode = spinnerMode;
     setSpinning(true);
     let steps = 0;
     const totalSteps = 12;
-    const interval = window.setInterval(() => {
-      if (spinnerMode === 'color') {
+    spinIntervalRef.current = window.setInterval(() => {
+      if (activeMode === 'color') {
         setPickedColorIdx(Math.floor(Math.random() * MARKER_COLORS.length));
       } else {
         setPickedLetter(LETTERS[Math.floor(Math.random() * LETTERS.length)]);
@@ -128,7 +192,10 @@ export function PartyToolkit() {
       playClick(soundEnabled);
       steps += 1;
       if (steps >= totalSteps) {
-        window.clearInterval(interval);
+        if (spinIntervalRef.current !== null) {
+          window.clearInterval(spinIntervalRef.current);
+          spinIntervalRef.current = null;
+        }
         setSpinning(false);
         playChime(soundEnabled);
       }
@@ -136,9 +203,13 @@ export function PartyToolkit() {
   };
 
   const flipCoin = () => {
+    if (coinTimeoutRef.current !== null) {
+      window.clearTimeout(coinTimeoutRef.current);
+    }
     setFlipping(true);
     playClick(soundEnabled);
-    window.setTimeout(() => {
+    coinTimeoutRef.current = window.setTimeout(() => {
+      coinTimeoutRef.current = null;
       const next: 'Heads' | 'Tails' = Math.random() < 0.5 ? 'Heads' : 'Tails';
       setCoinResult(next);
       setFlipCount((c) => c + 1);
@@ -166,6 +237,7 @@ export function PartyToolkit() {
       />
       <div
         role="dialog"
+        aria-modal="true"
         aria-label="Party Toolkit"
         className="relative z-10 w-full max-w-xl bg-[#FAF7F2] rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[90vh] flex flex-col"
       >
@@ -349,7 +421,7 @@ export function PartyToolkit() {
                       : 'text-[#525B6E] hover:text-[#1F2430]'
                   }`}
                 >
-                  Party Letter (A–Z)
+                  Party Letter (20-Die)
                 </button>
               </div>
 
@@ -377,6 +449,9 @@ export function PartyToolkit() {
                       {pickedLetter}
                     </span>
                   </div>
+                  <p className="mt-2.5 text-[11px] font-medium text-[#525B6E]">
+                    Classic 20-letter party die (excludes Q, U, V, X, Y, Z)
+                  </p>
                 </div>
               )}
 

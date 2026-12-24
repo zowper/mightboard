@@ -21,7 +21,7 @@ export function getCoordinateLabel(index: number): string {
 }
 
 /**
- * 30 handcrafted 4x4 Topic Cards (480 tightly related words) for The Chameleon.
+ * 40 handcrafted 4x4 Topic Cards (640 tightly related words) for The Chameleon.
  */
 export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
   {
@@ -84,7 +84,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
     topic: 'Holidays & Celebrations',
     vibe: 'Everyday',
     words: [
-      'Christmas', 'Halloween', 'Thanksgiving', 'New Year’s Eve',
+      'Christmas', 'Earth Day', 'Thanksgiving', 'New Year’s Eve',
       'Valentine’s Day', 'Easter', '4th of July', 'St. Patrick’s Day',
       'Mother’s Day', 'Father’s Day', 'April Fools’', 'Hanukkah',
       'Lunar New Year', 'Cinco de Mayo', 'Groundhog Day', 'Diwali',
@@ -92,12 +92,12 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
   },
   {
     id: 'mythical-creatures',
-    topic: 'Mythical Creatures',
+    topic: 'Storybook Creatures',
     vibe: 'Play & Imagination',
     words: [
       'Dragon', 'Unicorn', 'Mermaid', 'Phoenix',
-      'Bigfoot', 'Vampire', 'Werewolf', 'Centaur',
-      'Kraken', 'Griffin', 'Pegasus', 'Minotaur',
+      'Bigfoot', 'Jackalope', 'Garden Gnome', 'Centaur',
+      'Kraken', 'Griffin', 'Pegasus', 'Nessie',
       'Yeti', 'Leprechaun', 'Genie', 'Sphinx',
     ],
   },
@@ -128,7 +128,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
     topic: 'Blockbuster Movies',
     vibe: 'Pop Culture',
     words: [
-      'Jurassic Park', 'Titanic', 'Star Wars', 'The Wizard of Oz',
+      'Jurassic Park', 'Titanic', 'Star Wars', 'Finding Nemo',
       'Home Alone', 'Toy Story', 'Jaws', 'The Matrix',
       'Harry Potter', 'E.T.', 'Ghostbusters', 'The Lion King',
       'Back to the Future', 'Indiana Jones', 'Shrek', 'Frozen',
@@ -263,7 +263,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Mickey Mouse', 'SpongeBob', 'Bugs Bunny', 'Scooby-Doo',
       'Snoopy', 'Pikachu', 'Garfield', 'Winnie the Pooh',
       'Homer Simpson', 'Tom & Jerry', 'Popeye', 'Kermit the Frog',
-      'Pink Panther', 'Donald Duck', 'Doraemon', 'Bart Simpson',
+      'Pink Panther', 'Donald Duck', 'Doraemon', 'Fred Flintstone',
     ],
   },
   {
@@ -352,6 +352,116 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Hip-Hop', 'Disco', 'Reggae', 'Opera',
       'Heavy Metal', 'Pop', 'Bluegrass', 'Salsa',
       'Blues', 'Broadway', 'Punk', 'K-Pop',
+    ],
+  },
+  {
+    id: 'world-countries',
+    topic: 'World Countries',
+    vibe: 'Nature & World',
+    words: [
+      'Japan', 'Italy', 'Brazil', 'Egypt',
+      'Australia', 'Canada', 'France', 'Mexico',
+      'India', 'Iceland', 'Greece', 'Switzerland',
+      'Ireland', 'Peru', 'Kenya', 'Thailand',
+    ],
+  },
+  {
+    id: 'drinks-beverages',
+    topic: 'Drinks & Beverages',
+    vibe: 'Food & Drink',
+    words: [
+      'Lemonade', 'Hot Chocolate', 'Root Beer', 'Green Tea',
+      'Espresso', 'Milkshake', 'Apple Cider', 'Smoothie',
+      'Orange Juice', 'Ginger Ale', 'Matcha Latte', 'Iced Tea',
+      'Sparkling Water', 'Eggnog', 'Chai', 'Punch',
+    ],
+  },
+  {
+    id: 'candy-snacks',
+    topic: 'Candy & Snacks',
+    vibe: 'Food & Drink',
+    words: [
+      'Popcorn', 'Pretzels', 'Gummy Bears', 'Nachos',
+      'Skittles', 'Trail Mix', 'Sour Patch Kids', 'Cheese Puffs',
+      'Peanut Brittle', 'Licorice', 'Jellybeans', 'Potato Chips',
+      'Marshmallows', 'Caramel Corn', 'Beef Jerky', 'M&M’s',
+    ],
+  },
+  {
+    id: 'video-games',
+    topic: 'Classic Video Games',
+    vibe: 'Pop Culture',
+    words: [
+      'Super Mario', 'Pac-Man', 'Tetris', 'Minecraft',
+      'Zelda', 'Pokémon', 'Mario Kart', 'Sonic',
+      'Donkey Kong', 'Space Invaders', 'Animal Crossing', 'Fortnite',
+      'Street Fighter', 'Frogger', 'Wii Sports', 'SimCity',
+    ],
+  },
+  {
+    id: 'outer-space',
+    topic: 'Outer Space',
+    vibe: 'Nature & World',
+    words: [
+      'Mars', 'Saturn', 'Black Hole', 'Comet',
+      'Milky Way', 'Moon', 'Sun', 'Asteroid',
+      'Space Station', 'Telescope', 'Meteor Shower', 'Pluto',
+      'Constellation', 'Nebula', 'Jupiter', 'Rocket Ship',
+    ],
+  },
+  {
+    id: 'backyard-bugs',
+    topic: 'Bugs & Backyard Critters',
+    vibe: 'Nature & World',
+    words: [
+      'Ladybug', 'Butterfly', 'Firefly', 'Bumblebee',
+      'Dragonfly', 'Grasshopper', 'Ant', 'Cicada',
+      'Caterpillar', 'Praying Mantis', 'Cricket', 'Snail',
+      'Beetle', 'Mosquito', 'Earthworm', 'Centipede',
+    ],
+  },
+  {
+    id: 'around-the-house',
+    topic: 'Around the House',
+    vibe: 'Everyday',
+    words: [
+      'Sofa', 'Bookshelf', 'Chandelier', 'Hammock',
+      'Fireplace', 'Bathtub', 'Bunk Bed', 'Rocking Chair',
+      'Dining Table', 'Doorbell', 'Ceiling Fan', 'Window Blinds',
+      'Beanbag', 'Mirror', 'Doormat', 'Grandfather Clock',
+    ],
+  },
+  {
+    id: 'vacation-getaways',
+    topic: 'Vacation Getaways',
+    vibe: 'Everyday',
+    words: [
+      'Beach Resort', 'Ski Lodge', 'Cruise Ship', 'Theme Park',
+      'National Park', 'Road Trip', 'Mountain Cabin', 'Safari',
+      'Island Villa', 'Campground', 'Water Park', 'Lake House',
+      'Big City Tour', 'Dude Ranch', 'Treehouse Hotel', 'Train Journey',
+    ],
+  },
+  {
+    id: 'music-legends',
+    topic: 'Music Legends',
+    vibe: 'Pop Culture',
+    words: [
+      'The Beatles', 'Elvis Presley', 'Taylor Swift', 'Michael Jackson',
+      'Queen', 'Beyoncé', 'Elton John', 'Dolly Parton',
+      'Mozart', 'Bob Marley', 'Stevie Wonder', 'ABBA',
+      'Frank Sinatra', 'Whitney Houston', 'Johnny Cash', 'Prince',
+    ],
+  },
+  {
+    id: 'fast-food-favorites',
+    topic: 'Fast Food & Diners',
+    vibe: 'Food & Drink',
+    words: [
+      'Cheeseburger', 'French Fries', 'Tacos', 'Chicken Nuggets',
+      'Hot Dog', 'Onion Rings', 'Milkshake', 'Sub Sandwich',
+      'Fried Chicken', 'Burrito', 'Corn Dog', 'Grilled Cheese',
+      'Mac & Cheese', 'Soft Pretzel', 'Chili Dog', 'Mozzarella Sticks',
     ],
   },
 ];

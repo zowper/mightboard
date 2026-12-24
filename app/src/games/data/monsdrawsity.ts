@@ -7,7 +7,7 @@ export type BodyShape =
   | 'triangle'
   | 'tall'
   | 'star'
-  | 'ghost'
+  | 'jelly'
   | 'caterpillar';
 
 export type PatternType =
@@ -31,7 +31,7 @@ export type EyeStyle =
   | 'winking';
 
 export type MouthStyle =
-  | 'fangs'
+  | 'cheesy-grin'
   | 'grin'
   | 'zigzag'
   | 'tongue'
@@ -49,7 +49,7 @@ export type HeadgearStyle =
   | 'party-hat'
   | 'propeller'
   | 'chef-hat'
-  | 'wizard-hat'
+  | 'sun-hat'
   | 'beret'
   | 'halo'
   | 'bow'
@@ -57,7 +57,7 @@ export type HeadgearStyle =
 
 export type EarsOrHornsStyle =
   | 'none'
-  | 'devil-horns'
+  | 'pom-poms'
   | 'curved-horns'
   | 'antennae'
   | 'bunny-ears'
@@ -74,7 +74,7 @@ export type ArmsStyle =
   | 'muscles'
   | 'four-arms'
   | 'tiny-trex'
-  | 'wings-bat'
+  | 'wings-bee'
   | 'wings-angel'
   | 'wings-butterfly'
   | 'robot-clamps';
@@ -233,7 +233,7 @@ export const EYE_COLOR_PALETTE = [
 ];
 
 /**
- * 64 handcrafted, hilarious, unmistakably distinct named Cryptids & Monsters.
+ * 64 handcrafted, cheerful, goofy storybook Doodle Creatures & Critters!
  */
 export const CURATED_MONSTERS: MonsterSpec[] = [
   {
@@ -287,7 +287,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'sir-snips-alot',
     name: 'Sir Snips-a-Lot',
-    species: 'Royal Crab-Wizard',
+    species: 'Royal Crab-Captain',
     witnessNote: 'Insisted the laundromat was his enchanted castle.',
     difficulty: 'Wild',
     bodyShape: 'square',
@@ -298,8 +298,8 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeCount: 2,
     eyeStyle: 'stalks',
     eyeColor: '#2563EB',
-    mouth: 'fangs',
-    headgear: 'wizard-hat',
+    mouth: 'cheesy-grin',
+    headgear: 'sun-hat',
     earsOrHorns: 'none',
     arms: 'crab-claws',
     legs: 'bird-feet',
@@ -311,10 +311,10 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'professor-wiggles',
     name: 'Professor Wiggles',
-    species: 'Tenured Noodle Ghost',
+    species: 'Tenured Noodle Jelly',
     witnessNote: 'Corrected my grammar while floating through the hedge.',
     difficulty: 'Classic',
-    bodyShape: 'ghost',
+    bodyShape: 'jelly',
     bodyColor: '#0D9488',
     bellyColor: '#A7F3D0',
     pattern: 'zigzags',
@@ -335,7 +335,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'captain-pepperoni',
     name: 'Captain Pepperoni',
-    species: 'Midnight Pizza Gremlin',
+    species: 'Midnight Pizza Rascal',
     witnessNote: 'Delivered a slice nobody ordered and vanished on springs.',
     difficulty: 'Classic',
     bodyShape: 'triangle',
@@ -348,7 +348,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeColor: '#059669',
     mouth: 'buck-teeth',
     headgear: 'chef-hat',
-    earsOrHorns: 'devil-horns',
+    earsOrHorns: 'pom-poms',
     arms: 'four-arms',
     legs: 'springs',
     heldItem: 'pizza',
@@ -479,7 +479,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'count-croissant',
     name: 'Count Croissant',
-    species: 'Nocturnal Bakery Bat-Imp',
+    species: 'Sunny Bakery Bee-Sprout',
     witnessNote: 'Only comes out after midnight to sprinkle cinnamon on cars.',
     difficulty: 'Wild',
     bodyShape: 'tall',
@@ -490,10 +490,10 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeCount: 2,
     eyeStyle: 'sleepy',
     eyeColor: '#E11D48',
-    mouth: 'fangs',
+    mouth: 'cheesy-grin',
     headgear: 'beret',
     earsOrHorns: 'cat-ears',
-    arms: 'wings-bat',
+    arms: 'wings-bee',
     legs: 'bird-feet',
     heldItem: 'donut',
     accessory: 'cape',
@@ -503,7 +503,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'grumble-cactus',
     name: 'Grumble Cactus',
-    species: 'Grumpy Desert Goblin',
+    species: 'Grumpy Desert Sprout',
     witnessNote: 'Refused to leave the greenhouse without his tiny potted pal.',
     difficulty: 'Classic',
     bodyShape: 'pear',
@@ -551,7 +551,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'bubbles-mcgee',
     name: 'Bubbles McGee',
-    species: 'Soda-Pop Phantom',
+    species: 'Soda-Pop Cloud-Puff',
     witnessNote: 'Left fizzy purple footprints across the entire bowling alley.',
     difficulty: 'Classic',
     bodyShape: 'cloud',
@@ -599,7 +599,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'tinker-toot',
     name: 'Tinker Toot',
-    species: 'Clockwork Fairy Gremlin',
+    species: 'Clockwork Fairy Sprout',
     witnessNote: 'Replaced every battery in the TV remote with jellybeans.',
     difficulty: 'Wild',
     bodyShape: 'triangle',
@@ -634,7 +634,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeCount: 2,
     eyeStyle: 'round',
     eyeColor: '#2563EB',
-    mouth: 'fangs',
+    mouth: 'cheesy-grin',
     headgear: 'viking',
     earsOrHorns: 'cat-ears',
     arms: 'muscles',
@@ -645,12 +645,12 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     sceneProp: 'lightning',
   },
   {
-    id: 'squeak-shadow',
-    name: 'Squeak-Shadow',
-    species: 'Polite Attic Specter',
+    id: 'squeak-sparkle',
+    name: 'Squeak-Sparkle',
+    species: 'Polite Attic Jelly-Puff',
     witnessNote: 'Alphabetized our holiday ornaments at 2 in the morning.',
     difficulty: 'Classic',
-    bodyShape: 'ghost',
+    bodyShape: 'jelly',
     bodyColor: '#4F46E5',
     bellyColor: '#BFDBFE',
     pattern: 'hearts',
@@ -660,8 +660,8 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeColor: '#F59E0B',
     mouth: 'cat-smile',
     headgear: 'top-hat',
-    earsOrHorns: 'devil-horns',
-    arms: 'wings-bat',
+    earsOrHorns: 'pom-poms',
+    arms: 'wings-bee',
     legs: 'floating-tail',
     heldItem: 'lantern',
     accessory: 'scarf',
@@ -731,7 +731,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeStyle: 'glasses',
     eyeColor: '#E11D48',
     mouth: 'zipper',
-    headgear: 'wizard-hat',
+    headgear: 'sun-hat',
     earsOrHorns: 'lightning-bolts',
     arms: 'tiny-trex',
     legs: 'wheel',
@@ -743,7 +743,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'fifi-flutterblob',
     name: 'Fifi Flutterblob',
-    species: 'Garden Tea-Party Cryptid',
+    species: 'Garden Tea-Party Critter',
     witnessNote: 'Hosted a formal brunch for fourteen confused squirrels.',
     difficulty: 'Classic',
     bodyShape: 'blob',
@@ -815,7 +815,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'pip-the-puddle',
     name: 'Pip the Puddle',
-    species: 'Rainy-Day Cloud Imp',
+    species: 'Rainy-Day Cloud-Puff',
     witnessNote: 'Brought his own personal thundercloud into the grocery store.',
     difficulty: 'Classic',
     bodyShape: 'cloud',
@@ -839,7 +839,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'krunch-box',
     name: 'Krunch-Box',
-    species: 'Cereal-Eating Cube Monster',
+    species: 'Cereal-Eating Cube Critter',
     witnessNote: 'Insisted milk goes in the bowl first, causing a neighborhood uproar.',
     difficulty: 'Classic',
     bodyShape: 'square',
@@ -861,9 +861,9 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     sceneProp: 'bubbles',
   },
   {
-    id: 'duchess-velvetfang',
-    name: 'Duchess Velvetfang',
-    species: 'Vampire Ballerina Jellyfish',
+    id: 'duchess-velvetswirl',
+    name: 'Duchess Velvet-Swirl',
+    species: 'Ballerina Berry Jellyfish',
     witnessNote: 'Pirouetted across the porch and left a single glittering teacup.',
     difficulty: 'Wild',
     bodyShape: 'triangle',
@@ -874,10 +874,10 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeCount: 2,
     eyeStyle: 'star',
     eyeColor: '#D97706',
-    mouth: 'fangs',
+    mouth: 'cheesy-grin',
     headgear: 'crown',
     earsOrHorns: 'cat-ears',
-    arms: 'wings-bat',
+    arms: 'wings-bee',
     legs: 'tentacle-skirt',
     heldItem: 'teacup',
     accessory: 'cape',
@@ -887,7 +887,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'snortle-bean',
     name: 'Snortle-Bean',
-    species: 'Giggling Garden Goblin',
+    species: 'Giggling Garden Sprout',
     witnessNote: 'Hid behind the mailbox giggling every time the sprinkler clicked.',
     difficulty: 'Classic',
     bodyShape: 'bean',
@@ -923,7 +923,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeStyle: 'stalks',
     eyeColor: '#059669',
     mouth: 'grin',
-    headgear: 'wizard-hat',
+    headgear: 'sun-hat',
     earsOrHorns: 'lightning-bolts',
     arms: 'four-arms',
     legs: 'springs',
@@ -935,10 +935,10 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'chef-squiggles',
     name: 'Chef Squiggles',
-    species: 'Four-Armed Pastry Phantom',
+    species: 'Four-Armed Pastry Jelly',
     witnessNote: 'Frosted thirty cupcakes in four seconds flat.',
     difficulty: 'Wild',
-    bodyShape: 'ghost',
+    bodyShape: 'jelly',
     bodyColor: '#EC4899',
     bellyColor: '#FEF08A',
     pattern: 'stripes',
@@ -1020,7 +1020,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeColor: '#7C3AED',
     mouth: 'grin',
     headgear: 'crown',
-    earsOrHorns: 'devil-horns',
+    earsOrHorns: 'pom-poms',
     arms: 'noodle',
     legs: 'stubby',
     heldItem: 'trophy',
@@ -1031,10 +1031,10 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'beaky-boo',
     name: 'Beaky-Boo',
-    species: 'Polka-Dot Owl-Ghost',
+    species: 'Polka-Dot Owl-Puff',
     witnessNote: 'Hooted backwards and tapped on the kitchen window.',
     difficulty: 'Classic',
-    bodyShape: 'ghost',
+    bodyShape: 'jelly',
     bodyColor: '#059669',
     bellyColor: '#A7F3D0',
     pattern: 'polka',
@@ -1043,7 +1043,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeStyle: 'wide',
     eyeColor: '#EA580C',
     mouth: 'beak',
-    headgear: 'wizard-hat',
+    headgear: 'sun-hat',
     earsOrHorns: 'bunny-ears',
     arms: 'wings-angel',
     legs: 'floating-tail',
@@ -1103,7 +1103,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'granny-grump-claw',
     name: 'Granny Grump-Claw',
-    species: 'Knitting-Club Sea Monster',
+    species: 'Knitting-Club Sea Critter',
     witnessNote: 'Knitted a twelve-foot scarf for the neighbor’s mailbox.',
     difficulty: 'Wild',
     bodyShape: 'pear',
@@ -1151,7 +1151,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'spark-plug-pete',
     name: 'Spark-Plug Pete',
-    species: 'Hyperactive Battery Gremlin',
+    species: 'Hyperactive Battery Bot',
     witnessNote: 'Made every toaster on the block pop up simultaneously.',
     difficulty: 'Chaos',
     bodyShape: 'square',
@@ -1258,9 +1258,9 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeCount: 2,
     eyeStyle: 'round',
     eyeColor: '#059669',
-    mouth: 'fangs',
+    mouth: 'cheesy-grin',
     headgear: 'chef-hat',
-    earsOrHorns: 'devil-horns',
+    earsOrHorns: 'pom-poms',
     arms: 'tiny-trex',
     legs: 'stubby',
     heldItem: 'donut',
@@ -1271,7 +1271,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'dj-squish-star',
     name: 'DJ Squish-Star',
-    species: 'Turntable Jelly-Monster',
+    species: 'Turntable Jelly-Critter',
     witnessNote: 'Remixed the microwave beep into an absolute dance anthem.',
     difficulty: 'Wild',
     bodyShape: 'cloud',
@@ -1295,7 +1295,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'toasty-boop',
     name: 'Toasty Boop',
-    species: 'Campfire Marshmallow Fiend',
+    species: 'Campfire Marshmallow Puff',
     witnessNote: 'Refused to leave the firepit until everyone sang a chorus.',
     difficulty: 'Classic',
     bodyShape: 'square',
@@ -1309,7 +1309,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     mouth: 'cat-smile',
     headgear: 'party-hat',
     earsOrHorns: 'curved-horns',
-    arms: 'wings-bat',
+    arms: 'wings-bee',
     legs: 'boots',
     heldItem: 'lollipop',
     accessory: 'scarf',
@@ -1413,12 +1413,12 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     sceneProp: 'bubbles',
   },
   {
-    id: 'pogo-phantom',
-    name: 'Pogo Phantom',
-    species: 'Bouncing Basement Poltergeist',
+    id: 'pogo-hopper',
+    name: 'Pogo Hopper',
+    species: 'Bouncing Basement Jelly-Bean',
     witnessNote: 'Boinged down the stairs holding two left shoes and a pizza slice.',
     difficulty: 'Wild',
-    bodyShape: 'ghost',
+    bodyShape: 'jelly',
     bodyColor: '#7C3AED',
     bellyColor: '#DDD6FE',
     pattern: 'stars',
@@ -1461,8 +1461,8 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     sceneProp: 'bubbles',
   },
   {
-    id: 'fizz-pop-fiend',
-    name: 'Fizz-Pop Fiend',
+    id: 'fizz-pop-sparkler',
+    name: 'Fizz-Pop Sparkler',
     species: 'Candy-Shop Cyclone',
     witnessNote: 'Replaced all the salt shakers with powdered rainbow sprinkles.',
     difficulty: 'Chaos',
@@ -1474,9 +1474,9 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeCount: 4,
     eyeStyle: 'star',
     eyeColor: '#2563EB',
-    mouth: 'fangs',
+    mouth: 'cheesy-grin',
     headgear: 'party-hat',
-    earsOrHorns: 'devil-horns',
+    earsOrHorns: 'pom-poms',
     arms: 'wings-butterfly',
     legs: 'springs',
     heldItem: 'lollipop',
@@ -1509,9 +1509,9 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     sceneProp: 'lightning',
   },
   {
-    id: 'wiggle-wizard',
-    name: 'Wiggle Wizard',
-    species: 'Discount Party Sorcerer',
+    id: 'wiggle-captain',
+    name: 'Wiggle Captain',
+    species: 'Sunny Beach Captain',
     witnessNote: 'Turned my umbrella into a mildly annoyed cucumber.',
     difficulty: 'Classic',
     bodyShape: 'tall',
@@ -1523,7 +1523,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeStyle: 'wide',
     eyeColor: '#059669',
     mouth: 'grin',
-    headgear: 'wizard-hat',
+    headgear: 'sun-hat',
     earsOrHorns: 'curved-horns',
     arms: 'noodle',
     legs: 'boots',
@@ -1581,9 +1581,9 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     sceneProp: 'butterflies',
   },
   {
-    id: 'gothic-gummy',
-    name: 'Gothic Gummy',
-    species: 'Dramatic Candy Gargoyle',
+    id: 'berry-gummy',
+    name: 'Berry Gummy',
+    species: 'Dramatic Candy Bear',
     witnessNote: 'Perched on the birdhouse reciting sad poetry about broccoli.',
     difficulty: 'Wild',
     bodyShape: 'square',
@@ -1594,10 +1594,10 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     eyeCount: 2,
     eyeStyle: 'sleepy',
     eyeColor: '#E11D48',
-    mouth: 'fangs',
+    mouth: 'cheesy-grin',
     headgear: 'beret',
-    earsOrHorns: 'devil-horns',
-    arms: 'wings-bat',
+    earsOrHorns: 'pom-poms',
+    arms: 'wings-bee',
     legs: 'bird-feet',
     heldItem: 'lantern',
     accessory: 'scarf',
@@ -1607,7 +1607,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'queen-quackzilla',
     name: 'Queen Quackzilla',
-    species: 'Imperial Pond Monster',
+    species: 'Imperial Pond Critter',
     witnessNote: 'Demanded artisanal sourdough instead of regular breadcrumbs.',
     difficulty: 'Chaos',
     bodyShape: 'pear',
@@ -1653,9 +1653,9 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
     sceneProp: 'music-notes',
   },
   {
-    id: 'muffin-menace',
-    name: 'Muffin Menace',
-    species: 'Bakery Heist Gremlin',
+    id: 'muffin-nibbler',
+    name: 'Muffin Nibbler',
+    species: 'Bakery Rascal',
     witnessNote: 'Only ate the muffin tops and left the bottoms neatly stacked.',
     difficulty: 'Classic',
     bodyShape: 'blob',
@@ -1703,10 +1703,10 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'sir-cactus-boots',
     name: 'Sir Cactus-Boots',
-    species: 'Cowboy Prickly-Ghost',
+    species: 'Cowboy Prickly-Jelly',
     witnessNote: 'Tipped an imaginary hat and whispered "yeehaw" to the lawnmower.',
     difficulty: 'Wild',
-    bodyShape: 'ghost',
+    bodyShape: 'jelly',
     bodyColor: '#059669',
     bellyColor: '#FEF08A',
     pattern: 'stripes',
@@ -1751,7 +1751,7 @@ export const CURATED_MONSTERS: MonsterSpec[] = [
   {
     id: 'emperor-snuggletooth',
     name: 'Emperor Snuggletooth',
-    species: 'Supreme Velvet Monster',
+    species: 'Supreme Velvet Critter',
     witnessNote: 'Declared Tuesday to be "International Pajama & Pizza Day."',
     difficulty: 'Chaos',
     bodyShape: 'star',
@@ -1794,7 +1794,7 @@ const ADJECTIVES = [
   'Royal',
   'Noodle',
   'Dizzy',
-  'Phantom',
+  'Sunny',
 ];
 
 const NOUNS = [
@@ -1816,8 +1816,8 @@ const NOUNS = [
   'Muffin',
   'Taco',
   'Kraken',
-  'Goblin',
-  'Gremlin',
+  'Sprinkle',
+  'Rascal',
 ];
 
 const SPECIES_PREFIX = [
@@ -1835,12 +1835,12 @@ const SPECIES_PREFIX = [
 
 const SPECIES_TYPE = [
   'Yeti',
-  'Gremlin',
+  'Rascal',
   'Squid-Cat',
-  'Phantom',
+  'Jelly-Puff',
   'Jellybean',
-  'Goblin',
-  'Cryptid',
+  'Sprout',
+  'Critter',
   'Starfish',
   'Sprite',
   'Automaton',
@@ -1866,7 +1866,7 @@ const BODY_SHAPES: BodyShape[] = [
   'triangle',
   'tall',
   'star',
-  'ghost',
+  'jelly',
   'caterpillar',
 ];
 const PATTERNS: PatternType[] = [
@@ -1890,7 +1890,7 @@ const EYE_STYLES: EyeStyle[] = [
   'winking',
 ];
 const MOUTHS: MouthStyle[] = [
-  'fangs',
+  'cheesy-grin',
   'grin',
   'zigzag',
   'tongue',
@@ -1908,7 +1908,7 @@ const HEADGEARS: HeadgearStyle[] = [
   'party-hat',
   'propeller',
   'chef-hat',
-  'wizard-hat',
+  'sun-hat',
   'beret',
   'halo',
   'bow',
@@ -1916,7 +1916,7 @@ const HEADGEARS: HeadgearStyle[] = [
 ];
 const EARS_OR_HORNS: EarsOrHornsStyle[] = [
   'none',
-  'devil-horns',
+  'pom-poms',
   'curved-horns',
   'antennae',
   'bunny-ears',
@@ -1933,7 +1933,7 @@ const ARMS: ArmsStyle[] = [
   'muscles',
   'four-arms',
   'tiny-trex',
-  'wings-bat',
+  'wings-bee',
   'wings-angel',
   'wings-butterfly',
   'robot-clamps',
@@ -2011,8 +2011,14 @@ export function generateRandomMonster(serial: number): MonsterSpec {
   const bodyColor = pick(BODY_COLOR_PALETTE);
   let patternColor = pick(PATTERN_COLOR_PALETTE);
   if (patternColor === bodyColor) {
-    patternColor = '#F59E0B';
+    patternColor = bodyColor === '#F59E0B' ? '#2563EB' : '#F59E0B';
   }
+
+  const headgear = pick(HEADGEARS);
+  const earsOrHornsPool =
+    headgear === 'none'
+      ? EARS_OR_HORNS
+      : EARS_OR_HORNS.filter((e) => e !== 'flower-sprout' && e !== 'fin');
 
   return {
     id: `procedural-${Date.now()}-${serial}`,
@@ -2029,8 +2035,8 @@ export function generateRandomMonster(serial: number): MonsterSpec {
     eyeStyle,
     eyeColor: pick(EYE_COLOR_PALETTE),
     mouth: pick(MOUTHS),
-    headgear: pick(HEADGEARS),
-    earsOrHorns: pick(EARS_OR_HORNS),
+    headgear,
+    earsOrHorns: pick(earsOrHornsPool),
     arms: pick(ARMS),
     legs: pick(LEGS),
     heldItem: pick(HELD_ITEMS),

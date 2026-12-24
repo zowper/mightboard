@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mightboard-v2';
+const CACHE_NAME = 'mightboard-v3';
 
 // Relative to registration scope (works seamlessly at / or /mightboard/)
 const CORE_ASSET_PATHS = [
@@ -52,7 +52,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (response && response.status === 200 && response.type === 'basic') {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           }
@@ -61,7 +61,15 @@ self.addEventListener('fetch', (event) => {
         .catch(() =>
           caches
             .match(resolveScopedUrl('./index.html'))
-            .then((cached) => cached || caches.match(resolveScopedUrl('./')))
+            .then(
+              (cached) =>
+                cached ||
+                caches.match(resolveScopedUrl('./')) ||
+                new Response('Offline — please reconnect to load Mightboard Games.', {
+                  status: 503,
+                  headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                })
+            )
         )
     );
     return;
@@ -72,13 +80,20 @@ self.addEventListener('fetch', (event) => {
     caches.match(event.request).then((cached) => {
       const networkFetch = fetch(event.request)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (response && response.status === 200 && response.type === 'basic') {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           }
           return response;
         })
-        .catch(() => cached);
+        .catch(
+          () =>
+            cached ||
+            new Response('Offline', {
+              status: 503,
+              statusText: 'Offline',
+            })
+        );
 
       return cached || networkFetch;
     })

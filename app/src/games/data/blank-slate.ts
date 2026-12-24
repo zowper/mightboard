@@ -12,7 +12,7 @@ const RAW_BEFORE_WORDS: string[] = [
   'CHECK', 'OUT', 'BACK', 'DOWN', 'UP', 'OVER', 'IN', 'OFF', 'FIRE', 'WATER',
   'AIR', 'ICE', 'SUN', 'MOON', 'CLOUD', 'STORM', 'WIND', 'RAIN', 'SNOW', 'WAVE',
   'TREE', 'FLOWER', 'SEED', 'LEAF', 'WOOD', 'STONE', 'ROCK', 'GOLD', 'SILVER', 'IRON',
-  'GLASS', 'PAPER', 'CLOTH', 'SILK', 'TAPE', 'GLUE', 'NAIL', 'PIN', 'KEY', 'LOCK',
+  'GLASS', 'PAPER', 'CLOTH', 'BELL', 'TAPE', 'GLUE', 'NAIL', 'PIN', 'KEY', 'LOCK',
   'DOOR', 'WINDOW', 'FLOOR', 'WALL', 'ROOF', 'YARD', 'PARK', 'STREET', 'ROAD', 'BRIDGE',
   'TRAIN', 'PLANE', 'BOAT', 'SHIP', 'CAR', 'TRUCK', 'BIKE', 'RIDE', 'TRIP', 'TOUR',
   'FOOD', 'MEAL', 'SNACK', 'TREAT', 'PIE', 'BREAD', 'TOAST', 'CHIP', 'SOUP', 'SALAD',
@@ -20,6 +20,7 @@ const RAW_BEFORE_WORDS: string[] = [
   'BERRY', 'APPLE', 'LEMON', 'MINT', 'SPICE', 'SUGAR', 'SALT', 'PEPPER', 'HONEY', 'JAM',
   'SHIRT', 'COAT', 'HAT', 'SHOE', 'BOOT', 'SOCK', 'BELT', 'TIE', 'DRESS', 'SUIT',
   'BAG', 'PACK', 'CASE', 'POCKET', 'CHAIN', 'WATCH', 'MIRROR', 'BRUSH', 'COMB', 'SOAP',
+  'SHELL', 'WHEEL', 'TRACK', 'STAGE', 'FIELD', 'COURT', 'GUARD', 'MAKER', 'BREAKER', 'KEEPER',
 ];
 
 const RAW_AFTER_WORDS: string[] = [
@@ -35,8 +36,9 @@ const RAW_AFTER_WORDS: string[] = [
   'SUN', 'RAIN', 'WIND', 'ICE', 'WATER', 'AIR', 'EARTH', 'WORLD', 'POWER', 'ENERGY',
   'MONEY', 'CREDIT', 'GIFT', 'BIRTHDAY', 'HOLIDAY', 'SUMMER', 'WINTER', 'SPRING', 'FALL', 'WEEKEND',
   'MORNING', 'EVENING', 'DINNER', 'LUNCH', 'BREAKFAST', 'COFFEE', 'TEA', 'PIZZA', 'CHICKEN', 'CHOCOLATE',
-  'PEANUT', 'BUTTER', 'APPLE', 'BANANA', 'CHERRY', 'LEMON', 'PINE', 'OAK', 'ROSE', 'BABY',
+  'PEANUT', 'BUTTER', 'APPLE', 'BANANA', 'CHERRY', 'LEMON', 'PINE', 'FOOT', 'ROSE', 'BABY',
   'DOG', 'CAT', 'HORSE', 'BIRD', 'FISH', 'SHARK', 'BEAR', 'LION', 'WOLF', 'MONKEY',
+  'HAND', 'HEAD', 'HEART', 'BRAIN', 'BACK', 'SIDE', 'FRONT', 'CROSS', 'GRAND', 'ROYAL',
 ];
 
 export const BLANK_SLATE_CUES: BlankSlateCue[] = [

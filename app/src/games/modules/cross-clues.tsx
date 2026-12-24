@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
+  BookmarkCheck,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -18,6 +20,7 @@ import {
 import type { GameCompanionProps } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
 import { TimerWidget, formatTimerClock } from '../../components/TimerWidget';
+import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 import {
@@ -45,7 +48,6 @@ interface BoardState {
   rowWords: string[];
   cells: Record<string, CellData>;
   coordDeck: string[];
-  deckCursor: number;
   seed: number;
 }
 
@@ -65,7 +67,9 @@ interface CrossCluesPublicState {
   remainingOpenCount: number;
   twoCardHand: boolean;
   gameEnded: boolean;
+  endedByTimer: boolean;
   revealMissed: boolean;
+  usedClues: string[];
   seed: number;
   timer: SyncedInlineTimer;
 }
@@ -117,7 +121,6 @@ function createBoard(size: CrossCluesGridSize): BoardState {
     rowWords,
     cells,
     coordDeck: shuffleArray(allCoords),
-    deckCursor: 0,
     seed: Date.now(),
   };
 }
@@ -140,6 +143,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   soundEnabled,
 }) => {
   const sync = useGameSync<CrossCluesPublicState, CrossCluesPrivateState>(game.id);
+  const { addEntry } = useLeaderboard();
 
   const [board, setBoard] = useState<BoardState>(() => createBoard(4));
   const [twoCardHand, setTwoCardHand] = useState<boolean>(
@@ -149,8 +153,11 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   const [selectedCellCoord, setSelectedCellCoord] = useState<string | null>(null);
   const [cellClueInput, setCellClueInput] = useState('');
   const [secretClueInput, setSecretClueInput] = useState('');
+  const [usedClues, setUsedClues] = useState<string[]>([]);
   const [gameEnded, setGameEnded] = useState(false);
+  const [endedByTimer, setEndedByTimer] = useState(false);
   const [revealMissed, setRevealMissed] = useState(false);
+  const [savedToLeaderboard, setSavedToLeaderboard] = useState(false);
 
   // Live Multi-Phone state (Host assigns disjoint secret coordinates per connected member)
   const [assignments, setAssignments] = useState<Record<string, string[]>>({});
@@ -178,6 +185,8 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
         if (!prev.running) return prev;
         if (rem <= 0) {
           playBuzzer(soundRef.current);
+          setEndedByTimer(true);
+          setGameEnded(true);
           return { ...prev, running: false, endAtMs: null, remainingSeconds: 0, finished: true };
         }
         if (rem !== prev.remainingSeconds) {
@@ -262,6 +271,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
 
   const resolveCoordinate = useCallback(
     (coord: string, status: CellStatus, clueWord?: string) => {
+      const cleanedClue = clueWord?.trim();
       setBoard((prev) => {
         const existing = prev.cells[coord];
         if (!existing) return prev;
@@ -273,11 +283,20 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
               ...existing,
               status,
               clueWord:
-                status === 'solved' ? clueWord?.trim() || existing.clueWord : undefined,
+                status === 'solved' ? cleanedClue || existing.clueWord : undefined,
             },
           },
         };
       });
+
+      // Official rule: clues cannot be reused (including missed clues!)
+      if (cleanedClue && status !== 'open') {
+        setUsedClues((prev) => {
+          const lower = cleanedClue.toLowerCase();
+          if (prev.some((w) => w.toLowerCase() === lower)) return prev;
+          return [...prev, cleanedClue];
+        });
+      }
 
       if (status === 'solved') {
         playChime(soundRef.current);
@@ -336,7 +355,9 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
       remainingOpenCount: openCoords.length,
       twoCardHand,
       gameEnded,
+      endedByTimer,
       revealMissed,
+      usedClues,
       seed: board.seed,
       timer: liveTimer,
     };
@@ -366,7 +387,9 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
     assignments,
     twoCardHand,
     gameEnded,
+    endedByTimer,
     revealMissed,
+    usedClues,
     liveTimer,
   ]);
 
@@ -376,7 +399,9 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   const viewRowWords = sync.isGuest ? sync.publicState?.rowWords ?? [] : board.rowWords;
   const viewCells = sync.isGuest ? sync.publicState?.cells ?? {} : board.cells;
   const viewGameEnded = sync.isGuest ? sync.publicState?.gameEnded ?? false : gameEnded;
+  const viewEndedByTimer = sync.isGuest ? sync.publicState?.endedByTimer ?? false : endedByTimer;
   const viewRevealMissed = sync.isGuest ? sync.publicState?.revealMissed ?? false : revealMissed;
+  const viewUsedClues = sync.isGuest ? sync.publicState?.usedClues ?? [] : usedClues;
   const viewTimer = sync.isGuest
     ? sync.publicState?.timer ?? createInitialTimer(viewSize)
     : liveTimer;
@@ -398,11 +423,8 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
 
   // Solo mode deck helpers
   const remainingOpenDeck = useMemo(
-    () =>
-      board.coordDeck
-        .slice(board.deckCursor)
-        .filter((coord) => board.cells[coord]?.status === 'open'),
-    [board.coordDeck, board.deckCursor, board.cells]
+    () => board.coordDeck.filter((coord) => board.cells[coord]?.status === 'open'),
+    [board.coordDeck, board.cells]
   );
 
   const activeSoloHandCoords = useMemo(() => {
@@ -413,6 +435,15 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   const isBoardComplete = (Object.keys(viewCells).length > 0 && openCount === 0) || viewGameEnded;
   const rank = getCrossCluesRank(viewSize, solvedCount);
 
+  const isDuplicateClue = useCallback(
+    (raw: string) => {
+      const cleaned = raw.trim().toLowerCase();
+      if (!cleaned) return false;
+      return viewUsedClues.some((c) => c.toLowerCase() === cleaned);
+    },
+    [viewUsedClues]
+  );
+
   const startNewBoard = (size: CrossCluesGridSize) => {
     setBoard(createBoard(size));
     setAssignments({});
@@ -420,8 +451,39 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
     setSelectedCellCoord(null);
     setCellClueInput('');
     setSecretClueInput('');
+    setUsedClues([]);
     setGameEnded(false);
+    setEndedByTimer(false);
     setRevealMissed(false);
+    setSavedToLeaderboard(false);
+    playChime(soundEnabled);
+  };
+
+  const handleSaveToLeaderboard = () => {
+    if (savedToLeaderboard) return;
+    const gridSizeLabel =
+      viewSize === 3
+        ? 'Express 3×3 (9)'
+        : viewSize === 4
+          ? 'Classic 4×4 (16)'
+          : 'Expert 5×5 (25)';
+    addEntry({
+      gameId: game.id,
+      date: new Date().toISOString().slice(0, 10),
+      players: players.map((p) => ({
+        name: p.name,
+        score: solvedCount,
+        isWinner: rank.tier !== 'Failed',
+      })),
+      teamOrGroupScore: solvedCount,
+      denominator: modeConfig.totalCells,
+      details: {
+        gridSize: gridSizeLabel,
+        timeRemaining: sync.isLiveRoom ? `${formatTimerClock(viewTimerSeconds)} left` : '',
+      },
+      comment: `${rank.tier} (${solvedCount}/${modeConfig.totalCells}) on ${modeConfig.label}!`,
+    });
+    setSavedToLeaderboard(true);
     playChime(soundEnabled);
   };
 
@@ -460,7 +522,6 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
       return {
         ...prev,
         coordDeck: nextDeck,
-        deckCursor: 0,
       };
     });
     setSecretClueInput('');
@@ -480,16 +541,17 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const handleMyLiveCoordAction = (coord: string, outcome: 'solved' | 'missed') => {
+    const trimmedClue = secretClueInput.trim();
     if (sync.isGuest) {
       sync.sendAction('next-coordinate', {
         coord,
         outcome,
-        clueWord: outcome === 'solved' ? secretClueInput.trim() : undefined,
+        clueWord: trimmedClue || undefined,
       });
       setSecretClueInput('');
       playClick(soundEnabled);
     } else {
-      resolveCoordinate(coord, outcome, secretClueInput);
+      resolveCoordinate(coord, outcome, trimmedClue);
       setSecretClueInput('');
     }
   };
@@ -592,6 +654,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
                 className="text-xs font-extrabold uppercase tracking-wider"
                 style={{ color: rank.badgeText }}
               >
+                {viewEndedByTimer ? "Time's Up! • " : ''}
                 {modeConfig.label} Final Rank • {solvedCount} / {modeConfig.totalCells} Solved
               </span>
               <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
@@ -603,6 +666,32 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
 
           {!sync.isGuest && (
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSaveToLeaderboard}
+                disabled={savedToLeaderboard}
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
+                  savedToLeaderboard
+                    ? 'bg-white text-[#065F46] border border-[#A7F3D0] cursor-default'
+                    : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-xs'
+                }`}
+              >
+                <BookmarkCheck className="w-3.5 h-3.5" />
+                {savedToLeaderboard ? 'Saved to Leaderboard' : 'Save to Leaderboard'}
+              </button>
+              {openCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGameEnded(false);
+                    setEndedByTimer(false);
+                    playClick(soundEnabled);
+                  }}
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                >
+                  Keep Playing (Untimed)
+                </button>
+              )}
               {missedCount > 0 && (
                 <button
                   type="button"
@@ -810,7 +899,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        resolveCoordinate(selectedCell.coord, 'missed');
+                        resolveCoordinate(selectedCell.coord, 'missed', cellClueInput);
                         setSelectedCellCoord(null);
                         setCellClueInput('');
                       }}
@@ -832,6 +921,31 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
                         Reset Open
                       </button>
                     )}
+                  </div>
+                  {isDuplicateClue(cellClueInput) && (
+                    <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#B45309]">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      Heads up: &ldquo;{cellClueInput.trim()}&rdquo; was already used this game (official rule: no reused clues!).
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Used Clues Tracker (Official Rule: No Reused Clues) */}
+              {viewUsedClues.length > 0 && (
+                <div className="mt-4 pt-3.5 border-t border-[#E5DFD3]">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-2">
+                    Used Clues — Cannot Reuse ({viewUsedClues.length})
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {viewUsedClues.map((clue) => (
+                      <span
+                        key={clue}
+                        className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]"
+                      >
+                        {clue}
+                      </span>
+                    ))}
                   </div>
                 </div>
               )}

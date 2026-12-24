@@ -41,6 +41,7 @@ interface SayAnythingPublicState {
   judgeName: string;
   phase: 'answering' | 'betting' | 'revealed';
   slots: { slotNumber: number; id: string; label: string; colorId: MarkerColorId }[];
+  digitalBettorCount: number;
   /** STRICTLY null until phase === 'revealed'! */
   pickedSlot: {
     slotNumber: number;
@@ -56,6 +57,7 @@ interface SayAnythingPrivateState {
   lockedSlotNumber: number | null;
   lockedSlotLabel: string | null;
   lockedNote: string;
+  myDigitalBets: Record<string, number>;
 }
 
 function shufflePrompts<T>(arr: readonly T[]): T[] {
@@ -110,6 +112,10 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   // Guest Judge local draft before locking
   const [guestSelectedSlotId, setGuestSelectedSlotId] = useState<string | null>(null);
   const [guestNoteDraft, setGuestNoteDraft] = useState('');
+  const [guestBetDraft, setGuestBetDraft] = useState<Record<string, number>>({});
+
+  // Optional digital bets received from Guests in Live Table (memberId -> { slotId: 1 | 2 })
+  const [guestBets, setGuestBets] = useState<Record<string, Record<string, number>>>({});
 
   // Betting chips on winning answer (0, 1, or 2 per non-Judge player)
   const [winningChips, setWinningChips] = useState<Record<string, 0 | 1 | 2>>({});
@@ -174,10 +180,26 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   );
   const judgeBonus = Math.min(3, totalWinningChips);
 
-  // Host receives Guest Judge's private Select-O-Matic pick & reveal!
+  // Host receives Guest Judge's private Select-O-Matic pick & reveal + optional Guest digital bets!
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.onAction((from, type, payload) => {
+      if (type === 'place-bets' && from.id !== judgePlayer?.id && pickLocked && !pickRevealed) {
+        const raw = (payload as { bets?: Record<string, number> } | undefined)?.bets;
+        if (!raw || typeof raw !== 'object') return;
+        const sanitized: Record<string, number> = {};
+        let total = 0;
+        for (const [slotId, count] of Object.entries(raw)) {
+          const n = Math.max(0, Math.min(2, Math.floor(Number(count) || 0)));
+          if (n > 0 && total + n <= 2) {
+            sanitized[slotId] = n;
+            total += n;
+          }
+        }
+        setGuestBets((prev) => ({ ...prev, [from.id]: sanitized }));
+        playClick(soundEnabled);
+        return;
+      }
       if (from.id !== judgePlayer?.id) return;
       if (type === 'judge-pick') {
         const data = payload as { slotId?: string; slot?: string; note?: string } | undefined;
@@ -193,13 +215,20 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
         setPickRevealed(false);
         playClick(soundEnabled);
       } else if (type === 'reveal-pick' && selectedSlotId) {
+        // Pre-populate winningChips from any digital bets placed on the chosen slot
+        const autoChips: Record<string, 0 | 1 | 2> = {};
+        Object.entries(guestBets).forEach(([memberId, bets]) => {
+          const onWinner = Math.max(0, Math.min(2, bets[selectedSlotId] ?? 0)) as 0 | 1 | 2;
+          if (onWinner > 0) autoChips[memberId] = onWinner;
+        });
+        setWinningChips((prev) => ({ ...autoChips, ...prev }));
         setPickRevealed(true);
         playChime(soundEnabled);
       }
     });
   });
 
-  // Reset Guest Judge draft when round/prompt changes
+  // Reset Guest Judge & bet drafts when round/prompt changes
   const guestPromptKey = sync.publicState
     ? `${sync.publicState.round}-${sync.publicState.prompt.id}`
     : '';
@@ -207,6 +236,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
     if (!sync.isGuest) return;
     setGuestSelectedSlotId(null);
     setGuestNoteDraft('');
+    setGuestBetDraft({});
   }, [sync.isGuest, guestPromptKey]);
 
   // Host publishes Live Table state with STRICT ZERO-LEAK PRIVACY!
@@ -231,6 +261,9 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
         label: s.label,
         colorId: s.colorId,
       })),
+      digitalBettorCount: Object.values(guestBets).filter(
+        (b) => Object.values(b).reduce((sum, n) => sum + n, 0) > 0
+      ).length,
       // STRICTLY null until pickRevealed === true!
       pickedSlot:
         pickRevealed && chosenSlot
@@ -252,6 +285,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
         lockedSlotNumber: isJudge && pickLocked ? chosenSlot?.slotNumber ?? null : null,
         lockedSlotLabel: isJudge && pickLocked ? chosenSlot?.label ?? null : null,
         lockedNote: isJudge && pickLocked ? pickNote.trim() : '',
+        myDigitalBets: !isJudge ? guestBets[m.id] ?? {} : {},
       };
     });
 
@@ -266,6 +300,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
     judgePlayer?.id,
     judgePlayer?.name,
     slots,
+    guestBets,
     pickLocked,
     pickRevealed,
     selectedSlotId,
@@ -432,7 +467,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                 });
                 playChime(soundEnabled);
               }}
-              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 shadow-sm transition"
+              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 shadow-sm transition"
             >
               <Lock className="w-4 h-4" />
               Lock My Secret Pick!
@@ -442,14 +477,14 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
 
         {/* Guest Judge Locked Confirmation + Reveal Button */}
         {amJudge && pub.phase === 'betting' && (
-          <div className="cardstock-card rounded-2xl p-6 border-2 border-[#EA580C] text-center space-y-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EA580C] text-white">
+          <div className="cardstock-card rounded-2xl p-6 border-2 border-[#C2410C] text-center space-y-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#C2410C] text-white">
               <Lock className="w-3.5 h-3.5" />
               Your Pick Is Privately Locked!
             </span>
             {priv?.lockedSlotLabel && (
               <p className="text-sm font-bold text-[#1F2430]">
-                Secretly chosen: <span className="text-[#EA580C]">#{priv.lockedSlotNumber} {priv.lockedSlotLabel}</span>
+                Secretly chosen: <span className="text-[#C2410C]">#{priv.lockedSlotNumber} {priv.lockedSlotLabel}</span>
                 {priv.lockedNote ? ` — “${priv.lockedNote}”` : ''}
               </p>
             )}
@@ -490,16 +525,89 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
         )}
 
         {!amJudge && pub.phase === 'betting' && (
-          <div className="cardstock-card rounded-2xl p-6 border-2 border-[#EA580C] text-center space-y-2">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
-              <Coins className="w-6 h-6" />
+          <div className="cardstock-card rounded-2xl p-6 border-2 border-[#C2410C] space-y-4">
+            <div className="text-center space-y-2">
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] flex items-center justify-center">
+                <Coins className="w-6 h-6" />
+              </div>
+              <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+                {pub.judgeName}&apos;s Pick Is LOCKED — Place Your 2 Chips!
+              </h3>
+              <p className="text-sm text-[#525B6E] max-w-md mx-auto">
+                Toss 2 physical tokens on the table whiteboards — or tap below to lock your 2
+                digital chips right here!
+              </p>
             </div>
-            <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-              {pub.judgeName}&apos;s Pick Is LOCKED — Place Your 2 Chips!
-            </h3>
-            <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-              Stack both tokens on 1 answer for +2 potential points, or split across 2 answers!
-            </p>
+
+            {(() => {
+              const totalPlaced = Object.values(guestBetDraft).reduce((s, n) => s + n, 0);
+              const adjustChip = (slotId: string, delta: 1 | -1) => {
+                setGuestBetDraft((prev) => {
+                  const cur = prev[slotId] ?? 0;
+                  const nextVal = Math.max(0, Math.min(2, cur + delta));
+                  const nextTotal = totalPlaced - cur + nextVal;
+                  if (nextTotal > 2) return prev;
+                  const updated = { ...prev, [slotId]: nextVal };
+                  if (nextVal === 0) delete updated[slotId];
+                  sync.sendAction('place-bets', { bets: updated });
+                  return updated;
+                });
+                playClick(soundEnabled);
+              };
+              return (
+                <div className="space-y-2.5 pt-2 border-t border-[#E5DFD3]">
+                  <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
+                    <span>Optional Digital Betting Chips</span>
+                    <span className="text-[#C2410C]">{totalPlaced} / 2 chips placed</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {pub.slots.map((slot) => {
+                      const count = guestBetDraft[slot.id] ?? 0;
+                      return (
+                        <div
+                          key={slot.id}
+                          className={`p-2.5 rounded-xl border-2 flex items-center justify-between gap-2 ${
+                            count > 0
+                              ? 'bg-[#FFF7ED] border-[#C2410C]'
+                              : 'bg-[#FAF7F2] border-[#E5DFD3]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="w-6 h-6 rounded-md bg-white border border-[#D3C9B8] text-[11px] font-extrabold text-[#1F2430] flex items-center justify-center shrink-0">
+                              #{slot.slotNumber}
+                            </span>
+                            <span className="text-sm font-bold text-[#1F2430] truncate">
+                              {slot.label}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={count === 0}
+                              onClick={() => adjustChip(slot.id, -1)}
+                              className="w-7 h-7 rounded-lg bg-white border border-[#D3C9B8] text-xs font-extrabold text-[#1F2430] disabled:opacity-40"
+                            >
+                              −
+                            </button>
+                            <span className="w-5 text-center text-xs font-extrabold text-[#1F2430]">
+                              {count}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={totalPlaced >= 2}
+                              onClick={() => adjustChip(slot.id, 1)}
+                              className="w-7 h-7 rounded-lg bg-[#C2410C] text-white text-xs font-extrabold disabled:opacity-40"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -535,6 +643,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
     setPickNote('');
     setPickLocked(false);
     setPickRevealed(false);
+    setGuestBets({});
     setWinningChips({});
     setRoundScored(false);
     setCurtainKey((k) => k + 1);
@@ -565,6 +674,14 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   };
 
   const handleRevealPick = () => {
+    if (selectedSlotId) {
+      const autoChips: Record<string, 0 | 1 | 2> = {};
+      Object.entries(guestBets).forEach(([memberId, bets]) => {
+        const onWinner = Math.max(0, Math.min(2, bets[selectedSlotId] ?? 0)) as 0 | 1 | 2;
+        if (onWinner > 0) autoChips[memberId] = onWinner;
+      });
+      setWinningChips((prev) => ({ ...autoChips, ...prev }));
+    }
     setPickRevealed(true);
     playChime(soundEnabled);
   };
@@ -611,6 +728,12 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA]">
               Round {round}
+              {activeRoster.length >= 3 && (
+                <>
+                  {' '}
+                  / {activeRoster.length >= 7 ? activeRoster.length : activeRoster.length * 2}
+                </>
+              )}
             </span>
             {sync.isLiveRoom && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
@@ -681,7 +804,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                   active
-                    ? 'bg-[#EA580C] text-white border-[#EA580C]'
+                    ? 'bg-[#C2410C] text-white border-[#C2410C]'
                     : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
                 }`}
               >
@@ -849,12 +972,12 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
             )
           ) : !pickRevealed ? (
             /* Locked Mystery Banner While Players Place 2 Bets */
-            <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center border-2 border-[#EA580C] space-y-4">
-              <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
+            <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center border-2 border-[#C2410C] space-y-4">
+              <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] flex items-center justify-center">
                 <Lock className="w-7 h-7" />
               </div>
               <div>
-                <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EA580C] text-white mb-2">
+                <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#C2410C] text-white mb-2">
                   Select-O-Matic Locked!
                 </span>
                 <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
@@ -865,6 +988,19 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                   <strong>2 tokens</strong> on the whiteboard(s) they think the Judge picked — stack
                   both on one answer or split them across two!
                 </p>
+                {sync.isLiveRoom &&
+                  Object.values(guestBets).filter(
+                    (b) => Object.values(b).reduce((s, n) => s + n, 0) > 0
+                  ).length > 0 && (
+                    <p className="mt-2 text-xs font-bold text-[#047857]">
+                      {
+                        Object.values(guestBets).filter(
+                          (b) => Object.values(b).reduce((s, n) => s + n, 0) > 0
+                        ).length
+                      }{' '}
+                      guest(s) locked digital bets on their phones!
+                    </p>
+                  )}
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -874,7 +1010,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                   className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-extrabold text-base text-white bg-[#047857] hover:bg-[#065F46] shadow-md transition"
                 >
                   <Eye className="w-5 h-5" />
-                  Reveal Judge&apos;s Pick!
+                  {hostIsJudge ? "Reveal Judge's Pick!" : "Reveal Judge's Pick (Host Override)"}
                 </button>
                 {hostIsJudge && (
                   <button
@@ -985,10 +1121,10 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
               <p>• <strong>Judge Bonus</strong> — +1 pt per chip on their favorite (<strong>max 3 pts</strong>)</p>
             </div>
 
-            {activeRoster.length === 0 ? (
+            {activeRoster.length < 2 ? (
               <p className="text-xs text-[#525B6E]">
-                Add players in the Scorekeeper drawer to track Judge rotations and auto-award
-                winning bets + capped Judge bonuses!
+                Add at least 2 players in the Scorekeeper drawer to track Judge rotations and
+                auto-award winning bets + capped Judge bonuses!
               </p>
             ) : !pickRevealed ? (
               <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-xs text-[#525B6E] text-center">

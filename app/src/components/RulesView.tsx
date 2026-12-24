@@ -8,6 +8,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import type { GameDefinition } from '../types/game';
+import { getAccessibleBadgeBg } from '../utils/colors';
 
 interface RulesViewProps {
   game: GameDefinition;
@@ -15,26 +16,59 @@ interface RulesViewProps {
 
 /**
  * Lightweight, safe inline markdown renderer for fullRulesMarkdown
- * (supports headings, bold text, bullet & numbered lists, paragraphs).
+ * (supports headings H2-H4, bold, italic, inline code, bullet & numbered lists,
+ * markdown tables, and paragraphs).
  */
-function renderInlineBold(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g;
+  const parts = text.split(tokenRegex);
   return parts.map((part, idx) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
         <strong key={idx} className="font-bold text-[#1F2430]">
           {part.slice(2, -2)}
         </strong>
       );
     }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 rounded bg-[#F5EFE6] border border-[#E5DFD3] text-[12px] font-mono font-semibold text-[#1F2430]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={idx} className="italic text-[#1F2430]">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
   });
+}
+
+function parseTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
+function isTableSeparator(line: string): boolean {
+  return /^\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$/.test(line.trim());
 }
 
 function MarkdownBlocks({ content }: { content: string }) {
   const lines = content.split('\n');
   const blocks: React.ReactNode[] = [];
   let listItems: { ordered: boolean; text: string }[] = [];
+  let tableLines: string[] = [];
 
   const flushList = (keyPrefix: string) => {
     if (listItems.length === 0) return;
@@ -48,28 +82,87 @@ function MarkdownBlocks({ content }: { content: string }) {
         }`}
       >
         {listItems.map((item, i) => (
-          <li key={i}>{renderInlineBold(item.text)}</li>
+          <li key={i}>{renderInlineMarkdown(item.text)}</li>
         ))}
       </Tag>
     );
     listItems = [];
   };
 
+  const flushTable = (keyPrefix: string) => {
+    if (tableLines.length === 0) return;
+    const rows = tableLines.filter((l) => !isTableSeparator(l)).map(parseTableRow);
+    tableLines = [];
+    if (rows.length === 0) return;
+    const [header, ...body] = rows;
+    blocks.push(
+      <div
+        key={`${keyPrefix}-table`}
+        className="my-4 overflow-x-auto rounded-xl border border-[#E5DFD3]"
+      >
+        <table className="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr className="bg-[#FAF7F2] border-b border-[#E5DFD3]">
+              {header.map((cell, cIdx) => (
+                <th
+                  key={cIdx}
+                  className="py-2.5 px-3.5 text-xs font-extrabold uppercase tracking-wider text-[#1F2430]"
+                >
+                  {renderInlineMarkdown(cell)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#EDE7DC] bg-white">
+            {body.map((row, rIdx) => (
+              <tr key={rIdx}>
+                {row.map((cell, cIdx) => (
+                  <td key={cIdx} className="py-2.5 px-3.5 text-[#374151]">
+                    {renderInlineMarkdown(cell)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
   lines.forEach((rawLine, idx) => {
     const line = rawLine.trim();
     if (!line) {
       flushList(`empty-${idx}`);
+      flushTable(`empty-${idx}`);
       return;
     }
 
-    if (line.startsWith('### ')) {
+    if (line.startsWith('|') && line.endsWith('|')) {
+      flushList(`tbl-${idx}`);
+      tableLines.push(line);
+      return;
+    } else if (tableLines.length > 0) {
+      flushTable(`tbl-end-${idx}`);
+    }
+
+    if (line.startsWith('#### ')) {
+      flushList(`h4-${idx}`);
+      blocks.push(
+        <h5
+          key={`h4-${idx}`}
+          className="font-display text-sm font-bold text-[#1F2430] mt-4 mb-1.5 uppercase tracking-wide"
+        >
+          {renderInlineMarkdown(line.slice(5))}
+        </h5>
+      );
+    } else if (line.startsWith('### ')) {
       flushList(`h3-${idx}`);
       blocks.push(
         <h4
           key={`h3-${idx}`}
           className="font-display text-base font-bold text-[#1F2430] mt-5 mb-2"
         >
-          {line.slice(4)}
+          {renderInlineMarkdown(line.slice(4))}
         </h4>
       );
     } else if (line.startsWith('## ')) {
@@ -79,7 +172,7 @@ function MarkdownBlocks({ content }: { content: string }) {
           key={`h2-${idx}`}
           className="font-display text-lg font-bold text-[#1F2430] mt-6 mb-2 pb-1 border-b border-[#EDE7DC]"
         >
-          {line.slice(3)}
+          {renderInlineMarkdown(line.slice(3))}
         </h3>
       );
     } else if (line.startsWith('- ') || line.startsWith('* ')) {
@@ -92,17 +185,20 @@ function MarkdownBlocks({ content }: { content: string }) {
       flushList(`p-${idx}`);
       blocks.push(
         <p key={`p-${idx}`} className="text-sm text-[#374151] leading-relaxed my-2.5">
-          {renderInlineBold(line)}
+          {renderInlineMarkdown(line)}
         </p>
       );
     }
   });
 
   flushList('end');
+  flushTable('end');
   return <div>{blocks}</div>;
 }
 
 export function RulesView({ game }: RulesViewProps) {
+  const badgeBg = getAccessibleBadgeBg(game.accentColor);
+
   return (
     <div className="space-y-6">
       {/* Top 2-column grid: Supplies & Quick Whiteboard Setup */}
@@ -110,7 +206,7 @@ export function RulesView({ game }: RulesViewProps) {
         {/* Supplies Card */}
         <section className="lg:col-span-5 cardstock-card rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-3">
-            <PenTool className="w-4 h-4" style={{ color: game.accentColor }} />
+            <PenTool className="w-4 h-4" style={{ color: badgeBg }} />
             <h2 className="font-display text-lg font-bold text-[#1F2430]">
               Whiteboard Supplies
             </h2>
@@ -170,7 +266,7 @@ export function RulesView({ game }: RulesViewProps) {
         <section className="lg:col-span-7 cardstock-card rounded-2xl p-5 space-y-5">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <ClipboardList className="w-4 h-4" style={{ color: game.accentColor }} />
+              <ClipboardList className="w-4 h-4" style={{ color: badgeBg }} />
               <h2 className="font-display text-lg font-bold text-[#1F2430]">
                 Quick Start &amp; Overview
               </h2>
@@ -187,7 +283,7 @@ export function RulesView({ game }: RulesViewProps) {
             <ul className="space-y-2">
               {game.cardRules.setup.map((step, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm text-[#1F2430]">
-                  <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-[#047857] shrink-0 mt-0.5" />
                   <span>{step}</span>
                 </li>
               ))}
@@ -203,7 +299,7 @@ export function RulesView({ game }: RulesViewProps) {
                 <li key={i} className="flex items-start gap-2.5 text-sm text-[#1F2430]">
                   <span
                     className="w-5 h-5 rounded-full text-[11px] font-extrabold text-white flex items-center justify-center shrink-0 mt-0.5"
-                    style={{ backgroundColor: game.accentColor }}
+                    style={{ backgroundColor: badgeBg }}
                   >
                     {i + 1}
                   </span>

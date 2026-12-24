@@ -18,33 +18,39 @@ export function useGameSync<TPublic, TPrivate = unknown>(
   gameId: string
 ): UseGameSyncResult<TPublic, TPrivate> {
   const room = useRoom();
+  const {
+    subscribeGameActions,
+    publishGameState,
+    sendGameAction,
+    requestSync,
+  } = room;
   const actionHandlerRef = useRef<GameActionHandler | null>(null);
 
   useEffect(() => {
-    return room.subscribeGameActions(gameId, (from, type, payload) => {
+    return subscribeGameActions(gameId, (from, type, payload) => {
       actionHandlerRef.current?.(from, type, payload);
     });
-  }, [room, gameId]);
+  }, [subscribeGameActions, gameId]);
 
   const publishState = useCallback(
     (
       publicState: TPublic,
       privateByMemberId?: Record<string, TPrivate | null>
     ) => {
-      room.publishGameState(
+      publishGameState(
         gameId,
         publicState,
         privateByMemberId as Record<string, unknown | null> | undefined
       );
     },
-    [room, gameId]
+    [publishGameState, gameId]
   );
 
   const sendAction = useCallback(
     (type: string, payload?: unknown) => {
-      room.sendGameAction(gameId, type, payload);
+      sendGameAction(gameId, type, payload);
     },
-    [room, gameId]
+    [sendGameAction, gameId]
   );
 
   const onAction = useCallback((handler: GameActionHandler) => {
@@ -52,8 +58,8 @@ export function useGameSync<TPublic, TPrivate = unknown>(
   }, []);
 
   const claimSeat = useCallback(() => {
-    room.requestSync();
-  }, [room]);
+    requestSync();
+  }, [requestSync]);
 
   const matchesGame = room.currentGameId === gameId;
 

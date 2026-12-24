@@ -89,8 +89,8 @@ function shuffleQuestions(list: WitsQuestion[]): WitsQuestion[] {
   return arr;
 }
 
-function formatNumber(val: number): string {
-  if (Number.isInteger(val) && val >= 1000 && val <= 2100) {
+function formatNumber(val: number, isYear = false): string {
+  if (isYear && Number.isInteger(val)) {
     return String(val);
   }
   return val.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -126,10 +126,12 @@ function buildSortedVegasMat(bettors: BettorPlayer[]): BettingSlot[] {
       const dist = Math.abs(idx - mid);
       odds = Math.min(5, 2 + dist);
     } else {
+      // Official Wits & Wagers rule: with an even number of unique guesses,
+      // skip the 2:1 center slot and start the two middle guesses at 3:1!
       const leftMid = count / 2 - 1;
       const rightMid = count / 2;
       const dist = idx <= leftMid ? leftMid - idx : idx - rightMid;
-      odds = Math.min(5, (count <= 2 ? 2 : 3) + dist);
+      odds = Math.min(5, 3 + dist);
     }
 
     return {
@@ -386,6 +388,15 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           return [...prev, { playerId: from.id, slotId, extraChips: stake }];
         });
         playClick(soundEnabled);
+      } else if (type === 'remove-bet' && phase === 'betting') {
+        const slotId = typeof data.slotId === 'string' ? data.slotId : '';
+        if (!slotId) return;
+        setBets((prev) => {
+          const idx = prev.findIndex((b) => b.playerId === from.id && b.slotId === slotId);
+          if (idx === -1) return prev;
+          return prev.filter((_, i) => i !== idx);
+        });
+        playClick(soundEnabled);
       } else if (type === 'clear-bets' && phase === 'betting') {
         setBets((prev) => prev.filter((b) => b.playerId !== from.id));
         playClick(soundEnabled);
@@ -499,6 +510,22 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
 
     setBets((prev) => [...prev, { playerId: selectedBettor.id, slotId, extraChips: stake }]);
     setExtraStakeInput(0);
+    playClick(soundEnabled);
+  };
+
+  const removeSingleBet = (playerId: string, slotId: string) => {
+    if (viewPhase !== 'betting') return;
+    if (sync.isGuest) {
+      if (sync.me?.id !== playerId) return;
+      sync.sendAction('remove-bet', { slotId });
+      playClick(soundEnabled);
+      return;
+    }
+    setBets((prev) => {
+      const idx = prev.findIndex((b) => b.playerId === playerId && b.slotId === slotId);
+      if (idx === -1) return prev;
+      return prev.filter((_, i) => i !== idx);
+    });
     playClick(soundEnabled);
   };
 
@@ -763,7 +790,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 Official Verified Answer
               </span>
               <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] mt-1 tabular-nums">
-                {formatNumber(viewRevealedAnswer)}{' '}
+                {formatNumber(viewRevealedAnswer, viewUnit === 'year')}{' '}
                 {viewUnit && (
                   <span className="text-lg font-sans font-bold text-[#047857]">{viewUnit}</span>
                 )}
@@ -961,6 +988,12 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 <h3 className="font-display text-2xl font-extrabold text-white">
                   Vegas Betting Mat
                 </h3>
+                <p className="text-[11px] font-semibold text-[#A7F3D0] mt-0.5">
+                  {(viewSlots.length - 1) % 2 === 0 && viewSlots.length > 1
+                    ? 'Even unique guesses: middle guesses start at 3:1 (official Wits & Wagers rule!).'
+                    : 'Odd unique guesses: middle guess pays 2:1, stepping out to 3:1–5:1.'}{' '}
+                  Tap a slot to add a token (you can stack both tokens on the same slot!).
+                </p>
               </div>
               {sync.isHost && viewPhase === 'betting' && (
                 <button
@@ -1033,7 +1066,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       ) : (
                         <div>
                           <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
-                            {formatNumber(slot.value!)}
+                            {formatNumber(slot.value!, viewUnit === 'year')}
                           </div>
                           <div className="text-xs font-bold text-[#525B6E] mt-0.5 truncate">
                             {slot.authorNames.join(' & ')}
@@ -1045,21 +1078,43 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                     {/* Placed Betting Tokens */}
                     <div className="mt-3 pt-2 border-t border-[#E5DFD3] flex flex-wrap gap-1 min-h-[26px]">
                       {slotBets.length === 0 ? (
-                        <span className="text-[10px] font-semibold text-[#7A8294]">
+                        <span className="text-[10px] font-semibold text-[#525B6E]">
                           {viewPhase === 'betting' ? 'Tap to place token' : 'No bets'}
                         </span>
                       ) : (
                         slotBets.map((bet, idx) => {
                           const p = viewBettors.find((b) => b.id === bet.playerId);
                           const col = getMarkerColor(p?.colorId);
+                          const canRemove =
+                            viewPhase === 'betting' &&
+                            (sync.isHost || sync.me?.id === bet.playerId);
                           return (
                             <span
                               key={`${bet.playerId}-${idx}`}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white"
+                              role={canRemove ? 'button' : undefined}
+                              tabIndex={canRemove ? 0 : undefined}
+                              onClick={(e) => {
+                                if (!canRemove) return;
+                                e.stopPropagation();
+                                removeSingleBet(bet.playerId, slot.slotId);
+                              }}
+                              onKeyDown={(e) => {
+                                if (!canRemove) return;
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  removeSingleBet(bet.playerId, slot.slotId);
+                                }
+                              }}
+                              title={canRemove ? 'Tap to remove this token' : undefined}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white ${
+                                canRemove ? 'hover:brightness-90 cursor-pointer' : ''
+                              }`}
                               style={{ backgroundColor: col.buttonBg }}
                             >
                               {p?.name.split(' ')[0]}
                               {bet.extraChips > 0 ? ` +${bet.extraChips}` : ''}
+                              {canRemove && <span className="opacity-80">×</span>}
                             </span>
                           );
                         })
@@ -1143,7 +1198,13 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                         selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id, bets)
                       )}
                       value={extraStakeInput}
-                      onChange={(e) => setExtraStakeInput(Math.max(0, Number(e.target.value) || 0))}
+                      onChange={(e) => {
+                        const avail = Math.max(
+                          0,
+                          selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id, bets)
+                        );
+                        setExtraStakeInput(Math.min(avail, Math.max(0, Math.floor(Number(e.target.value) || 0))));
+                      }}
                       aria-label="Extra chips to wager"
                       className="w-20 px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-extrabold tabular-nums"
                     />
@@ -1202,7 +1263,13 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                         guestSelfBettor.chips - getPlayerStakedExtra(guestSelfBettor.id, viewBets)
                       )}
                       value={guestExtraStake}
-                      onChange={(e) => setGuestExtraStake(Math.max(0, Number(e.target.value) || 0))}
+                      onChange={(e) => {
+                        const avail = Math.max(
+                          0,
+                          guestSelfBettor.chips - getPlayerStakedExtra(guestSelfBettor.id, viewBets)
+                        );
+                        setGuestExtraStake(Math.min(avail, Math.max(0, Math.floor(Number(e.target.value) || 0))));
+                      }}
                       aria-label="Extra chips to wager"
                       className="w-20 px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-extrabold tabular-nums"
                     />
@@ -1252,7 +1319,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                     {viewWinningSlot?.isAllTooHigh
                       ? 'Every guess went over! The 6:1 ALL TOO HIGH spot wins!'
                       : viewWinningSlot
-                        ? `Winning Guess: ${formatNumber(viewWinningSlot.value!)} by ${viewWinningSlot.authorNames.join(' & ')} (+3 Author Bonus + ${viewWinningSlot.odds}:1 bets!)`
+                        ? `Winning Guess: ${formatNumber(viewWinningSlot.value!, viewUnit === 'year')} by ${viewWinningSlot.authorNames.join(' & ')} (+3 Author Bonus + ${viewWinningSlot.odds}:1 bets!)`
                         : 'Answer revealed!'}
                   </p>
                 </div>
@@ -1311,7 +1378,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                             ? 'text-[#047857]'
                             : pay.netDelta < 0
                               ? 'text-[#BE123C]'
-                              : 'text-[#64748B]'
+                              : 'text-[#525B6E]'
                         }`}
                       >
                         {pay.netDelta > 0 ? `+${pay.netDelta}` : pay.netDelta}
@@ -1323,16 +1390,27 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
 
               {sync.isHost && !viewGameFinished && (
                 <div className="text-center pt-1">
-                  <button
-                    type="button"
-                    onClick={startNextRound}
-                    className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                    {roundNumber < 7
-                      ? `Bank & Start Round ${roundNumber + 1} of 7`
-                      : 'Bank & Continue Bonus Round'}
-                  </button>
+                  {roundNumber === 7 && !payoutsBanked ? (
+                    <button
+                      type="button"
+                      onClick={bankChipsAndSync}
+                      className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-md transition"
+                    >
+                      <Trophy className="w-4 h-4" />
+                      Bank Final Chips &amp; Crown Champion!
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startNextRound}
+                      className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      {roundNumber < 7
+                        ? `Bank & Start Round ${roundNumber + 1} of 7`
+                        : 'Bank & Continue Bonus Round'}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

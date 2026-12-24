@@ -10,7 +10,7 @@ import {
   BellRing,
 } from 'lucide-react';
 import { useParty } from '../context/PartyContext';
-import { playBuzzer, playChime, playTick } from '../utils/audio';
+import { playBuzzer, playChime, playTick, unlockAudio } from '../utils/audio';
 
 export const TIMER_PRESETS = [
   { label: '20s', seconds: 20 },
@@ -58,6 +58,7 @@ function TimerFace({
 }: TimerDisplayProps) {
   const [customMin, setCustomMin] = useState('1');
   const [customSec, setCustomSec] = useState('00');
+  const [customHint, setCustomHint] = useState<string | null>(null);
 
   const progress = duration > 0 ? remaining / duration : 0;
   const isUrgent = remaining > 0 && remaining <= 10;
@@ -77,9 +78,12 @@ function TimerFace({
     const m = Math.max(0, Math.min(59, parseInt(customMin || '0', 10) || 0));
     const s = Math.max(0, Math.min(59, parseInt(customSec || '0', 10) || 0));
     const total = m * 60 + s;
-    if (total >= 5) {
-      onSelectPreset(total);
+    if (total < 5) {
+      setCustomHint('Minimum duration is 5 seconds.');
+      return;
     }
+    setCustomHint(null);
+    onSelectPreset(total);
   };
 
   return (
@@ -220,7 +224,13 @@ function TimerFace({
               min={0}
               max={59}
               value={customMin}
-              onChange={(e) => setCustomMin(e.target.value)}
+              onChange={(e) => {
+                setCustomMin(e.target.value);
+                if (customHint) setCustomHint(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') applyCustomTime();
+              }}
               aria-label="Custom minutes"
               className="w-full px-3 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
             />
@@ -232,7 +242,13 @@ function TimerFace({
               min={0}
               max={59}
               value={customSec}
-              onChange={(e) => setCustomSec(e.target.value)}
+              onChange={(e) => {
+                setCustomSec(e.target.value);
+                if (customHint) setCustomHint(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') applyCustomTime();
+              }}
               aria-label="Custom seconds"
               className="w-full px-3 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
             />
@@ -246,6 +262,9 @@ function TimerFace({
             Set
           </button>
         </div>
+        {customHint && (
+          <p className="mt-1.5 text-xs font-semibold text-[#9F1239]">{customHint}</p>
+        )}
       </div>
     </div>
   );
@@ -269,28 +288,48 @@ export function TimerWidget({
   const [remaining, setRemaining] = useState(initialSeconds);
   const [running, setRunning] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [endAtMs, setEndAtMs] = useState<number | null>(null);
 
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
+  const lastRemainingRef = useRef(initialSeconds);
 
   useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => {
-      setRemaining((prev) => {
-        if (prev <= 1) {
-          setRunning(false);
-          setFinished(true);
+    if (!running || !endAtMs) return;
+
+    const tick = () => {
+      const secsLeft = Math.max(0, Math.ceil((endAtMs - Date.now()) / 1000));
+      if (secsLeft <= 0) {
+        setRemaining(0);
+        setRunning(false);
+        setFinished(true);
+        setEndAtMs(null);
+        if (lastRemainingRef.current > 0) {
+          lastRemainingRef.current = 0;
           playBuzzer(soundRef.current);
-          return 0;
         }
-        const next = prev - 1;
-        if (next <= 5) playTick(true, soundRef.current);
-        else if (next <= 10) playTick(false, soundRef.current);
-        return next;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [running]);
+        return;
+      }
+      if (secsLeft !== lastRemainingRef.current) {
+        lastRemainingRef.current = secsLeft;
+        setRemaining(secsLeft);
+        if (secsLeft <= 5) playTick(true, soundRef.current);
+        else if (secsLeft <= 10) playTick(false, soundRef.current);
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+
+    tick();
+    const id = window.setInterval(tick, 250);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [running, endAtMs]);
 
   return (
     <div className="cardstock-card rounded-2xl p-4 sm:p-5">
@@ -308,22 +347,39 @@ export function TimerWidget({
         soundEnabled={soundEnabled}
         compact={compact}
         onStart={() => {
+          unlockAudio();
+          const secs = remaining <= 0 ? duration : remaining;
+          lastRemainingRef.current = secs;
           setFinished(false);
-          setRemaining((r) => (r <= 0 ? duration : r));
+          setRemaining(secs);
+          setEndAtMs(Date.now() + secs * 1000);
           setRunning(true);
           playChime(soundRef.current);
         }}
-        onPause={() => setRunning(false)}
+        onPause={() => {
+          if (endAtMs !== null) {
+            const exact = Math.max(0, Math.ceil((endAtMs - Date.now()) / 1000));
+            lastRemainingRef.current = exact;
+            setRemaining(exact);
+          }
+          setRunning(false);
+          setEndAtMs(null);
+        }}
         onReset={() => {
+          lastRemainingRef.current = duration;
           setRunning(false);
           setFinished(false);
+          setEndAtMs(null);
           setRemaining(duration);
         }}
         onSelectPreset={(sec) => {
+          const clamped = Math.max(5, Math.min(3600, Math.round(sec)));
+          lastRemainingRef.current = clamped;
           setRunning(false);
           setFinished(false);
-          setDuration(sec);
-          setRemaining(sec);
+          setEndAtMs(null);
+          setDuration(clamped);
+          setRemaining(clamped);
         }}
       />
     </div>
@@ -350,6 +406,15 @@ export function TimerDrawer() {
     toggleSound,
   } = useParty();
 
+  useEffect(() => {
+    if (!timerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTimerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [timerOpen, setTimerOpen]);
+
   if (!timerOpen) return null;
 
   return (
@@ -361,6 +426,7 @@ export function TimerDrawer() {
       />
       <aside
         role="dialog"
+        aria-modal="true"
         aria-label="Party Timer"
         className="relative z-10 w-full max-w-md bg-[#FAF7F2] h-full shadow-2xl border-l border-[#E5DFD3] flex flex-col overflow-y-auto"
       >

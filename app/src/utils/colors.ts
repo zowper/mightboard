@@ -135,3 +135,55 @@ export function getNextAvailableColor(usedIds: MarkerColorId[]): MarkerColorId {
   if (unused) return unused.id;
   return MARKER_COLORS[usedIds.length % MARKER_COLORS.length].id;
 }
+
+const ACCESSIBLE_ACCENT_OVERRIDES: Record<string, string> = {
+  '#D97706': '#B45309', // Marigold -> 5.02:1 with white
+  '#EA580C': '#C2410C', // Orange -> 5.18:1 with white
+  '#0D9488': '#0F766E', // Teal -> 5.47:1 with white
+  '#059669': '#047857', // Emerald -> 5.48:1 with white
+  '#65A30D': '#4D7C0F', // Lime -> 4.99:1 with white
+  '#0891B2': '#0E7490', // Cyan -> 5.36:1 with white
+};
+
+function hexToRgb(hex: string): [number, number, number] | null {
+  const clean = hex.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function relativeLuminance([r, g, b]: [number, number, number]): number {
+  const channel = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+/**
+ * Guarantees >= 4.5:1 WCAG AA contrast for white text on solid accent badges/pills.
+ * Uses hand-tuned accessible dry-erase marker shades for our palette, with automatic
+ * luminance darkening fallback for any other hex color.
+ */
+export function getAccessibleBadgeBg(hex: string): string {
+  const upper = hex.trim().toUpperCase();
+  if (ACCESSIBLE_ACCENT_OVERRIDES[upper]) {
+    return ACCESSIBLE_ACCENT_OVERRIDES[upper];
+  }
+  const rgb = hexToRgb(upper);
+  if (!rgb) return '#1F2430';
+
+  let [r, g, b] = rgb;
+  let attempts = 0;
+  while ((1.05 / (relativeLuminance([r, g, b]) + 0.05)) < 4.5 && attempts < 12) {
+    r = Math.max(0, Math.round(r * 0.86));
+    g = Math.max(0, Math.round(g * 0.86));
+    b = Math.max(0, Math.round(b * 0.86));
+    attempts += 1;
+  }
+  const toHex = (n: number) => n.toString(16).padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}

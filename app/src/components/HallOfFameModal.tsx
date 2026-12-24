@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   ArrowUpRight,
   Calendar,
   Download,
   MessageSquareQuote,
+  Trash2,
   Upload,
   X,
   CheckCircle2,
@@ -33,13 +34,27 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
     entries,
     hallOfFameOpen,
     setHallOfFameOpen,
+    clearAllEntries,
     exportJson,
     importJson,
   } = useLeaderboard();
 
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!hallOfFameOpen) {
+      setConfirmClearAll(false);
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHallOfFameOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hallOfFameOpen, setHallOfFameOpen]);
 
   const gameLookup = useMemo(() => {
     const map = new Map<string, { title: string; accentColor: string }>();
@@ -94,7 +109,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
     a.href = url;
     a.download = `mightboard-leaderboards-${stamp}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setStatusMsg({ ok: true, text: `Exported ${entries.length} leaderboard entries!` });
   };
 
@@ -135,6 +150,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
       />
       <div
         role="dialog"
+        aria-modal="true"
         aria-label="Mightboard Hall of Fame"
         className="relative z-10 w-full max-w-2xl bg-[#FAF7F2] rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[90vh] flex flex-col"
       >
@@ -353,6 +369,42 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
                   className="hidden"
                 />
               </div>
+
+              {entries.length > 0 && clearAllEntries && (
+                <div className="ml-auto">
+                  {!confirmClearAll ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearAll(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#9F1239] bg-white border border-[#FECDD3] hover:bg-[#FFF1F2] transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Clear All
+                    </button>
+                  ) : (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearAllEntries();
+                          setConfirmClearAll(false);
+                          setStatusMsg({ ok: true, text: 'Cleared all leaderboard history.' });
+                        }}
+                        className="px-3 py-2 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
+                      >
+                        Confirm Clear
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearAll(false)}
+                        className="px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-[#D3C9B8] text-[#1F2430]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {statusMsg && (

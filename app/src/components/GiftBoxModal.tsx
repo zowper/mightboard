@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Gift,
   X,
@@ -25,7 +25,7 @@ interface GiftBoxModalProps {
 const RECOMMENDATIONS = [
   {
     vibe: 'Instant Icebreakers (0 Prep)',
-    accent: '#2563EB',
+    accent: '#1E40AF',
     softBg: '#EFF6FF',
     border: '#BFDBFE',
     picks: [
@@ -36,7 +36,7 @@ const RECOMMENDATIONS = [
   },
   {
     vibe: 'Big Holiday Crowds (8–12 Players)',
-    accent: '#E11D48',
+    accent: '#9F1239',
     softBg: '#FFF1F2',
     border: '#FECDD3',
     picks: [
@@ -47,7 +47,7 @@ const RECOMMENDATIONS = [
   },
   {
     vibe: 'Laugh-Out-Loud Drawing',
-    accent: '#7C3AED',
+    accent: '#5B21B6',
     softBg: '#F5F3FF',
     border: '#DDD6FE',
     picks: [
@@ -57,15 +57,15 @@ const RECOMMENDATIONS = [
     ],
   },
   {
-    vibe: 'Clever Co-op & Mind-Reading',
-    accent: '#059669',
+    vibe: 'Clever Co-op & Word Connections',
+    accent: '#065F46',
     softBg: '#ECFDF5',
     border: '#A7F3D0',
     picks: [
       { id: 'just-one', label: 'Just One' },
       { id: 'back-to-back', label: 'Back to Back' },
+      { id: 'word-bridges', label: 'Word Bridges' },
       { id: 'wavelength', label: 'Wavelength' },
-      { id: 'decrypto', label: 'Decrypto' },
     ],
   },
 ];
@@ -73,6 +73,15 @@ const RECOMMENDATIONS = [
 export function GiftBoxModal({ onSelectGame }: GiftBoxModalProps) {
   const { giftGuideOpen, setGiftGuideOpen } = useParty();
   const [copiedUrl, setCopiedUrl] = useState(false);
+
+  useEffect(() => {
+    if (!giftGuideOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setGiftGuideOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [giftGuideOpen, setGiftGuideOpen]);
 
   if (!giftGuideOpen) return null;
 
@@ -82,9 +91,22 @@ export function GiftBoxModal({ onSelectGame }: GiftBoxModalProps) {
   };
 
   const handleCopyUrl = () => {
-    navigator.clipboard?.writeText(LIVE_APP_URL).catch(() => {});
-    setCopiedUrl(true);
-    window.setTimeout(() => setCopiedUrl(false), 2000);
+    const finish = () => {
+      setCopiedUrl(true);
+      window.setTimeout(() => setCopiedUrl(false), 2000);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(LIVE_APP_URL)
+        .then(finish)
+        .catch(() => {
+          fallbackCopy(LIVE_APP_URL);
+          finish();
+        });
+    } else {
+      fallbackCopy(LIVE_APP_URL);
+      finish();
+    }
   };
 
   return (
@@ -96,6 +118,7 @@ export function GiftBoxModal({ onSelectGame }: GiftBoxModalProps) {
       />
       <div
         role="dialog"
+        aria-modal="true"
         aria-label="Mightboard Games Gift Box and Print Guide"
         className="relative z-10 w-full max-w-2xl bg-[#FAF7F2] rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[90vh] flex flex-col"
       >
@@ -334,4 +357,19 @@ export function GiftBoxModal({ onSelectGame }: GiftBoxModalProps) {
       </div>
     </div>
   );
+}
+
+function fallbackCopy(text: string): void {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  } catch {
+    // ignore
+  }
 }

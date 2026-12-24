@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
+  BookmarkCheck,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playBuzzer, playChime, playClick } from '../../utils/audio';
@@ -106,6 +108,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
   soundEnabled,
 }) => {
   const sync = useGameSync<JustOnePublicState, JustOnePrivateState>(game.id);
+  const { addEntry } = useLeaderboard();
 
   const [masterDeck, setMasterDeck] = useState<JustOneCard[]>(() =>
     shuffleArray(JUST_ONE_CARDS)
@@ -117,6 +120,8 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
   const [phase, setPhase] = useState<LivePhase>('picking');
   const [curtainMode, setCurtainMode] = useState<'tap' | 'hold'>('tap');
   const [hideLiveClueCard, setHideLiveClueCard] = useState(false);
+  const [showClueRules, setShowClueRules] = useState(false);
+  const [savedToLeaderboard, setSavedToLeaderboard] = useState(false);
 
   const [score, setScore] = useState(0);
   const [cardsRemaining, setCardsRemaining] = useState(DECK_SIZE);
@@ -352,6 +357,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
         nextRemaining = 0;
         if (nextScore > 0) {
           nextScore -= 1;
+          nextBurned += 1;
           lostWonCardPenalty = true;
           const lastWon = nextSlots.lastIndexOf('won');
           if (lastWon !== -1) nextSlots[lastWon] = 'burned';
@@ -418,7 +424,30 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
     setUndoStack([]);
     setSelectedNum(1);
     setPhase('picking');
+    setSavedToLeaderboard(false);
     setCardCursor((c) => advanceCursor(c));
+    playChime(soundEnabled);
+  };
+
+  const handleSaveToLeaderboard = () => {
+    if (savedToLeaderboard) return;
+    addEntry({
+      gameId: game.id,
+      date: new Date().toISOString().slice(0, 10),
+      players: players.map((p) => ({
+        name: p.name,
+        score: viewScore,
+        isWinner: viewScore >= 9,
+      })),
+      teamOrGroupScore: viewScore,
+      denominator: DECK_SIZE,
+      details: {
+        cardsPlayed: DECK_SIZE,
+        cluesCancelled: 0,
+      },
+      comment: `Scored ${viewScore}/${DECK_SIZE} — ${rank.title}`,
+    });
+    setSavedToLeaderboard(true);
     playChime(soundEnabled);
   };
 
@@ -625,7 +654,26 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
                 3–4 Player Rule: Each clue-giver writes 2 clues!
               </span>
             )}
+
+            <button
+              type="button"
+              onClick={() => setShowClueRules((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] transition"
+            >
+              <Info className="w-3.5 h-3.5" />
+              {showClueRules ? 'Hide Clue Rules' : 'Valid / Cancel Rules'}
+            </button>
           </div>
+
+          {showClueRules && (
+            <div className="mt-3 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 text-xs text-[#1F2430] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <span>✓ Valid: 1 word, compound (merry-go-round), proper noun (Sherlock), number (007), acronym (FBI), symbol ($)</span>
+              <span className="text-[#BE123C] font-semibold">✕ Invalid: translations, same word family (Princess/Prince), made-up words, homophones</span>
+              <span className="sm:col-span-2 text-[#525B6E]">
+                <strong>Cancel duplicates:</strong> Identical words, same word family (Japan/Japanese), singular/plural (Horse/Horses), or misspellings. If ALL clues cancel, discard the card (tap Pass — no extra card burned!).
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -654,6 +702,19 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
 
           {!sync.isGuest && (
             <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleSaveToLeaderboard}
+                disabled={savedToLeaderboard}
+                className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-bold text-sm transition ${
+                  savedToLeaderboard
+                    ? 'bg-white text-[#065F46] border border-[#A7F3D0] cursor-default'
+                    : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-sm'
+                }`}
+              >
+                <BookmarkCheck className="w-4 h-4" />
+                {savedToLeaderboard ? 'Saved to Leaderboard' : 'Save to Leaderboard'}
+              </button>
               {undoStack.length > 0 && (
                 <button
                   type="button"
@@ -805,12 +866,25 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
                       </div>
                     ) : (
                       <>
-                        <p className="text-xs font-bold uppercase tracking-widest text-[#525B6E]">
-                          Write 1 unique clue for {displayGuesserName ?? 'the Guesser'}
-                        </p>
-                        <div className="font-display text-4xl sm:text-6xl font-extrabold text-[#1F2430] tracking-tight mt-2 mb-5">
-                          {myLivePrivate.chosenWord}
-                        </div>
+                        {viewPhase === 'picking' ? (
+                          <div className="mb-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-4 py-3 text-center">
+                            <p className="text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
+                              Waiting for {displayGuesserName ?? 'the Guesser'} to pick a number (1–5)…
+                            </p>
+                            <p className="text-xs text-[#525B6E] mt-0.5">
+                              Once they call a number (or tap 1–5 above), that Mystery Word locks in!
+                            </p>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="text-xs font-bold uppercase tracking-widest text-[#525B6E]">
+                              Write 1 unique clue for {displayGuesserName ?? 'the Guesser'}
+                            </p>
+                            <div className="font-display text-4xl sm:text-6xl font-extrabold text-[#1F2430] tracking-tight mt-2 mb-5">
+                              {myLivePrivate.chosenWord}
+                            </div>
+                          </>
+                        )}
 
                         <div className="max-w-md mx-auto rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 text-left">
                           <p className="text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-2 text-center">
@@ -819,7 +893,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
                           <div className="space-y-1">
                             {myLivePrivate.words.map((word, idx) => {
                               const num = idx + 1;
-                              const isPicked = num === myLivePrivate.selectedNum;
+                              const isPicked = viewPhase !== 'picking' && num === myLivePrivate.selectedNum;
                               return (
                                 <button
                                   key={`live-w-${num}`}
@@ -957,7 +1031,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
                   className="inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-bold text-sm text-[#1F2430] bg-white border-2 border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
                 >
                   <SkipForward className="w-4 h-4 text-[#B45309]" />
-                  Skip / Pass (0 Pts)
+                  Pass / All Cancelled (0)
                 </button>
 
                 <button

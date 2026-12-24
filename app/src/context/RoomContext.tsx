@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -134,7 +135,9 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const lastGamePublishSigRef = useRef<string>('');
   const lastPrivateSigByMemberRef = useRef<Record<string, string>>({});
   const lastReceivedSeqRef = useRef<number>(-1);
+  const lastPrivateSeqRef = useRef<number>(-1);
   const guestSessionNonceRef = useRef<string | null>(null);
+  const guestCurrentGameIdRef = useRef<string | null>(null);
   const lastAutoRejoinAtRef = useRef<number>(0);
   const guestJoinTimeoutRef = useRef<number | null>(null);
   const followerCbRef = useRef<((slug: string | null) => void) | null>(null);
@@ -379,14 +382,27 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
             guestSessionNonceRef.current &&
             env.sessionNonce === guestSessionNonceRef.current
           ) {
-            setConnectionError('The Host ended this Live Table.');
-            transportRef.current?.destroy();
+            clearGuestJoinTimeout();
+            transportRef.current?.destroy(false);
             transportRef.current = null;
             modeRef.current = 'solo';
+            roomCodeRef.current = null;
+            meRef.current = null;
+            membersRef.current = [];
+            guestSessionNonceRef.current = null;
+            guestCurrentGameIdRef.current = null;
+            lastReceivedSeqRef.current = -1;
+            lastPrivateSeqRef.current = -1;
+            lastFollowedSlugRef.current = null;
             setMode('solo');
             setRoomCode(null);
+            setMe(null);
             setMembers([]);
+            setCurrentGameId(null);
+            setGamePublicState(null);
+            setMyPrivateState(null);
             setConnectionStatus('disconnected');
+            setConnectionError('The Host ended this Live Table.');
           }
           return;
         }
@@ -400,6 +416,11 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         }
         if (guestSessionNonceRef.current !== env.sessionNonce) {
           guestSessionNonceRef.current = env.sessionNonce;
+          lastPrivateSeqRef.current = -1;
+          setMyPrivateState(null);
+        }
+        if (guestCurrentGameIdRef.current !== env.gameId) {
+          guestCurrentGameIdRef.current = env.gameId;
           setMyPrivateState(null);
         }
         lastReceivedSeqRef.current = env.seq;
@@ -447,6 +468,20 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         ) {
           return;
         }
+        if (
+          guestSessionNonceRef.current === priv.sessionNonce &&
+          priv.seq <= lastPrivateSeqRef.current
+        ) {
+          return;
+        }
+        if (
+          priv.gameId &&
+          guestCurrentGameIdRef.current &&
+          priv.gameId !== guestCurrentGameIdRef.current
+        ) {
+          return;
+        }
+        lastPrivateSeqRef.current = priv.seq;
         setMyPrivateState(priv.payload ?? null);
       }
     },
@@ -494,6 +529,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
 
   const cleanupCurrentRoom = useCallback((clearRetained: boolean) => {
     clearGuestJoinTimeout();
+    let shouldFlush = false;
     if (clearRetained && modeRef.current === 'host' && transportRef.current && roomCodeRef.current) {
       const topics = getRoomTopics(roomCodeRef.current);
       // Notify connected guests that table ended, then clear retained state/private topics
@@ -504,17 +540,21 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
           transportRef.current?.publish(topics.privateFor(m.id), '', true);
         }
       });
+      shouldFlush = true;
     } else if (modeRef.current === 'guest') {
       sendEnvelopeToHost('leave');
+      shouldFlush = true;
     }
 
-    transportRef.current?.destroy();
+    transportRef.current?.destroy(shouldFlush);
     transportRef.current = null;
     modeRef.current = 'solo';
     roomCodeRef.current = null;
     sessionNonceRef.current = '';
     guestSessionNonceRef.current = null;
+    guestCurrentGameIdRef.current = null;
     lastReceivedSeqRef.current = -1;
+    lastPrivateSeqRef.current = -1;
     lastGamePublishSigRef.current = '';
     lastPrivateSigByMemberRef.current = {};
     lastFollowedSlugRef.current = null;
@@ -837,45 +877,71 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     }
   }, [sendEnvelopeToHost, broadcastHostRoomState]);
 
-  return (
-    <RoomContext.Provider
-      value={{
-        mode,
-        isLiveRoom: mode !== 'solo',
-        isHost: mode === 'solo' || mode === 'host',
-        isGuest: mode === 'guest',
-        roomCode,
-        connectionStatus,
-        brokerName,
-        connectionError,
-        me,
-        members,
-        activeGameSlug,
-        clockOffsetMs,
-        currentGameId,
-        gamePublicState,
-        myPrivateState,
-        roomModalOpen,
-        setRoomModalOpen,
-        pendingJoinCode,
-        setPendingJoinCode,
-        preferredName,
-        preferredColorId,
-        startHosting,
-        joinRoom,
-        updateMyProfile,
-        endOrLeaveRoom,
-        notifyHostRouteGame,
-        registerHostGameFollower,
-        publishGameState,
-        sendGameAction,
-        subscribeGameActions,
-        requestSync,
-      }}
-    >
-      {children}
-    </RoomContext.Provider>
+  const value = useMemo<RoomContextValue>(
+    () => ({
+      mode,
+      isLiveRoom: mode !== 'solo',
+      isHost: mode === 'solo' || mode === 'host',
+      isGuest: mode === 'guest',
+      roomCode,
+      connectionStatus,
+      brokerName,
+      connectionError,
+      me,
+      members,
+      activeGameSlug,
+      clockOffsetMs,
+      currentGameId,
+      gamePublicState,
+      myPrivateState,
+      roomModalOpen,
+      setRoomModalOpen,
+      pendingJoinCode,
+      setPendingJoinCode,
+      preferredName,
+      preferredColorId,
+      startHosting,
+      joinRoom,
+      updateMyProfile,
+      endOrLeaveRoom,
+      notifyHostRouteGame,
+      registerHostGameFollower,
+      publishGameState,
+      sendGameAction,
+      subscribeGameActions,
+      requestSync,
+    }),
+    [
+      mode,
+      roomCode,
+      connectionStatus,
+      brokerName,
+      connectionError,
+      me,
+      members,
+      activeGameSlug,
+      clockOffsetMs,
+      currentGameId,
+      gamePublicState,
+      myPrivateState,
+      roomModalOpen,
+      pendingJoinCode,
+      preferredName,
+      preferredColorId,
+      startHosting,
+      joinRoom,
+      updateMyProfile,
+      endOrLeaveRoom,
+      notifyHostRouteGame,
+      registerHostGameFollower,
+      publishGameState,
+      sendGameAction,
+      subscribeGameActions,
+      requestSync,
+    ]
   );
+
+  return <RoomContext.Provider value={value}>{children}</RoomContext.Provider>;
 }
 
 export function useRoom(): RoomContextValue {

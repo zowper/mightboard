@@ -108,6 +108,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
 
   // Quick round score tracking
   const [roundAwarded, setRoundAwarded] = useState<Record<string, number>>({});
+  const [confirmHostSpoilReveal, setConfirmHostSpoilReveal] = useState(false);
 
   const filteredDeck = useMemo(() => {
     if (categoryFilter === 'all') return deck;
@@ -151,6 +152,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
     setSelectedAuthorId('');
     setMixedOrder(null);
     setTruthRevealed(false);
+    setConfirmHostSpoilReveal(false);
     setRoundAwarded({});
     setCurtainKey((k) => k + 1);
   };
@@ -366,7 +368,8 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
               {catMeta.label}
             </span>
             <span className="text-xs font-bold text-[#525B6E]">
-              {pub.bluffCount} bluff{pub.bluffCount === 1 ? '' : 's'} submitted
+              {pub.bluffCount} / {Math.max(1, sync.members.length - 1)} bluff
+              {pub.bluffCount === 1 ? '' : 's'} submitted
             </span>
           </div>
 
@@ -676,7 +679,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                 }`}
                 style={
                   active
-                    ? { backgroundColor: cat.color, borderColor: cat.color }
+                    ? { backgroundColor: cat.buttonBg, borderColor: cat.buttonBg }
                     : undefined
                 }
               >
@@ -684,6 +687,36 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
               </button>
             );
           })}
+        </div>
+
+        {/* 3-Step Phase Indicator */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5DFD3] text-[11px] font-extrabold uppercase tracking-wider">
+          {[
+            { id: 'writing', label: '1. Write Bluffs' },
+            { id: 'reading', label: '2. Read Shuffled & Vote' },
+            { id: 'revealed', label: '3. Reveal & Score' },
+          ].map((step) => {
+            const curPhase = truthRevealed ? 'revealed' : mixedOrder ? 'reading' : 'writing';
+            const active = curPhase === step.id;
+            return (
+              <span
+                key={step.id}
+                className={`px-2.5 py-1 rounded-lg border ${
+                  active
+                    ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
+                    : 'bg-[#FAF7F2] text-[#6B7280] border-[#E5DFD3]'
+                }`}
+              >
+                {step.label}
+              </span>
+            );
+          })}
+          {nonDashers.length > 0 && !mixedOrder && (
+            <span className="ml-auto text-[11px] font-bold normal-case text-[#525B6E]">
+              Bluffs collected: <strong className="text-[#1F2430]">{bluffs.length}</strong> /{' '}
+              {nonDashers.length}
+            </span>
+          )}
         </div>
       </div>
 
@@ -922,17 +955,41 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                           ? `Mix ${bluffs.length} Bluffs + Real Truth`
                           : 'Present Real Answer Solo'}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTruthRevealed((v) => !v);
-                          playClick(soundEnabled);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                      >
-                        {truthRevealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        {truthRevealed ? 'Hide Public Truth' : 'Just Reveal Real Truth'}
-                      </button>
+                      {hostIsDasher ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTruthRevealed((v) => !v);
+                            playClick(soundEnabled);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                        >
+                          {truthRevealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          {truthRevealed ? 'Hide Public Truth' : 'Just Reveal Real Truth'}
+                        </button>
+                      ) : !confirmHostSpoilReveal ? (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmHostSpoilReveal(true)}
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs text-[#525B6E] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                        >
+                          <Eye className="w-4 h-4" />
+                          Host Override: Reveal Truth
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTruthRevealed((v) => !v);
+                            setConfirmHostSpoilReveal(false);
+                            playClick(soundEnabled);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
+                        >
+                          <Eye className="w-4 h-4" />
+                          Confirm Reveal Real Answer
+                        </button>
+                      )}
                     </div>
 
                     {truthRevealed && (
@@ -1057,11 +1114,11 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
 
               <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3 text-xs text-[#78350F] space-y-1 mb-4">
                 <p className="font-extrabold text-[#92400E] uppercase tracking-wider text-[11px]">
-                  Balderdash Scoring Guide
+                  Official Balderdash Scoring (First to 20)
                 </p>
                 <p>
-                  • <strong>+2 pts</strong> — Fooled a player into voting for your bluff (tap per
-                  vote!)
+                  • <strong>+1 pt</strong> — Fooled a player into voting for your bluff (tap once
+                  per vote!)
                 </p>
                 <p>
                   • <strong>+2 pts</strong> — Correctly guessed the real truth
@@ -1070,9 +1127,23 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                   • <strong>+3 pts</strong> — Dasher bonus if <em>nobody</em> guessed the real truth
                 </p>
                 <p>
-                  • <strong>+3 pts</strong> — Bonus if a player wrote the actual real answer
+                  • <strong>+3 pts</strong> — Bonus if a player actually wrote the real answer
                 </p>
               </div>
+
+              {activeRoster.some((p) => p.score >= 20) && (
+                <div className="mb-4 rounded-xl bg-[#ECFDF5] border-2 border-[#059669] p-3 text-xs text-[#065F46] flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-[#047857] shrink-0" />
+                  <span>
+                    <strong>20-Point Winner!</strong>{' '}
+                    {activeRoster
+                      .filter((p) => p.score >= 20)
+                      .sort((a, b) => b.score - a.score)
+                      .map((p) => `${p.name} (${p.score} pts)`)
+                      .join(', ')}
+                  </span>
+                </div>
+              )}
 
               {/* Dasher Rotation Picker */}
               {activeRoster.length > 0 && (
@@ -1153,8 +1224,16 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                             ({p.score})
                           </span>
                           {earned > 0 && (
-                            <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#047857]">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#047857]">
                               <Check className="w-3 h-3" />+{earned}
+                              <button
+                                type="button"
+                                onClick={() => givePoints(p.id, -1, 'Score Correction')}
+                                className="ml-0.5 px-1.5 py-0.5 rounded bg-white border border-[#D3C9B8] text-[10px] font-extrabold text-[#525B6E] hover:text-[#BE123C] hover:border-[#FECDD3] transition"
+                                title="Subtract 1 point to fix a mis-tap"
+                              >
+                                −1
+                              </button>
                             </span>
                           )}
                         </div>
@@ -1172,11 +1251,11 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                             <>
                               <button
                                 type="button"
-                                onClick={() => givePoints(p.id, 2, 'Fooled a Player')}
+                                onClick={() => givePoints(p.id, 1, 'Fooled a Player')}
                                 className="px-2 py-1 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] transition"
-                                title="Fooled another player (+2)"
+                                title="Fooled another player (+1 per vote)"
                               >
-                                +2 Fooled
+                                +1 Fooled
                               </button>
                               <button
                                 type="button"
@@ -1192,7 +1271,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                                 className="px-2 py-1 rounded-lg text-xs font-bold text-white bg-[#B45309] hover:bg-[#92400E] transition"
                                 title="Actually wrote the real answer (+3)"
                               >
-                                +3
+                                +3 Exact
                               </button>
                             </>
                           )}

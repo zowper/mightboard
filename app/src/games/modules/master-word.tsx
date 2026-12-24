@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Award,
+  BookmarkCheck,
   CheckCircle2,
   Eye,
   EyeOff,
+  Info,
   Pause,
   Play,
   Plus,
@@ -22,6 +24,7 @@ import {
 import type { GameCompanionProps } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
 import { TimerWidget, formatTimerClock } from '../../components/TimerWidget';
+import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 import {
@@ -38,12 +41,13 @@ const ROUND_TIMER_SECONDS = 90;
 interface ClueChip {
   id: string;
   text: string;
+  isMissedSolution?: boolean;
 }
 
 interface RoundRowState {
   round: number;
   clues: ClueChip[];
-  hotCount: number | null; // null = not scored yet; 0..4 (where 4 represents 4+)
+  hotCount: number | null; // null = not scored yet; 0..7
 }
 
 interface SolutionAttempt {
@@ -113,12 +117,12 @@ function createInitialRows(): RoundRowState[] {
   }));
 }
 
-function createInitialTimer(): SyncedInlineTimer {
+function createInitialTimer(durationSeconds = ROUND_TIMER_SECONDS): SyncedInlineTimer {
   return {
     running: false,
     endAtMs: null,
-    remainingSeconds: ROUND_TIMER_SECONDS,
-    totalSeconds: ROUND_TIMER_SECONDS,
+    remainingSeconds: durationSeconds,
+    totalSeconds: durationSeconds,
     finished: false,
   };
 }
@@ -154,6 +158,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   soundEnabled,
 }) => {
   const sync = useGameSync<MasterWordPublicState, MasterWordPrivateState>(game.id);
+  const { addEntry } = useLeaderboard();
 
   const [tierFilter, setTierFilter] = useState<MasterWordTier | 'All'>('All');
   const [deck, setDeck] = useState<MasterWordEntry[]>(() =>
@@ -165,6 +170,8 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   const [curtainMode, setCurtainMode] = useState<'hold' | 'tap'>('hold');
   const [showInlineTimer, setShowInlineTimer] = useState(false);
   const [hideGuideSecret, setHideGuideSecret] = useState(false);
+  const [timerPresetSec, setTimerPresetSec] = useState<60 | 90>(90);
+  const [savedToLeaderboard, setSavedToLeaderboard] = useState(false);
 
   // 7-round deduction log state
   const [activeRound, setActiveRound] = useState(1);
@@ -290,11 +297,9 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
 
   const applySubmitSolution = useCallback(
     (isCorrect: boolean, rawGuess?: string) => {
-      setOutcome((currOutcome) => {
-        if (currOutcome.status !== 'playing') return currOutcome;
-        return currOutcome;
-      });
-      if (outcome.status !== 'playing' || solutions.length >= MAX_SOLUTIONS) return;
+      if (outcome.status !== 'playing' || solutions.length >= MAX_SOLUTIONS || activeRound < 2) {
+        return;
+      }
 
       const guessText =
         rawGuess?.trim() || (isCorrect ? currentWord.word : `Guess #${solutions.length + 1}`);
@@ -314,17 +319,35 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
           winningGuess: guessText,
         });
         playChime(soundRef.current);
-      } else if (nextSolutions.length >= MAX_SOLUTIONS) {
-        setOutcome({ status: 'lost', reason: 'out-of-solutions' });
-        playBuzzer(soundRef.current);
       } else {
+        // Official Rule: An incorrect Solution Card is treated as a normal Clue in that round's row!
+        setRows((prev) =>
+          prev.map((row) =>
+            row.round === activeRound
+              ? {
+                  ...row,
+                  clues: [
+                    ...row.clues,
+                    {
+                      id: `sol-clue-${activeRound}-${Date.now()}`,
+                      text: guessText,
+                      isMissedSolution: true,
+                    },
+                  ],
+                }
+              : row
+          )
+        );
+        if (nextSolutions.length >= MAX_SOLUTIONS) {
+          setOutcome({ status: 'lost', reason: 'out-of-solutions' });
+        }
         playBuzzer(soundRef.current);
       }
     },
     [outcome.status, solutions, currentWord.word, activeRound]
   );
 
-  // Host: Listen for Guest actions (Seekers adding clues; Guest Guide tapping Hot Clues / Joker / Solutions!)
+  // Host: Listen for Guest actions (Seekers adding clues; Guest Guide tapping Hot Clues / Joker / Solutions / Timer!)
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.onAction((from, type, payload) => {
@@ -336,6 +359,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
         reset?: boolean;
         correct?: boolean;
         guess?: string;
+        durationSeconds?: number;
         reason?: 'out-of-rounds' | 'clue-trap';
       };
 
@@ -346,12 +370,35 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
         return;
       }
 
-      // Only the designated Guide may score hot clues, use Joker, or resolve solutions
+      // Only the designated Guide may score hot clues, use Joker, resolve solutions, or control Guide timer
       const isAuthorizedGuide = from.id === effectiveLiveGuide?.id;
       if (!isAuthorizedGuide || outcome.status !== 'playing') return;
 
       if (type === 'set-hot-count' && typeof data.round === 'number' && typeof data.count === 'number') {
         applySetHotCount(data.round, data.count);
+      } else if (type === 'timer-toggle') {
+        setLiveTimer((prev) => {
+          if (prev.running) {
+            playClick(soundRef.current);
+            return { ...prev, running: false, endAtMs: null };
+          }
+          const startFrom = prev.remainingSeconds > 0 ? prev.remainingSeconds : prev.totalSeconds;
+          playChime(soundRef.current);
+          return {
+            ...prev,
+            running: true,
+            finished: false,
+            remainingSeconds: startFrom,
+            endAtMs: Date.now() + startFrom * 1000,
+          };
+        });
+      } else if (type === 'timer-reset') {
+        const secs = data.durationSeconds === 60 ? 60 : data.durationSeconds === 90 ? 90 : timerPresetSec;
+        if (data.durationSeconds === 60 || data.durationSeconds === 90) {
+          setTimerPresetSec(data.durationSeconds);
+        }
+        setLiveTimer(createInitialTimer(secs));
+        playClick(soundRef.current);
       } else if (type === 'use-joker') {
         if (data.reset) {
           setJokerUsed(false);
@@ -385,6 +432,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     applyAddClue,
     applySetHotCount,
     applySubmitSolution,
+    timerPresetSec,
   ]);
 
   // Host: Publish strictly isolated publicState + privateByMemberId
@@ -486,6 +534,10 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   const amLiveGuide = sync.isLiveRoom && myLivePrivate?.role === 'guide';
   // Can operate Guide controls: Solo mode, OR Live Table when I am the designated Guide (even if I'm a Guest!)
   const canOperateGuideControls = !sync.isLiveRoom || amLiveGuide;
+  const effectivePlayerCount = sync.isLiveRoom ? sync.members.length : players.length;
+  const isThreePlayerRule = effectivePlayerCount === 3;
+  const round7Scored = viewRows[MAX_ROUNDS - 1]?.hotCount !== null;
+  const solutionsUnlocked = viewActiveRound >= 2;
 
   const victoryRank = useMemo(
     () => (viewOutcome.status === 'won' ? getMasterWordRank(viewOutcome.roundSolved) : null),
@@ -505,7 +557,34 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     setSolutionDraft('');
     setSolutions([]);
     setOutcome({ status: 'playing' });
-    setLiveTimer(createInitialTimer());
+    setSavedToLeaderboard(false);
+    setLiveTimer(createInitialTimer(timerPresetSec));
+  };
+
+  const handleSaveToLeaderboard = () => {
+    if (savedToLeaderboard || viewOutcome.status === 'playing') return;
+    const isWon = viewOutcome.status === 'won';
+    const solveRound = isWon ? viewOutcome.roundSolved : MAX_ROUNDS;
+    addEntry({
+      gameId: game.id,
+      date: new Date().toISOString().slice(0, 10),
+      players: players.map((p) => ({
+        name: p.name,
+        score: solveRound,
+        isWinner: isWon,
+      })),
+      teamOrGroupScore: solveRound,
+      details: {
+        difficulty: viewTier,
+        outcome: isWon ? 'Solved' : 'Unsolved',
+        secretWord: viewRevealedSecretWord ?? '',
+      },
+      comment: isWon
+        ? `Solved "${viewRevealedSecretWord}" in Round ${solveRound} (${victoryRank?.title ?? ''})!`
+        : `Unsolved "${viewRevealedSecretWord}" (${viewTier} • ${viewHint}).`,
+    });
+    setSavedToLeaderboard(true);
+    playChime(soundEnabled);
   };
 
   const handleSelectTier = (tier: MasterWordTier | 'All') => {
@@ -533,6 +612,13 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const toggleLiveTimer = () => {
+    if (sync.isGuest) {
+      if (amLiveGuide) {
+        sync.sendAction('timer-toggle');
+        playClick(soundEnabled);
+      }
+      return;
+    }
     if (liveTimer.running) {
       setLiveTimer((prev) => ({ ...prev, running: false, endAtMs: null }));
       playClick(soundEnabled);
@@ -550,8 +636,17 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     }
   };
 
-  const resetLiveTimer = () => {
-    setLiveTimer(createInitialTimer());
+  const resetLiveTimer = (overrideSec?: 60 | 90) => {
+    const secs = overrideSec ?? timerPresetSec;
+    if (overrideSec) setTimerPresetSec(overrideSec);
+    if (sync.isGuest) {
+      if (amLiveGuide) {
+        sync.sendAction('timer-reset', { durationSeconds: secs });
+        playClick(soundEnabled);
+      }
+      return;
+    }
+    setLiveTimer(createInitialTimer(secs));
     playClick(soundEnabled);
   };
 
@@ -642,7 +737,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const handleSolutionAction = (isCorrect: boolean) => {
-    if (!isPlaying || solutionsRemaining <= 0 || !canOperateGuideControls) return;
+    if (!isPlaying || solutionsRemaining <= 0 || !canOperateGuideControls || !solutionsUnlocked) return;
     if (sync.isGuest) {
       sync.sendAction('resolve-solution', {
         correct: isCorrect,
@@ -849,14 +944,29 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
           </p>
 
           {!sync.isGuest && (
-            <button
-              type="button"
-              onClick={dealNewSecretWord}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-[#4338CA] hover:bg-[#3730A3] shadow-sm transition"
-            >
-              <Sparkles className="w-4 h-4" />
-              Deal Next Master Word
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleSaveToLeaderboard}
+                disabled={savedToLeaderboard}
+                className={`inline-flex items-center gap-1.5 px-5 py-3 rounded-xl font-bold text-sm transition ${
+                  savedToLeaderboard
+                    ? 'bg-white text-[#065F46] border border-[#A7F3D0] cursor-default'
+                    : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-sm'
+                }`}
+              >
+                <BookmarkCheck className="w-4 h-4" />
+                {savedToLeaderboard ? 'Saved to Leaderboard' : 'Save to Leaderboard'}
+              </button>
+              <button
+                type="button"
+                onClick={dealNewSecretWord}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-[#4338CA] hover:bg-[#3730A3] shadow-sm transition"
+              >
+                <Sparkles className="w-4 h-4" />
+                Deal Next Master Word
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -896,6 +1006,12 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                 Round <strong className="text-[#1F2430]">{viewActiveRound} of {MAX_ROUNDS}</strong> • Word{' '}
                 {viewWordIndex + 1} of {viewDeckLength}
               </p>
+              {isThreePlayerRule && (
+                <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+                  <Info className="w-3 h-3" />
+                  3-Player Rule: Each Seeker writes 2 clues per round!
+                </div>
+              )}
             </div>
           </div>
 
@@ -1003,18 +1119,38 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
             </div>
           )}
 
-          {/* Synchronized 90s Seeker Timer in Live Table Mode */}
+          {/* Synchronized Seeker Timer in Live Table Mode (Host OR Guest Guide can operate!) */}
           {sync.isLiveRoom && (
             <div className="cardstock-card rounded-2xl p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-2 mb-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
                   <Timer className="w-4 h-4 text-[#4338CA]" />
-                  Synced Seeker Timer (90s)
+                  Synced Seeker Timer ({viewTimer.totalSeconds}s)
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3730A3]">
-                  <Radio className="w-3 h-3 animate-pulse" />
-                  {viewTimer.running ? 'Running' : viewTimer.finished ? "Time's Up!" : 'Ready'}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  {(sync.isHost || amLiveGuide) && (
+                    <div className="inline-flex rounded-lg border border-[#D3C9B8] bg-white p-0.5 text-[11px] font-extrabold">
+                      {([90, 60] as const).map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => resetLiveTimer(sec)}
+                          className={`px-2 py-0.5 rounded-md transition ${
+                            viewTimer.totalSeconds === sec
+                              ? 'bg-[#4338CA] text-white'
+                              : 'text-[#525B6E] hover:text-[#1F2430]'
+                          }`}
+                        >
+                          {sec}s
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3730A3]">
+                    <Radio className="w-3 h-3 animate-pulse" />
+                    {viewTimer.running ? 'Running' : viewTimer.finished ? "Time's Up!" : 'Ready'}
+                  </span>
+                </div>
               </div>
 
               <div className="flex items-center justify-between gap-3 whiteboard-frame rounded-xl px-4 py-3">
@@ -1028,18 +1164,18 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                   {formatTimerClock(viewTimerSeconds)}
                 </span>
 
-                {sync.isHost && (
+                {(sync.isHost || amLiveGuide) && (
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={toggleLiveTimer}
                       className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white transition ${
-                        liveTimer.running
+                        viewTimer.running
                           ? 'bg-[#B45309] hover:bg-[#92400E]'
                           : 'bg-[#4338CA] hover:bg-[#3730A3]'
                       }`}
                     >
-                      {liveTimer.running ? (
+                      {viewTimer.running ? (
                         <>
                           <Pause className="w-3.5 h-3.5 fill-current" />
                           Pause
@@ -1053,9 +1189,9 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={resetLiveTimer}
+                      onClick={() => resetLiveTimer()}
                       className="p-2 rounded-xl text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                      title="Reset 90s timer"
+                      title="Reset Seeker timer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                     </button>
@@ -1104,27 +1240,39 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
 
             {isPlaying && canOperateGuideControls && (
               <div className="space-y-2.5">
+                {!solutionsUnlocked && (
+                  <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 text-xs font-bold text-[#92400E]">
+                    Round 1 is Clues Only — Solution Cards unlock in Round 2 (score Round 1&apos;s Hot Clues first).
+                  </div>
+                )}
                 <input
                   type="text"
                   value={solutionDraft}
+                  disabled={!solutionsUnlocked}
                   onChange={(e) => setSolutionDraft(e.target.value)}
-                  placeholder="Type Seekers' Solution guess (optional)..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#4338CA]"
+                  placeholder={
+                    solutionsUnlocked
+                      ? "Type Seekers' Solution guess (optional)..."
+                      : 'Unlocks in Round 2...'
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#4338CA] disabled:opacity-60"
                 />
 
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
+                    disabled={!solutionsUnlocked}
                     onClick={() => handleSolutionAction(true)}
-                    className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-bold text-xs text-white bg-[#047857] hover:bg-[#065F46] shadow-xs transition"
+                    className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-bold text-xs text-white bg-[#047857] hover:bg-[#065F46] shadow-xs transition disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     Correct! Solved!
                   </button>
                   <button
                     type="button"
+                    disabled={!solutionsUnlocked}
                     onClick={() => handleSolutionAction(false)}
-                    className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-bold text-xs text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-xs transition"
+                    className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-bold text-xs text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-xs transition disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <XCircle className="w-4 h-4" />
                     Wrong ({solutionsRemaining - 1} left)
@@ -1305,15 +1453,18 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                     {/* Guide Thumbs-Up Token Selector (Guide) OR Read-only Badge (Seekers) */}
                     {canOperateGuideControls ? (
                       <div
-                        className="flex items-center gap-1"
+                        className="flex flex-wrap items-center gap-1"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <span className="text-[11px] font-bold text-[#525B6E] mr-1 hidden sm:inline">
                           Hot Clues:
                         </span>
-                        {[0, 1, 2, 3, 4].map((count) => {
+                        {Array.from(
+                          { length: Math.max(6, Math.min(8, row.clues.length + 1)) },
+                          (_, c) => c
+                        ).map((count) => {
                           const selected = row.hotCount === count;
-                          const label = count === 4 ? '4+' : String(count);
+                          const label = String(count);
                           return (
                             <button
                               key={count}
@@ -1345,7 +1496,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                           }`}
                         >
                           {row.hotCount > 0 && <ThumbsUp className="w-3 h-3" />}
-                          {row.hotCount === 4 ? '4+ Hot' : `${row.hotCount} Hot`}
+                          {row.hotCount} Hot
                         </span>
                       )
                     )}
@@ -1366,15 +1517,22 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border transition ${
                               isJokerTarget
                                 ? 'bg-[#FFFBEB] text-[#92400E] border-2 border-[#D97706] shadow-xs'
-                                : jokerSelecting
-                                  ? 'bg-white text-[#1F2430] border-[#D97706] cursor-pointer hover:bg-[#FFFBEB]'
-                                  : 'bg-white text-[#1F2430] border-[#D3C9B8]'
+                                : clue.isMissedSolution
+                                  ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF]'
+                                  : jokerSelecting
+                                    ? 'bg-white text-[#1F2430] border-[#D97706] cursor-pointer hover:bg-[#FFFBEB]'
+                                    : 'bg-white text-[#1F2430] border-[#D3C9B8]'
                             }`}
                           >
                             {isJokerTarget && (
                               <Star className="w-3.5 h-3.5 text-[#D97706] fill-current" />
                             )}
                             <span>{clue.text}</span>
+                            {clue.isMissedSolution && (
+                              <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.2 rounded-full bg-[#BE123C] text-white">
+                                Sol
+                              </span>
+                            )}
                             {!sync.isGuest && isPlaying && !jokerSelecting && (
                               <button
                                 type="button"
@@ -1425,6 +1583,25 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
               );
             })}
           </div>
+
+          {/* Round 7 Completion Alert */}
+          {isPlaying && round7Scored && canOperateGuideControls && (
+            <div className="mt-3 rounded-xl bg-[#FFF1F2] border-2 border-[#FECDD3] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#9F1239]">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>
+                  Round 7 complete! Did Seekers solve it on a Solution Card, or did Round 7 end unsolved?
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleTriggerDefeat('out-of-rounds')}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-white bg-[#BE123C] hover:bg-[#9F1239] transition shrink-0"
+              >
+                End Game (Round 7 Unsolved)
+              </button>
+            </div>
+          )}
 
           {/* Rank Legend Footer */}
           <div className="mt-4 pt-3.5 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2 text-xs text-[#525B6E]">

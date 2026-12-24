@@ -636,7 +636,7 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
       .replace(/!$/, '')
       .replace(/1 central whiteboard for the grid \+ optional scratch boards/i, '1 central grid + scratch boards')
       .replace(/1 per Seeker \+ 1 central Master Log board for the 7 rows/i, '1/Seeker + 1 Master Log board')
-      .replace(/1 central Pad whiteboard \+ optional Medium note boards/i, '1 central Pad (Sun/Moon) + notes')
+      .replace(/1 central Case Pad whiteboard \+ optional Detective note boards/i, '1 central Case Pad + notes')
       .replace(/1 whiteboard to write the spectrum & clue/i, '1 spectrum board (or app dial)')
       .replace(/5 whiteboards as the Clue-Giver's erasable clue slates/i, '5 Clue-Giver clue slates')
       .replace(/1 central shared canvas whiteboard/i, '1 central shared canvas')

@@ -39,43 +39,43 @@
     }
   },
   {
-    "id": "phantom-ink",
+    "id": "invisible-ink",
     "number": 2,
-    "title": "Phantom Ink",
-    "tagline": "Channel a silent spirit, stop them mid-word, and guess the secret object first",
+    "title": "Invisible Ink",
+    "tagline": "Reveal a secret clue letter by letter—call Stop! before the other team catches on",
     "source": "pdf",
     "players": "4–8",
     "minPlayers": 4,
     "maxPlayers": 8,
     "playTime": "15–25 min",
-    "difficulty": "Medium",
+    "difficulty": "Easy",
     "mode": "Teams",
     "categories": ["Word", "Deduction"],
     "accentColor": "#7C3AED",
     "supplies": {
-      "whiteboards": "2 team clue boards + 2 Spirit boards",
+      "whiteboards": "1 central Case Pad + optional Detective note boards",
       "markers": "1 color per team",
       "extras": ["Companion app Secret Object & Question decks"]
     },
     "cardRules": {
-      "overview": "Two rival teams of Mediums race to guess the same secret Object. Each team’s Spirit answers hidden questions **one letter at a time**—yell *Silencio!* the instant you know their clue so the other team can’t see the rest!",
+      "overview": "Two rival teams of Detectives race to guess the same secret Object. Each team’s Clue Writer answers hidden questions **one letter at a time**—yell *Stop!* the instant you know their clue so the rival team can’t see the rest!",
       "setup": [
-        "Split into **Sun** and **Moon** teams (2–4 per team). Each team picks **1 Spirit** to sit side-by-side.",
-        "Give each team **1 shared whiteboard** to log clues; both Spirits view the same **Secret Object** privately in the app.",
-        "Open the **Question Deck** in the app so Mediums can pick 2 secret questions each turn."
+        "Split into **Sun** and **Star** teams (2–4 per team). Each team picks **1 Clue Writer** to sit side-by-side.",
+        "Place **1 central Case Pad whiteboard** in the middle; both Clue Writers view the same **Secret Object** privately in the app.",
+        "Open the **Question Deck** in the app so Detectives can pick 2 secret questions each turn."
       ],
       "howToPlay": [
-        "**Ask a Question:** Active team’s Mediums secretly pick 2 questions from their hand and show them to their Spirit; the Spirit discards 1 and quietly notes which they’ll answer.",
-        "**Channel the Clue:** The Spirit writes their 1-word answer on their team’s whiteboard **slowly, one letter at a time**.",
-        "**Yell “Silencio!”:** At any moment, the team’s Mediums may shout *Silencio!* to stop the Spirit mid-word (leaving only the letters written so far visible to both teams).",
-        "**Or Guess the Object:** Instead of asking a question, a team may guess the Secret Object letter-by-letter; the Spirit nods after each right letter until solved or a wrong letter ends the turn.",
-        "**Free Eye:** After each team’s 3rd turn, both teams reveal 1 extra letter on any incomplete clue."
+        "**Ask a Question:** Active team’s Detectives secretly pick 2 questions from their hand and show them to their Clue Writer, who discards 1 and answers the other.",
+        "**Write the Clue:** The Clue Writer writes their 1-word answer on the Case Pad **slowly, one letter at a time**.",
+        "**Yell “Stop!”:** At any moment, the team’s Detectives may shout *Stop!* to halt the Clue Writer mid-word (leaving only the letters written so far visible to both teams).",
+        "**Or Guess the Object:** Instead of asking a question, a team may guess the Secret Object letter-by-letter; the Clue Writer nods after each right letter until solved or a wrong letter ends the turn.",
+        "**Bonus Letter:** After each team’s 3rd turn, both teams reveal 1 extra letter on any incomplete clue."
       ],
       "scoringAndWin": [
         "The first team to spell out the **Secret Object** completely wins the round!",
         "If a guess hits a wrong letter, play immediately passes to the rival team."
       ],
-      "appCompanionTip": "Privately deals the shared Secret Object to both Spirits via Privacy Curtain and manages both teams’ secret Question hands."
+      "appCompanionTip": "Privately deals the shared Secret Object to both Clue Writers via Privacy Curtain and manages both teams’ secret Question hands."
     }
   }
 ]

@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BookmarkCheck,
   Check,
   ChevronLeft,
   ChevronRight,
+  Info,
   Radio,
   RotateCcw,
   Shuffle,
@@ -10,10 +12,12 @@ import {
   Timer,
   Trophy,
   Undo2,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import { TimerWidget } from '../../components/TimerWidget';
+import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playChime, playClick } from '../../utils/audio';
@@ -45,6 +49,7 @@ interface BlankSlatePublicState {
   cardIndex: number;
   deckLength: number;
   roundGroups: BlankSlatePublicGroup[];
+  selectorName: string | null;
 }
 
 function shuffleArray<T>(items: T[]): T[] {
@@ -65,19 +70,34 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
   soundEnabled,
 }) => {
   const sync = useGameSync<BlankSlatePublicState>(game.id);
+  const { addEntry } = useLeaderboard();
 
   const [deck, setDeck] = useState<BlankSlateCue[]>(() => shuffleArray(BLANK_SLATE_CUES));
   const [index, setIndex] = useState(0);
   const [round, setRound] = useState(1);
+  const [selectorIndex, setSelectorIndex] = useState(0);
   const [showInlineTimer, setShowInlineTimer] = useState(false);
+  const [showWordRules, setShowWordRules] = useState(false);
+  const [totalExactPairs, setTotalExactPairs] = useState(0);
+  const [savedToLeaderboard, setSavedToLeaderboard] = useState(false);
 
   // Interactive match-group builder state (Host / Solo)
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [roundGroups, setRoundGroups] = useState<RoundAwardGroup[]>([]);
 
   const hostCurrentCue = deck[index];
+  const activeSelector = players.length > 0 ? players[selectorIndex % players.length] : null;
 
-  // Host broadcasts public cue card, round #, and scored match groups to all connected Guests
+  // Prune stale selectedIds if players roster changes
+  useEffect(() => {
+    const validIds = new Set(players.map((p) => p.id));
+    setSelectedIds((prev) => {
+      const filtered = prev.filter((id) => validIds.has(id));
+      return filtered.length === prev.length ? prev : filtered;
+    });
+  }, [players]);
+
+  // Host broadcasts public cue card, round #, selector, and scored match groups to all connected Guests
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     const publicGroups: BlankSlatePublicGroup[] = roundGroups.map((g) => ({
@@ -94,6 +114,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
       cardIndex: index,
       deckLength: deck.length,
       roundGroups: publicGroups,
+      selectorName: activeSelector?.name ?? null,
     });
   }, [
     sync.isLiveRoom,
@@ -106,6 +127,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
     deck.length,
     roundGroups,
     players,
+    activeSelector?.name,
   ]);
 
   const sortedPlayers = useMemo(
@@ -130,6 +152,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
   }, [roundGroups]);
 
   const toggleSelectPlayer = (playerId: string) => {
+    if (scoredThisRoundMap[playerId] !== undefined) return;
     playClick(soundEnabled);
     setSelectedIds((prev) =>
       prev.includes(playerId) ? prev.filter((id) => id !== playerId) : [...prev, playerId]
@@ -137,23 +160,28 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const awardSelectedGroup = () => {
-    if (selectedIds.length < 2) return;
-    const isExactPair = selectedIds.length === 2;
+    const validSelected = selectedIds.filter((id) => scoredThisRoundMap[id] === undefined);
+    if (validSelected.length < 2) return;
+    const isExactPair = validSelected.length === 2;
     const pointsEach = isExactPair ? 3 : 1;
     const label = isExactPair
       ? 'Exact Pair (+3)'
-      : `Crowd Match of ${selectedIds.length} (+1)`;
+      : `Crowd Match of ${validSelected.length} (+1)`;
     const reason = `Blank Slate R${round}: ${formatCuePlainText(hostCurrentCue)} (${label})`;
 
-    selectedIds.forEach((id) => {
+    validSelected.forEach((id) => {
       awardPoints(id, pointsEach, reason);
     });
+
+    if (isExactPair) {
+      setTotalExactPairs((c) => c + 1);
+    }
 
     setRoundGroups((prev) => [
       ...prev,
       {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        playerIds: [...selectedIds],
+        playerIds: [...validSelected],
         pointsEach,
         label,
       },
@@ -168,6 +196,9 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
     target.playerIds.forEach((id) => {
       awardPoints(id, -target.pointsEach, `Undo Blank Slate R${round}`);
     });
+    if (target.pointsEach === 3) {
+      setTotalExactPairs((c) => Math.max(0, c - 1));
+    }
     setRoundGroups((prev) => prev.filter((g) => g.id !== groupId));
     playClick(soundEnabled);
   };
@@ -180,6 +211,9 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
       setIndex((i) => i + 1);
     }
     setRound((r) => r + 1);
+    if (players.length > 0) {
+      setSelectorIndex((s) => (s + 1) % players.length);
+    }
     setSelectedIds([]);
     setRoundGroups([]);
     playClick(soundEnabled);
@@ -189,6 +223,9 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
     if (index <= 0) return;
     setIndex((i) => i - 1);
     setRound((r) => Math.max(1, r - 1));
+    if (players.length > 0) {
+      setSelectorIndex((s) => (s - 1 + players.length) % players.length);
+    }
     setSelectedIds([]);
     setRoundGroups([]);
     playClick(soundEnabled);
@@ -206,9 +243,37 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
     setDeck(shuffleArray(BLANK_SLATE_CUES));
     setIndex(0);
     setRound(1);
+    setSelectorIndex(0);
+    setTotalExactPairs(0);
+    setSavedToLeaderboard(false);
     setSelectedIds([]);
     setRoundGroups([]);
     playClick(soundEnabled);
+  };
+
+  const handleSaveToLeaderboard = () => {
+    if (savedToLeaderboard || players.length === 0) return;
+    const winnerIds = new Set(winners.map((w) => w.id));
+    addEntry({
+      gameId: game.id,
+      date: new Date().toISOString().slice(0, 10),
+      players: sortedPlayers.map((p) => ({
+        name: p.name,
+        score: p.score,
+        isWinner: winnerIds.has(p.id),
+      })),
+      teamOrGroupScore: highestScore,
+      details: {
+        rounds: round,
+        exactPairs: totalExactPairs,
+      },
+      comment:
+        winners.length === 1
+          ? `${winners[0].name} won the race to ${WIN_TARGET} with ${winners[0].score} pts in ${round} rounds!`
+          : `Tied finish at ${highestScore} pts across ${round} rounds!`,
+    });
+    setSavedToLeaderboard(true);
+    playChime(soundEnabled);
   };
 
   // Resolved view values (Guest reads live publicState; Host/Solo reads local state)
@@ -219,6 +284,9 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
     ? sync.publicState?.deckLength ?? BLANK_SLATE_CUES.length
     : deck.length;
   const displayPublicGroups = sync.isGuest ? sync.publicState?.roundGroups ?? [] : [];
+  const displaySelectorName = sync.isGuest
+    ? sync.publicState?.selectorName ?? null
+    : activeSelector?.name ?? null;
 
   const selectedCount = selectedIds.length;
   const previewPoints = selectedCount === 2 ? 3 : selectedCount >= 3 ? 1 : 0;
@@ -258,6 +326,11 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
                 <span className="text-xs font-semibold text-[#525B6E] tabular-nums">
                   Card {displayCardIndex + 1} of {displayDeckLength}
                 </span>
+                {displaySelectorName && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
+                    Selector: <span className="text-[#1D4ED8]">{displaySelectorName}</span>
+                  </span>
+                )}
               </div>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
                 <Radio className="w-3.5 h-3.5 animate-pulse" />
@@ -315,6 +388,27 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
                     Solo = 0 pts
                   </span>
                 </div>
+
+                {/* Official Valid-Word Guidelines (Guest view) */}
+                <div className="mt-4 pt-4 border-t border-[#EDE7DC] flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowWordRules((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold text-[#1E40AF] bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE] transition"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                    {showWordRules ? 'Hide Word Rules' : 'Valid Word Rules'}
+                  </button>
+                </div>
+
+                {showWordRules && (
+                  <div className="mt-3 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 text-left text-xs text-[#1F2430] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <span>✓ Compound words &amp; 2-word phrases (DAYLIGHT, DAY TRIP)</span>
+                    <span>✓ Added syllables if root is still heard (TRESPASS)</span>
+                    <span>✓ Single-word proper nouns (SUPERMAN)</span>
+                    <span className="text-[#BE123C] font-semibold">✕ No single-letter additions (SEAT for SEA___)</span>
+                  </div>
+                )}
               </div>
             )}
 
@@ -425,13 +519,26 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
               </h3>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSaveToLeaderboard}
+              disabled={savedToLeaderboard}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition ${
+                savedToLeaderboard
+                  ? 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] cursor-default'
+                  : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-xs'
+              }`}
+            >
+              <BookmarkCheck className="w-3.5 h-3.5" />
+              {savedToLeaderboard ? 'Saved to Leaderboard' : 'Save to Leaderboard'}
+            </button>
             <button
               type="button"
               onClick={openScorekeeper}
               className="px-4 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
             >
-              Reset Scores in Scorekeeper
+              Reset Scores
             </button>
             <button
               type="button"
@@ -544,6 +651,48 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
                     Solo = 0 pts
                   </span>
                 </div>
+
+                {/* Rotating Selector & Official Valid-Word Guidelines */}
+                <div className="mt-4 pt-4 border-t border-[#EDE7DC] flex flex-wrap items-center justify-center gap-2">
+                  {activeSelector && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: getMarkerColor(activeSelector.colorId).hex }}
+                      />
+                      Selector: <span className="text-[#1D4ED8]">{activeSelector.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectorIndex((s) => (s + 1) % players.length);
+                          playClick(soundEnabled);
+                        }}
+                        className="ml-1 inline-flex items-center gap-0.5 text-[11px] font-bold text-[#525B6E] hover:text-[#1F2430] underline"
+                      >
+                        <UserCheck className="w-3 h-3" />
+                        Next
+                      </button>
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowWordRules((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold text-[#1E40AF] bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE] transition"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                    {showWordRules ? 'Hide Word Rules' : 'Valid Word Rules'}
+                  </button>
+                </div>
+
+                {showWordRules && (
+                  <div className="mt-3 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 text-left text-xs text-[#1F2430] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <span>✓ Compound words &amp; 2-word phrases (DAYLIGHT, DAY TRIP)</span>
+                    <span>✓ Added syllables if root is still heard (TRESPASS)</span>
+                    <span>✓ Single-word proper nouns (SUPERMAN)</span>
+                    <span className="text-[#BE123C] font-semibold">✕ No single-letter additions (SEAT for SEA___)</span>
+                  </div>
+                )}
               </div>
 
               {/* Navigation Footer */}
@@ -623,27 +772,33 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
                   const color = getMarkerColor(p.colorId);
                   const isSelected = selectedIds.includes(p.id);
                   const roundEarned = scoredThisRoundMap[p.id] ?? 0;
+                  const alreadyScored = roundEarned > 0;
 
                   return (
                     <button
                       key={p.id}
                       type="button"
+                      disabled={alreadyScored}
                       onClick={() => toggleSelectPlayer(p.id)}
                       className={`w-full flex items-center justify-between gap-2 p-2.5 rounded-xl border-2 text-left transition ${
-                        isSelected
-                          ? 'bg-[#EFF6FF] border-[#2563EB] shadow-xs'
-                          : 'bg-[#FAF7F2] border-[#EDE7DC] hover:border-[#D3C9B8]'
+                        alreadyScored
+                          ? 'bg-[#ECFDF5]/60 border-[#A7F3D0] cursor-default opacity-85'
+                          : isSelected
+                            ? 'bg-[#EFF6FF] border-[#2563EB] shadow-xs'
+                            : 'bg-[#FAF7F2] border-[#EDE7DC] hover:border-[#D3C9B8]'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
                           className={`w-5 h-5 rounded-md flex items-center justify-center border shrink-0 transition ${
-                            isSelected
-                              ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
-                              : 'bg-white border-[#D3C9B8]'
+                            alreadyScored
+                              ? 'bg-[#047857] border-[#047857] text-white'
+                              : isSelected
+                                ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                                : 'bg-white border-[#D3C9B8]'
                           }`}
                         >
-                          {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                          {(isSelected || alreadyScored) && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                         </span>
                         <span
                           className="w-3 h-3 rounded-full shrink-0"

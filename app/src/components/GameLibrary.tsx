@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, SlidersHorizontal, X, Sparkles } from 'lucide-react';
+import { ArrowUpDown, Search, SlidersHorizontal, X, Sparkles } from 'lucide-react';
 import type {
   GameCategory,
   GameMode,
@@ -23,14 +23,21 @@ type CuratedCollection =
   | 'drawing'
   | 'coop';
 
+type SortOption = 'number' | 'title' | 'players' | 'quickest';
+
 const CURATED_COLLECTIONS: { id: CuratedCollection; label: string }[] = [
   { id: 'all', label: 'All 20' },
   { id: 'pdf-classics', label: 'PDF Classics' },
   { id: 'new-picks', label: 'New Picks' },
-  { id: 'big-groups', label: 'Big Groups 8–12' },
+  { id: 'big-groups', label: 'Big Groups 10–12' },
   { id: 'drawing', label: 'Drawing' },
   { id: 'coop', label: 'Co-op' },
 ];
+
+function parseMinMinutes(playTime: string): number {
+  const match = playTime.match(/\d+/);
+  return match ? parseInt(match[0], 10) : 30;
+}
 
 const PLAYER_FILTERS: { id: PlayerCountFilter; label: string }[] = [
   { id: 'all', label: 'Any Size' },
@@ -87,7 +94,27 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
   const [playerFilter, setPlayerFilter] = useState<PlayerCountFilter>('all');
   const [modeFilter, setModeFilter] = useState<'all' | GameMode>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | GameCategory>('all');
+  const [sortBy, setSortBy] = useState<SortOption>('number');
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
+
+  const collectionCounts = useMemo(() => {
+    const counts: Record<CuratedCollection, number> = {
+      all: entries.length,
+      'pdf-classics': 0,
+      'new-picks': 0,
+      'big-groups': 0,
+      drawing: 0,
+      coop: 0,
+    };
+    for (const entry of entries) {
+      if (matchesCollection(entry, 'pdf-classics')) counts['pdf-classics'] += 1;
+      if (matchesCollection(entry, 'new-picks')) counts['new-picks'] += 1;
+      if (matchesCollection(entry, 'big-groups')) counts['big-groups'] += 1;
+      if (matchesCollection(entry, 'drawing')) counts.drawing += 1;
+      if (matchesCollection(entry, 'coop')) counts.coop += 1;
+    }
+    return counts;
+  }, [entries]);
 
   const activeFilterCount =
     (collection !== 'all' ? 1 : 0) +
@@ -97,7 +124,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return entries.filter((entry) => {
+    const list = entries.filter((entry) => {
       const g = entry.definition;
       if (!matchesCollection(entry, collection)) return false;
       if (q) {
@@ -119,7 +146,26 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
       }
       return true;
     });
-  }, [entries, collection, search, playerFilter, modeFilter, categoryFilter]);
+
+    if (sortBy === 'title') {
+      return [...list].sort((a, b) => a.definition.title.localeCompare(b.definition.title));
+    }
+    if (sortBy === 'players') {
+      return [...list].sort(
+        (a, b) =>
+          b.definition.maxPlayers - a.definition.maxPlayers ||
+          a.definition.number - b.definition.number
+      );
+    }
+    if (sortBy === 'quickest') {
+      return [...list].sort(
+        (a, b) =>
+          parseMinMinutes(a.definition.playTime) - parseMinMinutes(b.definition.playTime) ||
+          a.definition.number - b.definition.number
+      );
+    }
+    return list;
+  }, [entries, collection, search, playerFilter, modeFilter, categoryFilter, sortBy]);
 
   const clearAll = () => {
     setSearch('');
@@ -166,11 +212,12 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
       <section aria-label="Curated collections" className="mb-4 flex flex-wrap items-center gap-2">
         {CURATED_COLLECTIONS.map((pill) => {
           const active = collection === pill.id;
-          const count = entries.filter((e) => matchesCollection(e, pill.id)).length;
+          const count = collectionCounts[pill.id];
           return (
             <button
               key={pill.id}
               type="button"
+              aria-pressed={active}
               onClick={() => setCollection(pill.id)}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold border transition ${
                 active
@@ -250,6 +297,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
                   <button
                     key={opt.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setPlayerFilter(opt.id)}
                     className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
                       active
@@ -273,6 +321,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
                   <button
                     key={mode}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setModeFilter(mode)}
                     className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
                       active
@@ -299,6 +348,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
                   <button
                     key={cat}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setCategoryFilter(cat)}
                     className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
                       active
@@ -325,12 +375,33 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
         </div>
       </section>
 
-      {/* Results Header */}
-      <div className="flex items-center justify-between mb-4">
+      {/* Results Header + Sort */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <p className="text-xs font-bold uppercase tracking-wider text-[#525B6E]">
           Showing {filtered.length} of {entries.length}{' '}
           {entries.length === 1 ? 'game' : 'games'}
         </p>
+
+        <div className="inline-flex items-center gap-2">
+          <label
+            htmlFor="game-shelf-sort"
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#525B6E]"
+          >
+            <ArrowUpDown className="w-3.5 h-3.5" />
+            Sort:
+          </label>
+          <select
+            id="game-shelf-sort"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            className="px-3 py-1.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+          >
+            <option value="number">Box Order (#01–#20)</option>
+            <option value="title">Title (A–Z)</option>
+            <option value="players">Most Players</option>
+            <option value="quickest">Quickest Play Time</option>
+          </select>
+        </div>
       </div>
 
       {/* Game Card Grid */}

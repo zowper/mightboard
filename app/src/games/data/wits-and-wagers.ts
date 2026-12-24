@@ -42,7 +42,7 @@ export const WITS_AND_WAGERS_QUESTIONS: WitsQuestion[] = [
   },
   {
     id: 'ww-004',
-    question: 'How many cards are in a standard UNO deck?',
+    question: 'How many cards are in a classic standard UNO deck?',
     answer: 108,
     unit: 'cards',
     category: 'Sports & Games',
@@ -316,11 +316,11 @@ export const WITS_AND_WAGERS_QUESTIONS: WitsQuestion[] = [
   },
   {
     id: 'ww-038',
-    question: 'How many taste buds does the average adult human tongue have (to the nearest thousand)?',
-    answer: 10000,
-    unit: 'taste buds',
+    question: 'Approximately how many miles per second (to the nearest thousand) does light travel in a vacuum?',
+    answer: 186000,
+    unit: 'miles/sec',
     category: 'Science & Nature',
-    fact: 'Most adults have between 2,000 and 10,000 taste buds, and they regenerate every 1 to 2 weeks.',
+    fact: 'Light zooms through space at 186,282 miles per second—fast enough to circle Earth 7.5 times in a single second!',
   },
   {
     id: 'ww-039',
@@ -592,11 +592,11 @@ export const WITS_AND_WAGERS_QUESTIONS: WitsQuestion[] = [
   },
   {
     id: 'ww-072',
-    question: 'How many playable characters are in the original Pac-Man arcade game (Pac-Man plus ghosts)?',
-    answer: 5,
-    unit: 'characters',
+    question: 'How many connected squares make up each classic Tetris piece (tetromino)?',
+    answer: 4,
+    unit: 'squares',
     category: 'Pop Culture',
-    fact: 'Pac-Man faces four ghosts: Blinky, Pinky, Inky, and Clyde—each with a different chase algorithm.',
+    fact: 'Every classic Tetris piece—I, O, T, S, Z, J, and L—is built from exactly 4 connected squares!',
   },
   {
     id: 'ww-073',
@@ -632,11 +632,11 @@ export const WITS_AND_WAGERS_QUESTIONS: WitsQuestion[] = [
   },
   {
     id: 'ww-077',
-    question: 'How many total films are in the main Harry Potter movie series (Philosopher’s Stone through Deathly Hallows Part 2)?',
-    answer: 8,
-    unit: 'films',
+    question: 'How many total Academy Awards (Oscars) did Walt Disney personally win in his lifetime?',
+    answer: 26,
+    unit: 'Oscars',
     category: 'Pop Culture',
-    fact: 'The 7 books were adapted into 8 films released between 2001 and 2011.',
+    fact: 'Walt Disney won 26 Oscars (22 competitive and 4 honorary), still the all-time individual record!',
   },
   {
     id: 'ww-078',
@@ -672,11 +672,11 @@ export const WITS_AND_WAGERS_QUESTIONS: WitsQuestion[] = [
   },
   {
     id: 'ww-082',
-    question: 'How many letters are in the classic English alphabet?',
-    answer: 26,
-    unit: 'letters',
+    question: 'In what year did the first standalone episode of The Simpsons air on Fox?',
+    answer: 1989,
+    unit: 'year',
     category: 'Pop Culture',
-    fact: 'The letter "J" was the last letter added to the modern 26-letter English alphabet in the 16th century.',
+    fact: 'The holiday special "Simpsons Roasting on an Open Fire" premiered on December 17, 1989.',
   },
 
   // === FOOD & DRINK (18) ===
@@ -765,7 +765,7 @@ export const WITS_AND_WAGERS_QUESTIONS: WitsQuestion[] = [
     question: 'How many ridges are around the edge of a US quarter coin?',
     answer: 119,
     unit: 'ridges',
-    category: 'Food & Drink',
+    category: 'History & Firsts',
     fact: 'A US dime has 118 reeds, and a US quarter has 119—originally added to stop people shaving silver off coins.',
   },
   {
@@ -802,11 +802,11 @@ export const WITS_AND_WAGERS_QUESTIONS: WitsQuestion[] = [
   },
   {
     id: 'ww-098',
-    question: 'How many ounces are in one pound?',
-    answer: 16,
-    unit: 'ounces',
+    question: 'In what year were M&M’s chocolate candies first introduced in the United States?',
+    answer: 1941,
+    unit: 'year',
     category: 'Food & Drink',
-    fact: 'There are 16 avoirdupois ounces in a pound (though precious metals use 12 troy ounces!).',
+    fact: 'Forrest Mars Sr. and Bruce Murrie launched M&M’s in 1941 with a candy shell designed so chocolate wouldn’t melt in warm hands.',
   },
   {
     id: 'ww-099',
@@ -972,7 +972,7 @@ export const WITS_AND_WAGERS_QUESTIONS: WitsQuestion[] = [
   },
   {
     id: 'ww-119',
-    question: 'How many feet tall is the Hollywood Sign’s letters in Los Angeles?',
+    question: 'How many feet tall are the letters of the Hollywood Sign in Los Angeles?',
     answer: 45,
     unit: 'feet',
     category: 'Geography & Records',
@@ -1070,11 +1070,11 @@ export const WITS_AND_WAGERS_QUESTIONS: WitsQuestion[] = [
   },
   {
     id: 'ww-131',
-    question: 'How many ghosts visit Ebenezer Scrooge in "A Christmas Carol" (including Jacob Marley)?',
-    answer: 4,
-    unit: 'ghosts',
+    question: 'In what year did the holiday classic "White Christmas" starring Bing Crosby premiere in theaters?',
+    answer: 1954,
+    unit: 'year',
     category: 'Holiday & Fun',
-    fact: 'Jacob Marley arrives first, followed by the Ghosts of Christmas Past, Present, and Yet to Come.',
+    fact: 'Released in October 1954, White Christmas was the very first feature film shot in Paramount’s widescreen VistaVision format!',
   },
   {
     id: 'ww-132',

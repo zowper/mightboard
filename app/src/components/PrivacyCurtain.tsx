@@ -49,6 +49,38 @@ export function PrivacyCurtain({
     setRevealed(false);
   }, [resetKey]);
 
+  // In 'hold' mode, releasing anywhere on screen (or switching tabs / releasing key) MUST lock immediately
+  useEffect(() => {
+    if (!revealed || mode !== 'hold') return;
+    const lock = () => setRevealed(false);
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
+        setRevealed(false);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') setRevealed(false);
+    };
+    window.addEventListener('pointerup', lock, true);
+    window.addEventListener('pointercancel', lock, true);
+    window.addEventListener('mouseup', lock, true);
+    window.addEventListener('touchend', lock, true);
+    window.addEventListener('touchcancel', lock, true);
+    window.addEventListener('blur', lock);
+    window.addEventListener('keyup', onKeyUp, true);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pointerup', lock, true);
+      window.removeEventListener('pointercancel', lock, true);
+      window.removeEventListener('mouseup', lock, true);
+      window.removeEventListener('touchend', lock, true);
+      window.removeEventListener('touchcancel', lock, true);
+      window.removeEventListener('blur', lock);
+      window.removeEventListener('keyup', onKeyUp, true);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [revealed, mode]);
+
   const defaultRevealLabel =
     mode === 'hold'
       ? playerName
@@ -61,6 +93,13 @@ export function PrivacyCurtain({
   const handleHoldStart = (e: React.PointerEvent) => {
     e.preventDefault();
     setRevealed(true);
+  };
+
+  const handleHoldKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      setRevealed(true);
+    }
   };
 
   const handleHoldEnd = () => {
@@ -119,10 +158,10 @@ export function PrivacyCurtain({
                 type="button"
                 onPointerDown={handleHoldStart}
                 onPointerUp={handleHoldEnd}
-                onPointerLeave={handleHoldEnd}
                 onPointerCancel={handleHoldEnd}
+                onKeyDown={handleHoldKeyDown}
                 onContextMenu={(e) => e.preventDefault()}
-                className="select-none touch-none inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-bold text-base text-white shadow-sm transition active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-offset-2"
+                className="select-none touch-none inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-bold text-base text-white shadow-sm transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                 style={{ backgroundColor: color.buttonBg }}
               >
                 <Hand className="w-5 h-5" />
@@ -132,7 +171,7 @@ export function PrivacyCurtain({
               <button
                 type="button"
                 onClick={() => setRevealed(true)}
-                className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-bold text-base text-white shadow-sm transition hover:brightness-95 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-offset-2"
+                className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-bold text-base text-white shadow-sm transition hover:brightness-95 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                 style={{ backgroundColor: color.buttonBg }}
               >
                 <Eye className="w-5 h-5" />
@@ -142,7 +181,7 @@ export function PrivacyCurtain({
           </div>
         ) : (
           <div
-            className="rounded-xl border-2 bg-white p-5 sm:p-6 transition-all"
+            className="rounded-xl border-2 bg-white p-5 sm:p-6 transition-all select-none"
             style={{ borderColor: color.hex }}
             onPointerUp={mode === 'hold' ? handleHoldEnd : undefined}
             onPointerLeave={mode === 'hold' ? handleHoldEnd : undefined}
@@ -151,10 +190,20 @@ export function PrivacyCurtain({
 
             <div className="mt-5 pt-4 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-3">
               {mode === 'hold' ? (
-                <p className="text-xs font-semibold text-[#525B6E] flex items-center gap-1.5">
-                  <Hand className="w-4 h-4 text-[#2563EB]" />
-                  Keep holding to view — release to lock screen instantly.
-                </p>
+                <>
+                  <p className="text-xs font-semibold text-[#525B6E] flex items-center gap-1.5">
+                    <Hand className="w-4 h-4 text-[#2563EB]" />
+                    Keep holding to view — release to lock screen instantly.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleHoldEnd}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#F5EFE6] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#EAE1D3] transition"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                    Hide
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"

@@ -1,4 +1,4 @@
-export interface MediumWordSet {
+export interface WordBridgeSet {
   id: string;
   name: string;
   emoji: string;
@@ -6,30 +6,30 @@ export interface MediumWordSet {
   words: string[];
 }
 
-export interface MediumWordCard {
+export interface WordBridgeCard {
   word: string;
   setId: string;
   setName: string;
 }
 
-export interface MediumEspCard {
+export interface WordBridgeBoostCard {
   id: string;
   name: string;
   description: string;
   unusedBonus: number;
 }
 
-export const MEDIUM_ESP_CARDS: MediumEspCard[] = [
+export const WORD_BRIDGE_BOOSTS: WordBridgeBoostCard[] = [
   {
-    id: 'psychic-link',
-    name: 'Psychic Link',
+    id: 'double-span',
+    name: 'Double Span',
     description:
-      "Jump into another pair's 1st Attempt! Match either or both players to earn a 1st-Attempt Mind Meld score for your side.",
+      "Jump into another pair's 1st Attempt! Match either or both partners to earn a 1st-Attempt Bridge Match score for your side.",
     unusedBonus: 2,
   },
   {
-    id: 'clear-mind',
-    name: 'Clear Mind',
+    id: 'fresh-blueprint',
+    name: 'Fresh Blueprint',
     description:
       'At the start of your turn, discard any number of words from your hand and redraw fresh cards back to 6.',
     unusedBonus: 2,
@@ -37,9 +37,9 @@ export const MEDIUM_ESP_CARDS: MediumEspCard[] = [
 ];
 
 /**
- * 15 curated thematic sets × 18 vivid, association-rich words = 270 unique single-word cards.
+ * 15 curated cheerful thematic sets × 18 vivid, association-rich words = 270 unique single-word cards.
  */
-export const MEDIUM_WORD_SETS: MediumWordSet[] = [
+export const WORD_BRIDGE_SETS: WordBridgeSet[] = [
   {
     id: 'kitchen-feast',
     name: 'Kitchen & Feast',
@@ -127,7 +127,7 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
       'CURTAIN',
       'SPOTLIGHT',
       'SEQUEL',
-      'VILLAIN',
+      'HERO',
       'COSTUME',
       'ENCORE',
       'PUPPET',
@@ -139,7 +139,7 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
       'CARTOON',
       'BALLAD',
       'CIRCUS',
-      'MAGICIAN',
+      'ACROBAT',
       'PARODY',
       'BACKSTAGE',
     ],
@@ -184,7 +184,7 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
       'MEADOW',
       'ECLIPSE',
       'SUNRISE',
-      'TORNADO',
+      'BREEZE',
       'PUDDLE',
       'CACTUS',
       'ACORN',
@@ -193,7 +193,7 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
       'PEBBLE',
       'MONSOON',
       'DEWDROP',
-      'AVALANCHE',
+      'SNOWFALL',
     ],
   },
   {
@@ -223,34 +223,34 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
     ],
   },
   {
-    id: 'magic-myth',
-    name: 'Magic & Myth',
-    emoji: '🔮',
+    id: 'crafts-hobbies',
+    name: 'Crafts & Hobbies',
+    emoji: '🧶',
     colorHex: '#7C3AED',
     words: [
-      'DRAGON',
-      'UNICORN',
-      'POTION',
-      'CAULDRON',
-      'WIZARD',
-      'MERMAID',
-      'PHOENIX',
-      'CASTLE',
-      'TREASURE',
-      'RIDDLE',
-      'WAND',
-      'ORACLE',
-      'LABYRINTH',
-      'GOBLIN',
-      'CRYSTAL',
-      'AMULET',
-      'SPHINX',
-      'PROPHECY',
+      'KNITTING',
+      'POTTERY',
+      'WOODWORK',
+      'SCRAPBOOK',
+      'STITCH',
+      'NEEDLE',
+      'CROCHET',
+      'BEADS',
+      'CLAY',
+      'WATERCOLOR',
+      'SKETCHBOOK',
+      'MOSAIC',
+      'CARVING',
+      'WEAVING',
+      'STAMP',
+      'GLITTER',
+      'CALLIGRAPHY',
+      'BUTTON',
     ],
   },
   {
     id: 'tech-scifi',
-    name: 'Tech & Sci-Fi',
+    name: 'Tech & Space',
     emoji: '🚀',
     colorHex: '#4F46E5',
     words: [
@@ -262,15 +262,15 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
       'SATELLITE',
       'MAGNET',
       'BATTERY',
-      'PORTAL',
+      'COMET',
       'METEOR',
       'DRONE',
-      'CYBORG',
+      'PLANET',
       'GRAVITY',
       'TELESCOPE',
       'ROCKET',
       'CIRCUIT',
-      'ANDROID',
+      'ORBIT',
       'STARSHIP',
     ],
   },
@@ -297,7 +297,7 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
       'KARAOKE',
       'BANNER',
       'STREAMER',
-      'CHAMPAGNE',
+      'CIDER',
     ],
   },
   {
@@ -337,7 +337,7 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
       'ANCHOR',
       'CORAL',
       'TIDE',
-      'PIRATE',
+      'SAILOR',
       'SANDCASTLE',
       'SNORKEL',
       'SEAGULL',
@@ -371,7 +371,7 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
       'LOCKER',
       'CRAYON',
       'DIPLOMA',
-      'LIBRARYCARD',
+      'BOOKMARK',
       'MARKER',
       'SCULPTURE',
       'BACKBOARD',
@@ -379,15 +379,15 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
     ],
   },
   {
-    id: 'mystery-noir',
-    name: 'Mystery & Noir',
+    id: 'detective-club',
+    name: 'Detective Club',
     emoji: '🕵️',
     colorHex: '#334155',
     words: [
       'CLUE',
       'ALIBI',
       'DETECTIVE',
-      'SHADOW',
+      'MAGNIFIER',
       'FOOTPRINT',
       'KEYHOLE',
       'VAULT',
@@ -397,11 +397,11 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
       'TRENCHCOAT',
       'DISGUISE',
       'ENVELOPE',
-      'MIDNIGHT',
+      'NOTEPAD',
       'SECRET',
-      'LOCKPICK',
+      'PADLOCK',
       'WITNESS',
-      'MASK',
+      'RIDDLE',
     ],
   },
   {
@@ -423,7 +423,7 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
       'TEMPO',
       'BANJO',
       'ACOUSTIC',
-      'OPERETTA',
+      'CONCERT',
       'DUET',
       'METRONOME',
       'JUKEBOX',
@@ -432,7 +432,7 @@ export const MEDIUM_WORD_SETS: MediumWordSet[] = [
   },
 ];
 
-export const ALL_MEDIUM_CARDS: MediumWordCard[] = MEDIUM_WORD_SETS.flatMap((set) =>
+export const ALL_WORD_BRIDGE_CARDS: WordBridgeCard[] = WORD_BRIDGE_SETS.flatMap((set) =>
   set.words.map((word) => ({
     word,
     setId: set.id,

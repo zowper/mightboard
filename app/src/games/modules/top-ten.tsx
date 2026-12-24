@@ -464,7 +464,7 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
     if (poops === 0) {
       return {
         title: '🦄 Legendary Top Ten Champions!',
-        subtitle: 'Not a single Unicorn lost across all 5 rounds—pure comedic telepathy!',
+        subtitle: 'Not a single Unicorn lost across all 5 rounds—pure comedic harmony!',
         bg: '#ECFDF5',
         border: '#059669',
         text: '#065F46',

@@ -34,7 +34,7 @@ import {
 const INK = '#1F2430';
 
 /**
- * Rich, layered storybook-lineup SVG Monster Renderer.
+ * Rich, layered storybook SVG Doodle Creature Renderer.
  * Every trait combines cleanly with thick ink outlines and vibrant dry-erase marker colors.
  */
 function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; className?: string }) {
@@ -130,7 +130,7 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
             strokeLinejoin="round"
           />
         );
-      case 'ghost':
+      case 'jelly':
         return (
           <path
             d="M 128 248 L 128 168 C 128 122, 160 102, 200 102 C 240 102, 272 122, 272 168 L 272 248 Q 254 234 236 248 Q 218 262 200 248 Q 182 234 164 248 Q 146 262 128 248 Z"
@@ -401,11 +401,13 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
   };
 
   const renderWingsBehind = () => {
-    if (monster.arms === 'wings-bat') {
+    if (monster.arms === 'wings-bee') {
       return (
-        <g fill="#4F46E5" stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-          <path d="M 134 176 L 54 128 Q 70 165 62 198 Q 84 186 96 206 Q 112 192 132 204 Z" />
-          <path d="M 266 176 L 346 128 Q 330 165 338 198 Q 316 186 304 206 Q 288 192 268 204 Z" />
+        <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
+          <ellipse cx="96" cy="166" rx="42" ry="26" transform="rotate(-18 96 166)" fill="#FEF08A" />
+          <ellipse cx="104" cy="202" rx="28" ry="18" transform="rotate(14 104 202)" fill="#FDE68A" />
+          <ellipse cx="304" cy="166" rx="42" ry="26" transform="rotate(18 304 166)" fill="#FEF08A" />
+          <ellipse cx="296" cy="202" rx="28" ry="18" transform="rotate(-14 296 202)" fill="#FDE68A" />
         </g>
       );
     }
@@ -519,11 +521,13 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
     switch (monster.earsOrHorns) {
       case 'none':
         return null;
-      case 'devil-horns':
+      case 'pom-poms':
         return (
-          <g fill="#E11D48" stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-            <path d="M 152 114 Q 134 78 158 72 Q 162 94 174 106 Z" />
-            <path d="M 248 114 Q 266 78 242 72 Q 238 94 226 106 Z" />
+          <g stroke={INK} strokeWidth="3.5">
+            <line x1="168" y1="108" x2="152" y2="74" strokeLinecap="round" strokeWidth="5" />
+            <circle cx="150" cy="68" r="15" fill="#EC4899" />
+            <line x1="232" y1="108" x2="248" y2="74" strokeLinecap="round" strokeWidth="5" />
+            <circle cx="250" cy="68" r="15" fill="#F59E0B" />
           </g>
         );
       case 'curved-horns':
@@ -567,9 +571,11 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
             <polygon points="244,112 268,82 252,80 270,48 238,78 252,82 232,104" />
           </g>
         );
-      case 'flower-sprout':
+      case 'flower-sprout': {
+        const shiftX = monster.headgear !== 'none' ? -46 : 0;
+        const shiftY = monster.headgear !== 'none' ? 14 : 0;
         return (
-          <g stroke={INK} strokeWidth="3">
+          <g transform={`translate(${shiftX}, ${shiftY})`} stroke={INK} strokeWidth="3">
             <path d="M 200 106 Q 202 74 208 58" fill="none" stroke="#059669" strokeWidth="5" />
             <ellipse cx="192" cy="82" rx="14" ry="7" transform="rotate(-24 192 82)" fill="#10B981" />
             <circle cx="208" cy="46" r="8" fill="#EC4899" />
@@ -580,6 +586,7 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
             <circle cx="208" cy="56" r="7" fill="#FDE68A" />
           </g>
         );
+      }
       case 'antlers':
         return (
           <g fill="none" stroke="#92400E" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
@@ -587,9 +594,12 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
             <path d="M 236 108 L 254 68 L 272 54 M 254 68 L 246 46 M 246 88 L 270 82" />
           </g>
         );
-      case 'fin':
+      case 'fin': {
+        const shiftX = monster.headgear !== 'none' ? 42 : 0;
+        const shiftY = monster.headgear !== 'none' ? 14 : 0;
         return (
           <path
+            transform={`translate(${shiftX}, ${shiftY})`}
             d="M 184 106 Q 196 54 226 68 Q 214 92 222 108 Z"
             fill="#0891B2"
             stroke={INK}
@@ -597,6 +607,7 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
             strokeLinejoin="round"
           />
         );
+      }
     }
   };
 
@@ -651,13 +662,12 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
             <rect x="166" y="88" width="68" height="16" rx="4" />
           </g>
         );
-      case 'wizard-hat':
+      case 'sun-hat':
         return (
           <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-            <polygon points="158,98 212,26 244,98" fill="#4F46E5" />
-            <ellipse cx="200" cy="98" rx="56" ry="11" fill="#4338CA" />
-            <circle cx="196" cy="70" r="6" fill="#FDE68A" stroke="none" />
-            <circle cx="216" cy="82" r="4" fill="#FDE68A" stroke="none" />
+            <ellipse cx="200" cy="96" rx="64" ry="13" fill="#FDE68A" />
+            <path d="M 164 94 A 36 32 0 0 1 236 94 Z" fill="#F59E0B" />
+            <path d="M 165 88 Q 200 94 235 88" fill="none" stroke="#E11D48" strokeWidth="7" />
           </g>
         );
       case 'beret':
@@ -795,27 +805,34 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
         })}
 
         {style === 'glasses' && positions.length >= 2 && (
-          <g fill="none" stroke={INK} strokeWidth="4">
-            <rect
-              x={positions[0][0] - 20}
-              y={positions[0][1] - 18}
-              width="40"
-              height="36"
-              rx="10"
-            />
-            <rect
-              x={positions[positions.length - 1][0] - 20}
-              y={positions[positions.length - 1][1] - 18}
-              width="40"
-              height="36"
-              rx="10"
-            />
-            <line
-              x1={positions[0][0] + 20}
-              y1={positions[0][1]}
-              x2={positions[positions.length - 1][0] - 20}
-              y2={positions[positions.length - 1][1]}
-            />
+          <g fill="none" stroke={INK} strokeWidth="3.8">
+            {positions.map(([ex, ey], idx) => {
+              const lensW = count >= 4 ? 26 : count === 3 ? 30 : 40;
+              const lensH = count >= 4 ? 26 : count === 3 ? 30 : 36;
+              return (
+                <rect
+                  key={`lens-${idx}`}
+                  x={ex - lensW / 2}
+                  y={ey - lensH / 2}
+                  width={lensW}
+                  height={lensH}
+                  rx={count >= 3 ? 9 : 10}
+                />
+              );
+            })}
+            {positions.slice(0, -1).map(([ex, ey], idx) => {
+              const [nx, ny] = positions[idx + 1];
+              const half = (count >= 4 ? 26 : count === 3 ? 30 : 40) / 2;
+              return (
+                <line
+                  key={`bridge-${idx}`}
+                  x1={ex + half}
+                  y1={ey}
+                  x2={nx - half}
+                  y2={ny}
+                />
+              );
+            })}
           </g>
         )}
       </g>
@@ -831,12 +848,15 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
             <path d="M 176 198 L 224 198 L 218 206 L 182 206 Z" fill="#FFFFFF" />
           </g>
         );
-      case 'fangs':
+      case 'cheesy-grin':
         return (
           <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-            <path d="M 166 196 Q 200 222 234 196 Z" fill="#881337" />
-            <polygon points="174,197 182,213 190,197" fill="#FFFFFF" />
-            <polygon points="210,197 218,213 226,197" fill="#FFFFFF" />
+            <path d="M 164 194 Q 200 228 236 194 Z" fill="#FFFFFF" />
+            <line x1="184" y1="195" x2="184" y2="213" strokeWidth="2.5" />
+            <line x1="200" y1="195" x2="200" y2="215" strokeWidth="2.5" />
+            <line x1="216" y1="195" x2="216" y2="213" strokeWidth="2.5" />
+            <circle cx="158" cy="192" r="4" fill="#FB7185" stroke="none" />
+            <circle cx="242" cy="192" r="4" fill="#FB7185" stroke="none" />
           </g>
         );
       case 'zigzag':
@@ -976,7 +996,7 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
 
   const renderArms = () => {
     switch (monster.arms) {
-      case 'wings-bat':
+      case 'wings-bee':
       case 'wings-angel':
       case 'wings-butterfly':
         return (
@@ -1273,7 +1293,7 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
       viewBox="0 0 400 360"
       className={`w-full h-auto block select-none ${className}`}
       role="img"
-      aria-label={`Monster illustration: ${monster.name}`}
+      aria-label={`Doodle creature illustration: ${monster.name}`}
     >
       <defs>
         <clipPath id={clipId}>{renderBodyShape(true)}</clipPath>
@@ -1326,6 +1346,8 @@ interface MonsPublicState {
   isProcedural: boolean;
   peekTimer: SyncedClock;
   sketchTimer: SyncedClock;
+  witnessHasPicked: boolean;
+  /** STRICTLY null until phase === 'reveal' so Witness Pick stays secret before voting! */
   witnessPickId: string | null;
   witnessPickName: string | null;
   /** STRICTLY null until phase === 'reveal' */
@@ -1336,6 +1358,8 @@ interface MonsPrivateState {
   isWitness: boolean;
   /** ONLY populated for the Witness during phase === 'studying' */
   monster: MonsterSpec | null;
+  /** ONLY populated for the Witness so they can see/edit their own secret pick during sketching */
+  myWitnessPickId: string | null;
 }
 
 function useLiveSeconds(clock: SyncedClock | null | undefined): number {
@@ -1407,11 +1431,14 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
 
   // Scoring state
   const [witnessPickId, setWitnessPickId] = useState<string | null>(null);
+  const [maskWitnessPick, setMaskWitnessPick] = useState(false);
   const [groupWinnerIds, setGroupWinnerIds] = useState<string[]>([]);
   const [roundAwarded, setRoundAwarded] = useState(false);
 
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
+  const lastPeekSecRef = useRef<number | null>(null);
+  const lastSketchSecRef = useRef<number | null>(null);
 
   const filteredDeck = useMemo(() => {
     if (difficultyFilter === 'All') return deck;
@@ -1445,50 +1472,64 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     [activeRoster, witnessPlayer]
   );
 
-  // 20-Second Witness Peek Timer (Host / Solo authoritative) — auto-hides the monster at 0!
+  // 20-Second Witness Peek Timer (drift-free, synced to peekEndAtMs) — auto-hides the creature at 0!
   useEffect(() => {
     if (sync.isGuest) return;
-    if (phase !== 'studying') return;
-    const id = window.setInterval(() => {
-      setPeekRemaining((prev) => {
-        if (prev <= 1) {
+    if (phase !== 'studying' || !peekEndAtMs) {
+      lastPeekSecRef.current = null;
+      return;
+    }
+    const tick = () => {
+      const next = Math.max(0, Math.ceil((peekEndAtMs - Date.now()) / 1000));
+      setPeekRemaining(next);
+      if (lastPeekSecRef.current !== null && next < lastPeekSecRef.current) {
+        if (next === 0) {
           playBuzzer(soundRef.current);
           setPeekEndAtMs(null);
           setPhase('sketching');
           setSketchRemaining(sketchDuration);
           setSketchRunning(false);
           setSketchEndAtMs(null);
-          return 0;
+        } else if (next <= 5) {
+          playTick(true, soundRef.current);
+        } else if (next <= 10) {
+          playTick(false, soundRef.current);
         }
-        const next = prev - 1;
-        if (next <= 5) playTick(true, soundRef.current);
-        else if (next <= 10) playTick(false, soundRef.current);
-        return next;
-      });
-    }, 1000);
+      }
+      lastPeekSecRef.current = next;
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [sync.isGuest, phase, sketchDuration]);
+  }, [sync.isGuest, phase, peekEndAtMs, sketchDuration]);
 
-  // 2-Minute Sketch Artist Timer (Host / Solo authoritative)
+  // 2-Minute Sketch Artist Timer (drift-free, synced to sketchEndAtMs)
   useEffect(() => {
     if (sync.isGuest) return;
-    if (phase !== 'sketching' || !sketchRunning) return;
-    const id = window.setInterval(() => {
-      setSketchRemaining((prev) => {
-        if (prev <= 1) {
+    if (phase !== 'sketching' || !sketchRunning || !sketchEndAtMs) {
+      lastSketchSecRef.current = null;
+      return;
+    }
+    const tick = () => {
+      const next = Math.max(0, Math.ceil((sketchEndAtMs - Date.now()) / 1000));
+      setSketchRemaining(next);
+      if (lastSketchSecRef.current !== null && next < lastSketchSecRef.current) {
+        if (next === 0) {
           setSketchRunning(false);
           setSketchEndAtMs(null);
           playBuzzer(soundRef.current);
-          return 0;
+        } else if (next <= 5) {
+          playTick(true, soundRef.current);
+        } else if (next <= 10) {
+          playTick(false, soundRef.current);
         }
-        const next = prev - 1;
-        if (next <= 5) playTick(true, soundRef.current);
-        else if (next <= 10) playTick(false, soundRef.current);
-        return next;
-      });
-    }, 1000);
+      }
+      lastSketchSecRef.current = next;
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [sync.isGuest, phase, sketchRunning]);
+  }, [sync.isGuest, phase, sketchRunning, sketchEndAtMs]);
 
   const startWitnessSighting = () => {
     setPeekRemaining(20);
@@ -1520,6 +1561,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     setPhase('briefing');
     setCurtainKey((k) => k + 1);
     setWitnessPickId(null);
+    setMaskWitnessPick(false);
     setGroupWinnerIds([]);
     setRoundAwarded(false);
     setSketchRunning(false);
@@ -1536,6 +1578,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     setPhase('briefing');
     setCurtainKey((k) => k + 1);
     setWitnessPickId(null);
+    setMaskWitnessPick(false);
     setGroupWinnerIds([]);
     setRoundAwarded(false);
     setSketchRunning(false);
@@ -1569,7 +1612,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
         finishSightingEarly();
       } else if (type === 'set-witness-pick' && from.id === witnessPlayer?.id) {
         const pid = (payload as { playerId?: string } | undefined)?.playerId;
-        if (pid) {
+        if (pid && pid !== witnessPlayer?.id) {
           setWitnessPickId(pid);
           playClick(soundRef.current);
         }
@@ -1603,8 +1646,9 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
         remainingSeconds: sketchRemaining,
         totalSeconds: sketchDuration,
       },
-      witnessPickId,
-      witnessPickName,
+      witnessHasPicked: Boolean(witnessPickId),
+      witnessPickId: phase === 'reveal' ? witnessPickId : null,
+      witnessPickName: phase === 'reveal' ? witnessPickName : null,
       // ZERO monster data leaked into publicState until phase === 'reveal'!
       revealedMonster: phase === 'reveal' ? currentMonster : null,
     };
@@ -1616,6 +1660,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
         isWitness,
         // Monster sent ONLY to Witness AND ONLY during active 20-second sighting!
         monster: isWitness && phase === 'studying' ? currentMonster : null,
+        myWitnessPickId: isWitness ? witnessPickId : null,
       };
     });
 
@@ -1659,7 +1704,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             Live Table · Room {sync.roomCode}
           </div>
           <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Connecting to Host&apos;s MonsDRAWsity Case File…
+            Connecting to Host&apos;s MonsDRAWsity Doodle Card…
           </h3>
           <p className="text-sm text-[#525B6E]">
             Grab a whiteboard and colored markers! The round will appear right here automatically.
@@ -1710,7 +1755,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   Ready for Your 20-Second Sighting?
                 </h3>
                 <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-                  The bizarre monster will appear <strong>ONLY on your phone</strong> for 20
+                  The silly doodle creature will appear <strong>ONLY on your phone</strong> for 20
                   seconds, then auto-hide automatically!
                 </p>
                 <button
@@ -1732,7 +1777,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 </h3>
                 <p className="text-sm text-[#525B6E] max-w-md mx-auto">
                   Waiting for <strong>{pub.witnessName}</strong> to begin their secret 20-second
-                  monster sighting on their phone.
+                  doodle sighting on their phone.
                 </p>
               </>
             )}
@@ -1795,7 +1840,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 Sighting in Progress
               </span>
               <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-                {pub.witnessName} is memorizing the monster…
+                {pub.witnessName} is memorizing the doodle creature…
               </h3>
               <div className="font-display text-5xl font-extrabold tabular-nums text-[#5B21B6]">
                 {guestPeekSecs}s
@@ -1842,7 +1887,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {guestArtists.map((m) => {
-                    const selected = pub.witnessPickId === m.id;
+                    const selected = priv?.myWitnessPickId === m.id;
                     const c = getMarkerColor(m.colorId);
                     return (
                       <button
@@ -1881,7 +1926,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             <div className="bg-[#ECFDF5] px-5 py-3.5 border-b border-[#A7F3D0] flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
-                  Official Monster Reveal — Compare Whiteboards!
+                  Official Doodle Creature Reveal — Compare Whiteboards!
                 </span>
                 <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
                   {pub.revealedMonster.name}
@@ -1982,8 +2027,8 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
           )}
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
             {customMonster
-              ? 'Infinite Weird Generator'
-              : `Cryptid #${(deckIdx % filteredDeck.length) + 1} of ${filteredDeck.length}`}
+              ? 'Infinite Goofy Creature'
+              : `Doodle Creature #${(deckIdx % filteredDeck.length) + 1} of ${filteredDeck.length}`}
           </span>
           {witnessPlayer && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
@@ -2000,7 +2045,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition"
           >
             <Wand2 className="w-3.5 h-3.5" />
-            Infinite Weird Monster
+            Infinite Goofy Creature
           </button>
           <button
             type="button"
@@ -2008,18 +2053,44 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#7C3AED]" />
-            Skip Monster
+            Skip Creature
           </button>
           <button
             type="button"
             onClick={reshuffleDeck}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            title="Reshuffle all 64 curated cryptids"
+            title="Reshuffle all 64 curated doodle creatures"
           >
             <Shuffle className="w-3.5 h-3.5" />
             Shuffle
           </button>
         </div>
+      </div>
+
+      {/* 4-Step Round Phase Indicator */}
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider">
+        {(
+          [
+            { id: 'briefing', label: '1. Witness Briefing' },
+            { id: 'studying', label: '2. 20s Sighting' },
+            { id: 'sketching', label: '3. 2m Sketch & Pick' },
+            { id: 'reveal', label: '4. Reveal & Vote' },
+          ] as const
+        ).map((step) => {
+          const active = phase === step.id;
+          return (
+            <span
+              key={step.id}
+              className={`px-2.5 py-1 rounded-lg border ${
+                active
+                  ? 'bg-[#F5F3FF] text-[#5B21B6] border-[#DDD6FE]'
+                  : 'bg-[#FAF7F2] text-[#6B7280] border-[#E5DFD3]'
+              }`}
+            >
+              {step.label}
+            </span>
+          );
+        })}
       </div>
 
       {/* PHASE 1: BRIEFING & WITNESS PRIVACY CURTAIN */}
@@ -2039,7 +2110,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   {witnessPlayer?.name} Is the Witness on Their Phone!
                 </h3>
                 <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-                  The monster stays hidden from your screen so you can sketch fairly too!{' '}
+                  The doodle creature stays hidden from your screen so you can sketch fairly too!{' '}
                   <strong>{witnessPlayer?.name}</strong> can tap{' '}
                   <strong>Start 20-Second Sighting</strong> on their phone, or you can trigger it
                   for them below.
@@ -2050,7 +2121,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition"
                 >
                   <Eye className="w-4 h-4" />
-                  Send Monster to {witnessPlayer?.name}&apos;s Phone (20s)
+                  Send Creature to {witnessPlayer?.name}&apos;s Phone (20s)
                 </button>
               </div>
             ) : (
@@ -2066,14 +2137,14 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                       : `Hand Device to ${witnessPlayer.name} (Witness)`
                     : 'Hand Device to the Witness'
                 }
-                subtitle="Sketch Artists look away! Once the Witness opens this folder and starts the 20-second sighting, the monster will vanish automatically."
+                subtitle="Sketch Artists look away! Once the Witness opens this card and starts the 20-second sighting, the silly creature will vanish automatically."
                 revealLabel="Open Witness Briefing"
                 doneLabel="Close Without Viewing"
               >
                 <div className="text-center py-4 space-y-4">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE] text-xs font-extrabold uppercase tracking-wider">
                     <Palette className="w-3.5 h-3.5" />
-                    Case File Ready · {currentMonster.difficulty} Difficulty
+                    Doodle Card Ready · {currentMonster.difficulty} Difficulty
                   </div>
                   <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
                     Ready for Your 20-Second Sighting?
@@ -2146,7 +2217,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
 
             <div className="pt-4 border-t border-[#E5DFD3]">
               <h3 className="font-display text-base font-bold text-[#1F2430] mb-2">
-                Monster Deck Difficulty
+                Doodle Creature Deck
               </h3>
               <div className="grid grid-cols-2 gap-1.5">
                 {(['All', 'Classic', 'Wild', 'Chaos'] as const).map((tier) => {
@@ -2177,8 +2248,8 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             <div className="pt-4 border-t border-[#E5DFD3] text-xs text-[#525B6E] space-y-1.5">
               <p className="font-bold text-[#1F2430]">Colored Marker Tip:</p>
               <p>
-                Put the rainbow pack of markers in the center! Every monster features multiple
-                bright colors and wacky props to test the Witness&apos;s memory.
+                Put the rainbow pack of markers in the center! Every silly critter features
+                multiple bright colors and goofy props to test the Witness&apos;s memory.
               </p>
             </div>
           </div>
@@ -2270,7 +2341,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             <div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] mb-3">
                 <Lock className="w-3.5 h-3.5" />
-                Monster Sealed — Describe From Memory!
+                Creature Hidden — Describe From Memory!
               </div>
               <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
                 Sketch Artists, Grab Your Markers!
@@ -2345,7 +2416,6 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setSketchDuration((d) => d + 30);
                     setSketchRemaining((r) => r + 30);
                     if (sketchRunning && sketchEndAtMs) {
                       setSketchEndAtMs(sketchEndAtMs + 30 * 1000);
@@ -2353,10 +2423,34 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                     playClick(soundEnabled);
                   }}
                   className="inline-flex items-center gap-1 px-3.5 py-3 rounded-xl font-bold text-xs text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                  title="Add 30 extra seconds to this round only"
                 >
                   <Timer className="w-3.5 h-3.5 text-[#2563EB]" />
                   +30s
                 </button>
+              </div>
+
+              <div className="mt-3 flex items-center justify-center gap-1.5">
+                {[90, 120, 150].map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => {
+                      setSketchRunning(false);
+                      setSketchEndAtMs(null);
+                      setSketchDuration(sec);
+                      setSketchRemaining(sec);
+                      playClick(soundEnabled);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                      sketchDuration === sec
+                        ? 'bg-[#1F2430] text-white border-[#1F2430]'
+                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                    }`}
+                  >
+                    {formatClock(sec)}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -2366,7 +2460,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
               className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-xl font-extrabold text-base text-white bg-[#047857] hover:bg-[#065F46] shadow-md transition"
             >
               <Eye className="w-5 h-5" />
-              Reveal True Monster for Comparison!
+              Reveal Silly Creature for Comparison!
             </button>
           </div>
 
@@ -2377,7 +2471,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 Witness&apos;s Secret Pick
               </h3>
               <p className="text-xs text-[#525B6E] mb-4">
-                When boards go up — <strong>before</strong> revealing the monster —{' '}
+                When boards go up — <strong>before</strong> revealing the silly creature —{' '}
                 {witnessPlayer ? witnessPlayer.name : 'the Witness'} taps the artist whose sketch
                 looks closest to their memory!
               </p>
@@ -2385,6 +2479,38 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
               {sketchArtists.length === 0 ? (
                 <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-xs text-[#525B6E]">
                   Add players in the Scorekeeper drawer to track Witness Picks &amp; Group Votes!
+                </div>
+              ) : !hostIsWitness ? (
+                <div className="rounded-xl bg-[#F5F3FF] border border-[#DDD6FE] p-4 text-center space-y-1.5">
+                  <Lock className="w-5 h-5 text-[#6D28D9] mx-auto" />
+                  <p className="text-sm font-bold text-[#1F2430]">
+                    {witnessPickId
+                      ? `${witnessPlayer?.name} Locked Their Secret Pick!`
+                      : `Waiting for ${witnessPlayer?.name}'s Secret Pick`}
+                  </p>
+                  <p className="text-xs text-[#525B6E]">
+                    Kept hidden on {witnessPlayer?.name}&apos;s phone until the Reveal so everyone
+                    votes fairly!
+                  </p>
+                </div>
+              ) : maskWitnessPick && witnessPickId ? (
+                <div className="rounded-xl bg-[#F5F3FF] border-2 border-[#7C3AED] p-5 text-center space-y-3">
+                  <Lock className="w-6 h-6 text-[#6D28D9] mx-auto" />
+                  <div>
+                    <p className="font-display text-base font-extrabold text-[#1F2430]">
+                      Secret Witness Pick Locked!
+                    </p>
+                    <p className="text-xs text-[#525B6E] mt-0.5">
+                      Hidden from the table until you reveal the creature.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMaskWitnessPick(false)}
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#FAF7F2] transition"
+                  >
+                    Show / Change Pick
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -2397,6 +2523,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                         type="button"
                         onClick={() => {
                           setWitnessPickId(p.id);
+                          setMaskWitnessPick(true);
                           playClick(soundEnabled);
                         }}
                         className={`w-full flex items-center justify-between gap-2 p-3 rounded-xl border-2 text-left transition ${
@@ -2445,7 +2572,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             <div className="bg-[#ECFDF5] px-5 py-3.5 border-b border-[#A7F3D0] flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
-                  Official Police Sketch Comparison
+                  Official Doodle Creature Comparison
                 </span>
                 <h3 className="font-display text-2xl font-extrabold text-[#1F2430] leading-tight">
                   {currentMonster.name}
@@ -2464,7 +2591,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
 
               <div className="mt-4 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] px-4 py-3">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#6B7280] mb-1">
-                  Witness File Note
+                  Storybook Note
                 </p>
                 <p className="text-sm font-medium text-[#1F2430] italic">
                   &ldquo;{currentMonster.witnessNote}&rdquo;
@@ -2646,7 +2773,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 onClick={advanceNextRound}
                 className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
               >
-                Next Witness &amp; Monster
+                Next Witness &amp; Creature
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
@@ -2657,7 +2784,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   spawnInfiniteMonster();
                 }}
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl font-bold text-xs text-white bg-[#6D28D9] hover:bg-[#5B21B6] transition"
-                title="Next round with a brand-new procedural monster!"
+                title="Next round with a brand-new goofy creature!"
               >
                 <Wand2 className="w-4 h-4" />
                 Random!

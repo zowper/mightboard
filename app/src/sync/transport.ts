@@ -128,9 +128,25 @@ export class RoomTransport {
     this.onWake?.();
   };
 
+  private handleOnline = () => {
+    if (this.closed) return;
+    if (this.client && !this.client.connected) {
+      this.onStatus('reconnecting', this.connectedBrokerName);
+      try {
+        this.client.reconnect();
+      } catch {
+        this.connectBroker(this.brokerIdx);
+      }
+    }
+    this.onWake?.();
+  };
+
   private setupVisibilityListener(): void {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibility);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', this.handleOnline);
     }
   }
 
@@ -253,11 +269,14 @@ export class RoomTransport {
     return Boolean(this.client?.connected);
   }
 
-  destroy(): void {
+  destroy(flush = false): void {
     this.closed = true;
     this.clearConnectTimeout();
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.handleVisibility);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', this.handleOnline);
     }
     if (this.bc) {
       try {
@@ -268,13 +287,26 @@ export class RoomTransport {
       this.bc = null;
     }
     if (this.client) {
+      const client = this.client;
+      this.client = null;
       try {
-        this.client.removeAllListeners();
-        this.client.end(true);
+        client.removeAllListeners();
+        if (flush && client.connected) {
+          // Graceful end allows just-published leave/close/clear-retained packets to flush
+          client.end(false);
+          window.setTimeout(() => {
+            try {
+              client.end(true);
+            } catch {
+              // ignore
+            }
+          }, 400);
+        } else {
+          client.end(true);
+        }
       } catch {
         // ignore
       }
-      this.client = null;
     }
   }
 }

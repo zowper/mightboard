@@ -16,11 +16,11 @@ import {
 import type { GameCompanionProps } from '../../types/game';
 import { useGameSync } from '../../hooks/useGameSync';
 import {
-  ALL_MEDIUM_CARDS,
-  MEDIUM_ESP_CARDS,
-  MEDIUM_WORD_SETS,
-  type MediumWordCard,
-} from '../data/medium';
+  ALL_WORD_BRIDGE_CARDS,
+  WORD_BRIDGE_BOOSTS,
+  WORD_BRIDGE_SETS,
+  type WordBridgeCard,
+} from '../data/word-bridges';
 import { getMarkerColor } from '../../utils/colors';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 
@@ -45,24 +45,24 @@ interface RoundHistoryItem {
   partners: string;
 }
 
-interface MediumRoundOutcome {
-  status: 'meld' | 'miss';
+interface BridgeRoundOutcome {
+  status: 'match' | 'miss';
   points: number;
   attempt: AttemptNumber | 'miss';
   message: string;
 }
 
-interface MediumPublicState {
+interface WordBridgesPublicState {
   round: number;
-  wordA: MediumWordCard | null;
-  wordB: MediumWordCard | null;
+  wordA: WordBridgeCard | null;
+  wordB: WordBridgeCard | null;
   partnerAName: string;
   partnerBName: string;
   attempt: AttemptNumber;
   attempt2Words: [string, string];
   attempt3Words: [string, string];
-  roundOutcome: MediumRoundOutcome | null;
-  crystalCracks: number;
+  roundOutcome: BridgeRoundOutcome | null;
+  keystonesBuilt: number;
   countdownPhase: number | 'REVEAL' | null;
   countdownEndAtMs: number | null;
   countdownSyncedAtMs: number | null;
@@ -75,60 +75,60 @@ const ATTEMPT_POINTS: Record<AttemptNumber, number> = {
   3: 1,
 };
 
-const MediumCompanion: React.FC<GameCompanionProps> = ({
+const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
   openScorekeeper,
   soundEnabled,
 }) => {
-  const sync = useGameSync<MediumPublicState>(game.id);
+  const sync = useGameSync<WordBridgesPublicState>(game.id);
 
   // Deck & Thematic Set Selection
   const [selectedSetIds, setSelectedSetIds] = useState<string[]>(() =>
-    MEDIUM_WORD_SETS.map((s) => s.id)
+    WORD_BRIDGE_SETS.map((s) => s.id)
   );
   const [showSetFilter, setShowSetFilter] = useState(false);
 
   const filteredPool = useMemo(() => {
-    const active = ALL_MEDIUM_CARDS.filter((c) => selectedSetIds.includes(c.setId));
-    return active.length >= 12 ? active : ALL_MEDIUM_CARDS;
+    const active = ALL_WORD_BRIDGE_CARDS.filter((c) => selectedSetIds.includes(c.setId));
+    return active.length >= 12 ? active : ALL_WORD_BRIDGE_CARDS;
   }, [selectedSetIds]);
 
-  const [deck, setDeck] = useState<MediumWordCard[]>(() => shuffleArray(ALL_MEDIUM_CARDS));
+  const [deck, setDeck] = useState<WordBridgeCard[]>(() => shuffleArray(ALL_WORD_BRIDGE_CARDS));
   const [deckIndex, setDeckIndex] = useState(0);
 
-  // Play Mode: Quick Pair (2 words) or Psychic Hands (6-card hands for Partner A & Partner B)
+  // Play Mode: Quick Pair (2 words) or 6-Card Builder Hands
   const [dealMode, setDealMode] = useState<DealMode>('pair');
-  const [handA, setHandA] = useState<MediumWordCard[]>([]);
-  const [handB, setHandB] = useState<MediumWordCard[]>([]);
-  const [wordA, setWordA] = useState<MediumWordCard | null>(null);
-  const [wordB, setWordB] = useState<MediumWordCard | null>(null);
+  const [handA, setHandA] = useState<WordBridgeCard[]>([]);
+  const [handB, setHandB] = useState<WordBridgeCard[]>([]);
+  const [wordA, setWordA] = useState<WordBridgeCard | null>(null);
+  const [wordB, setWordB] = useState<WordBridgeCard | null>(null);
 
   // Active Pair Selection (for instant awardPoints integration)
   const [partnerAId, setPartnerAId] = useState<string>(() => players[0]?.id ?? '');
   const [partnerBId, setPartnerBId] = useState<string>(() => players[1]?.id ?? '');
 
-  // Attempt & Mind-Meld Tracker
+  // Attempt & Bridge Match Tracker
   const [round, setRound] = useState(1);
   const [attempt, setAttempt] = useState<AttemptNumber>(1);
   const [attempt2Words, setAttempt2Words] = useState<[string, string]>(['', '']);
   const [attempt3Words, setAttempt3Words] = useState<[string, string]>(['', '']);
-  const [roundOutcome, setRoundOutcome] = useState<MediumRoundOutcome | null>(null);
+  const [roundOutcome, setRoundOutcome] = useState<BridgeRoundOutcome | null>(null);
   const [history, setHistory] = useState<RoundHistoryItem[]>([]);
 
-  // 3-2-1 Synchronized Countdown
+  // 3-2-1 Synchronized Bridge Match Countdown
   const [countdownStep, setCountdownStep] = useState<number | 'REVEAL' | null>(null);
   const [countdownEndAtMs, setCountdownEndAtMs] = useState<number | null>(null);
   const countdownTimerRef = useRef<number | null>(null);
   const lastGuestCountdownPhaseRef = useRef<number | 'REVEAL' | null>(null);
 
-  // Crystal Ball Crack Counter (0..3)
-  const [crystalCracks, setCrystalCracks] = useState(0);
-  const [crystalAlert, setCrystalAlert] = useState(false);
+  // Golden Keystones Built (0..3)
+  const [keystonesBuilt, setKeystonesBuilt] = useState(0);
+  const [keystoneAlert, setKeystoneAlert] = useState(false);
 
-  // ESP Card Toggles
-  const [espUsed, setEspUsed] = useState<Record<string, boolean>>({});
+  // Optional Blueprint Boost Toggles
+  const [boostsUsed, setBoostsUsed] = useState<Record<string, boolean>>({});
 
   // Sync player defaults if players roster updates
   useEffect(() => {
@@ -142,7 +142,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
 
   // Initial deal on mount
   useEffect(() => {
-    const initial = shuffleArray(ALL_MEDIUM_CARDS);
+    const initial = shuffleArray(ALL_WORD_BRIDGE_CARDS);
     setDeck(initial);
     setWordA(initial[0]);
     setWordB(initial[1]);
@@ -193,7 +193,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
     }, 850);
   }, [soundEnabled, stopCountdown]);
 
-  // Receive guest actions (e.g. any player triggering 3-2-1 countdown from their phone)
+  // Receive guest actions (any player can trigger 3-2-1 countdown from their phone)
   useEffect(() => {
     if (!sync.isHost) return;
     sync.onAction((_from, type) => {
@@ -237,7 +237,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
       attempt2Words,
       attempt3Words,
       roundOutcome,
-      crystalCracks,
+      keystonesBuilt,
       countdownPhase: countdownStep,
       countdownEndAtMs,
       countdownSyncedAtMs: countdownEndAtMs ? Date.now() : null,
@@ -256,13 +256,13 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
     attempt2Words,
     attempt3Words,
     roundOutcome,
-    crystalCracks,
+    keystonesBuilt,
     countdownStep,
     countdownEndAtMs,
     history,
   ]);
 
-  const drawFromDeck = (count: number): MediumWordCard[] => {
+  const drawFromDeck = (count: number): WordBridgeCard[] => {
     let workingDeck = deck;
     let cursor = deckIndex;
 
@@ -277,10 +277,10 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
     setDeckIndex(nextCursor);
 
     const progress = nextCursor / workingDeck.length;
-    if (progress > 0.68 && crystalCracks < 3 && Math.random() < 0.22) {
-      setCrystalCracks((c) => Math.min(3, c + 1));
-      setCrystalAlert(true);
-      playBuzzer(soundEnabled);
+    if (progress > 0.68 && keystonesBuilt < 3 && Math.random() < 0.22) {
+      setKeystonesBuilt((c) => Math.min(3, c + 1));
+      setKeystoneAlert(true);
+      playChime(soundEnabled);
     }
 
     return drawn;
@@ -291,7 +291,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
     setAttempt2Words(['', '']);
     setAttempt3Words(['', '']);
     setRoundOutcome(null);
-    setCrystalAlert(false);
+    setKeystoneAlert(false);
     stopCountdown();
   };
 
@@ -321,7 +321,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
-  const pickCardFromHand = (side: 'A' | 'B', card: MediumWordCard) => {
+  const pickCardFromHand = (side: 'A' | 'B', card: WordBridgeCard) => {
     const [replacement] = drawFromDeck(1);
     if (side === 'A') {
       setWordA(card);
@@ -335,8 +335,8 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
 
   const reshuffleFilteredDeck = (nextSetIds?: string[]) => {
     const ids = nextSetIds ?? selectedSetIds;
-    const pool = ALL_MEDIUM_CARDS.filter((c) => ids.includes(c.setId));
-    const safePool = pool.length >= 12 ? pool : ALL_MEDIUM_CARDS;
+    const pool = ALL_WORD_BRIDGE_CARDS.filter((c) => ids.includes(c.setId));
+    const safePool = pool.length >= 12 ? pool : ALL_WORD_BRIDGE_CARDS;
     const fresh = shuffleArray(safePool);
     setDeck(fresh);
     setWordA(fresh[0]);
@@ -364,20 +364,21 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
     return 'Active Pair';
   };
 
-  const handleMindMeldSuccess = () => {
+  const handleBridgeMatchSuccess = () => {
     const pts = ATTEMPT_POINTS[attempt];
     const pA = players.find((p) => p.id === partnerAId);
     const pB = players.find((p) => p.id === partnerBId);
 
-    if (pA) awardPoints(pA.id, pts, `Medium R${round} (Attempt ${attempt})`);
-    if (pB && pB.id !== pA?.id) awardPoints(pB.id, pts, `Medium R${round} (Attempt ${attempt})`);
+    if (pA) awardPoints(pA.id, pts, `Word Bridges R${round} (Attempt ${attempt})`);
+    if (pB && pB.id !== pA?.id)
+      awardPoints(pB.id, pts, `Word Bridges R${round} (Attempt ${attempt})`);
 
     const partnerLabel = getActivePartnerNames();
     setRoundOutcome({
-      status: 'meld',
+      status: 'match',
       points: pts,
       attempt,
-      message: `MIND MELD on Attempt ${attempt}! Awarded +${pts} pts${
+      message: `BRIDGE MATCH on Attempt ${attempt}! Awarded +${pts} pts${
         pA || pB ? ` to ${partnerLabel}` : ''
       }.`,
     });
@@ -407,7 +408,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
         status: 'miss',
         points: 0,
         attempt: 'miss',
-        message: 'Psychic static! 0 pts this round — rotate clockwise for the next pair.',
+        message: 'Almost connected! 0 pts this round — rotate clockwise for the next pair.',
       });
       setHistory((prev) => [
         {
@@ -435,7 +436,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
   };
 
   // ============================================================================
-  // GUEST LIVE VIEW (Simultaneous multi-phone spectator & active pair view)
+  // GUEST LIVE VIEW (Simultaneous multi-phone view)
   // ============================================================================
   if (sync.isGuest) {
     const pub = sync.publicState;
@@ -447,7 +448,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
             Connected to Room {sync.roomCode}
           </h3>
           <p className="text-sm text-[#525B6E]">
-            Waiting for Host to deal the starting Medium words…
+            Waiting for Host to deal the starting Word Bridges cards…
           </p>
         </div>
       );
@@ -455,7 +456,6 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
 
     return (
       <div className="space-y-5">
-        {/* Live Header */}
         <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
@@ -464,7 +464,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
               <Users className="w-3.5 h-3.5 text-[#6D28D9]" />
-              Active Pair: {pub.partnerAName} &amp; {pub.partnerBName}
+              Builders: {pub.partnerAName} &amp; {pub.partnerBName}
             </span>
           </div>
           <button
@@ -477,23 +477,23 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
           </button>
         </div>
 
-        {/* Shatter Warning */}
-        {pub.crystalCracks >= 3 && (
-          <div className="rounded-2xl border-2 border-[#E11D48] bg-[#FFF1F2] px-5 py-3.5 text-[#9F1239] font-display font-bold text-sm sm:text-base flex items-center gap-2.5">
-            <span className="text-xl">🔮</span>
-            <span>The 3rd Crystal Ball Shattered! Final round so every pair gets equal turns.</span>
+        {pub.keystonesBuilt >= 3 && (
+          <div className="rounded-2xl border-2 border-[#D97706] bg-[#FFFBEB] px-5 py-3.5 text-[#92400E] font-display font-bold text-sm sm:text-base flex items-center gap-2.5">
+            <span className="text-xl">🏛️</span>
+            <span>
+              All 3 Golden Keystones Placed! Finish the final round so every pair gets equal turns.
+            </span>
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 space-y-5">
-            {/* Giant Active Two Words */}
             <div className="cardstock-card rounded-2xl p-5 sm:p-6">
               <h2 className="font-display text-xl font-bold text-[#1F2430] mb-1">
-                Psychic Pair Words
+                Bridge Pair Words
               </h2>
               <p className="text-xs text-[#525B6E] mb-4">
-                Bridge both concepts on the synchronized 3-2-1 countdown!
+                Connect both words with one middle Bridge Word on the synchronized 3-2-1 countdown!
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -526,7 +526,6 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
                 </div>
               </div>
 
-              {/* Synchronized 3-2-1 Countdown Display + Trigger */}
               <div className="mt-5 pt-5 border-t border-[#E5DFD3] flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div
@@ -549,8 +548,8 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
                       {pub.countdownPhase === 'REVEAL'
                         ? 'SHOUT OR FLIP WHITEBOARDS NOW!'
                         : pub.countdownPhase !== null
-                          ? `Lock eyes… ${pub.countdownPhase}…`
-                          : 'Synchronized 3-2-1 Mind-Meld Cue'}
+                          ? `Ready… ${pub.countdownPhase}…`
+                          : 'Synchronized 3-2-1 Bridge Match Cue'}
                     </p>
                     <p className="text-xs text-[#525B6E]">
                       Counts down in lockstep across every connected phone.
@@ -570,11 +569,10 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               </div>
             </div>
 
-            {/* Attempt Ladder */}
             <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                  3-Attempt Mind-Meld Ladder
+                  3-Attempt Bridge Match Ladder
                 </h3>
                 <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
                   Attempt {pub.attempt} of 3 • {ATTEMPT_POINTS[pub.attempt]} pts
@@ -586,7 +584,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
                   const isCurrent = !pub.roundOutcome && pub.attempt === step;
                   const isPast = pub.attempt > step;
                   const isWonHere =
-                    pub.roundOutcome?.status === 'meld' && pub.roundOutcome.attempt === step;
+                    pub.roundOutcome?.status === 'match' && pub.roundOutcome.attempt === step;
                   return (
                     <div
                       key={step}
@@ -630,7 +628,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               {pub.roundOutcome && (
                 <div
                   className={`rounded-xl border-2 p-4 text-sm font-bold ${
-                    pub.roundOutcome.status === 'meld'
+                    pub.roundOutcome.status === 'match'
                       ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
                       : 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
                   }`}
@@ -642,33 +640,32 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
           </div>
 
           <div className="lg:col-span-5 space-y-5">
-            {/* Crystal Ball Meter */}
             <div className="cardstock-card rounded-2xl p-5">
               <h3 className="font-display text-lg font-bold text-[#1F2430] mb-1">
-                Crystal Ball Meter
+                Golden Keystones
               </h3>
               <p className="text-xs text-[#525B6E] mb-3">
-                3rd crack shatters the Crystal Ball and starts the final round.
+                The 3rd Golden Keystone completes the grand bridge and triggers the final round.
               </p>
               <div className="grid grid-cols-3 gap-2.5">
                 {[1, 2, 3].map((slot) => {
-                  const cracked = pub.crystalCracks >= slot;
+                  const placed = pub.keystonesBuilt >= slot;
                   return (
                     <div
                       key={slot}
                       className={`rounded-xl py-3 px-2 border-2 text-center ${
-                        cracked
+                        placed
                           ? slot === 3
-                            ? 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
+                            ? 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
                             : 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]'
                           : 'bg-[#FAF7F2] border-dashed border-[#D3C9B8] text-[#525B6E]'
                       }`}
                     >
                       <div className="text-2xl leading-none mb-1">
-                        {cracked ? (slot === 3 ? '💥' : '🔮') : '⚪'}
+                        {placed ? (slot === 3 ? '🏛️' : '⭐') : '⚪'}
                       </div>
                       <div className="text-[11px] font-extrabold uppercase tracking-wider">
-                        {slot === 3 ? 'Shatter!' : `Crack ${slot}`}
+                        {slot === 3 ? 'Complete!' : `Arch ${slot}`}
                       </div>
                     </div>
                   );
@@ -676,11 +673,10 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               </div>
             </div>
 
-            {/* Recent Melds */}
             {pub.history.length > 0 && (
               <div className="cardstock-card rounded-2xl p-5">
                 <h3 className="font-display text-base font-bold text-[#1F2430] mb-2.5">
-                  Recent Mind Melds
+                  Recent Bridge Matches
                 </h3>
                 <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                   {pub.history.map((item) => (
@@ -715,7 +711,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
   }
 
   // ============================================================================
-  // SOLO & HOST VIEW (100% preserved Solo behavior + live broadcast when Hosting)
+  // SOLO & HOST VIEW
   // ============================================================================
   const remainingCards = Math.max(0, deck.length - deckIndex);
 
@@ -767,7 +763,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
                   : 'text-[#1F2430] hover:bg-white'
               }`}
             >
-              6-Card Psychic Hands
+              6-Card Builder Hands
             </button>
           </div>
 
@@ -797,16 +793,16 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 className="font-display text-base font-bold text-[#1F2430]">
-                Thematic Word Sets ({ALL_MEDIUM_CARDS.length} Curated Cards)
+                Thematic Word Sets ({ALL_WORD_BRIDGE_CARDS.length} Curated Cards)
               </h3>
               <p className="text-xs text-[#525B6E]">
-                Toggle sets on or off, then apply to shuffle a fresh psychic deck.
+                Toggle sets on or off, then apply to shuffle a fresh deck.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setSelectedSetIds(MEDIUM_WORD_SETS.map((s) => s.id))}
+                onClick={() => setSelectedSetIds(WORD_BRIDGE_SETS.map((s) => s.id))}
                 className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
               >
                 Select All
@@ -824,7 +820,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
             </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
-            {MEDIUM_WORD_SETS.map((set) => {
+            {WORD_BRIDGE_SETS.map((set) => {
               const active = selectedSetIds.includes(set.id);
               return (
                 <button
@@ -846,30 +842,30 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
         </div>
       )}
 
-      {/* Crystal Ball Shatter / Crack Alert */}
-      {(crystalCracks >= 3 || crystalAlert) && (
+      {/* Golden Keystone Alert */}
+      {(keystonesBuilt >= 3 || keystoneAlert) && (
         <div
           className={`rounded-2xl border-2 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 ${
-            crystalCracks >= 3
-              ? 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
+            keystonesBuilt >= 3
+              ? 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
               : 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]'
           }`}
         >
           <div className="flex items-center gap-2.5">
             <span className="text-xl" aria-hidden="true">
-              🔮
+              🏛️
             </span>
             <div>
               <p className="font-display font-bold text-sm sm:text-base">
-                {crystalCracks >= 3
-                  ? 'The 3rd Crystal Ball Shattered! Finish this round so every pair gets equal turns.'
-                  : `Crystal Ball Drawn! (${crystalCracks} of 3 cracks)`}
+                {keystonesBuilt >= 3
+                  ? 'All 3 Golden Keystones Placed! Finish this round so every pair gets equal turns.'
+                  : `Golden Keystone Drawn! (${keystonesBuilt} of 3 arches placed)`}
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={() => setCrystalAlert(false)}
+            onClick={() => setKeystoneAlert(false)}
             className="px-3 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#FAF7F2]"
           >
             Dismiss
@@ -878,17 +874,17 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* LEFT COLUMN: Active Psychic Words + 3-2-1 Countdown + 3-Attempt Tracker */}
+        {/* LEFT COLUMN: Active Pair Words + 3-2-1 Countdown + 3-Attempt Tracker */}
         <div className="lg:col-span-7 space-y-5">
-          {/* Active Two-Word Stage */}
           <div className="cardstock-card rounded-2xl p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="font-display text-xl font-bold text-[#1F2430]">
-                  Psychic Pair Words
+                  Bridge Pair Words
                 </h2>
                 <p className="text-xs text-[#525B6E]">
-                  Connect both words in your mind, then shout or flip whiteboards together on 3-2-1!
+                  Find the single word linking both concepts, then shout or flip whiteboards on
+                  3-2-1!
                 </p>
               </div>
               <button
@@ -901,7 +897,6 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               </button>
             </div>
 
-            {/* Two Giant Word Tiles */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
               <div className="whiteboard-frame rounded-2xl p-5 flex flex-col justify-between text-center relative">
                 <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-2">
@@ -946,7 +941,6 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               </div>
             </div>
 
-            {/* Optional 6-Card Psychic Hands Drawer */}
             {dealMode === 'hands' && (
               <div className="mt-5 pt-4 border-t border-[#E5DFD3] space-y-4">
                 <div className="flex items-center justify-between">
@@ -1003,7 +997,6 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               </div>
             )}
 
-            {/* Synchronized 3-2-1 Countdown Cue */}
             <div className="mt-5 pt-5 border-t border-[#E5DFD3] flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div
@@ -1026,11 +1019,11 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
                     {countdownStep === 'REVEAL'
                       ? 'SHOUT OR FLIP WHITEBOARDS NOW!'
                       : countdownStep !== null
-                        ? `Lock eyes… ${countdownStep}…`
-                        : 'Synchronized Mind-Meld Cue'}
+                        ? `Ready… ${countdownStep}…`
+                        : 'Synchronized Bridge Match Cue'}
                   </p>
                   <p className="text-xs text-[#525B6E]">
-                    Plays crisp 3-2-1 audio ticks + reveal chime so nobody hesitates.
+                    Plays crisp 3-2-1 audio ticks + reveal chime so both partners reveal together.
                   </p>
                 </div>
               </div>
@@ -1050,11 +1043,10 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
             </div>
           </div>
 
-          {/* Interactive 3-Attempt Mind-Meld Tracker */}
           <div className="cardstock-card rounded-2xl p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2 mb-4">
               <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                3-Attempt Mind-Meld Ladder
+                3-Attempt Bridge Match Ladder
               </h3>
               <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
                 Attempt {attempt} of 3 • Worth {ATTEMPT_POINTS[attempt]} pts
@@ -1065,7 +1057,8 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               {([1, 2, 3] as AttemptNumber[]).map((step) => {
                 const isCurrent = !roundOutcome && attempt === step;
                 const isPast = attempt > step;
-                const isWonHere = roundOutcome?.status === 'meld' && roundOutcome.attempt === step;
+                const isWonHere =
+                  roundOutcome?.status === 'match' && roundOutcome.attempt === step;
                 return (
                   <button
                     key={step}
@@ -1096,7 +1089,6 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               })}
             </div>
 
-            {/* Optional Word Bridge Jot Inputs for Attempts 2 & 3 (Strictly White Inputs!) */}
             {attempt >= 2 && !roundOutcome && (
               <div className="mb-4 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5">
                 <p className="text-xs font-bold text-[#1F2430] mb-2">
@@ -1134,7 +1126,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
             {roundOutcome ? (
               <div
                 className={`rounded-xl border-2 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
-                  roundOutcome.status === 'meld'
+                  roundOutcome.status === 'match'
                     ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
                     : 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
                 }`}
@@ -1156,11 +1148,11 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={handleMindMeldSuccess}
+                  onClick={handleBridgeMatchSuccess}
                   className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
                 >
                   <CheckCircle2 className="w-5 h-5" />
-                  Mind Meld! (+{ATTEMPT_POINTS[attempt]} pts)
+                  Bridge Match! (+{ATTEMPT_POINTS[attempt]} pts)
                 </button>
                 <button
                   type="button"
@@ -1175,13 +1167,13 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Active Pair Awarder + Crystal Ball Meter + ESP Cards + Recent Melds */}
+        {/* RIGHT COLUMN: Active Pair + Golden Keystones + Blueprint Boosts + Recent Matches */}
         <div className="lg:col-span-5 space-y-5">
           <div className="cardstock-card rounded-2xl p-5">
             <div className="flex items-center justify-between gap-2 mb-3">
               <h3 className="font-display text-lg font-bold text-[#1F2430] flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#6D28D9]" />
-                Active Psychic Pair
+                Active Builder Pair
               </h3>
               <button
                 type="button"
@@ -1193,7 +1185,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
               </button>
             </div>
             <p className="text-xs text-[#525B6E] mb-3">
-              Points from a Mind Meld automatically award to both selected partners.
+              Points from a Bridge Match automatically award to both selected partners.
             </p>
 
             {players.length > 0 ? (
@@ -1273,22 +1265,22 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
             )}
           </div>
 
-          {/* Crystal Ball Token Counter */}
+          {/* Golden Keystones Meter */}
           <div className="cardstock-card rounded-2xl p-5">
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                  Crystal Ball Meter
+                  Golden Keystones
                 </h3>
                 <p className="text-xs text-[#525B6E]">
-                  3rd Crystal Ball shatters the orb and triggers the final round!
+                  3rd Golden Keystone completes the bridge and triggers the final round!
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  setCrystalCracks(0);
-                  setCrystalAlert(false);
+                  setKeystonesBuilt(0);
+                  setKeystoneAlert(false);
                   playClick(soundEnabled);
                 }}
                 className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
@@ -1299,30 +1291,30 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
 
             <div className="grid grid-cols-3 gap-2.5">
               {[1, 2, 3].map((slot) => {
-                const cracked = crystalCracks >= slot;
+                const placed = keystonesBuilt >= slot;
                 return (
                   <button
                     key={slot}
                     type="button"
                     onClick={() => {
-                      const next = crystalCracks === slot ? slot - 1 : slot;
-                      setCrystalCracks(next);
-                      if (next === 3) playBuzzer(soundEnabled);
+                      const next = keystonesBuilt === slot ? slot - 1 : slot;
+                      setKeystonesBuilt(next);
+                      if (next === 3) playChime(soundEnabled);
                       else playClick(soundEnabled);
                     }}
                     className={`rounded-xl py-3 px-2 border-2 text-center transition ${
-                      cracked
+                      placed
                         ? slot === 3
-                          ? 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
+                          ? 'bg-[#FFFBEB] border-[#D97706] text-[#92400E]'
                           : 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]'
                         : 'bg-[#FAF7F2] border-dashed border-[#D3C9B8] text-[#525B6E] hover:bg-white'
                     }`}
                   >
                     <div className="text-2xl leading-none mb-1">
-                      {cracked ? (slot === 3 ? '💥' : '🔮') : '⚪'}
+                      {placed ? (slot === 3 ? '🏛️' : '⭐') : '⚪'}
                     </div>
                     <div className="text-[11px] font-extrabold uppercase tracking-wider">
-                      {slot === 3 ? 'Shatter!' : `Crack ${slot}`}
+                      {slot === 3 ? 'Complete!' : `Arch ${slot}`}
                     </div>
                   </button>
                 );
@@ -1330,15 +1322,15 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
             </div>
           </div>
 
-          {/* Optional ESP Powers */}
+          {/* Optional Blueprint Boosts */}
           <div className="cardstock-card rounded-2xl p-5">
             <h3 className="font-display text-base font-bold text-[#1F2430] flex items-center gap-1.5 mb-2">
               <Zap className="w-4 h-4 text-[#D97706]" />
-              Optional ESP Powers (+2 pts if unused)
+              Optional Blueprint Boosts (+2 pts if unused)
             </h3>
             <div className="space-y-2">
-              {MEDIUM_ESP_CARDS.map((card) => {
-                const used = !!espUsed[card.id];
+              {WORD_BRIDGE_BOOSTS.map((card) => {
+                const used = !!boostsUsed[card.id];
                 return (
                   <div
                     key={card.id}
@@ -1355,7 +1347,7 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setEspUsed((prev) => ({ ...prev, [card.id]: !prev[card.id] }));
+                        setBoostsUsed((prev) => ({ ...prev, [card.id]: !prev[card.id] }));
                         playClick(soundEnabled);
                       }}
                       className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
@@ -1372,11 +1364,11 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
             </div>
           </div>
 
-          {/* Recent Melds Log */}
+          {/* Recent Bridge Matches Log */}
           {history.length > 0 && (
             <div className="cardstock-card rounded-2xl p-5">
               <h3 className="font-display text-base font-bold text-[#1F2430] mb-2.5">
-                Recent Mind Melds
+                Recent Bridge Matches
               </h3>
               <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                 {history.map((item) => (
@@ -1410,4 +1402,4 @@ const MediumCompanion: React.FC<GameCompanionProps> = ({
   );
 };
 
-export default MediumCompanion;
+export default WordBridgesCompanion;

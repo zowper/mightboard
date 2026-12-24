@@ -40,7 +40,8 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
         <button
           type="button"
           onClick={onGoHome}
-          className="flex items-center gap-1.5 sm:gap-3 text-left group focus:outline-none min-w-0"
+          aria-label="Mightboard Games Home"
+          className="flex items-center gap-1.5 sm:gap-3 text-left group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 min-w-0"
         >
           <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border-2 border-[#1F2430] shadow-xs flex items-center justify-center overflow-hidden shrink-0 group-hover:scale-[1.03] transition-transform">
             <img
@@ -74,7 +75,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={() => setRoomModalOpen(true)}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border shadow-2xs transition ${
+            className={`relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold border shadow-2xs transition ${
               roomMode === 'host'
                 ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] hover:bg-[#1E40AF]'
                 : roomMode === 'guest'
@@ -86,7 +87,11 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
                 ? `Live Table ${roomCode} (${roomMembers.length} connected)`
                 : 'Start or Join a Live Multi-Phone Table'
             }
-            aria-label="Live Table"
+            aria-label={
+              roomCode
+                ? `Live Table ${roomCode}, ${roomMembers.length} connected`
+                : 'Live Multi-Phone Table'
+            }
           >
             <Radio
               className={`w-4 h-4 ${
@@ -94,9 +99,12 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
               }`}
             />
             {roomCode ? (
-              <span className="hidden sm:inline tabular-nums font-extrabold tracking-wide text-xs">
-                {roomCode} · {roomMembers.length}
-              </span>
+              <>
+                <span className="sm:hidden w-1.5 h-1.5 rounded-full bg-[#A7F3D0]" aria-hidden="true" />
+                <span className="hidden sm:inline tabular-nums font-extrabold tracking-wide text-xs">
+                  {roomCode} · {roomMembers.length}
+                </span>
+              </>
             ) : (
               <span className="hidden md:inline">Live</span>
             )}
@@ -106,8 +114,9 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={() => setScorekeeperOpen(true)}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition"
             title="Open Scorekeeper"
+            aria-label={`Open Scorekeeper (${players.length} players)`}
           >
             <Trophy className="w-4 h-4 text-[#B45309]" />
             <span className="hidden lg:inline">Scorekeeper</span>
@@ -124,7 +133,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={() => setHallOfFameOpen(true)}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] shadow-2xs transition"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] shadow-2xs transition"
             title="Open Hall of Fame & Leaderboards"
             aria-label="Open Hall of Fame"
           >
@@ -141,7 +150,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={() => setTimerOpen(true)}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border shadow-2xs transition ${
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold border shadow-2xs transition ${
               timerFinished
                 ? 'bg-[#BE123C] text-white border-[#BE123C] animate-pulse'
                 : timerRunning
@@ -149,6 +158,13 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
                   : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
             }`}
             title="Open Party Timer"
+            aria-label={
+              timerFinished
+                ? "Party Timer finished — Time's Up"
+                : timerActive
+                  ? `Open Party Timer (${formatTimerClock(timerRemaining)} remaining)`
+                  : 'Open Party Timer'
+            }
           >
             <Timer className={`w-4 h-4 ${timerRunning || timerFinished ? 'text-white' : 'text-[#2563EB]'}`} />
             {timerActive ? (
@@ -164,8 +180,9 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={() => openToolkit('dice')}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition"
             title="Open Party Toolkit (Dice, First Player, Spinner, Coin)"
+            aria-label="Open Party Toolkit"
           >
             <Sparkles className="w-4 h-4 text-[#6D28D9]" />
             <span className="hidden xl:inline">Toolkit</span>
@@ -177,6 +194,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
             onClick={() => setGiftGuideOpen(true)}
             className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] hover:bg-[#D1FAE5] shadow-2xs transition"
             title="Open Gift Box & Print Guide"
+            aria-label="Open Gift Box & Print Guide"
           >
             <Gift className="w-4 h-4 text-[#047857]" />
             <span className="hidden xl:inline">Gift Guide</span>
@@ -186,7 +204,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           <button
             type="button"
             onClick={toggleSound}
-            className="p-1.5 sm:p-2 rounded-xl text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+            className="p-2 rounded-xl text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
             title={soundEnabled ? 'Sound effects on (click to mute)' : 'Sound effects muted'}
             aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
           >

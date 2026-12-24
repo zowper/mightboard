@@ -82,8 +82,8 @@ function getCoopBenchmark(score: number, totalRounds: number): {
   const ratio = totalRounds > 0 ? score / (totalRounds * 2) : 0;
   if (ratio >= 0.92) {
     return {
-      title: 'Mind-Reading Legends!',
-      subtitle: 'Unbelievable telepathic perfection — PlayPunk champions!',
+      title: 'Word-Association Legends!',
+      subtitle: 'Unbelievable on-the-same-wavelength perfection — PlayPunk champions!',
     };
   }
   if (ratio >= 0.74) {
@@ -105,7 +105,7 @@ function getCoopBenchmark(score: number, totalRounds: number): {
     };
   }
   return {
-    title: 'Warming Up Those Psychic Gears!',
+    title: 'Warming Up Those Clue-Building Gears!',
     subtitle: 'Try mixing direct and lateral clues on your 5 slates!',
   };
 }
@@ -479,6 +479,26 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
   const hiddenRemaining = 5 - viewRevealedCount;
   const filledDigitalCount = draftClues.filter((c) => c.trim().length > 0).length;
 
+  const digitalClueValidation = useMemo(() => {
+    const normalized = draftClues.map((c) => c.trim().toLowerCase()).filter(Boolean);
+    const uniqueCount = new Set(normalized).size;
+    const hasDuplicates = uniqueCount < normalized.length;
+    const secretLower = (mySecretWord ?? '').trim().toLowerCase();
+    const containsMysteryWord =
+      secretLower.length > 0 && normalized.some((c) => c === secretLower);
+    return {
+      hasDuplicates,
+      containsMysteryWord,
+      canLock: filledDigitalCount === 5 && !hasDuplicates && !containsMysteryWord,
+    };
+  }, [draftClues, filledDigitalCount, mySecretWord]);
+
+  const normalizedBonusGuess = bonusGuessInput.trim().toLowerCase();
+  const bonusMatchedWord =
+    viewBonusSlatesRevealed && normalizedBonusGuess && viewBonusSlates
+      ? viewBonusSlates.find((w) => w.trim().toLowerCase() === normalizedBonusGuess) ?? null
+      : null;
+
   if (sync.isGuest && !ps) {
     return (
       <div className="cardstock-card rounded-3xl p-8 text-center space-y-2">
@@ -522,11 +542,12 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                     <button
                       key={m.id}
                       type="button"
+                      disabled={phase !== 'prepare'}
                       onClick={() => {
                         setSelectedLiveClueGiverId(m.id);
                         playClick(soundEnabled);
                       }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition disabled:opacity-60 disabled:cursor-not-allowed ${
                         isSelected
                           ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-sm'
                           : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#FAF7F2]'
@@ -546,7 +567,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
           ) : (
             <p className="text-xs font-semibold text-[#1E40AF]">
               {amIClueGiver
-                ? 'You are the Clue-Giver! Peek at your Mystery Word privately below and craft 5 killer single-word clues.'
+                ? 'You are the Clue-Giver! Peek at your Mystery Word privately below and craft 5 clever single-word clues.'
                 : `${viewClueGiverName} is the Clue-Giver this round — get ready to deduce their 5 shuffled clues!`}
             </p>
           )}
@@ -557,15 +578,16 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
       <div className="cardstock-card rounded-2xl p-4 sm:p-5">
         {sync.isHost && (
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            {/* Workflow Mode Toggle */}
+            {/* Workflow Mode Toggle (locked mid-round so revealed slates stay consistent) */}
             <div className="flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
               <button
                 type="button"
+                disabled={phase !== 'prepare'}
                 onClick={() => {
                   setSlateMode('physical');
                   playClick(soundEnabled);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition disabled:opacity-60 disabled:cursor-not-allowed ${
                   slateMode === 'physical'
                     ? 'bg-[#1D4ED8] text-white shadow-sm'
                     : 'text-[#525B6E] hover:text-[#1F2430]'
@@ -575,11 +597,12 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
               </button>
               <button
                 type="button"
+                disabled={phase !== 'prepare'}
                 onClick={() => {
                   setSlateMode('digital');
                   playClick(soundEnabled);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition disabled:opacity-60 disabled:cursor-not-allowed ${
                   slateMode === 'digital'
                     ? 'bg-[#1D4ED8] text-white shadow-sm'
                     : 'text-[#525B6E] hover:text-[#1F2430]'
@@ -629,8 +652,17 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                     <button
                       key={n}
                       type="button"
-                      onClick={() => resetSession(n)}
-                      className={`px-2 py-0.5 rounded-md border ${
+                      disabled={history.length > 0 && n < history.length}
+                      onClick={() => {
+                        if (history.length === 0) {
+                          setTotalRounds(n);
+                          playClick(soundEnabled);
+                        } else {
+                          setTotalRounds(n);
+                          playClick(soundEnabled);
+                        }
+                      }}
+                      className={`px-2 py-0.5 rounded-md border disabled:opacity-45 disabled:cursor-not-allowed ${
                         viewTotalRounds === n
                           ? 'bg-[#1F2430] text-white border-[#1F2430]'
                           : 'bg-white text-[#525B6E] border-[#D3C9B8] hover:text-[#1F2430]'
@@ -639,6 +671,17 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                       {n} Rds
                     </button>
                   ))}
+                  {history.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => resetSession(totalRounds)}
+                      className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border bg-white text-[#BE123C] border-[#FECACA] hover:bg-[#FEF2F2]"
+                      title="Start a fresh game"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      Reset
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -666,7 +709,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                           ? 'bg-[#FEF2F2] border-[#FCA5A5] text-[#991B1B]'
                           : isCurrent
                             ? 'bg-white border-[#2563EB] border-dashed text-[#1D4ED8]'
-                            : 'bg-white/70 border-[#E5DFD3] text-[#7A8294]'
+                            : 'bg-white/80 border-[#E5DFD3] text-[#525B6E]'
                   }`}
                 >
                   <div className="text-[10px] font-extrabold uppercase">Rd {i + 1}</div>
@@ -749,7 +792,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
               {amIClueGiver && mySecretWord ? (
                 <>
                   <PrivacyCurtain
-                    mode={viewSlateMode === 'physical' ? 'hold' : 'tap'}
+                    mode="tap"
                     playerName={viewClueGiverName}
                     markerColorId={
                       sync.isGuest ? (ps?.clueGiverColorId ?? 'cobalt') : activeClueGiverColorId
@@ -757,12 +800,12 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                     title={`Round ${viewCurrentRound}: Your Secret Mystery Word`}
                     subtitle={
                       viewSlateMode === 'physical'
-                        ? 'Clue-Giver: hold to peek at your Mystery Word, then write 5 DIFFERENT single-word clues on 5 whiteboards and shuffle them face-down!'
+                        ? 'Clue-Giver: tap to reveal your Mystery Word privately, write 5 DIFFERENT single-word clues on 5 whiteboards, then hide the screen!'
                         : 'Clue-Giver: tap to reveal your Mystery Word and enter your 5 single-word clues below. The app will blindly shuffle them!'
                     }
                     revealLabel={
                       viewSlateMode === 'physical'
-                        ? 'Hold to Peek Mystery Word'
+                        ? 'Tap to Reveal Mystery Word'
                         : 'Tap to View Word & Enter 5 Clues'
                     }
                     doneLabel="Hide Secret Screen"
@@ -835,16 +878,31 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                             </div>
                           ))}
 
+                          {digitalClueValidation.hasDuplicates && (
+                            <p className="text-xs font-bold text-[#BE123C] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-3 py-1.5 text-center">
+                              All 5 clues must be DIFFERENT words — tweak your duplicate clue!
+                            </p>
+                          )}
+                          {digitalClueValidation.containsMysteryWord && (
+                            <p className="text-xs font-bold text-[#BE123C] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-3 py-1.5 text-center">
+                              A clue cannot be the Mystery Word ({mySecretWord}) itself!
+                            </p>
+                          )}
+
                           <button
                             type="button"
-                            disabled={filledDigitalCount < 5}
+                            disabled={!digitalClueValidation.canLock}
                             onClick={lockDigitalSlates}
                             className="w-full mt-3 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-[#94A3B8] transition"
                           >
                             <Shuffle className="w-4 h-4" />
                             {filledDigitalCount < 5
                               ? `Enter ${5 - filledDigitalCount} More Clue${5 - filledDigitalCount === 1 ? '' : 's'}`
-                              : 'Shuffle & Lock 5 Slates Face-Down'}
+                              : digitalClueValidation.hasDuplicates
+                                ? 'Fix Duplicate Clues to Shuffle'
+                                : digitalClueValidation.containsMysteryWord
+                                  ? 'Remove Mystery Word From Clues'
+                                  : 'Shuffle & Lock 5 Slates Face-Down'}
                           </button>
                         </div>
                       )}
@@ -1004,7 +1062,10 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                                 {bonusText}
                               </span>
                               <div className="text-[10px] font-bold text-[#B45309] mt-0.5">
-                                Hidden Clue!
+                                {bonusMatchedWord &&
+                                bonusText?.trim().toLowerCase() === normalizedBonusGuess
+                                  ? '★ MATCHES GUESS!'
+                                  : 'Hidden Clue!'}
                               </div>
                             </div>
                           ) : (
@@ -1017,7 +1078,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                             ? Hidden Clue ?
                           </span>
                         ) : (
-                          <span className="text-xs font-bold text-[#7A8294]">Face-Down</span>
+                          <span className="text-xs font-bold text-[#525B6E]">Face-Down</span>
                         )}
                       </div>
                     );
@@ -1077,7 +1138,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                 {viewPhase === 'bonus' && (
                   <div className="rounded-2xl bg-[#FFFBEB] border-2 border-[#D97706] p-5 space-y-4">
                     <div className="text-center">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#D97706] text-white mb-2">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#B45309] text-white mb-2">
                         <Zap className="w-3.5 h-3.5" />
                         1 Point Locked In — Mystery Word: {publicMysteryWord}!
                       </span>

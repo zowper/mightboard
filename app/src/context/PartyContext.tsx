@@ -1,8 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { MarkerColorId, Player, ScoreHistoryEntry, Team } from '../types/game';
 import type { RoomMember, SyncedPartyState } from '../types/room';
 import { getNextAvailableColor } from '../utils/colors';
-import { playBuzzer, playChime, playClick, playTick } from '../utils/audio';
+import { playBuzzer, playChime, playClick, playTick, unlockAudio } from '../utils/audio';
 import { readStorage, writeStorage } from '../utils/storage';
 
 export type ToolkitTab = 'dice' | 'first-player' | 'spinner' | 'coin';
@@ -115,9 +115,19 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
 
+  const playersRef = useRef(players);
+  playersRef.current = players;
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const timerEndAtMsRef = useRef(timerEndAtMs);
+  timerEndAtMsRef.current = timerEndAtMs;
+
   // Ref for clock offset when syncing timer as Guest (hostTime - localTime)
   const clockOffsetRef = useRef<number>(0);
-  // Guard to avoid bumping partySyncVersion when applying remote Guest sync updates
+  // Track exact references received from Host so Guest mirror never clobbers local storage
+  const remotePlayersRef = useRef<Player[] | null>(null);
+  const remoteTeamsRef = useRef<Team[] | null>(null);
+  const remoteTeamModeRef = useRef<boolean | null>(null);
   const applyingRemoteRef = useRef<boolean>(false);
   const lastTickRemainingRef = useRef<number>(60);
 
@@ -129,15 +139,21 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
 
   // Persist roster & preferences (skip overwriting local storage while viewing Guest mirror)
   useEffect(() => {
-    if (!applyingRemoteRef.current) writeStorage('players', players);
+    if (players === remotePlayersRef.current) return;
+    writeStorage('players', players);
   }, [players]);
 
   useEffect(() => {
-    if (!applyingRemoteRef.current) writeStorage('teams', teams);
+    if (teams === remoteTeamsRef.current) return;
+    writeStorage('teams', teams);
   }, [teams]);
 
   useEffect(() => {
-    if (!applyingRemoteRef.current) writeStorage('teamMode', teamMode);
+    if (remoteTeamModeRef.current !== null && teamMode === remoteTeamModeRef.current) {
+      remoteTeamModeRef.current = null;
+      return;
+    }
+    writeStorage('teamMode', teamMode);
   }, [teamMode]);
 
   useEffect(() => {
@@ -152,7 +168,7 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
     writeStorage('holidayBannerVisible', holidayBannerVisible);
   }, [holidayBannerVisible]);
 
-  // Lockstep wall-clock countdown loop for Global Timer
+  // Lockstep wall-clock countdown loop for Global Timer (drift-free across background tabs)
   useEffect(() => {
     if (!timerRunning || !timerEndAtMs) return;
 
@@ -184,9 +200,19 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        tick();
+      }
+    };
+
     tick();
     const interval = window.setInterval(tick, 250);
-    return () => window.clearInterval(interval);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [timerRunning, timerEndAtMs]);
 
   const setTeamMode = useCallback(
@@ -248,21 +274,28 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
   const awardPoints = useCallback(
     (playerId: string, delta: number, reason?: string) => {
       if (delta === 0) return;
-      setPlayers((prev) => {
-        const target = prev.find((p) => p.id === playerId);
-        if (!target) return prev;
-        const entry: ScoreHistoryEntry = {
-          id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          timestamp: Date.now(),
-          playerId,
-          playerName: target.name,
-          delta,
-          previousScore: target.score,
-          reason,
-        };
-        setHistory((h) => [entry, ...h].slice(0, 40));
-        return prev.map((p) => (p.id === playerId ? { ...p, score: p.score + delta } : p));
-      });
+      const target = playersRef.current.find((p) => p.id === playerId);
+      if (!target) return;
+
+      const entry: ScoreHistoryEntry = {
+        id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: Date.now(),
+        playerId,
+        playerName: target.name,
+        delta,
+        previousScore: target.score,
+        reason,
+      };
+      const nextPlayers = playersRef.current.map((p) =>
+        p.id === playerId ? { ...p, score: p.score + delta } : p
+      );
+      const nextHistory = [entry, ...historyRef.current].slice(0, 40);
+
+      playersRef.current = nextPlayers;
+      historyRef.current = nextHistory;
+      setPlayers(nextPlayers);
+      setHistory(nextHistory);
+
       if (delta > 0) {
         playClick(soundRef.current);
       }
@@ -272,16 +305,15 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
   );
 
   const undoLastScore = useCallback(() => {
-    setHistory((prevHistory) => {
-      if (prevHistory.length === 0) return prevHistory;
-      const [latest, ...rest] = prevHistory;
-      setPlayers((prevPlayers) =>
-        prevPlayers.map((p) =>
-          p.id === latest.playerId ? { ...p, score: latest.previousScore } : p
-        )
-      );
-      return rest;
-    });
+    if (historyRef.current.length === 0) return;
+    const [latest, ...rest] = historyRef.current;
+    const nextPlayers = playersRef.current.map((p) =>
+      p.id === latest.playerId ? { ...p, score: latest.previousScore } : p
+    );
+    playersRef.current = nextPlayers;
+    historyRef.current = rest;
+    setPlayers(nextPlayers);
+    setHistory(rest);
     bumpSyncVersion();
   }, [bumpSyncVersion]);
 
@@ -299,6 +331,7 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
   }, [bumpSyncVersion]);
 
   const startTimer = useCallback(() => {
+    unlockAudio();
     clockOffsetRef.current = 0;
     const secs = timerRemaining <= 0 ? timerDuration : timerRemaining;
     const endAt = Date.now() + secs * 1000;
@@ -312,6 +345,13 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
   }, [timerDuration, timerRemaining, bumpSyncVersion]);
 
   const pauseTimer = useCallback(() => {
+    const endAt = timerEndAtMsRef.current;
+    if (endAt !== null) {
+      const hostNow = Date.now() + clockOffsetRef.current;
+      const exactRemaining = Math.max(0, Math.ceil((endAt - hostNow) / 1000));
+      lastTickRemainingRef.current = exactRemaining;
+      setTimerRemaining(exactRemaining);
+    }
     setTimerRunning(false);
     setTimerEndAtMs(null);
     bumpSyncVersion();
@@ -343,6 +383,7 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
       setTimerRemaining(clamped);
       setTimerFinished(false);
       if (autoStart) {
+        unlockAudio();
         setTimerEndAtMs(Date.now() + clamped * 1000);
         setTimerRunning(true);
         playChime(soundRef.current);
@@ -399,6 +440,10 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
     (state: SyncedPartyState, clockOffsetMs: number) => {
       applyingRemoteRef.current = true;
       clockOffsetRef.current = clockOffsetMs;
+      remotePlayersRef.current = state.players;
+      remoteTeamsRef.current = state.teams;
+      remoteTeamModeRef.current = state.teamMode;
+      playersRef.current = state.players;
       setPlayers(state.players);
       setTeams(state.teams);
       setTeamModeState(state.teamMode);
@@ -415,9 +460,7 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
         lastTickRemainingRef.current = state.timer.remaining;
         setTimerRemaining(state.timer.remaining);
       }
-      window.setTimeout(() => {
-        applyingRemoteRef.current = false;
-      }, 0);
+      applyingRemoteRef.current = false;
     },
     []
   );
@@ -451,56 +494,93 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
     [bumpSyncVersion]
   );
 
-  return (
-    <PartyContext.Provider
-      value={{
-        players,
-        teams,
-        teamMode,
-        setTeamMode,
-        history,
-        addPlayer,
-        removePlayer,
-        updatePlayer,
-        updateTeamName,
-        awardPoints,
-        undoLastScore,
-        resetScores,
-        resetRoster,
-        scorekeeperOpen,
-        setScorekeeperOpen,
-        timerOpen,
-        setTimerOpen,
-        toolkitOpen,
-        toolkitTab,
-        openToolkit,
-        setToolkitOpen,
-        giftGuideOpen,
-        setGiftGuideOpen,
-        timerDuration,
-        timerRemaining,
-        timerRunning,
-        timerFinished,
-        timerEndAtMs,
-        startTimer,
-        pauseTimer,
-        resetTimer,
-        setTimerPreset,
-        openTimer,
-        soundEnabled,
-        setSoundEnabled,
-        toggleSound,
-        holidayBannerVisible,
-        dismissHolidayBanner,
-        getSyncedPartySnapshot,
-        applySyncedPartyState,
-        syncRoomMembersIntoRoster,
-        partySyncVersion,
-      }}
-    >
-      {children}
-    </PartyContext.Provider>
+  const value = useMemo<PartyContextValue>(
+    () => ({
+      players,
+      teams,
+      teamMode,
+      setTeamMode,
+      history,
+      addPlayer,
+      removePlayer,
+      updatePlayer,
+      updateTeamName,
+      awardPoints,
+      undoLastScore,
+      resetScores,
+      resetRoster,
+      scorekeeperOpen,
+      setScorekeeperOpen,
+      timerOpen,
+      setTimerOpen,
+      toolkitOpen,
+      toolkitTab,
+      openToolkit,
+      setToolkitOpen,
+      giftGuideOpen,
+      setGiftGuideOpen,
+      timerDuration,
+      timerRemaining,
+      timerRunning,
+      timerFinished,
+      timerEndAtMs,
+      startTimer,
+      pauseTimer,
+      resetTimer,
+      setTimerPreset,
+      openTimer,
+      soundEnabled,
+      setSoundEnabled,
+      toggleSound,
+      holidayBannerVisible,
+      dismissHolidayBanner,
+      getSyncedPartySnapshot,
+      applySyncedPartyState,
+      syncRoomMembersIntoRoster,
+      partySyncVersion,
+    }),
+    [
+      players,
+      teams,
+      teamMode,
+      setTeamMode,
+      history,
+      addPlayer,
+      removePlayer,
+      updatePlayer,
+      updateTeamName,
+      awardPoints,
+      undoLastScore,
+      resetScores,
+      resetRoster,
+      scorekeeperOpen,
+      timerOpen,
+      toolkitOpen,
+      toolkitTab,
+      openToolkit,
+      giftGuideOpen,
+      timerDuration,
+      timerRemaining,
+      timerRunning,
+      timerFinished,
+      timerEndAtMs,
+      startTimer,
+      pauseTimer,
+      resetTimer,
+      setTimerPreset,
+      openTimer,
+      soundEnabled,
+      toggleSound,
+      holidayBannerVisible,
+      dismissHolidayBanner,
+      getSyncedPartySnapshot,
+      applySyncedPartyState,
+      syncRoomMembersIntoRoster,
+      partySyncVersion,
+    ]
   );
+
+  return <PartyContext.Provider value={value}>{children}</PartyContext.Provider>;
 }
 
 export function useParty(): PartyContextValue {

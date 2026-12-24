@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,12 +32,14 @@ import {
 
 type PlayStyle = 'die-card' | 'circle-dealer';
 type CirclePhase = 'setup' | 'dealing' | 'relay' | 'reveal';
+type TelestrationsScoringMode = 'casual' | 'friendly' | 'competitive';
 
 interface CirclePlayer {
   id: string;
   name: string;
   colorId: MarkerColorId;
   linkedPlayerId?: string;
+  points: number;
   secretPrompt: string;
   finalGuess: string;
   revealed: boolean;
@@ -53,6 +55,7 @@ interface RelayStep {
 
 interface TelestrationsPublicState {
   playStyle: PlayStyle;
+  scoringMode: TelestrationsScoringMode;
   roundNumber: number;
   circlePhase: CirclePhase;
   playerCount: number;
@@ -72,6 +75,7 @@ interface TelestrationsPublicState {
         id: string;
         name: string;
         colorId: MarkerColorId;
+        points: number;
         revealed: boolean;
         secretPrompt: string | null;
         finalGuess: string;
@@ -110,9 +114,9 @@ function buildCircleSteps(playerCount: number): RelayStep[] {
             ? 'Secretly draw your starting word on your whiteboard (no letters or numbers!).'
             : 'Read the guess you received, erase the words, and sketch THAT phrase!'
           : isLast
-            ? 'Write your final guess for the drawing in front of you — then return every board to its owner!'
+            ? 'Write your final guess for the drawing in front of you — then pass LEFT once more so every board returns home!'
             : 'Look at the drawing you received, write what you think it is, and erase the drawing!',
-        passAfter: !isLast,
+        passAfter: true,
       });
     }
   } else {
@@ -145,6 +149,7 @@ function buildInitialCircle(players: GameCompanionProps['players']): CirclePlaye
       name: p.name,
       colorId: p.colorId,
       linkedPlayerId: p.id,
+      points: 0,
       secretPrompt: '',
       finalGuess: '',
       revealed: false,
@@ -155,6 +160,7 @@ function buildInitialCircle(players: GameCompanionProps['players']): CirclePlaye
     name: p.name,
     colorId: p.colorId,
     linkedPlayerId: p.id,
+    points: 0,
     secretPrompt: '',
     finalGuess: '',
     revealed: false,
@@ -170,6 +176,7 @@ function buildInitialCircle(players: GameCompanionProps['players']): CirclePlaye
       id: `tel-local-${idx + 1}`,
       name: `Player ${idx + 1}`,
       colorId: col.id,
+      points: 0,
       secretPrompt: '',
       finalGuess: '',
       revealed: false,
@@ -195,6 +202,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
     'holiday',
   ]);
   const [playStyle, setPlayStyle] = useState<PlayStyle>('circle-dealer');
+  const [scoringMode, setScoringMode] = useState<TelestrationsScoringMode>('friendly');
 
   const activePool = useMemo(() => {
     const decks = selectedDecks.length > 0 ? selectedDecks : (['classic'] as TelestrationsDeckId[]);
@@ -232,6 +240,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
   // Guest synced timer display & local prompt privacy toggle
   const [guestNowMs, setGuestNowMs] = useState<number>(() => Date.now());
   const [myPromptVisible, setMyPromptVisible] = useState<boolean>(true);
+  const prevGuestTimerFinishedRef = useRef<boolean>(false);
 
   // Auto-populate circlePlayers from connected sync.members when Hosting Live Table
   useEffect(() => {
@@ -245,6 +254,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
           name: m.name,
           colorId: m.colorId,
           linkedPlayerId: players.find((p) => p.id === m.id || p.name === m.name)?.id,
+          points: old?.points ?? 0,
           secretPrompt: old?.secretPrompt ?? '',
           finalGuess: old?.finalGuess ?? '',
           revealed: old?.revealed ?? false,
@@ -290,6 +300,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
 
     const publicPayload: TelestrationsPublicState = {
       playStyle,
+      scoringMode,
       roundNumber,
       circlePhase,
       playerCount: circlePlayers.length,
@@ -308,6 +319,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
             id: p.id,
             name: p.name,
             colorId: p.colorId,
+            points: p.points,
             revealed: p.revealed,
             secretPrompt: p.revealed ? p.secretPrompt : null,
             finalGuess: p.finalGuess,
@@ -335,6 +347,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
     sync.members,
     sync.publishState,
     playStyle,
+    scoringMode,
     roundNumber,
     circlePhase,
     circlePlayers,
@@ -445,6 +458,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
         id: `tel-p-${Date.now()}`,
         name: trimmed,
         colorId: col.id,
+        points: 0,
         secretPrompt: '',
         finalGuess: '',
         revealed: false,
@@ -511,11 +525,22 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
-  const awardFriendlyPoint = (player: CirclePlayer, badgeLabel: string) => {
+  const awardTelestrationsPoint = (player: CirclePlayer, badgeLabel: string) => {
+    setCirclePlayers((prev) =>
+      prev.map((p) => (p.id === player.id ? { ...p, points: p.points + 1 } : p))
+    );
     if (player.linkedPlayerId) {
       awardPoints(player.linkedPlayerId, 1, `Telestrations Rd ${roundNumber}: ${badgeLabel}`);
     }
     playChime(soundEnabled);
+  };
+
+  const resetTelestrationsMatch = () => {
+    setCirclePlayers((prev) => prev.map((p) => ({ ...p, points: 0 })));
+    setRoundNumber(1);
+    setCirclePhase('setup');
+    resetDrawTimer(false);
+    playClick(soundEnabled);
   };
 
   const startNewRound = () => {
@@ -528,6 +553,9 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
   // === Unified View Model ===
   const ps = sync.isGuest ? sync.publicState : null;
   const viewPlayStyle: PlayStyle = sync.isGuest ? (ps?.playStyle ?? 'circle-dealer') : playStyle;
+  const viewScoringMode: TelestrationsScoringMode = sync.isGuest
+    ? (ps?.scoringMode ?? 'friendly')
+    : scoringMode;
   const viewRoundNumber = sync.isGuest ? (ps?.roundNumber ?? 1) : roundNumber;
   const viewCirclePhase: CirclePhase = sync.isGuest ? (ps?.circlePhase ?? 'setup') : circlePhase;
   const viewPlayerCount = sync.isGuest ? (ps?.playerCount ?? 4) : circlePlayers.length;
@@ -549,6 +577,14 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
   const viewTimerFinished = sync.isGuest
     ? Boolean(ps?.timer.finished || (ps?.timer.running && viewDrawSec === 0))
     : timerFinished;
+
+  useEffect(() => {
+    if (!sync.isGuest) return;
+    if (viewTimerFinished && !prevGuestTimerFinishedRef.current) {
+      playBuzzer(soundEnabled);
+    }
+    prevGuestTimerFinishedRef.current = viewTimerFinished;
+  }, [sync.isGuest, viewTimerFinished, soundEnabled]);
 
   const relaySteps = useMemo(() => buildCircleSteps(viewPlayerCount), [viewPlayerCount]);
   const currentStep = relaySteps[viewRelayStepIdx];
@@ -634,7 +670,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
                   playStyle === 'circle-dealer'
-                    ? 'bg-[#EA580C] text-white shadow-sm'
+                    ? 'bg-[#C2410C] text-white shadow-sm'
                     : 'text-[#525B6E] hover:text-[#1F2430]'
                 }`}
               >
@@ -648,7 +684,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
                   playStyle === 'die-card'
-                    ? 'bg-[#EA580C] text-white shadow-sm'
+                    ? 'bg-[#C2410C] text-white shadow-sm'
                     : 'text-[#525B6E] hover:text-[#1F2430]'
                 }`}
               >
@@ -677,7 +713,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                     type="button"
                     onClick={() => toggleDeck(deckId)}
                     className={`p-2.5 rounded-xl border-2 text-left transition ${
-                      active ? 'shadow-sm' : 'bg-[#FAF7F2] border-[#E5DFD3] opacity-65 hover:opacity-100'
+                      active ? 'shadow-sm' : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#525B6E] hover:bg-white'
                     }`}
                     style={
                       active
@@ -820,7 +856,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                   <span
                     className={`w-10 h-10 rounded-xl font-display text-xl font-extrabold flex items-center justify-center shrink-0 ${
                       isPicked
-                        ? 'bg-[#EA580C] text-white'
+                        ? 'bg-[#C2410C] text-white'
                         : 'bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]'
                     }`}
                   >
@@ -1042,7 +1078,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                 <span
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${
                     currentStep.kind === 'draw'
-                      ? 'bg-[#EA580C] text-white'
+                      ? 'bg-[#C2410C] text-white'
                       : 'bg-[#1D4ED8] text-white'
                   }`}
                 >
@@ -1062,6 +1098,18 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
               </div>
 
               <div className="p-5 sm:p-6 space-y-5">
+                {/* Explicit Odd-Group Step-1 Pass-First Alert */}
+                {viewPlayerCount % 2 === 1 && viewRelayStepIdx === 0 && (
+                  <div className="rounded-2xl bg-[#FFFBEB] border-2 border-[#D97706] p-3.5 text-center">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
+                      Odd Group ({viewPlayerCount} Players) — Pass Before Drawing!
+                    </span>
+                    <p className="text-xs sm:text-sm font-semibold text-[#1F2430] mt-0.5">
+                      Write your secret word on your whiteboard and pass it <strong>1 seat LEFT</strong> first, then sketch the word you receive so every chain ends on a Guess!
+                    </p>
+                  </div>
+                )}
+
                 {/* Visual Pass-Left Synchronizer Banner */}
                 <div className="rounded-2xl bg-[#FAF7F2] border-2 border-dashed border-[#D3C9B8] p-4 flex flex-wrap items-center justify-center gap-3 text-center">
                   <div className="inline-flex items-center gap-2 font-extrabold text-sm text-[#1F2430]">
@@ -1094,7 +1142,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                       className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
                         idx === viewRelayStepIdx
                           ? s.kind === 'draw'
-                            ? 'bg-[#EA580C] text-white border-[#EA580C]'
+                            ? 'bg-[#C2410C] text-white border-[#C2410C]'
                             : 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
                           : idx < viewRelayStepIdx
                             ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
@@ -1150,7 +1198,34 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                   </h3>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {sync.isHost && (
+                    <div className="flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
+                      {(
+                        [
+                          { id: 'casual', label: 'Casual' },
+                          { id: 'friendly', label: 'Friendly' },
+                          { id: 'competitive', label: 'Competitive' },
+                        ] as { id: TelestrationsScoringMode; label: string }[]
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            setScoringMode(m.id);
+                            playClick(soundEnabled);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${
+                            scoringMode === m.id
+                              ? 'bg-[#1F2430] text-white'
+                              : 'text-[#525B6E] hover:text-[#1F2430]'
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {sync.isHost && (
                     <button
                       type="button"
@@ -1170,6 +1245,46 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                   </button>
                 </div>
               </div>
+
+              {viewScoringMode !== 'casual' && (
+                <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mr-1">
+                      3-Round {viewScoringMode === 'friendly' ? 'Friendly' : 'Competitive'} Standings:
+                    </span>
+                    {(sync.isGuest ? (ps?.revealEntries ?? []) : circlePlayers)
+                      .slice()
+                      .sort((a, b) => b.points - a.points)
+                      .map((p) => {
+                        const col = getMarkerColor(p.colorId);
+                        return (
+                          <span
+                            key={p.id}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#E5DFD3] text-xs font-bold text-[#1F2430]"
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full"
+                              style={{ backgroundColor: col.hex }}
+                            />
+                            {p.name}
+                            <span className="font-display font-extrabold text-[#C2410C] tabular-nums">
+                              {p.points}
+                            </span>
+                          </span>
+                        );
+                      })}
+                  </div>
+                  {sync.isHost && (
+                    <button
+                      type="button"
+                      onClick={resetTelestrationsMatch}
+                      className="text-[11px] font-bold text-[#BE123C] hover:underline"
+                    >
+                      Reset 3-Rd Match
+                    </button>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {(sync.isGuest
@@ -1244,29 +1359,57 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                             placeholder="Optional: log what it mutated into…"
                             className="w-full px-3 py-1.5 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
                           />
-                          {fullPlayer.linkedPlayerId && (
+                          {viewScoringMode !== 'casual' && (
                             <div className="flex flex-wrap gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => awardFriendlyPoint(fullPlayer, 'Favorite Sketch')}
-                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#FFF7ED] text-[#9A3412] border border-[#FDBA74] hover:bg-[#FFEDD5]"
-                              >
-                                +1 Fav Sketch
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => awardFriendlyPoint(fullPlayer, 'Favorite Guess')}
-                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] hover:bg-[#DBEAFE]"
-                              >
-                                +1 Fav Guess
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => awardFriendlyPoint(fullPlayer, 'Exact Match!')}
-                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5]"
-                              >
-                                +1 Exact Match
-                              </button>
+                              {viewScoringMode === 'friendly' ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => awardTelestrationsPoint(fullPlayer, 'Favorite Sketch')}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#FFF7ED] text-[#9A3412] border border-[#FDBA74] hover:bg-[#FFEDD5]"
+                                  >
+                                    +1 Fav Sketch
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => awardTelestrationsPoint(fullPlayer, 'Favorite Guess')}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] hover:bg-[#DBEAFE]"
+                                  >
+                                    +1 Fav Guess
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => awardTelestrationsPoint(fullPlayer, 'Exact Match!')}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5]"
+                                  >
+                                    +1 Exact Match
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => awardTelestrationsPoint(fullPlayer, 'Accurate Guess')}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] hover:bg-[#DBEAFE]"
+                                  >
+                                    +1 Accurate Guess
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => awardTelestrationsPoint(fullPlayer, 'Artist Match')}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#FFF7ED] text-[#9A3412] border border-[#FDBA74] hover:bg-[#FFEDD5]"
+                                  >
+                                    +1 Artist Match
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => awardTelestrationsPoint(fullPlayer, 'Exact Match!')}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5]"
+                                  >
+                                    +1 Exact Match
+                                  </button>
+                                </>
+                              )}
                             </div>
                           )}
                         </div>

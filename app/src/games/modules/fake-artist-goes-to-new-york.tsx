@@ -138,11 +138,13 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [customCategory, setCustomCategory] = useState('');
   const [customWord, setCustomWord] = useState('');
+  const [showCustomWord, setShowCustomWord] = useState(false);
 
   // Round state
   const [roundNumber, setRoundNumber] = useState(1);
   const [qmIndex, setQmIndex] = useState(0);
   const [phase, setPhase] = useState<GamePhase>('setup');
+  const [qmNeedsSoloPeek, setQmNeedsSoloPeek] = useState(false);
   const [usedPromptIds, setUsedPromptIds] = useState<Set<string>>(() => new Set());
   const [activePrompt, setActivePrompt] = useState<FakeArtistPrompt>(() =>
     pickRandomPrompt('All', new Set())
@@ -164,8 +166,8 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
     winners: 'fake' | 'artists';
   } | null>(null);
 
-  // Live phone local privacy toggle for own role card (prevents shoulder-peeking!)
-  const [myCardRevealed, setMyCardRevealed] = useState<boolean>(true);
+  // Live phone local privacy toggle for own role card (defaults hidden on each new round to prevent shoulder-peeking!)
+  const [myCardRevealed, setMyCardRevealed] = useState<boolean>(false);
 
   // Auto-populate artist roster from connected sync.members when Hosting a Live Table!
   useEffect(() => {
@@ -378,9 +380,11 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
     setDealIndex(0);
     setStrokeRound(1);
     setStrokeTurnIndex(0);
+    setVoteCountdown(null);
     setAccusedId(null);
     setRoundSummary(null);
-    setMyCardRevealed(true);
+    setMyCardRevealed(false);
+    setQmNeedsSoloPeek(!sync.isLiveRoom && roleMode === 'classic-qm');
     // ZERO PHONE PASSING in Live Room: jump straight to 'drawing' while each phone gets its private card!
     setPhase(sync.isLiveRoom ? 'drawing' : 'dealing');
     playChime(soundEnabled);
@@ -422,7 +426,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
       prev.map((p) => {
         const isFake = p.id === fakeArtistId;
         const isQm = currentQm?.id === p.id;
-        const isRealArtist = !isFake && !isQm;
+        const isRealArtist = dealOrder.some((d) => d.id === p.id) && !isFake;
         let delta = 0;
         if (winners === 'fake' && (isFake || isQm)) {
           delta = 2;
@@ -440,11 +444,13 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
       })
     );
 
+    setVoteCountdown(null);
     setRoundSummary({ headline, detail, winners });
     setPhase('round-over');
   };
 
   const handleVoteSelection = (selectedId: string | 'tie') => {
+    setVoteCountdown(null);
     const fakePlayer = dealOrder.find((p) => p.id === fakeArtistId);
     if (selectedId === 'tie') {
       setAccusedId(null);
@@ -498,6 +504,9 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
     setQmIndex((q) => q + 1);
     setCustomCategory('');
     setCustomWord('');
+    setShowCustomWord(false);
+    setVoteCountdown(null);
+    setQmNeedsSoloPeek(false);
     setPhase('setup');
     playClick(soundEnabled);
   };
@@ -506,6 +515,8 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
     setRoster((prev) => prev.map((p) => ({ ...p, points: 0 })));
     setRoundNumber(1);
     setQmIndex(0);
+    setVoteCountdown(null);
+    setQmNeedsSoloPeek(false);
     setPhase('setup');
     playClick(soundEnabled);
   };
@@ -513,6 +524,12 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
   // === Unified View Model ===
   const ps = sync.isGuest ? sync.publicState : null;
   const viewRoundNumber = sync.isGuest ? (ps?.roundNumber ?? 1) : roundNumber;
+
+  useEffect(() => {
+    if (sync.isLiveRoom) {
+      setMyCardRevealed(false);
+    }
+  }, [viewRoundNumber, sync.isLiveRoom]);
   const viewPhase: GamePhase = sync.isGuest ? (ps?.phase ?? 'setup') : phase;
   const viewCategory = sync.isGuest ? (ps?.category ?? '') : activePrompt.category;
   const viewQmId = sync.isGuest ? (ps?.qmMemberId ?? null) : (currentQm?.id ?? null);
@@ -844,13 +861,22 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
                         placeholder="Custom Category (e.g. Movie)"
                         className="px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
                       />
-                      <input
-                        type="text"
-                        value={customWord}
-                        onChange={(e) => setCustomWord(e.target.value)}
-                        placeholder="Secret Word (e.g. Jurassic Park)"
-                        className="px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
-                      />
+                      <div className="relative flex items-center">
+                        <input
+                          type={showCustomWord ? 'text' : 'password'}
+                          value={customWord}
+                          onChange={(e) => setCustomWord(e.target.value)}
+                          placeholder="Secret Word (hidden from bystanders)"
+                          className="w-full px-3 py-2 pr-16 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowCustomWord((v) => !v)}
+                          className="absolute right-2 px-2 py-1 rounded-lg text-[11px] font-bold bg-[#FAF7F2] border border-[#D3C9B8] text-[#1F2430] hover:bg-[#EAE1D3]"
+                        >
+                          {showCustomWord ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -945,6 +971,12 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
                 )}
               </div>
 
+              {drawingArtists.length < minArtistsRequired && (
+                <p className="text-xs font-bold text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-3.5 py-2 text-center">
+                  Need at least {minArtistsRequired} drawing artists to start — add another player or switch to Auto-QM!
+                </p>
+              )}
+
               <button
                 type="button"
                 disabled={drawingArtists.length < minArtistsRequired}
@@ -962,7 +994,47 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
       )}
 
       {/* PHASE 2: SOLO MODE PASS-THE-PHONE PRIVACY CURTAIN ROLE DEALER */}
-      {!sync.isLiveRoom && phase === 'dealing' && currentDealingPlayer && (
+      {!sync.isLiveRoom && phase === 'dealing' && qmNeedsSoloPeek && currentQm && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
+              Question Master Brief (Before Artist 1)
+            </span>
+            <span className="text-xs font-bold text-[#525B6E]">
+              Announce ONLY the Category aloud!
+            </span>
+          </div>
+
+          <PrivacyCurtain
+            mode="tap"
+            playerName={currentQm.name}
+            markerColorId={currentQm.colorId}
+            title={`Hand Phone to Question Master: ${currentQm.name}`}
+            subtitle="Peek privately at this round’s Category and Secret Word so you can announce the Category and verify the Fake Artist’s guess!"
+            revealLabel={`Reveal Secret Word for QM ${currentQm.name}`}
+            doneLabel={`Hide & Pass to ${dealOrder[0]?.name ?? 'Artist 1'}`}
+            onDone={() => {
+              playClick(soundEnabled);
+              setQmNeedsSoloPeek(false);
+            }}
+            resetKey={`fa-qm-${roundNumber}`}
+          >
+            <div className="text-center py-2 min-h-[220px] flex flex-col items-center justify-center">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] text-xs font-extrabold uppercase tracking-wider mb-3">
+                <Crown className="w-3.5 h-3.5" /> Question Master • Category: {activePrompt.category}
+              </span>
+              <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
+                {activePrompt.word}
+              </div>
+              <p className="text-xs sm:text-sm text-[#525B6E] max-w-sm mx-auto mt-2">
+                Announce ONLY <strong>“{activePrompt.category}”</strong> aloud! You team up with the hidden Fake Artist for +2 points each if they survive or guess the word!
+              </p>
+            </div>
+          </PrivacyCurtain>
+        </div>
+      )}
+
+      {!sync.isLiveRoom && phase === 'dealing' && !qmNeedsSoloPeek && currentDealingPlayer && (
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
@@ -988,7 +1060,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
             onDone={advanceDeal}
             resetKey={`fa-deal-${roundNumber}-${dealIndex}`}
           >
-            <div className="text-center py-2">
+            <div className="text-center py-2 min-h-[220px] flex flex-col items-center justify-center">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-3">
                 Category: <span className="text-[#1F2430]">{activePrompt.category}</span>
               </div>
@@ -1059,7 +1131,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
                 className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold border ${
                   viewStrokeRound === 2
                     ? 'bg-[#DC2626] text-white border-[#DC2626]'
-                    : 'bg-[#FAF7F2] text-[#7A8294] border-[#E5DFD3]'
+                    : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3]'
                 }`}
               >
                 Stroke Round 2 of 2
@@ -1250,20 +1322,26 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
           </p>
 
           {/* ZERO-LEAK: Only show word confirmation if NOT the Fake Artist! */}
-          {(!sync.isLiveRoom || (myPrivate && myPrivate.role !== 'fake' && myPrivate.word)) && (
-            <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 max-w-sm mx-auto">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                Secret Word Confirmation (Don’t say aloud until they guess!)
-              </div>
-              <details className="mt-1">
-                <summary className="cursor-pointer text-xs font-extrabold text-[#1D4ED8] inline-flex items-center gap-1">
-                  <Eye className="w-3.5 h-3.5" /> Tap to Confirm Secret Word
-                </summary>
-                <div className="font-display text-2xl font-extrabold text-[#1F2430] mt-2">
-                  {sync.isLiveRoom ? myPrivate?.word : activePrompt.word}
-                </div>
-              </details>
+          {sync.isLiveRoom && myPrivate?.role === 'fake' ? (
+            <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3.5 max-w-sm mx-auto text-xs font-bold text-[#991B1B]">
+              You are the Fake Artist! State your final guess aloud and let the Real Artists confirm whether you nailed it!
             </div>
+          ) : (
+            (!sync.isLiveRoom || (myPrivate && myPrivate.role !== 'fake' && myPrivate.word)) && (
+              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 max-w-sm mx-auto">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                  Secret Word Confirmation (Don’t say aloud until they guess!)
+                </div>
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-xs font-extrabold text-[#1D4ED8] inline-flex items-center gap-1">
+                    <Eye className="w-3.5 h-3.5" /> Tap to Confirm Secret Word
+                  </summary>
+                  <div className="font-display text-2xl font-extrabold text-[#1F2430] mt-2">
+                    {sync.isLiveRoom ? myPrivate?.word : activePrompt.word}
+                  </div>
+                </details>
+              </div>
+            )
           )}
 
           {sync.isHost && (

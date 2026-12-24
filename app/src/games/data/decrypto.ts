@@ -44,7 +44,7 @@ export function shuffleArray<T>(items: readonly T[]): T[] {
 }
 
 /**
- * 224 evocative, concrete, association-rich nouns curated for Decrypto espionage!
+ * 306 evocative, concrete, association-rich nouns curated for Decrypto code-breaking!
  * Zero duplicates; rich lateral connections make clues thrilling without being obvious.
  */
 export const DECRYPTO_KEYWORDS: string[] = [
@@ -111,7 +111,7 @@ export const DECRYPTO_KEYWORDS: string[] = [
   'CRYSTAL',
   'CURTAIN',
   'CUSHION',
-  'DAGGER',
+  'DAFFODIL',
   'DESERT',
   'DIAMOND',
   'DINOSAUR',
@@ -142,7 +142,7 @@ export const DECRYPTO_KEYWORDS: string[] = [
   'GARLIC',
   'GAZEBO',
   'GEYSER',
-  'GHOST',
+  'GLIDER',
   'GIRAFFE',
   'GLACIER',
   'GLOBE',
@@ -209,7 +209,7 @@ export const DECRYPTO_KEYWORDS: string[] = [
   'MOON',
   'MOSAIC',
   'MOUNTAIN',
-  'MUMMY',
+  'MUFFIN',
   'MUSEUM',
   'MUSHROOM',
   'NEBULA',
@@ -280,14 +280,14 @@ export const DECRYPTO_KEYWORDS: string[] = [
   'SHIPWRECK',
   'SILK',
   'SIREN',
-  'SKELETON',
+  'SKATEBOARD',
   'SKYSCRAPER',
   'SLEIGH',
   'SNOWFLAKE',
   'SNOWMAN',
   'SOMBRERO',
   'SPHINX',
-  'SPIDER',
+  'SPARROW',
   'SPIRAL',
   'SPONGE',
   'STADIUM',
@@ -329,7 +329,7 @@ export const DECRYPTO_KEYWORDS: string[] = [
   'TUXEDO',
   'UMBRELLA',
   'UNICORN',
-  'VAMPIRE',
+  'VALLEY',
   'VAULT',
   'VELVET',
   'VIKING',
@@ -347,7 +347,7 @@ export const DECRYPTO_KEYWORDS: string[] = [
   'WHIRLPOOL',
   'WHISTLE',
   'WINDMILL',
-  'WIZARD',
+  'WOODPECKER',
   'WREATH',
   'XYLOPHONE',
   'YACHT',

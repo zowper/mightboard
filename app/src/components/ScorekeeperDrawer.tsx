@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Crown,
   Plus,
@@ -37,6 +37,19 @@ export function ScorekeeperDrawer() {
   const [customIncrements, setCustomIncrements] = useState<Record<string, string>>({});
   const [confirmReset, setConfirmReset] = useState(false);
 
+  useEffect(() => {
+    if (!scorekeeperOpen) {
+      setConfirmReset(false);
+      setColorPickerPlayerId(null);
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setScorekeeperOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [scorekeeperOpen, setScorekeeperOpen]);
+
   if (!scorekeeperOpen) return null;
 
   const maxScore = players.reduce((max, p) => Math.max(max, p.score), 0);
@@ -67,6 +80,7 @@ export function ScorekeeperDrawer() {
       />
       <aside
         role="dialog"
+        aria-modal="true"
         aria-label="Universal Scorekeeper"
         className="relative z-10 w-full max-w-lg bg-[#FAF7F2] h-full shadow-2xl border-l border-[#E5DFD3] flex flex-col"
       >
@@ -184,13 +198,18 @@ export function ScorekeeperDrawer() {
                     style={{ borderTopColor: color.hex }}
                   >
                     <div className="flex items-center justify-between gap-1 mb-1">
-                      <input
-                        type="text"
-                        value={team.name}
-                        onChange={(e) => updateTeamName(team.id, e.target.value)}
-                        aria-label="Team name"
-                        className="w-full text-xs font-bold text-[#1F2430] bg-white border border-transparent hover:border-[#D3C9B8] focus:border-[#2563EB] rounded px-1.5 py-0.5 focus:outline-none"
-                      />
+                        <input
+                          type="text"
+                          value={team.name}
+                          onChange={(e) => updateTeamName(team.id, e.target.value)}
+                          onBlur={(e) => {
+                            if (!e.target.value.trim()) {
+                              updateTeamName(team.id, `Team ${team.id.slice(-1).toUpperCase()}`);
+                            }
+                          }}
+                          aria-label="Team name"
+                          className="w-full text-xs font-bold text-[#1F2430] bg-white border border-transparent hover:border-[#D3C9B8] focus:border-[#2563EB] rounded px-1.5 py-0.5 focus:outline-none"
+                        />
                       {isTeamLeader && (
                         <Crown className="w-4 h-4 text-[#D97706] shrink-0 fill-[#FDE68A]" />
                       )}
@@ -211,7 +230,7 @@ export function ScorekeeperDrawer() {
 
           {/* Player Cards */}
           <div className="space-y-3">
-            {players.map((player) => {
+            {players.map((player, playerIdx) => {
               const color = getMarkerColor(player.colorId);
               const isLeader = hasLeader && player.score === maxScore;
               const pickerOpen = colorPickerPlayerId === player.id;
@@ -233,7 +252,7 @@ export function ScorekeeperDrawer() {
                         setColorPickerPlayerId(pickerOpen ? null : player.id)
                       }
                       className="w-8 h-8 rounded-full shrink-0 border-2 border-white shadow-sm ring-1 ring-[#D3C9B8] flex items-center justify-center text-white transition hover:scale-105"
-                      style={{ backgroundColor: color.hex }}
+                      style={{ backgroundColor: color.buttonBg }}
                       title={`Marker color: ${color.name} (click to change)`}
                       aria-label={`Change marker color for ${player.name}`}
                     >
@@ -246,6 +265,11 @@ export function ScorekeeperDrawer() {
                           type="text"
                           value={player.name}
                           onChange={(e) => updatePlayer(player.id, { name: e.target.value })}
+                          onBlur={(e) => {
+                            if (!e.target.value.trim()) {
+                              updatePlayer(player.id, { name: `Player ${playerIdx + 1}` });
+                            }
+                          }}
                           aria-label="Player name"
                           className="w-full px-2 py-1 rounded-lg bg-white border border-[#E5DFD3] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 text-sm font-bold text-[#1F2430] focus:outline-none"
                         />
@@ -323,8 +347,9 @@ export function ScorekeeperDrawer() {
                                   ? 'border-[#1F2430] scale-105 shadow-sm'
                                   : 'border-white hover:scale-105'
                               }`}
-                              style={{ backgroundColor: swatch.hex }}
+                              style={{ backgroundColor: swatch.buttonBg }}
                               title={swatch.name}
+                              aria-label={swatch.name}
                             >
                               {selected ? '✓' : ''}
                             </button>

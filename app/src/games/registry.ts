@@ -71,16 +71,34 @@ Object.values(catalogGlob).forEach((mod) => {
   }
 });
 
+// Map legacy module filenames to their current family-friendly catalog slugs
+const MODULE_FILENAME_TO_SLUG: Record<string, string> = {
+  medium: 'word-bridges',
+  'phantom-ink': 'invisible-ink',
+};
+
 // Auto-discover Phase 2 bespoke game modules in src/games/modules/<slug>.tsx or src/games/modules/<slug>/index.tsx
 const moduleGlob = import.meta.glob<{ default?: ComponentType<GameCompanionProps> }>(
   ['./modules/*.tsx', './modules/*/index.tsx'],
   { eager: true }
 );
 
+// Two-pass registration: legacy filenames act only as fallback so canonical filenames always win
 Object.entries(moduleGlob).forEach(([path, mod]) => {
   if (!mod.default) return;
   const match = path.match(/\.\/modules\/([^/]+?)(?:\/index)?\.tsx$/);
-  if (match && match[1]) {
+  if (match && match[1] && MODULE_FILENAME_TO_SLUG[match[1]]) {
+    const canonicalSlug = MODULE_FILENAME_TO_SLUG[match[1]];
+    if (!moduleMap.has(canonicalSlug)) {
+      moduleMap.set(canonicalSlug, mod.default);
+    }
+  }
+});
+
+Object.entries(moduleGlob).forEach(([path, mod]) => {
+  if (!mod.default) return;
+  const match = path.match(/\.\/modules\/([^/]+?)(?:\/index)?\.tsx$/);
+  if (match && match[1] && !MODULE_FILENAME_TO_SLUG[match[1]]) {
     moduleMap.set(match[1], mod.default);
   }
 });
@@ -95,10 +113,11 @@ export function getAllGames(): GameRegistryEntry[] {
 }
 
 export function getGameBySlug(slug: string): GameRegistryEntry | undefined {
-  const definition = definitionMap.get(slug);
+  const canonicalSlug = MODULE_FILENAME_TO_SLUG[slug] ?? slug;
+  const definition = definitionMap.get(canonicalSlug);
   if (!definition) return undefined;
   return {
     definition,
-    Component: moduleMap.get(slug),
+    Component: moduleMap.get(canonicalSlug),
   };
 }

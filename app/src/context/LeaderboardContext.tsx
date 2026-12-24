@@ -1,7 +1,42 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { LeaderboardEntry } from '../types/leaderboard';
 
 const STORAGE_KEY = 'mightboard:leaderboards:v1';
+
+/**
+ * Legacy slug migration map so historical leaderboard records saved under
+ * `medium` or `phantom-ink` seamlessly appear under `word-bridges` and `invisible-ink`.
+ */
+const LEGACY_GAME_ID_MAP: Record<string, string> = {
+  medium: 'word-bridges',
+  'phantom-ink': 'invisible-ink',
+};
+
+export function normalizeLeaderboardGameId(gameId: string): string {
+  return LEGACY_GAME_ID_MAP[gameId] ?? gameId;
+}
+
+function migrateEntry(entry: LeaderboardEntry): LeaderboardEntry {
+  const normalizedId = normalizeLeaderboardGameId(entry.gameId);
+  const details = entry.details && typeof entry.details === 'object' ? { ...entry.details } : {};
+
+  // Gracefully migrate legacy Invisible Ink team label ("Moon Team" -> "Star Team")
+  if (normalizedId === 'invisible-ink' && details.winningTeam === 'Moon Team') {
+    details.winningTeam = 'Star Team';
+  }
+
+  return {
+    ...entry,
+    gameId: normalizedId,
+    details,
+    teamOrGroupScore:
+      typeof entry.teamOrGroupScore === 'number' && Number.isFinite(entry.teamOrGroupScore)
+        ? entry.teamOrGroupScore
+        : null,
+    createdAt: typeof entry.createdAt === 'number' ? entry.createdAt : Date.now(),
+    updatedAt: typeof entry.updatedAt === 'number' ? entry.updatedAt : Date.now(),
+  };
+}
 
 function readLeaderboardStorage(): LeaderboardEntry[] {
   try {
@@ -9,7 +44,7 @@ function readLeaderboardStorage(): LeaderboardEntry[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isValidEntry);
+    return parsed.filter(isValidEntry).map(migrateEntry);
   } catch {
     return [];
   }
@@ -41,6 +76,7 @@ interface LeaderboardContextValue {
   addEntry: (draft: NewLeaderboardEntry) => LeaderboardEntry;
   updateEntry: (id: string, patch: NewLeaderboardEntry) => void;
   deleteEntry: (id: string) => void;
+  clearAllEntries?: () => void;
   exportJson: () => string;
   importJson: (jsonText: string, mode: 'merge' | 'replace') => ImportResult;
   hallOfFameOpen: boolean;
@@ -62,18 +98,22 @@ export function LeaderboardProvider({ children }: { children: React.ReactNode })
   }, [entries]);
 
   const getEntriesForGame = useCallback(
-    (gameId: string) => entries.filter((e) => e.gameId === gameId),
+    (gameId: string) => {
+      const targetId = normalizeLeaderboardGameId(gameId);
+      return entries.filter((e) => normalizeLeaderboardGameId(e.gameId) === targetId);
+    },
     [entries]
   );
 
   const addEntry = useCallback((draft: NewLeaderboardEntry): LeaderboardEntry => {
     const now = Date.now();
-    const created: LeaderboardEntry = {
+    const created: LeaderboardEntry = migrateEntry({
       ...draft,
+      gameId: normalizeLeaderboardGameId(draft.gameId),
       id: `lb-${now}-${Math.random().toString(36).slice(2, 7)}`,
       createdAt: now,
       updatedAt: now,
-    };
+    });
     setEntries((prev) => [created, ...prev]);
     return created;
   }, []);
@@ -82,13 +122,14 @@ export function LeaderboardProvider({ children }: { children: React.ReactNode })
     setEntries((prev) =>
       prev.map((item) =>
         item.id === id
-          ? {
+          ? migrateEntry({
               ...item,
               ...patch,
+              gameId: normalizeLeaderboardGameId(patch.gameId),
               id: item.id,
               createdAt: item.createdAt,
               updatedAt: Date.now(),
-            }
+            })
           : item
       )
     );
@@ -96,6 +137,10 @@ export function LeaderboardProvider({ children }: { children: React.ReactNode })
 
   const deleteEntry = useCallback((id: string) => {
     setEntries((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const clearAllEntries = useCallback(() => {
+    setEntries([]);
   }, []);
 
   const exportJson = useCallback(() => {
@@ -125,14 +170,7 @@ export function LeaderboardProvider({ children }: { children: React.ReactNode })
         }
         const valid: LeaderboardEntry[] = rawList
           .filter(isValidEntry)
-          .map((item: LeaderboardEntry) => ({
-            ...item,
-            details: item.details && typeof item.details === 'object' ? item.details : {},
-            teamOrGroupScore:
-              typeof item.teamOrGroupScore === 'number' ? item.teamOrGroupScore : null,
-            createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
-            updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : Date.now(),
-          }));
+          .map((item: LeaderboardEntry) => migrateEntry(item));
 
         if (valid.length === 0 && rawList.length > 0) {
           return { ok: false, count: 0, error: 'No valid leaderboard entries found in file.' };
@@ -156,20 +194,34 @@ export function LeaderboardProvider({ children }: { children: React.ReactNode })
     []
   );
 
+  const value = useMemo<LeaderboardContextValue>(
+    () => ({
+      entries,
+      getEntriesForGame,
+      addEntry,
+      updateEntry,
+      deleteEntry,
+      clearAllEntries,
+      exportJson,
+      importJson,
+      hallOfFameOpen,
+      setHallOfFameOpen,
+    }),
+    [
+      entries,
+      getEntriesForGame,
+      addEntry,
+      updateEntry,
+      deleteEntry,
+      clearAllEntries,
+      exportJson,
+      importJson,
+      hallOfFameOpen,
+    ]
+  );
+
   return (
-    <LeaderboardContext.Provider
-      value={{
-        entries,
-        getEntriesForGame,
-        addEntry,
-        updateEntry,
-        deleteEntry,
-        exportJson,
-        importJson,
-        hallOfFameOpen,
-        setHallOfFameOpen,
-      }}
-    >
+    <LeaderboardContext.Provider value={value}>
       {children}
     </LeaderboardContext.Provider>
   );

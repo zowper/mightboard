@@ -46,6 +46,17 @@ export function RoomModal() {
   const [codeInput, setCodeInput] = useState<string>(pendingJoinCode);
   const [qrSvg, setQrSvg] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const [profileSaved, setProfileSaved] = useState<boolean>(false);
+
+  // Close on Escape key
+  useEffect(() => {
+    if (!roomModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setRoomModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [roomModalOpen, setRoomModalOpen]);
 
   // Sync defaults when modal opens or pendingJoinCode arrives from ?room=CODE
   useEffect(() => {
@@ -102,9 +113,32 @@ export function RoomModal() {
 
   const handleCopyJoinLink = () => {
     if (!joinUrl) return;
-    navigator.clipboard?.writeText(joinUrl).catch(() => {});
-    setCopiedLink(true);
-    window.setTimeout(() => setCopiedLink(false), 2000);
+    const finish = () => {
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(joinUrl)
+        .then(finish)
+        .catch(() => {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = joinUrl;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch {
+            // ignore
+          }
+          finish();
+        });
+    } else {
+      finish();
+    }
   };
 
   const handleStartHosting = (e: React.FormEvent) => {
@@ -154,6 +188,7 @@ export function RoomModal() {
       />
       <div
         role="dialog"
+        aria-modal="true"
         aria-label="Live Multi-Phone Table Sync"
         className="relative z-10 w-full max-w-xl bg-[#FAF7F2] rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[92vh] flex flex-col"
       >
@@ -267,8 +302,9 @@ export function RoomModal() {
                                 ? 'border-[#1F2430] scale-105 shadow-sm'
                                 : 'border-white hover:scale-105'
                             }`}
-                            style={{ backgroundColor: swatch.hex }}
+                            style={{ backgroundColor: swatch.buttonBg }}
                             title={swatch.name}
+                            aria-label={swatch.name}
                           >
                             {selected ? '✓' : ''}
                           </button>
@@ -336,8 +372,9 @@ export function RoomModal() {
                                 ? 'border-[#1F2430] scale-105 shadow-sm'
                                 : 'border-white hover:scale-105'
                             }`}
-                            style={{ backgroundColor: swatch.hex }}
+                            style={{ backgroundColor: swatch.buttonBg }}
                             title={swatch.name}
+                            aria-label={swatch.name}
                           >
                             {selected ? '✓' : ''}
                           </button>
@@ -521,9 +558,17 @@ export function RoomModal() {
 
               {/* Quick Profile Edit */}
               <div className="cardstock-card rounded-2xl p-4 space-y-3">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Your Seat Profile
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
+                    Your Seat Profile
+                  </span>
+                  {profileSaved && (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#047857]">
+                      <Check className="w-3.5 h-3.5" />
+                      Updated!
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
@@ -535,11 +580,42 @@ export function RoomModal() {
                   />
                   <button
                     type="button"
-                    onClick={() => updateMyProfile(nameInput, colorInput)}
+                    onClick={() => {
+                      updateMyProfile(nameInput, colorInput);
+                      setProfileSaved(true);
+                      window.setTimeout(() => setProfileSaved(false), 1800);
+                    }}
                     className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
                   >
                     Update
                   </button>
+                </div>
+                <div className="grid grid-cols-6 gap-1.5">
+                  {MARKER_COLORS.map((swatch) => {
+                    const selected = swatch.id === colorInput;
+                    return (
+                      <button
+                        key={swatch.id}
+                        type="button"
+                        onClick={() => {
+                          setColorInput(swatch.id);
+                          updateMyProfile(nameInput, swatch.id);
+                          setProfileSaved(true);
+                          window.setTimeout(() => setProfileSaved(false), 1800);
+                        }}
+                        className={`h-7 rounded-lg border-2 transition flex items-center justify-center text-[11px] font-extrabold text-white ${
+                          selected
+                            ? 'border-[#1F2430] scale-105 shadow-xs'
+                            : 'border-white hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: swatch.buttonBg }}
+                        title={swatch.name}
+                        aria-label={`Select ${swatch.name}`}
+                      >
+                        {selected ? '✓' : ''}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

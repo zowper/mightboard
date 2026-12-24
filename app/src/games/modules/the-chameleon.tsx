@@ -191,31 +191,40 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
 
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
+  const lastTickSecRef = useRef<number | null>(null);
 
   const currentCard = cardDeck[cardIdx % cardDeck.length];
   const secretCoord = getCoordinateLabel(secretCellIndex);
   const secretWord = currentCard.words[secretCellIndex];
   const chameleonSeat = seats.find((s) => s.id === chameleonSeatId) ?? null;
 
+  // Drift-free discussion timer synced to timerEndAtMs (Host / Solo authoritative)
   useEffect(() => {
     if (sync.isGuest) return;
-    if (stage !== 'table' || !timerRunning) return;
-    const id = window.setInterval(() => {
-      setTimerRemaining((prev) => {
-        if (prev <= 1) {
+    if (stage !== 'table' || !timerRunning || !timerEndAtMs) {
+      lastTickSecRef.current = null;
+      return;
+    }
+    const tick = () => {
+      const next = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
+      setTimerRemaining(next);
+      if (lastTickSecRef.current !== null && next < lastTickSecRef.current) {
+        if (next === 0) {
           setTimerRunning(false);
           setTimerEndAtMs(null);
           playBuzzer(soundRef.current);
-          return 0;
+        } else if (next <= 5) {
+          playTick(true, soundRef.current);
+        } else if (next <= 10) {
+          playTick(false, soundRef.current);
         }
-        const next = prev - 1;
-        if (next <= 5) playTick(true, soundRef.current);
-        else if (next <= 10) playTick(false, soundRef.current);
-        return next;
-      });
-    }, 1000);
+      }
+      lastTickSecRef.current = next;
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [sync.isGuest, stage, timerRunning]);
+  }, [sync.isGuest, stage, timerRunning, timerEndAtMs]);
 
   const handleChameleonFinalGuess = (cellIdx: number) => {
     setChameleonGuessIdx(cellIdx);
@@ -287,7 +296,8 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
 
     const privateByMemberId: Record<string, ChameleonPrivateState | null> = {};
     sync.members.forEach((m) => {
-      if (stage === 'setup' || !chameleonSeatId) {
+      const isPlaying = seats.some((s) => s.id === m.id);
+      if (stage === 'setup' || !chameleonSeatId || !isPlaying) {
         privateByMemberId[m.id] = null;
       } else if (m.id === chameleonSeatId) {
         privateByMemberId[m.id] = { role: 'chameleon' };
@@ -326,6 +336,17 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
   ]);
 
   const guestTimerSecs = useSyncedSeconds(sync.publicState?.discussionTimer);
+
+  // Auto-unhide Guest's private role card when a new round is dealt
+  const guestDealKey = sync.publicState
+    ? `${sync.publicState.round}-${sync.publicState.stage}`
+    : '';
+  useEffect(() => {
+    if (!sync.isGuest) return;
+    if (sync.publicState?.stage === 'dealt') {
+      setRoleCardHidden(false);
+    }
+  }, [sync.isGuest, guestDealKey, sync.publicState?.stage]);
 
   // Reusable crisp 4x4 Topic Grid Renderer
   const renderTopicGrid = (
@@ -574,7 +595,14 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
         </div>
 
         {/* Private Role Card directly on Guest's phone — ZERO phone passing! */}
-        {pub.stage !== 'setup' && renderMySecretRoleCard(priv, pub.card.topic)}
+        {pub.stage !== 'setup' &&
+          (priv ? (
+            renderMySecretRoleCard(priv, pub.card.topic)
+          ) : (
+            <div className="cardstock-card rounded-2xl p-4 bg-[#FAF7F2] text-center text-xs font-bold text-[#525B6E]">
+              Spectator Mode — You&apos;re sitting out this round. Enjoy watching the debate!
+            </div>
+          ))}
 
         {/* Phase-Specific Guest Banners */}
         {pub.stage === 'setup' && (
@@ -610,7 +638,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
 
         {pub.stage === 'final-guess' && (
           <div className="cardstock-card rounded-2xl p-5 bg-[#FFFBEB] border-2 border-[#D97706] text-center">
-            <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#D97706] text-white mb-1.5">
+            <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#B45309] text-white mb-1.5">
               Chameleon Caught!
             </span>
             <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
@@ -1140,7 +1168,11 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
               </h3>
               <p className="text-xs text-[#525B6E] mt-1">
                 Everyone writes a suspect&apos;s name on their whiteboard and flips on 3-2-1. Tap
-                the player who received the most votes!
+                the player who received the most votes!{' '}
+                <strong className="text-[#1F2430]">
+                  Tie vote? {seats[startingSpeakerIdx % seats.length]?.name ?? 'Starting speaker'}
+                  &apos;s vote breaks the tie!
+                </strong>
               </p>
             </div>
 
@@ -1182,7 +1214,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
       {stage === 'final-guess' && (
         <div className="space-y-4">
           <div className="cardstock-card rounded-2xl p-5 bg-[#FFFBEB] border-2 border-[#D97706] text-center">
-            <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#D97706] text-white mb-2">
+            <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#B45309] text-white mb-2">
               Chameleon Caught!
             </span>
             <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
@@ -1303,9 +1335,25 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                     Award Points to Scorekeeper
                   </button>
                 ) : (
-                  <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-4 py-3 text-xs font-bold text-[#065F46] flex items-center gap-2">
-                    <Check className="w-4 h-4" />
-                    Points recorded! First to 5 points wins!
+                  <div className="space-y-2">
+                    <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-4 py-3 text-xs font-bold text-[#065F46] flex items-center gap-2">
+                      <Check className="w-4 h-4" />
+                      Points recorded! First to 5 points wins!
+                    </div>
+                    {players.some((p) => p.score >= 5) && (
+                      <div className="rounded-xl bg-[#FFFBEB] border-2 border-[#D97706] px-4 py-3 text-xs font-extrabold text-[#92400E] flex items-center gap-2">
+                        <Trophy className="w-4 h-4 text-[#B45309] shrink-0" />
+                        <span>
+                          Winner at 5+ pts:{' '}
+                          {players
+                            .filter((p) => p.score >= 5)
+                            .sort((a, b) => b.score - a.score)
+                            .map((p) => `${p.name} (${p.score})`)
+                            .join(', ')}
+                          !
+                        </span>
+                      </div>
+                    )}
                   </div>
                 ))}
             </div>

@@ -27,10 +27,17 @@ function pct(numerator: number, denominator: number): number {
 
 function topPlayerScore(entry: LeaderboardEntry): { winner: string; score: number } {
   if (entry.players.length === 0) return { winner: '—', score: entry.teamOrGroupScore ?? 0 };
-  const explicit = entry.players.find((p) => p.isWinner);
-  const sorted = [...entry.players].sort((a, b) => num(b.score) - num(a.score));
-  const best = explicit ?? sorted[0];
-  return { winner: best.name, score: num(best.score, entry.teamOrGroupScore ?? 0) };
+  const explicitWinners = entry.players.filter((p) => p.isWinner);
+  if (explicitWinners.length > 0) {
+    const score = Math.max(...explicitWinners.map((p) => num(p.score, entry.teamOrGroupScore ?? 0)));
+    const names = explicitWinners.map((p) => p.name.trim()).filter(Boolean);
+    return { winner: names.length > 0 ? names.join(' & ') : '—', score };
+  }
+  const sorted = [...entry.players].sort((a, b) => num(b.score, -Infinity) - num(a.score, -Infinity));
+  const bestScore = num(sorted[0].score, entry.teamOrGroupScore ?? 0);
+  const tied = sorted.filter((p) => num(p.score, -Infinity) === bestScore);
+  const names = tied.map((p) => p.name.trim()).filter(Boolean);
+  return { winner: names.length > 0 ? names.join(' & ') : '—', score: bestScore };
 }
 
 function defaultCompetitiveSummary(
@@ -381,89 +388,89 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     formatPlayerBest: (v) => `Rd ${Math.round(v)}`,
   },
 
-  // #06 Medium
-  medium: {
-    gameId: 'medium',
+  // #06 Word Bridges
+  'word-bridges': {
+    gameId: 'word-bridges',
     style: 'competitive',
     defaultView: 'standings',
-    primaryMetricLabel: 'Avg Points per Mind-Meld',
+    primaryMetricLabel: 'Avg Points per Bridge Match',
     primaryMetricHint:
-      'Focuses on average telepathy efficiency per Mind-Meld alongside top winning pairs.',
+      'Focuses on average word-connection efficiency per Bridge Match alongside top winning pairs.',
     playerScoreLabel: 'Total Score',
-    commentPlaceholder: 'e.g., "Instant 1st-try Mind Meld on LIGHTNING + OCEAN → STORM!"',
+    commentPlaceholder: 'e.g., "Instant 1st-try Bridge Match on LIGHTNING + OCEAN → STORM!"',
     extraFields: [
       { key: 'winningPair', label: 'Winning Pair', type: 'text', placeholder: 'e.g. Melinda & Jordan' },
-      { key: 'melds', label: 'Mind-Melds Completed', type: 'number', defaultValue: 6, min: 1 },
+      { key: 'melds', label: 'Bridge Matches Built', type: 'number', defaultValue: 6, min: 1 },
       {
-        key: 'crystalBalls',
-        label: 'Crystal Balls Cracked',
+        key: 'goldenKeystones',
+        label: 'Golden Keystones (0–3)',
         type: 'select',
         options: ['0', '1', '2', '3'],
         defaultValue: '3',
       },
     ],
     computeSessionMetric: (entry) => {
-      const melds = Math.max(1, num(entry.details.melds, 6));
+      const matches = Math.max(1, num(entry.details.melds, 6));
       const { winner, score } = topPlayerScore(entry);
-      const perMeld = score / melds;
+      const perMatch = score / matches;
       return {
-        value: perMeld,
-        display: `${round2(perMeld)} pts/meld`,
+        value: perMatch,
+        display: `${round2(perMatch)} pts/bridge`,
         subtext: `${score} pts (${entry.details.winningPair || winner})`,
-        sortable: perMeld,
+        sortable: perMatch,
       };
     },
     computeSummaryCards: (entries, standings) => {
       if (entries.length === 0) {
         return [
-          { label: 'Top Telepath Avg', value: '—', subtext: 'Avg pts per Mind-Meld', tone: 'accent' },
-          { label: 'Best Efficiency', value: '—', subtext: 'Max 6.0 pts/meld', tone: 'gold' },
-          { label: 'Games Logged', value: '0', subtext: 'Crystal ball sessions', tone: 'default' },
+          { label: 'Top Bridge Avg', value: '—', subtext: 'Avg pts per Bridge Match', tone: 'accent' },
+          { label: 'Best Efficiency', value: '—', subtext: 'Max 6.0 pts/bridge', tone: 'gold' },
+          { label: 'Games Logged', value: '0', subtext: 'Golden Keystone sessions', tone: 'default' },
         ];
       }
-      const metrics = entries.map((e) => GAME_CONFIGS.medium.computeSessionMetric(e));
+      const metrics = entries.map((e) => GAME_CONFIGS['word-bridges'].computeSessionMetric(e));
       const best = [...metrics].sort((a, b) => b.value - a.value)[0];
       const leader = standings[0];
       return [
         {
-          label: 'Top Telepath Avg',
+          label: 'Top Bridge Avg',
           value: leader ? `${leader.name} (${leader.averageDisplay})` : '—',
-          subtext: 'Average per Mind-Meld',
+          subtext: 'Average per Bridge Match',
           tone: 'accent',
         },
         { label: 'Best Session Rate', value: best.display, subtext: best.subtext || '', tone: 'gold' },
-        { label: 'Games Logged', value: String(entries.length), subtext: 'Psychic pairs', tone: 'default' },
+        { label: 'Games Logged', value: String(entries.length), subtext: 'Partner word bridges', tone: 'default' },
       ];
     },
     getPlayerEntryMetric: (entry, p) => {
       if (p.score === undefined) return null;
-      const melds = Math.max(1, num(entry.details.melds, 6));
-      return p.score / melds;
+      const matches = Math.max(1, num(entry.details.melds, 6));
+      return p.score / matches;
     },
-    formatPlayerAvg: (v) => `${round2(v)}/meld`,
-    formatPlayerBest: (v) => `${round2(v)}/meld`,
+    formatPlayerAvg: (v) => `${round2(v)}/brg`,
+    formatPlayerBest: (v) => `${round2(v)}/brg`,
   },
 
-  // #07 Phantom Ink
-  'phantom-ink': {
-    gameId: 'phantom-ink',
+  // #07 Invisible Ink
+  'invisible-ink': {
+    gameId: 'invisible-ink',
     style: 'teams',
     defaultView: 'sessions',
     primaryMetricLabel: 'Team Win Rate & Fewest Letters Revealed',
     primaryMetricHint:
-      'Tracks Sun vs. Moon victories and spotlights the sharpest séances with the fewest letters revealed!',
+      'Tracks Sun vs. Star detective victories and spotlights the sharpest cases solved with the fewest letters!',
     groupScoreLabel: 'Letters Revealed',
     groupScorePlaceholder: 'e.g. 9',
     playerScoreLabel: 'Team (opt)',
     lowerIsBetter: true,
     filterFieldKey: 'winningTeam',
-    commentPlaceholder: 'e.g., "Sun guessed UMBRELLA after just 6 letters — iconic Silencio!"',
+    commentPlaceholder: 'e.g., "Sun Team guessed UMBRELLA after just 6 letters — iconic Freeze!"',
     extraFields: [
       {
         key: 'winningTeam',
         label: 'Winning Team',
         type: 'select',
-        options: ['Sun Team', 'Moon Team'],
+        options: ['Sun Team', 'Star Team'],
         defaultValue: 'Sun Team',
         filterable: true,
       },
@@ -482,20 +489,20 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     computeSummaryCards: (entries) => {
       if (entries.length === 0) {
         return [
-          { label: 'Sun vs. Moon', value: '0 – 0', subtext: 'All-time team record', tone: 'accent' },
-          { label: 'Fewest Letters Win', value: '—', subtext: 'Sharpest séance', tone: 'emerald' },
-          { label: 'Séances Logged', value: '0', subtext: 'Filterable by winning team', tone: 'default' },
+          { label: 'Sun vs. Star', value: '0 – 0', subtext: 'All-time team record', tone: 'accent' },
+          { label: 'Fewest Letters Win', value: '—', subtext: 'Sharpest detective case', tone: 'emerald' },
+          { label: 'Cases Logged', value: '0', subtext: 'Filterable by winning team', tone: 'default' },
         ];
       }
       const sunWins = entries.filter((e) => String(e.details.winningTeam) === 'Sun Team').length;
-      const moonWins = entries.length - sunWins;
+      const starWins = entries.length - sunWins;
       const lettersList = entries.map((e) => Math.max(1, num(e.teamOrGroupScore, 10)));
       const fewest = Math.min(...lettersList);
       const avgLetters = lettersList.reduce((a, b) => a + b, 0) / lettersList.length;
       return [
-        { label: 'Sun vs. Moon Record', value: `${sunWins} – ${moonWins}`, subtext: `${pct(sunWins, entries.length)}% Sun wins`, tone: 'accent' },
+        { label: 'Sun vs. Star Record', value: `${sunWins} – ${starWins}`, subtext: `${pct(sunWins, entries.length)}% Sun wins`, tone: 'accent' },
         { label: 'Fewest Letters Win', value: `${fewest} letters`, subtext: `Avg: ${round1(avgLetters)} letters`, tone: 'emerald' },
-        { label: 'Séances Logged', value: String(entries.length), subtext: 'Team deduction', tone: 'default' },
+        { label: 'Cases Logged', value: String(entries.length), subtext: 'Scribes & Detectives', tone: 'default' },
       ];
     },
     getPlayerEntryMetric: (entry) => Math.max(1, num(entry.teamOrGroupScore, 10)),
@@ -563,7 +570,8 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
         ];
       }
       const leader = standings[0];
-      const bestPace = Math.max(...standings.map((s) => s.bestScore));
+      const validBests = standings.map((s) => s.bestScore).filter(Number.isFinite);
+      const bestPace = validBests.length > 0 ? Math.max(...validBests) : null;
       return [
         {
           label: 'Top Avg / Round',
@@ -571,7 +579,12 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
           subtext: `${leader?.gamesPlayed ?? 0} games played`,
           tone: 'accent',
         },
-        { label: 'Best Round Pace', value: `${round1(bestPace)} pts/rd`, subtext: 'Highest normalized session', tone: 'gold' },
+        {
+          label: 'Best Round Pace',
+          value: bestPace !== null ? `${round1(bestPace)} pts/rd` : '—',
+          subtext: 'Highest normalized session',
+          tone: 'gold',
+        },
         { label: 'Games Logged', value: String(entries.length), subtext: 'Normalized per round', tone: 'default' },
       ];
     },
@@ -671,7 +684,7 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
       },
       { key: 'dials', label: 'Dials Played', type: 'number', defaultValue: 6, min: 1, max: 30 },
       { key: 'bullseyes', label: 'Bullseyes (4-pt)', type: 'number', placeholder: 'e.g. 3', min: 0 },
-      { key: 'bestClue', label: 'Best Psychic Clue', type: 'text', placeholder: 'e.g. "Fruitcake" on Underrated↔Overrated' },
+      { key: 'bestClue', label: 'Best Broadcaster Clue', type: 'text', placeholder: 'e.g. "Fruitcake" on Underrated↔Overrated' },
     ],
     computeSessionMetric: (entry) => {
       const dials = Math.max(1, num(entry.details.dials, 6));
@@ -697,7 +710,7 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
       const totalBullseyes = entries.reduce((s, e) => s + num(e.details.bullseyes, 0), 0);
       return [
         { label: 'All-Time Avg / Dial', value: `${round2(avgDial)} pts`, subtext: 'Across all logged dials', tone: 'accent' },
-        { label: 'Total 4-Pt Bullseyes', value: String(totalBullseyes), subtext: 'Psychic perfection', tone: 'gold' },
+        { label: 'Total 4-Pt Bullseyes', value: String(totalBullseyes), subtext: 'Same-wavelength perfection', tone: 'gold' },
         { label: 'Sessions Logged', value: String(entries.length), subtext: 'Filterable by Mode', tone: 'default' },
       ];
     },
@@ -884,10 +897,10 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     defaultView: 'standings',
     primaryMetricLabel: 'Average Score per Round',
     primaryMetricHint:
-      'Normalizes sketch-artist points by Rounds Played, filterable by Classic, Wild, and Chaos cryptids!',
+      'Normalizes sketch-artist points by Rounds Played, filterable by Classic, Wild, and Chaos doodle creatures!',
     playerScoreLabel: 'Total Score',
     filterFieldKey: 'difficulty',
-    commentPlaceholder: 'e.g., "Everyone remembered the top hat but forgot the 5 eyeballs!"',
+    commentPlaceholder: 'e.g., "Everyone remembered the top hat and polka dots, but forgot the teacup!"',
     extraFields: [
       {
         key: 'difficulty',
@@ -898,7 +911,7 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
         filterable: true,
       },
       { key: 'rounds', label: 'Rounds Played', type: 'number', defaultValue: 5, min: 1, max: 20 },
-      { key: 'funniestCryptid', label: 'Funniest Cryptid', type: 'text', placeholder: 'e.g. Sir Tentacle Pizza' },
+      { key: 'funniestCreature', label: 'Funniest Doodle Creature', type: 'text', placeholder: 'e.g. Sir Pancake Hat' },
     ],
     computeSessionMetric: (entry) => {
       const rounds = Math.max(1, num(entry.details.rounds, 5));
@@ -916,11 +929,12 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
         return [
           { label: 'Top Artist Avg/Rd', value: '—', subtext: 'Score ÷ Rounds Played', tone: 'accent' },
           { label: 'Best Session Rate', value: '—', subtext: 'Filterable by Difficulty', tone: 'gold' },
-          { label: 'Sightings Logged', value: '0', subtext: '20-sec memory sketches', tone: 'default' },
+          { label: 'Sketches Logged', value: '0', subtext: '20-sec memory doodles', tone: 'default' },
         ];
       }
       const leader = standings[0];
-      const best = Math.max(...standings.map((s) => s.bestScore));
+      const validBests = standings.map((s) => s.bestScore).filter(Number.isFinite);
+      const best = validBests.length > 0 ? Math.max(...validBests) : null;
       return [
         {
           label: 'Top Artist Avg/Rd',
@@ -928,8 +942,13 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
           subtext: `${leader?.winRate ?? 0}% win rate`,
           tone: 'accent',
         },
-        { label: 'Best Round Rate', value: `${round2(best)} pts/rd`, subtext: 'Highest normalized game', tone: 'gold' },
-        { label: 'Sightings Logged', value: String(entries.length), subtext: 'Cryptid sketches', tone: 'default' },
+        {
+          label: 'Best Round Rate',
+          value: best !== null ? `${round2(best)} pts/rd` : '—',
+          subtext: 'Highest normalized game',
+          tone: 'gold',
+        },
+        { label: 'Sketches Logged', value: String(entries.length), subtext: 'Silly doodle creatures', tone: 'default' },
       ];
     },
     getPlayerEntryMetric: (entry, p) => {
@@ -958,7 +977,7 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
         key: 'favoriteCategory',
         label: 'Favorite Category',
         type: 'select',
-        options: ['Obscure Words', 'Real People', 'Acronyms', 'Weird Laws & Dates', 'Bizarre Movies'],
+        options: ['Obscure Words', 'Real People', 'Acronyms', 'Weird Laws & Dates', 'Quirky Movies'],
         defaultValue: 'Obscure Words',
         filterable: true,
       },
@@ -1060,7 +1079,7 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     computeSummaryCards: (entries) => {
       if (entries.length === 0) {
         return [
-          { label: 'White vs. Black', value: '0 – 0', subtext: 'Espionage record', tone: 'accent' },
+          { label: 'White vs. Black', value: '0 – 0', subtext: 'Codebreaker record', tone: 'accent' },
           { label: 'Cleanest Signal', value: '—', subtext: 'Fewest miscommunications', tone: 'emerald' },
           { label: 'Missions Logged', value: '0', subtext: 'Filterable by team', tone: 'default' },
         ];
@@ -1082,10 +1101,16 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
   },
 };
 
+const LEGACY_CONFIG_ALIASES: Record<string, string> = {
+  medium: 'word-bridges',
+  'phantom-ink': 'invisible-ink',
+};
+
 export function getLeaderboardConfig(gameId: string): GameLeaderboardConfig {
-  if (GAME_CONFIGS[gameId]) return GAME_CONFIGS[gameId];
+  const resolvedId = LEGACY_CONFIG_ALIASES[gameId] ?? gameId;
+  if (GAME_CONFIGS[resolvedId]) return GAME_CONFIGS[resolvedId];
   return {
-    gameId,
+    gameId: resolvedId,
     style: 'competitive',
     defaultView: 'standings',
     primaryMetricLabel: 'Player Average Score',
@@ -1170,41 +1195,54 @@ export function computePlayerStandings(
     }
   }
 
-  const rows: PlayerStandingRow[] = [];
+  const rowsWithMeta: { row: PlayerStandingRow; hasMetrics: boolean }[] = [];
   for (const rec of map.values()) {
-    const avg =
-      rec.metrics.length > 0
-        ? rec.metrics.reduce((a, b) => a + b, 0) / rec.metrics.length
-        : 0;
-    const best =
-      rec.metrics.length > 0
-        ? config.lowerIsBetter
-          ? Math.min(...rec.metrics)
-          : Math.max(...rec.metrics)
-        : 0;
+    const hasMetrics = rec.metrics.length > 0;
+    const avg = hasMetrics
+      ? rec.metrics.reduce((a, b) => a + b, 0) / rec.metrics.length
+      : NaN;
+    const best = hasMetrics
+      ? config.lowerIsBetter
+        ? Math.min(...rec.metrics)
+        : Math.max(...rec.metrics)
+      : NaN;
 
-    rows.push({
-      name: rec.name,
-      colorId: rec.colorId,
-      gamesPlayed: rec.gamesPlayed,
-      wins: rec.wins,
-      winRate: pct(rec.wins, rec.gamesPlayed),
-      averageScore: avg,
-      averageDisplay: config.formatPlayerAvg ? config.formatPlayerAvg(avg) : `${round1(avg)} avg`,
-      bestScore: best,
-      bestDisplay: config.formatPlayerBest ? config.formatPlayerBest(best) : String(Math.round(best * 10) / 10),
-      pinkCowCount: rec.pinkCowCount,
+    rowsWithMeta.push({
+      hasMetrics,
+      row: {
+        name: rec.name,
+        colorId: rec.colorId,
+        gamesPlayed: rec.gamesPlayed,
+        wins: rec.wins,
+        winRate: pct(rec.wins, rec.gamesPlayed),
+        averageScore: hasMetrics ? avg : 0,
+        averageDisplay: hasMetrics
+          ? config.formatPlayerAvg
+            ? config.formatPlayerAvg(avg)
+            : `${round1(avg)} avg`
+          : '—',
+        bestScore: hasMetrics ? best : NaN,
+        bestDisplay: hasMetrics
+          ? config.formatPlayerBest
+            ? config.formatPlayerBest(best)
+            : String(Math.round(best * 10) / 10)
+          : '—',
+        pinkCowCount: rec.pinkCowCount,
+      },
     });
   }
 
-  rows.sort((a, b) => {
-    const diff = config.lowerIsBetter
-      ? a.averageScore - b.averageScore
-      : b.averageScore - a.averageScore;
-    if (Math.abs(diff) > 0.001) return diff;
-    if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-    return b.gamesPlayed - a.gamesPlayed;
+  rowsWithMeta.sort((a, b) => {
+    if (a.hasMetrics !== b.hasMetrics) return a.hasMetrics ? -1 : 1;
+    if (a.hasMetrics && b.hasMetrics) {
+      const diff = config.lowerIsBetter
+        ? a.row.averageScore - b.row.averageScore
+        : b.row.averageScore - a.row.averageScore;
+      if (Math.abs(diff) > 0.001) return diff;
+    }
+    if (b.row.winRate !== a.row.winRate) return b.row.winRate - a.row.winRate;
+    return b.row.gamesPlayed - a.row.gamesPlayed;
   });
 
-  return rows;
+  return rowsWithMeta.map((item) => item.row);
 }

@@ -163,13 +163,13 @@ export function DemoWavelength({ soundEnabled }: GameCompanionProps) {
         </div>
       </div>
 
-      {/* Pass-the-Phone Privacy Curtain for Psychic */}
+      {/* Pass-the-Phone Privacy Curtain for Broadcaster */}
       {!revealed && (
         <PrivacyCurtain
           mode="hold"
           markerColorId="coral"
-          title="Psychic Secret Target"
-          subtitle="Pass the phone to the Psychic. Hold the button below to peek at the secret bullseye position."
+          title="Broadcaster Secret Target"
+          subtitle="Pass the phone to the Broadcaster. Hold the button below to peek at the secret bullseye position."
           revealLabel="Hold to Peek at Target"
           resetKey={round}
         >

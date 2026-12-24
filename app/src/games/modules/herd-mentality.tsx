@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookmarkCheck,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -11,10 +12,12 @@ import {
   Sparkles,
   Trophy,
   Undo2,
+  UserCheck,
   Users,
   Volume2,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
+import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playChime, playClick } from '../../utils/audio';
@@ -37,6 +40,7 @@ interface HerdMentalityPublicState {
   winTarget: number;
   awardedThisRound: string[];
   mooPulseId: number;
+  wranglerName: string | null;
 }
 
 function shuffleArray<T>(items: T[]): T[] {
@@ -101,6 +105,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
   soundEnabled,
 }) => {
   const sync = useGameSync<HerdMentalityPublicState>(game.id);
+  const { addEntry } = useLeaderboard();
 
   const [selectedCategory, setSelectedCategory] = useState<HerdCategory | 'All'>('All');
   const [deck, setDeck] = useState<HerdQuestion[]>(() =>
@@ -108,17 +113,40 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
   );
   const [index, setIndex] = useState(0);
   const [round, setRound] = useState(1);
+  const [wranglerIndex, setWranglerIndex] = useState(0);
+  const [savedToLeaderboard, setSavedToLeaderboard] = useState(false);
 
   // Pink Cow ownership state
   const [pinkCowHolderId, setPinkCowHolderId] = useState<string | null>(null);
   // Track who already received +1 Majority Cow this round
   const [awardedThisRound, setAwardedThisRound] = useState<string[]>([]);
-  // Fun MOO! nudge banner state
+  // Fun MOO! nudge banner state with proper unmount/overlap cleanup
   const [mooActive, setMooActive] = useState(false);
   const [mooPulseId, setMooPulseId] = useState(0);
   const lastSeenMooPulseRef = useRef(0);
+  const mooTimeoutRef = useRef<number | null>(null);
+
+  const flashMooBanner = useCallback(() => {
+    setMooActive(true);
+    if (mooTimeoutRef.current !== null) {
+      window.clearTimeout(mooTimeoutRef.current);
+    }
+    mooTimeoutRef.current = window.setTimeout(() => {
+      setMooActive(false);
+      mooTimeoutRef.current = null;
+    }, 1800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (mooTimeoutRef.current !== null) {
+        window.clearTimeout(mooTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const hostQuestion = deck[index];
+  const activeWrangler = players.length > 0 ? players[wranglerIndex % players.length] : null;
 
   // Effective Pink Cow holder ID (Guest follows Host's publicState)
   const effectivePinkCowId = sync.isGuest
@@ -162,7 +190,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
 
   const effectivePinkCowHolder = players.find((p) => p.id === effectivePinkCowId) ?? null;
 
-  // Host: Broadcast live question, category, Pink Cow owner, and dynamic win target
+  // Host: Broadcast live question, category, Pink Cow owner, wrangler, and dynamic win target
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     const holderName =
@@ -177,6 +205,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
       winTarget,
       awardedThisRound,
       mooPulseId,
+      wranglerName: activeWrangler?.name ?? null,
     });
   }, [
     sync.isLiveRoom,
@@ -192,6 +221,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
     winTarget,
     awardedThisRound,
     mooPulseId,
+    activeWrangler?.name,
   ]);
 
   // Host: Listen for Guest MOO! nudge button
@@ -200,12 +230,11 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
     sync.onAction((_from, type) => {
       if (type === 'moo') {
         playMooSound(soundEnabled);
-        setMooActive(true);
+        flashMooBanner();
         setMooPulseId((n) => n + 1);
-        window.setTimeout(() => setMooActive(false), 1800);
       }
     });
-  }, [sync.isLiveRoom, sync.isHost, sync.onAction, soundEnabled]);
+  }, [sync.isLiveRoom, sync.isHost, sync.onAction, soundEnabled, flashMooBanner]);
 
   // Guest: Flash MOO! banner when Host broadcasts a new mooPulseId
   useEffect(() => {
@@ -214,11 +243,9 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
     if (pulse > lastSeenMooPulseRef.current) {
       lastSeenMooPulseRef.current = pulse;
       playMooSound(soundEnabled);
-      setMooActive(true);
-      const id = window.setTimeout(() => setMooActive(false), 1800);
-      return () => window.clearTimeout(id);
+      flashMooBanner();
     }
-  }, [sync.isGuest, sync.publicState?.mooPulseId, soundEnabled]);
+  }, [sync.isGuest, sync.publicState?.mooPulseId, soundEnabled, flashMooBanner]);
 
   const handleSelectCategory = (cat: HerdCategory | 'All') => {
     setSelectedCategory(cat);
@@ -270,14 +297,35 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
     if (sync.isGuest) {
       sync.sendAction('moo');
       playMooSound(soundEnabled);
-      setMooActive(true);
-      window.setTimeout(() => setMooActive(false), 1800);
+      flashMooBanner();
       return;
     }
     playMooSound(soundEnabled);
-    setMooActive(true);
+    flashMooBanner();
     setMooPulseId((n) => n + 1);
-    window.setTimeout(() => setMooActive(false), 1800);
+  };
+
+  const handleSaveToLeaderboard = () => {
+    if (savedToLeaderboard || !winner || players.length === 0) return;
+    addEntry({
+      gameId: game.id,
+      date: new Date().toISOString().slice(0, 10),
+      players: sortedPlayers.map((p) => ({
+        name: p.name,
+        score: p.score,
+        isWinner: p.id === winner.id,
+      })),
+      teamOrGroupScore: winner.score,
+      details: {
+        pinkCowHolder: effectivePinkCowHolder?.name ?? '',
+        rounds: round,
+      },
+      comment: effectivePinkCowHolder
+        ? `${winner.name} won with ${winner.score} Cows (${effectivePinkCowHolder.name} ended with the Pink Cow!).`
+        : `${winner.name} won the herd with ${winner.score} Cows in ${round} rounds!`,
+    });
+    setSavedToLeaderboard(true);
+    playChime(soundEnabled);
   };
 
   const toggleMajorityAward = (playerId: string) => {
@@ -317,6 +365,9 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
   const displayPinkHolderName = sync.isGuest
     ? sync.publicState?.pinkCowHolderName ?? effectivePinkCowHolder?.name ?? null
     : effectivePinkCowHolder?.name ?? null;
+  const displayWranglerName = sync.isGuest
+    ? sync.publicState?.wranglerName ?? null
+    : activeWrangler?.name ?? null;
 
   return (
     <div className="space-y-5">
@@ -334,10 +385,28 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
               <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
                 {winner.name} Wins with {winner.score} Cows!
               </h3>
+              {!sync.isGuest && awardedThisRound.length > 0 && (
+                <p className="text-xs text-[#065F46] mt-0.5">
+                  Still scoring Round {displayRound}? Finish tapping any tied majority players or Pink Cow — winner updates live.
+                </p>
+              )}
             </div>
           </div>
           {!sync.isGuest && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSaveToLeaderboard}
+                disabled={savedToLeaderboard}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition ${
+                  savedToLeaderboard
+                    ? 'bg-white text-[#065F46] border border-[#A7F3D0] cursor-default'
+                    : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-xs'
+                }`}
+              >
+                <BookmarkCheck className="w-3.5 h-3.5" />
+                {savedToLeaderboard ? 'Saved to Leaderboard' : 'Save to Leaderboard'}
+              </button>
               <button
                 type="button"
                 onClick={openScorekeeper}
@@ -351,6 +420,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                   setPinkCowHolderId(null);
                   setAwardedThisRound([]);
                   setRound(1);
+                  setSavedToLeaderboard(false);
                   reshuffle();
                 }}
                 className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
@@ -465,6 +535,28 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                   <strong className="text-[#1F2430]">0 Cows</strong> • Sole odd-one-out takes the{' '}
                   <strong className="text-[#BE185D]">Pink Cow!</strong>
                 </p>
+
+                {displayWranglerName && (
+                  <div className="mt-4 pt-3 border-t border-[#EDE7DC] flex items-center justify-center">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
+                      Question Wrangler:{' '}
+                      <span className="text-[#BE123C]">{displayWranglerName}</span>
+                      {!sync.isGuest && players.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWranglerIndex((w) => (w + 1) % players.length);
+                            playClick(soundEnabled);
+                          }}
+                          className="ml-1 inline-flex items-center gap-0.5 text-[11px] font-bold text-[#525B6E] hover:text-[#1F2430] underline"
+                        >
+                          <UserCheck className="w-3 h-3" />
+                          Switch
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Navigation Footer (Host/Solo only) */}
@@ -493,7 +585,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
             </div>
           </div>
 
-          {/* Pink Cow Curse Status Card */}
+          {/* Pink Cow Penalty Status Card */}
           <div className="cardstock-card rounded-2xl p-5 border-2 border-[#FBCFE8] bg-[#FDF2F8]/60">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3.5">
@@ -505,7 +597,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                 </div>
                 <div>
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#9D174D]">
-                    The Dreaded Pink Cow
+                    Pink Cow Penalty
                   </span>
                   <h3 className="font-display text-lg font-extrabold text-[#1F2430]">
                     {displayPinkHolderName
