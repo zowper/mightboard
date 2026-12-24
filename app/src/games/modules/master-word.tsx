@@ -1357,7 +1357,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                   viewJokerUsed
                     ? 'bg-[#FFFBEB] text-[#92400E] border-[#F59E0B]'
                     : jokerSelecting
-                      ? 'bg-[#D97706] text-white border-[#D97706] shadow-xs'
+                      ? 'bg-[#B45309] text-white border-[#B45309] shadow-xs'
                       : 'bg-white text-[#92400E] border-[#FDE68A] hover:bg-[#FFFBEB]'
                 }`}
                 title="1x per game: Guide may confirm ONE specific clue that earned a thumbs-up token"

@@ -496,7 +496,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                     onClick={triggerMoo}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition ${
                       mooActive
-                        ? 'bg-[#EC4899] text-white border-[#EC4899] scale-105'
+                        ? 'bg-[#BE185D] text-white border-[#BE185D] scale-105'
                         : 'bg-[#FDF2F8] text-[#9D174D] border-[#FBCFE8] hover:bg-[#FCE7F3]'
                     }`}
                     title="Official Rule: Moo at slow writers!"

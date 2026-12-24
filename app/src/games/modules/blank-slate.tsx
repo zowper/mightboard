@@ -298,7 +298,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
         {winners.length > 0 && (
           <div className="rounded-2xl border-2 border-[#FDE68A] bg-[#FFFBEB] p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-[#D97706] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <div className="w-12 h-12 rounded-2xl bg-[#B45309] text-white flex items-center justify-center shrink-0 shadow-xs">
                 <Trophy className="w-6 h-6" />
               </div>
               <div>
@@ -505,7 +505,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
       {winners.length > 0 && (
         <div className="rounded-2xl border-2 border-[#FDE68A] bg-[#FFFBEB] p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-[#D97706] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <div className="w-12 h-12 rounded-2xl bg-[#B45309] text-white flex items-center justify-center shrink-0 shadow-xs">
               <Trophy className="w-6 h-6" />
             </div>
             <div>
