@@ -1237,7 +1237,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-width: 1.42in;
+  max-width: 1.95in;
 }
 
 .guide-p4-qr-lbl {
@@ -1250,10 +1250,10 @@ html, body {
 
 .guide-p4-qr-url {
   font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
-  font-size: 7.2pt;
+  font-size: 6.9pt;
   font-weight: 700;
   color: var(--ink);
-  word-break: break-word;
+  white-space: nowrap;
 }
 
 .guide-p4-qr-sub {
