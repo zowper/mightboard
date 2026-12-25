@@ -679,9 +679,12 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
       </header>
 
       <div class="guide-intro-band">
-        <p class="guide-note-text">
-          What does “Mightboard” come from? It’s&nbsp;“Melinda’s&nbsp;Whiteboard” — of course! A curated list of games that I think you’ll love to play with family and friends.
-        </p>
+        <div class="guide-note-col">
+          <p class="guide-note-text">
+            What does “Mightboard” come from? It’s&nbsp;“Melinda’s&nbsp;Whiteboard” — of course! A curated list of games that I think you’ll love to play with family and friends.
+          </p>
+          <div class="guide-note-sign">I’m super excited to play with you!</div>
+        </div>
 
         <div class="guide-qr-lockup">
           <div class="guide-qr-box" data-qr-url="${APP_BASE_URL}">

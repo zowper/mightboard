@@ -1089,13 +1089,25 @@ html, body {
   border-bottom: 1px solid var(--hairline);
 }
 
-.guide-note-text {
+.guide-note-col {
   flex: 1;
   min-width: 0;
+}
+
+.guide-note-text {
   font-size: 10.2pt;
-  line-height: 1.58;
+  line-height: 1.56;
   color: var(--ink);
   font-weight: 400;
+}
+
+.guide-note-sign {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 12pt;
+  color: #B91C1C;
+  margin-top: 8px;
 }
 
 .guide-qr-lockup {
