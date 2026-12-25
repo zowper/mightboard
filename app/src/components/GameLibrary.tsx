@@ -70,7 +70,7 @@ const CATEGORY_FILTERS: ('all' | GameCategory)[] = [
   'Bluffing',
   'Trivia',
   'Party',
-  'Betting',
+  'Investing',
 ];
 
 function matchesPlayerCount(min: number, max: number, filter: PlayerCountFilter): boolean {

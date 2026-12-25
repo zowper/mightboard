@@ -558,7 +558,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                 : pub.phase === 'betting'
                   ? isGuestCoop
                     ? 'Consensus Picks!'
-                    : 'Place 2 Bets!'
+                    : 'Place 2 Picks!'
                   : 'Pick Revealed!'}
             </span>
           </div>
@@ -681,7 +681,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                         : ''
                     }. Ready to reveal!`
                   : 'Wait while the rest of the table discusses their 1st Consensus Pick & optional 2nd Backup Pick!'
-                : 'Wait while everyone places their 2 betting chips on the whiteboards, then reveal!'}
+                : 'Wait while everyone places their 2 Star Tokens on the whiteboards, then reveal!'}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               <button
@@ -783,11 +783,11 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                   <Coins className="w-6 h-6" />
                 </div>
                 <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                  {pub.judgeName}&apos;s Pick Is LOCKED — Place Your 2 Chips!
+                  {pub.judgeName}&apos;s Pick Is LOCKED — Place Your 2 Star Tokens!
                 </h3>
                 <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-                  Toss 2 physical tokens on the table whiteboards — or tap below to lock your 2
-                  digital chips right here!
+                  Set 2 physical tokens on the table whiteboards — or tap below to lock your 2
+                  digital Star Tokens right here!
                 </p>
               </div>
 
@@ -807,8 +807,8 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                 return (
                   <div className="space-y-2.5 pt-2 border-t border-[#E5DFD3]">
                     <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                      <span>Optional Digital Betting Chips</span>
-                      <span className="text-[#C2410C]">{totalPlaced} / 2 chips placed</span>
+                      <span>Optional Digital Star Tokens</span>
+                      <span className="text-[#C2410C]">{totalPlaced} / 2 tokens placed</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {pub.slots.map((slot) => {
@@ -1027,7 +1027,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
         awardPoints(
           p.id,
           chips,
-          `Say Anything R${round}: ${chips} Winning Bet${chips > 1 ? 's' : ''}`
+          `Say Anything R${round}: ${chips} Winning Pick${chips > 1 ? 's' : ''}`
         );
       }
     });
@@ -1328,7 +1328,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                 <p className="text-sm text-[#525B6E] max-w-md mx-auto">
                   The Select-O-Matic is open privately on{' '}
                   <strong>{judgePlayer?.name}&apos;s phone</strong> so you can write your own
-                  answer and bet fairly!
+                  answer and guess fairly!
                 </p>
               </div>
             ) : (
@@ -1551,11 +1551,11 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                     Select-O-Matic Locked!
                   </span>
                   <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-                    Place Your 2 Betting Chips!
+                    Place Your 2 Star Tokens!
                   </h3>
                   <p className="text-sm text-[#525B6E] max-w-md mx-auto mt-1">
                     Every player (except {judgePlayer?.name ?? 'the Judge'}) places{' '}
-                    <strong>2 tokens</strong> on the whiteboard(s) they think the Judge picked — stack
+                    <strong>2 Star Tokens</strong> on the whiteboard(s) they think the Judge picked — stack
                     both on one answer or split them across two!
                   </p>
                   {sync.isLiveRoom &&
@@ -1568,7 +1568,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                             (b) => Object.values(b).reduce((s, n) => s + n, 0) > 0
                           ).length
                         }{' '}
-                        guest(s) locked digital bets on their phones!
+                        guest(s) locked digital Star Tokens on their phones!
                       </p>
                     )}
                 </div>
@@ -1628,7 +1628,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                 </div>
               ) : (
                 <p className="text-xs font-semibold text-[#525B6E] pt-1">
-                  Now tap how many winning betting chips each player placed on this answer →
+                  Now tap how many Star Tokens each player placed on this answer →
                 </p>
               )}
             </div>
@@ -1640,7 +1640,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                {isCoop ? 'Group Warmth & Rotation' : 'Judge & Betting Scorer'}
+                {isCoop ? 'Group Warmth & Rotation' : 'Judge & Pick Scorer'}
               </h3>
               <button
                 type="button"
@@ -1791,25 +1791,25 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
                     Say Anything Scoring
                   </p>
                   <p>• <strong>+1 pt</strong> — Author of the Judge&apos;s favorite answer</p>
-                  <p>• <strong>+1 pt per chip</strong> — Each winning bet placed on that answer (0–2)</p>
-                  <p>• <strong>Judge Bonus</strong> — +1 pt per chip on their favorite (<strong>max 3 pts</strong>)</p>
+                  <p>• <strong>+1 pt per token</strong> — Each Star Token placed on that answer (0–2)</p>
+                  <p>• <strong>Judge Bonus</strong> — +1 pt per token on their favorite (<strong>max 3 pts</strong>)</p>
                 </div>
 
                 {activeRoster.length < 2 ? (
                   <p className="text-xs text-[#525B6E]">
                     Add at least 2 players in the Scorekeeper drawer to track Judge rotations and
-                    auto-award winning bets + capped Judge bonuses!
+                    auto-award winning picks + capped Judge bonuses!
                   </p>
                 ) : !pickRevealed ? (
                   <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-xs text-[#525B6E] text-center">
                     <Coins className="w-6 h-6 text-[#D97706] mx-auto mb-1.5" />
-                    Lock and reveal the Judge&apos;s secret pick to tally winning chips &amp; award
+                    Lock and reveal the Judge&apos;s secret pick to tally Star Tokens &amp; award
                     points automatically!
                   </div>
                 ) : (
                   <div className="space-y-2.5">
                     <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                      How Many Winning Chips Did Each Player Bet?
+                      How Many Star Tokens Did Each Player Put on This Answer?
                     </p>
 
                     {nonJudgePlayers.map((p) => {

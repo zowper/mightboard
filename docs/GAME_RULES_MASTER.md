@@ -29,17 +29,17 @@
 | 19 | **Minute to Win It** | Expansion | 2–12 | 20–35 min | Teams + Co-op | 60-second stunt blueprints (Team Showdown + Co-op Ladder) | Teal `#0F766E` |
 | 20 | **MonsDRAWsity** | Bonus #3 | 3–12 | 20–30 min | Competitive + Co-op | 20-second memory cartoon creature sketching in full color | Plum `#7C3AED` |
 | 21 | **Pictionary** | PDF | 3–12 | 30–45 min | Teams + Co-op | Classic 60-second team sketching race | Coral `#C2410C` |
-| 22 | **Qwixx** | Expansion | 2–12 | 15–20 min | Competitive | Zero-downtime 6-dice colored row roll-and-write | Coral `#BE123C` |
-| 23 | **Railroad Ink** | Expansion | 1–12 | 20–25 min | Competitive | 7 rounds of route dice drawing highways & rails | Cobalt `#1D4ED8` |
-| 24 | **Say Anything** | Bonus #6 | 3–12 | 25–30 min | Competitive + Co-op | Personal opinion prompts & betting on the Judge | Coral `#C2410C` |
-| 25 | **Scattergories** | PDF | 2–12 | 25–30 min | Competitive + Co-op | 12 categories, 1 letter, 3 frantic minutes | Emerald `#047857` |
-| 26 | **Taboo** | Expansion | 4–12 | 20–30 min | Teams | Describe target words dodging 5 forbidden words | Plum `#6D28D9` |
-| 27 | **Taskmaster** | Expansion | 3–12 | 25–40 min | Competitive | Wax-sealed 2-minute creative tasks judged 5-4-3-2-1 | Crimson `#991B1B` |
-| 28 | **Telestrations** | Bonus #1 | 4–12 | 20–30 min | Competitive + Co-op | Hilarious drawing-and-guessing telephone | Coral `#C2410C` |
-| 29 | **Top Ten** | PDF | 4–10 | 20–30 min | Cooperative | Acting/ranking answers on a 1–10 intensity scale | Marigold `#B45309` |
-| 30 | **Wanna Bet?** | Expansion | 3–12 | 20–30 min | Competitive | Stupid human trick blind-bid auction & YES/NO bets | Marigold `#B45309` |
+| 22 | **Prove It!** | Expansion | 3–12 | 20–30 min | Competitive | Countable stunt pitches & YES/NO crowd backing | Marigold `#B45309` |
+| 23 | **Qwixx** | Expansion | 2–12 | 15–20 min | Competitive | Zero-downtime 6-dice colored row roll-and-write | Coral `#BE123C` |
+| 24 | **Railroad Ink** | Expansion | 1–12 | 20–25 min | Competitive | 7 rounds of route dice drawing highways & rails | Cobalt `#1D4ED8` |
+| 25 | **Say Anything** | Bonus #6 | 3–12 | 25–30 min | Competitive + Co-op | Personal opinion prompts & picking the Judge's favorite | Coral `#C2410C` |
+| 26 | **Scattergories** | PDF | 2–12 | 25–30 min | Competitive + Co-op | 12 categories, 1 letter, 3 frantic minutes | Emerald `#047857` |
+| 27 | **Taboo** | Expansion | 4–12 | 20–30 min | Teams | Describe target words dodging 5 forbidden words | Plum `#6D28D9` |
+| 28 | **Taskmaster** | Expansion | 3–12 | 25–40 min | Competitive | Wax-sealed 2-minute creative tasks judged 5-4-3-2-1 | Crimson `#991B1B` |
+| 29 | **Telestrations** | Bonus #1 | 4–12 | 20–30 min | Competitive + Co-op | Hilarious drawing-and-guessing telephone | Coral `#C2410C` |
+| 30 | **Top Ten** | PDF | 4–10 | 20–30 min | Cooperative | Acting/ranking answers on a 1–10 intensity scale | Marigold `#B45309` |
 | 31 | **Wavelength** | PDF | 2–12 | 30 min | Teams + Co-op | Hidden dial clues between opposing concepts | Teal `#0F766E` |
-| 32 | **Wits & Wagers** | Bonus #2 | 4–12 | 25–30 min | Competitive + Co-op | Numerical trivia & live Vegas whiteboard betting | Emerald `#047857` |
+| 32 | **Wits & Ventures** | Bonus #2 | 4–12 | 25–30 min | Competitive + Co-op | Numerical trivia & live multiplier whiteboard investing | Emerald `#047857` |
 | 33 | **Word Bridges** | PDF *(rethemed)* | 2–12 | 20–30 min | Teams + Co-op | 3-2-1 connecting word bridge building | Plum `#7C3AED` |
 
 ---
@@ -48,12 +48,12 @@
 
 The 11 rulebook PDFs plus the 2 requested games (*Back to Back* and *A Fake Artist Goes to New York*) already create an extraordinary foundation of word-association and cooperative deduction games. To make Melinda's 20-game box feel like a **complete, zero-redundancy party library** that maximizes **12 whiteboards + colored markers + the companion app**, the 7 curated bonus games deliberately fill every remaining party genre:
 
-1. **Telestrations (#28 — Drawing Comedy):** Unbeatable crowd-pleaser for 4–12 players. Unlike *Pictionary* (speed team competition) or *Fake Artist* (hidden role), *Telestrations* delivers pure visual-telephone hilarity using every whiteboard simultaneously—with the companion app logging prompts/chains for the big reveal.
-2. **Wits & Wagers (#32 — Trivia + Push-Your-Luck Betting):** The collection's 13 core games had zero trivia-wagering games. Every player writes a number on their whiteboard and physically lines the whiteboards across the table from smallest to largest to create a live Vegas odds mat powered by the companion app!
+1. **Telestrations (#29 — Drawing Comedy):** Unbeatable crowd-pleaser for 4–12 players. Unlike *Pictionary* (speed team competition) or *Fake Artist* (hidden role), *Telestrations* delivers pure visual-telephone hilarity using every whiteboard simultaneously—with the companion app saving every original prompt for the big reveal.
+2. **Wits & Ventures (#32 — Trivia + Smart Investing):** The collection's 13 core games had zero numerical trivia-investing games. Every player writes an estimate on their whiteboard and physically lines the whiteboards across the table from smallest to largest to create a live multiplier Market Board powered by the companion app!
 3. **MonsDRAWsity (#20 — Memory Drawing Showcase for Colored Markers):** Specifically rewards Melinda's **colored markers**! One Witness memorizes a goofy, colorful multi-trait SVG cartoon creature in the app for 20 seconds and describes it while up to 11 Sketch Artists draw it in full color.
 4. **Balderdash (#02 — Creative Writing & Bluffing):** Fills the pure creative-bluffing niche with authentic obscure words, acronyms, bizarre laws, and oddball movies. The companion app collects bluffs via Pass-and-Play and shuffles the truth in seamlessly—eliminating handwriting giveaways!
 5. **The Chameleon (#07 — Word-Grid Social Deduction):** The natural twin to *A Fake Artist Goes to New York*—giving groups a fast, tense hidden-role game for nights when they want witty one-word bluffing instead of drawing. The app replaces both the 4×4 Topic Cards and the dice/code-card matrix cleanly.
-6. **Say Anything (#24 — Personal, Warm, Family-Friendly Opinion Betting):** Brings heartfelt laughter and inside jokes to holiday gatherings. Everyone displays their whiteboard answer in the center and tosses 2 betting tokens on whichever answer they think the Judge secretly locked into the app's Select-O-Matic.
+6. **Say Anything (#25 — Personal, Warm, Family-Friendly Opinion Picking):** Brings heartfelt laughter and inside jokes to holiday gatherings. Everyone displays their whiteboard answer in the center and places 2 Star Tokens on whichever answer they think the Judge secretly locked into the app's Select-O-Matic.
 7. **Decrypto (#11 — Brainy Team Code-Breaking):** Adds a deep, replayable team-strategy pillar for game-night enthusiasts. Teams use shared whiteboards as 4-column espionage dossiers to transmit clues while intercepting rival codes.
 
 ---
@@ -79,7 +79,7 @@ Every scoring number, timer, hand size, grid tier, and special token in `GAME_CA
 - **A Fake Artist Goes to New York**: Official Oink Games hidden-role drawing game. Uses **1 shared central whiteboard** and **1 unique colored marker per Artist**. 2 rounds of 1 continuous stroke each, simultaneous point vote, 1 redemption guess if caught; **+2 pts** each to Fake & QM if Fake escapes OR guesses the word, **+1 pt** each to Real Artists if caught & wrong; first to **5 pts** wins.
 
 ### 3. Built-In Cooperative Variants (18 of 33 Games Playable Co-op!)
-In addition to the 5 native cooperative games (*Cross Clues*, *Just One*, *Master Word*, *Top Ten*, *Back to Back*) and *Wavelength*'s official 7-card Co-op Mode, 12 Competitive/Team games (*Blank Slate*, *Codenames*, *Herd Mentality*, *Invisible Ink*, *Minute to Win It*, *MonsDRAWsity*, *Pictionary*, *Say Anything*, *Scattergories*, *Telestrations*, *Wits & Wagers*, and *Word Bridges*) include live-synced **Co-op Mode toggles** right inside the companion app and printed rule cards:
+In addition to the 5 native cooperative games (*Cross Clues*, *Just One*, *Master Word*, *Top Ten*, *Back to Back*) and *Wavelength*'s official 7-card Co-op Mode, 12 Competitive/Team games (*Blank Slate*, *Codenames*, *Herd Mentality*, *Invisible Ink*, *Minute to Win It*, *MonsDRAWsity*, *Pictionary*, *Say Anything*, *Scattergories*, *Telestrations*, *Wits & Ventures*, and *Word Bridges*) include live-synced **Co-op Mode toggles** right inside the companion app and printed rule cards:
 - **Blank Slate — Perfect Pairs:** 8 rounds (or 6/10); score +1 per exact pair + 2 bonus pts for spotless rounds with 0 solo players and 0 pileups.
 - **Herd Mentality — Protect the Herd:** Survive 10 rounds with fewer than 3 Pink Cows (Unanimous +2, Clean Majority +1, Lone Straggler +1 Pink Cow).
 - **Word Bridges — Shared Bridge:** Pool every pair's Bridge Match tokens into one shared group score before the 3rd Golden Keystone; *Double Span* becomes a 3rd-player Co-op Assist.
@@ -87,11 +87,11 @@ In addition to the 5 native cooperative games (*Cross Clues*, *Just One*, *Maste
 - **Pictionary — Beat the Clock:** Rotate Sketchers on one team in a 10-Round Relay (60s turns, goal 8+) or 5/10-Min Speed Blitz (goal 15+).
 - **Scattergories — Zero-Duplicate Sweep:** Think differently—duplicates cancel! Track Clean Unique categories (aiming for 12/12 sweeps) and Unique Team Answers across 3 rounds.
 - **Telestrations — Keep the Signal Alive:** Grade each revealed chain (Full-Circle Match +2, Close Signal +1, Lost 0) and chase 100% Signal Integrity across 3 rounds.
-- **Wits & Wagers — Group Bankroll:** Line up independent guesses as usual, then place one shared Team Bet from a 10-chip bankroll across 7 rounds.
+- **Wits & Ventures — Group Fund:** Line up independent estimates as usual, then make one shared Group Investment from a 10-coin seed fund across 7 rounds.
 - **MonsDRAWsity — Composite Sketch Team:** Check off accurately drawn creature traits from an interactive 5–6 trait checklist across 5 monsters for team accuracy %.
 - **Say Anything — Know Your Friend:** Rotate the Judge; non-Judges discuss and pick a 1st (+2) and 2nd (+1) consensus guess at the Judge's secret favorite.
 
 ### 4. Practical Whiteboard Tips for Game Night
 - **Keep a microfiber cloth or paper towels handy:** As *Master Word*'s rulebook wisely notes, paper towels/microfiber leave whiteboards spotless with less smudging than small felt marker caps.
 - **Numbering shortcuts:** For *Scattergories*, number `1–12` down the left edge once before Round 1 and only erase your answers between rounds!
-- **Large groups (9–12 players):** *Blank Slate*, *Herd Mentality*, *Just One*, *Word Bridges*, *Invisible Ink*, *Pictionary*, *Scattergories*, *Wavelength*, *Fake Artist*, *Telestrations*, *Wits & Wagers*, *MonsDRAWsity*, *Say Anything*, and *Decrypto* all shine smoothly right up to 12 players!
+- **Large groups (9–12 players):** *Blank Slate*, *Herd Mentality*, *Just One*, *Word Bridges*, *Invisible Ink*, *Pictionary*, *Scattergories*, *Wavelength*, *Fake Artist*, *Telestrations*, *Wits & Ventures*, *MonsDRAWsity*, *Say Anything*, and *Decrypto* all shine smoothly right up to 12 players!

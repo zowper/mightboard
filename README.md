@@ -83,17 +83,17 @@ If you prefer running locally from a laptop:
 | 19 | **Minute to Win It** | 2–12 | 20–35 min | Teams + Co-op | 60-second living-room stunts (Zero-Props & Household blueprints) |
 | 20 | **MonsDRAWsity** | 3–12 | 20–30 min | Competitive + Co-op | 20-second silly doodle creature sketching in full color |
 | 21 | **Pictionary** | 3–12 | 30–45 min | Teams + Co-op | Classic 60-second team sketching race |
-| 22 | **Qwixx** | 2–12 | 15–20 min | Competitive | Zero-downtime 6-colored-dice roll-and-write |
-| 23 | **Railroad Ink** | 1–12 | 20–25 min | Competitive | Roll 4 route dice & sketch connected highways and railways |
-| 24 | **Say Anything** | 3–12 | 25–30 min | Competitive + Co-op | Witty opinion prompts & betting on the Judge's favorite |
-| 25 | **Scattergories** | 2–12 | 25–30 min | Competitive + Co-op | 12 categories, 1 letter die, 3 frantic minutes |
-| 26 | **Taboo** | 4–12 | 20–30 min | Teams | Describe target words while dodging 5 forbidden traps |
-| 27 | **Taskmaster** | 3–12 | 25–40 min | Competitive | Wax-sealed absurd 2-minute creative tasks judged 5-4-3-2-1 |
-| 28 | **Telestrations** | 4–12 | 20–30 min | Competitive + Co-op | Laugh-out-loud drawing & guessing telephone |
-| 29 | **Top Ten** | 4–10 | 20–30 min | Cooperative | Rank hilarious answers along a secret 1–10 intensity scale |
-| 30 | **Wanna Bet?** | 3–12 | 20–30 min | Competitive | Stupid human trick stunt auction & YES/NO whiteboard betting |
+| 22 | **Prove It!** | 3–12 | 20–30 min | Competitive | Countable stunt pitches & YES/NO crowd backing |
+| 23 | **Qwixx** | 2–12 | 15–20 min | Competitive | Zero-downtime 6-colored-dice roll-and-write |
+| 24 | **Railroad Ink** | 1–12 | 20–25 min | Competitive | Roll 4 route dice & sketch connected highways and railways |
+| 25 | **Say Anything** | 3–12 | 25–30 min | Competitive + Co-op | Witty opinion prompts & picking the Judge's favorite |
+| 26 | **Scattergories** | 2–12 | 25–30 min | Competitive + Co-op | 12 categories, 1 letter die, 3 frantic minutes |
+| 27 | **Taboo** | 4–12 | 20–30 min | Teams | Describe target words while dodging 5 forbidden traps |
+| 28 | **Taskmaster** | 3–12 | 25–40 min | Competitive | Wax-sealed absurd 2-minute creative tasks judged 5-4-3-2-1 |
+| 29 | **Telestrations** | 4–12 | 20–30 min | Competitive + Co-op | Laugh-out-loud drawing & guessing telephone |
+| 30 | **Top Ten** | 4–10 | 20–30 min | Cooperative | Rank hilarious answers along a secret 1–10 intensity scale |
 | 31 | **Wavelength** | 2–12 | 30 min | Teams + Co-op | Tune into the same wavelength on an interactive spectrum dial |
-| 32 | **Wits & Wagers** | 4–12 | 25–30 min | Competitive + Co-op | Numerical trivia & live Vegas-odds whiteboard betting |
+| 32 | **Wits & Ventures** | 4–12 | 25–30 min | Competitive + Co-op | Numerical trivia & live multiplier whiteboard investing |
 | 33 | **Word Bridges** | 2–12 | 20–30 min | Teams + Co-op | 3-2-1 partner word bridge convergence & Golden Keystones |
 
 ---
@@ -101,7 +101,7 @@ If you prefer running locally from a laptop:
 ## Companion App Highlights
 
 - **Live Multi-Phone Table Sync:** Host starts a 4-letter Room Code + QR code; up to 12 phones join instantly to share boards, lockstep timers, and live scores while receiving private roles, words, and numbers directly on their own screens.
-- **Built-In Co-op Modes (16 of 20 Games!):** Every adaptable Competitive & Team game (*Blank Slate*, *Herd Mentality*, *Word Bridges*, *Invisible Ink*, *Pictionary*, *Scattergories*, *Wavelength*, *Telestrations*, *Wits & Wagers*, *MonsDRAWsity*, and *Say Anything*) includes a one-tap, live-synced **Co-op Mode** toggle with custom scoring and team rank benchmarks.
+- **Built-In Co-op Modes (18 of 33 Games!):** Adaptable Competitive & Team games (*Blank Slate*, *Codenames*, *Herd Mentality*, *Invisible Ink*, *Minute to Win It*, *MonsDRAWsity*, *Pictionary*, *Say Anything*, *Scattergories*, *Telestrations*, *Wavelength*, *Wits & Ventures*, and *Word Bridges*) include a one-tap, live-synced **Co-op Mode** toggle with custom scoring and team rank benchmarks.
 - **Per-Game Leaderboards & Hall of Fame:** Smart per-game averages/rates (like 13-card normalized averages for *Just One*), difficulty filters, fun memory comments, 1-click Scorekeeper import, and offline `.json` backup.
 - **Universal 12-Player Scorekeeper:** Editable player names, 12 dry-erase marker color badges matching your physical markers, Team Mode toggle, `+1/+2/+3/+5/-1` quick taps, custom delta, leader crown, undo history, auto-saved to `localStorage`.
 - **Offline Party Timer:** Presets from 20s to 3m + custom duration, circular progress ring, synthesized Web Audio API warning ticks & game-show buzzer (zero audio files needed), live countdown indicator in the top nav.

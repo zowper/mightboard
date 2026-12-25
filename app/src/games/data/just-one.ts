@@ -123,7 +123,7 @@ const RAW_CARDS: Array<[string, string, string, string, string]> = [
   ['Firetruck', 'Cereal', 'Panther', 'Theater', 'Candle'],
   ['Tractor', 'Honeycomb', 'Seahorse', 'Bakery', 'Mirror'],
   ['Bulldozer', 'Coconut', 'Starfish', 'Arcade', 'Umbrella'],
-  ['Sailboat', 'Almond', 'Butterfly', 'Casino', 'Suitcase'],
+  ['Sailboat', 'Almond', 'Butterfly', 'Palace', 'Suitcase'],
   ['Kayak', 'Walnut', 'Ladybug', 'Castle', 'Passport'],
   ['Canoe', 'Cashew', 'Bumblebee', 'Palace', 'Satchel'],
   ['Ferry', 'Peanut', 'Grasshopper', 'Cottage', 'Keyhole'],

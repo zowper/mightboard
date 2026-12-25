@@ -71,10 +71,12 @@ Object.values(catalogGlob).forEach((mod) => {
   }
 });
 
-// Map legacy module filenames to their current family-friendly catalog slugs
+// Map legacy module filenames & slugs to their current family-friendly catalog slugs
 const MODULE_FILENAME_TO_SLUG: Record<string, string> = {
   medium: 'word-bridges',
   'phantom-ink': 'invisible-ink',
+  'wanna-bet': 'prove-it',
+  'wits-and-wagers': 'wits-and-ventures',
 };
 
 // Auto-discover Phase 2 bespoke game modules in src/games/modules/<slug>.tsx or src/games/modules/<slug>/index.tsx

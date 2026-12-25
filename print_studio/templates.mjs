@@ -621,7 +621,7 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
   const bluffAndLaughs = games.filter(
     (g) =>
       !drawingStrict.includes(g) &&
-      (g.categories || []).some((c) => /bluff|betting|trivia/i.test(c))
+      (g.categories || []).some((c) => /bluff|investing|trivia/i.test(c))
   );
   const drawingOrCreative = [...drawingStrict, ...bluffAndLaughs]
     .slice(0, 7)

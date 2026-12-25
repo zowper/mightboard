@@ -26,6 +26,7 @@ const DEFAULT_TIMER_SECONDS: Record<string, number> = {
   'minute-to-win-it': 60,
   monsdrawsity: 120,
   pictionary: 60,
+  'prove-it': 60,
   qwixx: 30,
   'railroad-ink': 60,
   'say-anything': 60,
@@ -35,9 +36,8 @@ const DEFAULT_TIMER_SECONDS: Record<string, number> = {
   telestrations: 60,
   'the-chameleon': 120,
   'top-ten': 60,
-  'wanna-bet': 60,
   wavelength: 60,
-  'wits-and-wagers': 45,
+  'wits-and-ventures': 45,
   'word-bridges': 30,
 };
 

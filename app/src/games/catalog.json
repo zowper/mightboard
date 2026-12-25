@@ -42,7 +42,7 @@
       ],
       "appCompanionTip": "Serves tiered Mystery Words with Hold-to-Peek, counts your 5 clue flips, and tracks your 8-round score."
     },
-    "fullRulesMarkdown": "### The Goal\nWork together across **8 rounds** to guess each Mystery Word as early as possible—unlocking a thrilling double-point **Back-to-Back** guess on the clues you haven't even seen yet!\n\n### Whiteboard & App Setup\n- Give the round's **Clue-Giver** **5 whiteboards** and a marker (rotate the Clue-Giver clockwise each round).\n- Pick **Family**, **Classic**, or **Tricky** words in the app.\n\n### Step-by-Step Round Flow\n1. **Write 5 Clues:** The Clue-Giver secretly checks the Mystery Word and writes **1 single-word clue** on each of the 5 whiteboards. *(Example for `CAMPFIRE`: `S'mores`, `Tent`, `Sparks`, `Logs`, `Smoke`.)*\n2. **Shuffle Blindly:** Flip all 5 boards face-down and mix them up so even the Clue-Giver doesn't know which clue will appear first.\n3. **Flip & Guess:** Reveal the top whiteboard. Teammates talk it over and submit **1 collective guess**.\n   - **Wrong?** Flip the next board and try again using all visible clues.\n   - **All 5 Missed?** The round ends with **0 points**.\n4. **The Back-to-Back Bonus:** As soon as the team nails the Mystery Word, you lock in **1 point**. If at least **1 board is still face-down**, immediately make **1 collective guess** at a clue written on any hidden board (e.g., *\"I bet one of the hidden boards says `Marshmallows`!\"*). Flip the rest—if you matched any hidden clue, upgrade the round to **2 points**!\n\n### Clue Rules\n- Clues must be **1 word** (no translations, homophones, or words sharing a root with the Mystery Word).\n- If you're short on table space, the Clue-Giver can also type their 5 clues right into the app and let it shuffle and reveal them.\n\n### Team Ranks (8 Rounds, Max 16 Pts)\n- **0–5:** Warming up\n- **6–8:** Solid teamwork\n- **9–11:** Sharp minds\n- **12–14:** Elite Back-to-Back masters\n- **15–16:** Word-association legends",
+    "fullRulesMarkdown": "### The Goal\nWork together across **8 rounds** to guess each Mystery Word as early as possible—unlocking a thrilling double-point **Back-to-Back** guess on the clues you haven't even seen yet!\n\n### Whiteboard & App Setup\n- Give the round's **Clue-Giver** **5 whiteboards** and a marker (rotate the Clue-Giver clockwise each round).\n- Pick **Family**, **Classic**, or **Tricky** words in the app.\n\n### Step-by-Step Round Flow\n1. **Write 5 Clues:** The Clue-Giver secretly checks the Mystery Word and writes **1 single-word clue** on each of the 5 whiteboards. *(Example for `CAMPFIRE`: `S'mores`, `Tent`, `Sparks`, `Logs`, `Smoke`.)*\n2. **Shuffle Blindly:** Flip all 5 boards face-down and mix them up so even the Clue-Giver doesn't know which clue will appear first.\n3. **Flip & Guess:** Reveal the top whiteboard. Teammates talk it over and submit **1 collective guess**.\n   - **Wrong?** Flip the next board and try again using all visible clues.\n   - **All 5 Missed?** The round ends with **0 points**.\n4. **The Back-to-Back Bonus:** As soon as the team nails the Mystery Word, you lock in **1 point**. If at least **1 board is still face-down**, immediately make **1 collective guess** at a clue written on any hidden board (e.g., *\"I think one of the hidden boards says `Marshmallows`!\"*). Flip the rest—if you matched any hidden clue, upgrade the round to **2 points**!\n\n### Clue Rules\n- Clues must be **1 word** (no translations, homophones, or words sharing a root with the Mystery Word).\n- If you're short on table space, the Clue-Giver can also type their 5 clues right into the app and let it shuffle and reveal them.\n\n### Team Ranks (8 Rounds, Max 16 Pts)\n- **0–5:** Warming up\n- **6–8:** Solid teamwork\n- **9–11:** Sharp minds\n- **12–14:** Elite Back-to-Back masters\n- **15–16:** Word-association legends",
     "appModuleSpec": {
       "moduleType": "progressive-clue-coop-tracker",
       "widgets": [
@@ -509,7 +509,7 @@
       ],
       "howToPlay": [
         "The active Spymaster writes **1 clue word + 1 number** on their whiteboard (e.g., OCEAN — 3) showing how many grid words connect to it.",
-        "Spymasters stay silent and poker-faced after giving the clue. Never use any word visible on the grid or part of it.",
+        "Spymasters stay silent and straight-faced after giving the clue. Never use any word visible on the grid or part of it.",
         "Teammates discuss and tap words one by one: **your color** = keep guessing (up to **Number + 1** total guesses!).",
         "Tap a **Neutral** tile → turn ends. Tap the **other team’s** color → helps them and ends your turn. Tap the **Trapdoor** → instant loss!",
         "Alternate turns until one team uncovers every word of its color."
@@ -521,7 +521,7 @@
       ],
       "appCompanionTip": "Deals 250+ words on a live 5×5 grid, sends private Spymaster color keys in Live Sync (or Hold-to-Peek), and includes Co-op Mode."
     },
-    "fullRulesMarkdown": "### The Goal\nUncover all of your team's secret words on a **5×5 grid** before the other team uncovers theirs—while steering clear of the instant-loss **Trapdoor**.\n\n### Setup\n- Split into **Red Team** and **Blue Team**, picking **1 Spymaster** for each side.\n- Deal a 5×5 grid in the app. In **Live Table Sync**, both Spymasters automatically see the color-coded key on their own phones while everyone else sees the clean grid. On a single device, Spymasters use **Hold-to-Peek**.\n- Give each Spymaster a whiteboard to quietly plan links and display their official **`CLUE — NUMBER`** sign.\n\n### Step-by-Step Turn Flow\n1. **Give One Clue:** The active Spymaster announces **one single word** and **one number** (e.g., `CAMPFIRE — 3`).\n   - *Special Numbers:* Saying **`0`** means *\"none of our words relate to this\"* (gives unlimited guesses); saying **`∞`** gives unlimited guesses to clean up earlier clues.\n2. **Stay Poker-Faced:** Once the clue is given, the Spymaster gives zero hints, nods, or reactions.\n3. **Guess Words:** Field Operatives debate aloud and tap 1 word at a time:\n   - **Your Color:** Nice! You may stop anytime or keep guessing up to **Number + 1** total guesses (the extra guess helps you catch up on missed words from earlier turns).\n   - **Neutral (Cream):** Turn ends safely.\n   - **Opponent's Color:** Gives them a free word and ends your turn immediately.\n   - **Trapdoor (Charcoal):** Instant defeat—the other team wins!\n\n### Clue Rules\n- Your clue must be **1 word** about meaning (never spelling or position on the grid).\n- Never use any unrevealed word currently on the board (or a form/root of it).\n\n### Co-op Mode (2–6 Players)\nToggle **Co-op Mode** in the app: 1 Clue-Giver guides the whole table to find **9 Green Target Words** within **6 turns** while avoiding **2 Trapdoors**.",
+    "fullRulesMarkdown": "### The Goal\nUncover all of your team's secret words on a **5×5 grid** before the other team uncovers theirs—while steering clear of the instant-loss **Trapdoor**.\n\n### Setup\n- Split into **Red Team** and **Blue Team**, picking **1 Spymaster** for each side.\n- Deal a 5×5 grid in the app. In **Live Table Sync**, both Spymasters automatically see the color-coded key on their own phones while everyone else sees the clean grid. On a single device, Spymasters use **Hold-to-Peek**.\n- Give each Spymaster a whiteboard to quietly plan links and display their official **`CLUE — NUMBER`** sign.\n\n### Step-by-Step Turn Flow\n1. **Give One Clue:** The active Spymaster announces **one single word** and **one number** (e.g., `CAMPFIRE — 3`).\n   - *Special Numbers:* Saying **`0`** means *\"none of our words relate to this\"* (gives unlimited guesses); saying **`∞`** gives unlimited guesses to clean up earlier clues.\n2. **Stay straight-faced:** Once the clue is given, the Spymaster gives zero hints, nods, or reactions.\n3. **Guess Words:** Field Operatives debate aloud and tap 1 word at a time:\n   - **Your Color:** Nice! You may stop anytime or keep guessing up to **Number + 1** total guesses (the extra guess helps you catch up on missed words from earlier turns).\n   - **Neutral (Cream):** Turn ends safely.\n   - **Opponent's Color:** Gives them a free word and ends your turn immediately.\n   - **Trapdoor (Charcoal):** Instant defeat—the other team wins!\n\n### Clue Rules\n- Your clue must be **1 word** about meaning (never spelling or position on the grid).\n- Never use any unrevealed word currently on the board (or a form/root of it).\n\n### Co-op Mode (2–6 Players)\nToggle **Co-op Mode** in the app: 1 Clue-Giver guides the whole table to find **9 Green Target Words** within **6 turns** while avoiding **2 Trapdoors**.",
     "appModuleSpec": {
       "moduleType": "5x5-spymaster-grid",
       "widgets": [
@@ -1454,8 +1454,79 @@
     "hasCoopMode": true
   },
   {
-    "id": "qwixx",
+    "id": "prove-it",
     "number": 22,
+    "title": "Prove It!",
+    "tagline": "Make a bold stunt claim—everyone backs YES or NO!",
+    "source": "recommended",
+    "players": "3–12",
+    "minPlayers": 3,
+    "maxPlayers": 12,
+    "playTime": "20–30 min",
+    "difficulty": "Easy",
+    "mode": "Competitive",
+    "categories": [
+      "Stunts",
+      "Investing",
+      "Party"
+    ],
+    "accentColor": "#B45309",
+    "supplies": {
+      "whiteboards": "1 per player",
+      "markers": "1 per player",
+      "extras": [
+        "Optional household items—or filter to Zero-Props"
+      ]
+    },
+    "cardRules": {
+      "overview": "Pitch the boldest number on silly, countable living-room stunts—then watch the top challenger try to prove it while everyone else backs YES or NO.",
+      "setup": [
+        "Give every player a whiteboard and marker. Pick **Zero-Props / Whiteboard-Only** or **All Challenges (+ Household Items)** in the app.",
+        "Play **6–8 rounds** (or race first to **12 points**)."
+      ],
+      "howToPlay": [
+        "Draw a countable Stunt in the app (like *\"How many marker caps can you flip upright in 60s?\"* or *\"Name countries while balancing on 1 foot\"*).",
+        "**Secret Pitch:** Everyone secretly writes the highest number *they* think they can pull off on their whiteboard and flips on **3–2–1**.",
+        "**Stunt Star:** The highest claim steps up! *(Tie? A quick 1-up pitch-off decides who goes.)*",
+        "**Crowd Backing:** Before the clock starts, every *other* player writes **YES** (Can do!) or **NO** (Too bold!)—plus optional **×2 Bold Boost**—and holds up their board.",
+        "**Showtime!** Start the timer while everyone cheers, counts aloud, and watches the Stunt Star chase their claim."
+      ],
+      "scoringAndWin": [
+        "**Stunt Star proves it:** Stunt Star **+3 pts** · every **YES** backer **+1 pt** (+2 with ×2 Boost).",
+        "**Stunt Star falls short:** Stunt Star **0 pts** · every **NO** backer **+1 pt** (+2 with ×2 Boost).",
+        "**Bold Boost Risk:** Wrong **×2** call loses **−1 pt**! First to **12 points** (or highest after 8 rounds) wins."
+      ],
+      "appCompanionTip": "Includes 90+ countable stunts with a Zero-Props filter, Secret Pitch & YES/NO Backer tracker, countdown audio, and auto-scoring."
+    },
+    "fullRulesMarkdown": "### The Goal\nBack up your bravado—or spot when your friends got a little too ambitious! Pitch the boldest number on silly countable stunts, then back **YES** or **NO** on whether the challenger can actually prove it.\n\n### Setup\n- Give every player a whiteboard and marker (markers and caps even double as props!).\n- Pick **Zero-Props / Whiteboard-Only** for instant play anywhere, or **All Challenges** if you have coins, spoons, cups, or pillows nearby.\n\n### Step-by-Step Round Flow\n1. **Reveal the Stunt:** Read the countable challenge aloud from the app.\n2. **Secret Whiteboard Pitch:** Everyone secretly writes the boldest number *they personally* think they can achieve and reveals on `3… 2… 1…`. *(Optional: allow 10 seconds of live raising!)*\n3. **Crown the Stunt Star:** The highest claim takes the floor! Ties are settled by a quick 1-up pitch-off.\n4. **Hold Up Backing Votes:** Every other player writes **`YES`** (they'll prove it) or **`NO`** (too bold!) on their whiteboard—and may optionally add **`×2`** for a Bold Boost! Hold all boards up before the clock starts.\n5. **Run the Clock:** Start the app's 30s or 60s timer while the table counts aloud!\n\n### Scoring (First to 12 Points or 8 Rounds)\n- **Stunt Star Proves Their Claim:** Stunt Star **+3 pts** · right `YES` backers **+1 pt** *(+2 with ×2)* · wrong `×2` calls **−1 pt**.\n- **Stunt Star Falls Short:** Stunt Star **0 pts** · right `NO` backers **+1 pt** *(+2 with ×2)* · wrong `×2` calls **−1 pt**.",
+    "appModuleSpec": {
+      "moduleType": "stunt-pitch-and-crowd-backing",
+      "widgets": [
+        "90+ hilarious quantifiable stunts with 1-tap filter: Zero-Props / Whiteboard-Only vs Household Props",
+        "Secret-Pitch & Highest-Claim Stunt Star selector",
+        "YES / NO / ×2 Bold Boost crowd-backing tracker (supports Live Table Sync phone votes!)",
+        "Dramatic 30s / 60s stunt timer with urgent warning ticks & game-show buzzer + auto-payout scorer"
+      ],
+      "datasets": [
+        "90+ family-friendly quantifiable living-room stunts"
+      ],
+      "timers": [
+        "60-second & 30-second stunt timers"
+      ],
+      "passAndPlay": false,
+      "scoreHelper": "Automates +3 Stunt Star payouts, +1 YES/NO backing votes, and +2/−1 Bold Boost outcomes.",
+      "notes": "Zero-Props filter guarantees you can always play with nothing but whiteboards, markers, and laughs!"
+    },
+    "artDirection": {
+      "visualConcept": "Whimsical circus-meets-living-room poster of a brass stopwatch, golden star coins, and patterned teacups balancing precariously on a wooden paddle amid festive confetti.",
+      "focalSubject": "A gleaming brass stopwatch and stacks of plain golden star coins balancing alongside a tower of teacups with a red pennant on a tilted ivory paddle.",
+      "paletteNotes": "Warm golden-amber backdrop (#B45309), ivory cream, coral red, cobalt blue, emerald.",
+      "mood": "Daring, boisterous, hilarious party bravado."
+    }
+  },
+  {
+    "id": "qwixx",
+    "number": 23,
     "title": "Qwixx",
     "tagline": "Roll six bright dice—every player acts on EVERY roll!",
     "source": "recommended",
@@ -1521,7 +1592,7 @@
   },
   {
     "id": "railroad-ink",
-    "number": 23,
+    "number": 24,
     "title": "Railroad Ink",
     "tagline": "Roll four route dice—connect highways & rails across 7 rounds!",
     "source": "recommended",
@@ -1587,9 +1658,9 @@
   },
   {
     "id": "say-anything",
-    "number": 24,
+    "number": 25,
     "title": "Say Anything",
-    "tagline": "Write anything—then bet on your friend's favorite!",
+    "tagline": "Write anything—then guess your friend's favorite!",
     "source": "recommended",
     "players": "3–12",
     "minPlayers": 3,
@@ -1598,45 +1669,44 @@
     "difficulty": "Easy",
     "mode": "Competitive",
     "categories": [
-      "Party",
-      "Betting"
+      "Party"
     ],
     "accentColor": "#C2410C",
     "supplies": {
       "whiteboards": "1 per player",
       "markers": "1 per player",
       "extras": [
-        "Optional: 2 coins per player (or bet in the app)"
+        "Optional: 2 star tokens or coins per player (or pick in the app)"
       ]
     },
     "cardRules": {
-      "overview": "Write tailored answers to fun personal questions for the rotating Judge—then bet your two tokens on whichever whiteboard answer they secretly picked.",
+      "overview": "Write tailored answers to fun personal questions for the rotating Judge—then place your two Star Tokens on whichever whiteboard answer they secretly picked.",
       "setup": [
-        "Give every player a whiteboard, marker, and **2 betting tokens** (coins, or place bets right in the app).",
+        "Give every player a whiteboard, marker, and **2 Star Tokens** (coins, or place digital picks right in the app).",
         "Rotate the **Judge** clockwise (2 turns each with 3–6 players; 1 turn each with 7–12)."
       ],
       "howToPlay": [
         "The Judge draws a personal prompt in the app (like *\"Best midnight snack?\"*) and reads it aloud.",
         "Everyone else writes 1 answer on their whiteboard and sets it face-up in the center. *(No duplicates—first one down keeps it!)*",
         "The Judge reads all boards aloud, then secretly locks their **1 favorite** in the app.",
-        "Everyone else places their **2 betting tokens** on whichever whiteboard(s) they think the Judge chose—stack both on one or split across two!",
+        "Everyone else places their **2 Star Tokens** on whichever whiteboard(s) they think the Judge chose—stack both on one or split across two!",
         "Reveal the Judge’s pick, award points, erase boards, and pass the Judge role clockwise."
       ],
       "scoringAndWin": [
         "**Winning Author:** +1 pt for writing the Judge’s favorite.",
-        "**Correct Bets:** +1 pt per token on the winning answer (both tokens = +2 pts).",
+        "**Spot-On Picks:** +1 pt per Star Token on the winning answer (both tokens = +2 pts).",
         "**Judge:** +1 pt per token placed on their favorite (**max 3 pts** per turn). Highest total wins.",
         "**Co-op (Know Your Friend):** Non-Judges debate and pick a 1st (+2 pts) and 2nd (+1 pt) group guess at the Judge’s favorite."
       ],
       "appCompanionTip": "Offers 150+ warm opinion prompts, a hidden Judge picker, automatic max-3 Judge scoring, and Co-op: Know Your Friend mode."
     },
-    "fullRulesMarkdown": "### The Goal\nShow how well you really know the people at the table! Write answers tailored to the rotating Judge's taste, then bet smart on which whiteboard they secretly love most.\n\n### Setup\n- Give every player a whiteboard and marker—boards sit face-up in the center as the live voting display!\n- Hand everyone **2 small tokens** (coins or paperclips) to toss directly onto whiteboards, or track bets cleanly inside the app.\n- **Game Length:** Everyone acts as Judge **twice** (3–6 players) or **once** (7–12 players).\n\n### Step-by-Step Round Flow\n1. **Read the Prompt:** The Judge draws an \"In my opinion…\" prompt from the app and reads it aloud.\n2. **Write & Display:** All other players write a snappy answer on their whiteboard and lay it face-up in the center. *(No duplicate answers—if someone beats you to your idea, write a fresh one.)*\n3. **Secret Pick:** The Judge reads every answer aloud, then quietly locks their single favorite in the app's **Select-O-Matic**.\n4. **Place 2 Bets:** Every other player places their **2 tokens** on any answer(s)—even their own! Put both on one answer for +2 potential points, or split across two to hedge.\n5. **Reveal & Score:** The Judge reveals their pick and awards points.\n\n### Scoring & Winning\n- **Winning Author:** **+1 pt**\n- **Winning Bets:** **+1 pt per token** on the Judge's favorite.\n- **Judge Bonus:** **+1 pt per token** placed on their favorite, **capped at 3 pts** per turn.\n- Highest score after everyone's Judge turns wins!\n\n### Co-op Mode: Know Your Friend\nToggle **Co-op: Know Your Friend** in the app. Everyone still writes answers tailored to the rotating Judge, who secretly locks their favorite—then the rest of the table discusses together and submits a **1st Consensus Pick (+2 pts)** and a **2nd Backup Pick (+1 pt)** to build your Group Warmth Score!",
+    "fullRulesMarkdown": "### The Goal\nShow how well you really know the people at the table! Write answers tailored to the rotating Judge's taste, then predict which whiteboard they secretly love most.\n\n### Setup\n- Give every player a whiteboard and marker—boards sit face-up in the center as the live answer gallery!\n- Hand everyone **2 Star Tokens** (coins, buttons, or paperclips) to place directly onto whiteboards, or track picks cleanly inside the app.\n- **Game Length:** Everyone acts as Judge **twice** (3–6 players) or **once** (7–12 players).\n\n### Step-by-Step Round Flow\n1. **Read the Prompt:** The Judge draws an \"In my opinion…\" prompt from the app and reads it aloud.\n2. **Write & Display:** All other players write a snappy answer on their whiteboard and lay it face-up in the center. *(No duplicate answers—if someone beats you to your idea, write a fresh one.)*\n3. **Secret Pick:** The Judge reads every answer aloud, then quietly locks their single favorite in the app's **Select-O-Matic**.\n4. **Place 2 Star Tokens:** Every other player places their **2 Star Tokens** on any answer(s)—even their own! Put both on one answer for +2 potential points, or split across two to cover two favorites.\n5. **Reveal & Score:** The Judge reveals their pick and awards points.\n\n### Scoring & Winning\n- **Winning Author:** **+1 pt**\n- **Winning Picks:** **+1 pt per Star Token** on the Judge's favorite.\n- **Judge Bonus:** **+1 pt per token** placed on their favorite, **capped at 3 pts** per turn.\n- Highest score after everyone's Judge turns wins!\n\n### Co-op Mode: Know Your Friend\nToggle **Co-op: Know Your Friend** in the app. Everyone still writes answers tailored to the rotating Judge, who secretly locks their favorite—then the rest of the table discusses together and submits a **1st Consensus Pick (+2 pts)** and a **2nd Backup Pick (+1 pt)** to build your Group Warmth Score!",
     "appModuleSpec": {
       "moduleType": "opinion-deck-and-select-o-matic",
       "widgets": [
         "150+ warm, funny, family-and-friends Say Anything prompts (5 themed styles per card)",
         "Secret Select-O-Matic dial (Judge secretly taps winning player/answer number and locks screen until reveal)",
-        "Quick betting tally scorer (+1 author, +1 per winning bet token, auto-capped +3 max for Judge)",
+        "Quick Star Token tally scorer (+1 author, +1 per winning token, auto-capped +3 max for Judge)",
         "Rotation tracker (1× or 2× Judge per player) & leaderboard"
       ],
       "datasets": [
@@ -1646,12 +1716,12 @@
         "Optional 45s answer timer"
       ],
       "passAndPlay": false,
-      "scoreHelper": "Enforces the exact +1 author, +1/token bettor, and max-3 Judge bonus rule automatically.",
+      "scoreHelper": "Enforces the exact +1 author, +1/token pick, and max-3 Judge bonus rule automatically.",
       "notes": "Using physical whiteboards arranged around the table with coins/tokens tossed right onto them feels just like the award-winning tabletop box!"
     },
     "artDirection": {
-      "visualConcept": "Vibrant retro conversation-party poster bursting with overlapping speech bubbles, twinkling star badges, and a glowing golden trophy heart.",
-      "focalSubject": "A joyful bouquet of colorful crisp speech bubbles—coral, cobalt, emerald, and plum—floating around a central gleaming golden heart-star selector dial and pairs of shiny betting tokens.",
+      "visualConcept": "Vibrant retro conversation-party poster bursting with overlapping speech bubbles, twinkling star medallions, and a gleaming golden trophy heart.",
+      "focalSubject": "A joyful bouquet of colorful crisp speech bubbles—coral, cobalt, emerald, and plum—floating around a central gleaming golden heart emblem surrounded by shiny golden star medallions and enamel heart pins.",
       "paletteNotes": "Warm sunlit coral-apricot backdrop, crisp cream speech bubbles, marigold gold highlights, cobalt and emerald accents.",
       "mood": "Warm, personal, sparkling with inside jokes."
     },
@@ -1659,7 +1729,7 @@
   },
   {
     "id": "scattergories",
-    "number": 25,
+    "number": 26,
     "title": "Scattergories",
     "tagline": "Twelve categories, one letter, three frantic minutes!",
     "source": "pdf",
@@ -1731,7 +1801,7 @@
   },
   {
     "id": "taboo",
-    "number": 26,
+    "number": 27,
     "title": "Taboo",
     "tagline": "Describe the word—dodge all five forbidden traps!",
     "source": "recommended",
@@ -1800,7 +1870,7 @@
   },
   {
     "id": "taskmaster",
-    "number": 27,
+    "number": 28,
     "title": "Taskmaster",
     "tagline": "Crack the wax seal—complete absurd tasks for the Taskmaster’s favor!",
     "source": "recommended",
@@ -1870,7 +1940,7 @@
   },
   {
     "id": "telestrations",
-    "number": 28,
+    "number": 29,
     "title": "Telestrations",
     "tagline": "The hilarious game of drawing telephone!",
     "source": "recommended",
@@ -1941,7 +2011,7 @@
   },
   {
     "id": "top-ten",
-    "number": 29,
+    "number": 30,
     "title": "Top Ten",
     "tagline": "Rank wild answers from 1 (mild) to 10 (chaos)!",
     "source": "pdf",
@@ -2007,77 +2077,6 @@
     }
   },
   {
-    "id": "wanna-bet",
-    "number": 30,
-    "title": "Wanna Bet?",
-    "tagline": "Bid bold on silly stunts—everyone else bets NAIL IT or FAIL!",
-    "source": "recommended",
-    "players": "3–12",
-    "minPlayers": 3,
-    "maxPlayers": 12,
-    "playTime": "20–30 min",
-    "difficulty": "Easy",
-    "mode": "Competitive",
-    "categories": [
-      "Stunts",
-      "Betting",
-      "Party"
-    ],
-    "accentColor": "#B45309",
-    "supplies": {
-      "whiteboards": "1 per player",
-      "markers": "1 per player",
-      "extras": [
-        "Optional household items—or filter to Zero-Props"
-      ]
-    },
-    "cardRules": {
-      "overview": "Outbid your friends on silly, countable living-room stunts—then watch the boldest bidder try to pull it off while everyone else bets YES or NO.",
-      "setup": [
-        "Give every player a whiteboard and marker. Pick **Zero-Props / Whiteboard-Only** or **All Challenges (+ Household Items)** in the app.",
-        "Play **6–8 rounds** (or race first to **12 points**)."
-      ],
-      "howToPlay": [
-        "Draw a countable Stunt in the app (like *\"How many marker caps can you flip upright in 60s?\"* or *\"Name countries while balancing on 1 foot\"*).",
-        "**Blind Bid:** Everyone secretly writes the highest number *they* think they can pull off on their whiteboard and flips on **3–2–1**.",
-        "**Stunt Star:** The highest bidder steps up! *(Tie? Quick 1-up bid-off decides who goes.)*",
-        "**Side-Bets:** Before the timer starts, every *other* player writes **YES** (Nail it!) or **NO** (Fail!)—plus optional **×2** Double-Down—and holds up their board.",
-        "**Showtime!** Start the timer while everyone cheers, counts aloud, and watches the Stunt Star chase their bid."
-      ],
-      "scoringAndWin": [
-        "**Stunt Star succeeds:** Stunt Star **+3 pts** · every **YES** bet **+1 pt** (+2 if ×2).",
-        "**Stunt Star falls short:** Stunt Star **0 pts** · every **NO** bet **+1 pt** (+2 if ×2).",
-        "**Double-Down Risk:** Wrong **×2** bet loses **−1 pt**! First to **12 points** (or highest after 8 rounds) wins."
-      ],
-      "appCompanionTip": "Includes 90+ countable stunts with a Zero-Props filter, Blind-Bid & YES/NO bet tracker, dramatic countdown audio, and auto-scoring."
-    },
-    "fullRulesMarkdown": "### The Goal\nBack up your bravado—or profit from your friends' overconfidence! Bid high on silly countable stunts, then bet **YES** or **NO** on whether the highest bidder can actually deliver.\n\n### Setup\n- Give every player a whiteboard and marker (markers and caps even double as props!).\n- Pick **Zero-Props / Whiteboard-Only** for instant play anywhere, or **All Challenges** if you have coins, spoons, cups, or pillows nearby.\n\n### Step-by-Step Round Flow\n1. **Reveal the Stunt:** Read the countable challenge aloud from the app.\n2. **Blind Whiteboard Bid:** Everyone secretly writes the boldest number *they personally* think they can achieve and reveals on `3… 2… 1…`. *(Optional: allow 10 seconds of live auction outbidding!)*\n3. **Crown the Stunt Star:** The highest bidder takes the floor! Ties are settled by a quick 1-up bid-off.\n4. **Hold Up Side-Bets:** Every other player writes **`YES`** (they'll make it) or **`NO`** (they'll fall short) on their whiteboard—and may optionally write **`×2`** to Double-Down! Hold all boards up before the clock starts.\n5. **Run the Clock:** Start the app's 30s or 60s timer while the table counts aloud!\n\n### Scoring (First to 12 Points or 8 Rounds)\n- **Stunt Star Beats or Matches Bid:** Stunt Star **+3 pts** · right `YES` bets **+1 pt** *(+2 if ×2)* · wrong `×2` bets **−1 pt**.\n- **Stunt Star Falls Short:** Stunt Star **0 pts** · right `NO` bets **+1 pt** *(+2 if ×2)* · wrong `×2` bets **−1 pt**.",
-    "appModuleSpec": {
-      "moduleType": "stunt-auction-and-side-betting",
-      "widgets": [
-        "90+ hilarious quantifiable stunts with 1-tap filter: Zero-Props / Whiteboard-Only vs Household Props",
-        "Blind-Bid & Highest-Bidder Stunt Star selector",
-        "YES / NO / ×2 Double-Down side-bet tracker (supports Live Table Sync phone betting!)",
-        "Dramatic 30s / 60s stunt timer with urgent warning ticks & game-show buzzer + auto-payout scorer"
-      ],
-      "datasets": [
-        "90+ family-friendly quantifiable stupid human tricks & living-room stunts"
-      ],
-      "timers": [
-        "60-second & 30-second stunt timers"
-      ],
-      "passAndPlay": false,
-      "scoreHelper": "Automates +3 Stunt Star payouts, +1 YES/NO bets, and +2/−1 Double-Down outcomes.",
-      "notes": "Zero-Props filter guarantees you can always play with nothing but whiteboards, markers, and laughs!"
-    },
-    "artDirection": {
-      "visualConcept": "Whimsical circus-meets-living-room poster of a brass stopwatch, striped betting chips, and teacups balancing precariously on a wooden paddle amid golden confetti.",
-      "focalSubject": "A gleaming brass stopwatch and stacked betting chips balancing alongside teacups on a lively ivory paddle.",
-      "paletteNotes": "Warm golden-amber backdrop (#B45309), ivory cream, coral red, cobalt blue, emerald.",
-      "mood": "Daring, boisterous, hilarious party bravado."
-    }
-  },
-  {
     "id": "wavelength",
     "number": 31,
     "title": "Wavelength",
@@ -2108,7 +2107,7 @@
       ],
       "howToPlay": [
         "**Broadcaster:** Spin and privately peek at the hidden target, read the Spectrum card (like *Hot ↔ Cold*), close the shutter, and give **1 clue**.",
-        "Keep clues to 1 real thought—no words from the card, synonyms, or numbers—then stay completely silent and poker-faced!",
+        "Keep clues to 1 real thought—no words from the card, synonyms, or numbers—then stay completely silent and straight-faced!",
         "**Team Dial:** Teammates debate out loud (no percentages!) and drag the red needle where they think the target sits.",
         "**Left or Right:** The *opposing* team predicts whether the 4-pt bullseye is to the **LEFT** or **RIGHT** of the needle.",
         "**Reveal!** Open the shutter, score points, and pass play to the other team with a new Broadcaster."
@@ -2121,7 +2120,7 @@
       ],
       "appCompanionTip": "Powers the interactive semicircular dial with lockable shutter, draggable needle, 120+ Spectrum cards, and Catch-Up detection."
     },
-    "fullRulesMarkdown": "### The Goal\nTune right into your teammate's brain! Be the first team to **10 points** by guiding the dial onto a hidden target along a spectrum between two opposites.\n\n### Setup\n- Split into **2 Teams** (**Left Brain** vs. **Right Brain**). To balance going first, Team 1 starts at **0 pts** and Team 2 starts at **1 pt**.\n- Open the **Wavelength Interactive Dial** in the app.\n\n### Step-by-Step Turn Flow\n1. **Broadcaster Peeks:** Tap **Spin & Peek** so only the active Broadcaster sees where the `2-3-4-3-2` target sits. Read both ends of the Spectrum card aloud (e.g., `Underrated ↔ Overrated`), close the shutter, and say **1 clue**—then stay silent and poker-faced!\n2. **Team Debates & Dials:** Teammates talk it through (avoid saying percentages like *\"25%\"*) and drag the red needle into place.\n3. **Opponents Call Left or Right:** The other team briefly agrees whether the 4-point center lies to the **LEFT** or **RIGHT** of the needle.\n4. **Open the Shutter & Score:**\n   - **Broadcaster's Team:** **4 pts** (center), **3 pts** (inner), **2 pts** (outer), **0 pts** (miss). Border line ties always award the higher wedge.\n   - **Opposing Team:** **+1 pt** if their Left/Right call was right—*unless* the active team scored a 4-pt bullseye.\n5. **Catch-Up Bonus:** If the active team scores **4 points** and is *still behind* after scoring, they immediately take another turn with a new Broadcaster!\n\n### Clue Rules\n- Must be a **single real thought** (fictional things are fine, just don't mash two ideas together or make something up).\n- Stay on topic; never use words on the card, synonyms of them, or numbers/ratios (titles like *Three's Company* are fine).\n- *Tip:* Short, punchy clues (under 5 words, no *\"very\"* or *\"kind of\"*) are the most fun!\n\n### Winning & Co-op Mode\n- **Teams:** First to **10 points** wins (ties play sudden-death turns).\n- **Co-op Mode (2–5 Players):** Play a 7-card deck with no Left/Right calls; hitting the center scores **3 pts + adds 1 bonus card**! Aim for **16+** (You won!), **19–21** (Same wavelength), or **22+** (Galaxy brain!).",
+    "fullRulesMarkdown": "### The Goal\nTune right into your teammate's brain! Be the first team to **10 points** by guiding the dial onto a hidden target along a spectrum between two opposites.\n\n### Setup\n- Split into **2 Teams** (**Left Brain** vs. **Right Brain**). To balance going first, Team 1 starts at **0 pts** and Team 2 starts at **1 pt**.\n- Open the **Wavelength Interactive Dial** in the app.\n\n### Step-by-Step Turn Flow\n1. **Broadcaster Peeks:** Tap **Spin & Peek** so only the active Broadcaster sees where the `2-3-4-3-2` target sits. Read both ends of the Spectrum card aloud (e.g., `Underrated ↔ Overrated`), close the shutter, and say **1 clue**—then stay silent and straight-faced!\n2. **Team Debates & Dials:** Teammates talk it through (avoid saying percentages like *\"25%\"*) and drag the red needle into place.\n3. **Opponents Call Left or Right:** The other team briefly agrees whether the 4-point center lies to the **LEFT** or **RIGHT** of the needle.\n4. **Open the Shutter & Score:**\n   - **Broadcaster's Team:** **4 pts** (center), **3 pts** (inner), **2 pts** (outer), **0 pts** (miss). Border line ties always award the higher wedge.\n   - **Opposing Team:** **+1 pt** if their Left/Right call was right—*unless* the active team scored a 4-pt bullseye.\n5. **Catch-Up Bonus:** If the active team scores **4 points** and is *still behind* after scoring, they immediately take another turn with a new Broadcaster!\n\n### Clue Rules\n- Must be a **single real thought** (fictional things are fine, just don't mash two ideas together or make something up).\n- Stay on topic; never use words on the card, synonyms of them, or numbers/ratios (titles like *Three's Company* are fine).\n- *Tip:* Short, punchy clues (under 5 words, no *\"very\"* or *\"kind of\"*) are the most fun!\n\n### Winning & Co-op Mode\n- **Teams:** First to **10 points** wins (ties play sudden-death turns).\n- **Co-op Mode (2–5 Players):** Play a 7-card deck with no Left/Right calls; hitting the center scores **3 pts + adds 1 bonus card**! Aim for **16+** (You won!), **19–21** (Same wavelength), or **22+** (Galaxy brain!).",
     "appModuleSpec": {
       "moduleType": "interactive-spectrum-dial",
       "widgets": [
@@ -2148,10 +2147,10 @@
     "hasCoopMode": true
   },
   {
-    "id": "wits-and-wagers",
+    "id": "wits-and-ventures",
     "number": 32,
-    "title": "Wits & Wagers",
-    "tagline": "Guess the number—then bet like Vegas!",
+    "title": "Wits & Ventures",
+    "tagline": "Estimate the number—then invest for big returns!",
     "source": "recommended",
     "players": "4–12",
     "minPlayers": 4,
@@ -2161,7 +2160,7 @@
     "mode": "Competitive",
     "categories": [
       "Trivia",
-      "Betting",
+      "Investing",
       "Party"
     ],
     "accentColor": "#047857",
@@ -2169,54 +2168,54 @@
       "whiteboards": "1 per player (or pair)",
       "markers": "1 per player",
       "extras": [
-        "Optional: 2 coins per player (or bet in the app)"
+        "Optional: 2 coins per player (or invest in the app)"
       ]
     },
     "cardRules": {
-      "overview": "You don’t need to know trivia to win—write your best number guess, line up all whiteboards low-to-high, and bet Vegas odds on whoever you trust most.",
+      "overview": "You don’t need to know trivia to win—write your best number estimate, line up all whiteboards low-to-high, and invest in whoever you trust most.",
       "setup": [
-        "Give each player (or pair) a whiteboard and marker. Everyone starts with **2 permanent betting tokens** (each worth **1 chip**—they always return!).",
+        "Give each player (or pair) a whiteboard and marker. Everyone starts with **2 permanent Angel Tokens** (each worth **1 coin**—they always return!).",
         "Clear space in the center to line up whiteboards smallest-to-largest across **7 rounds**."
       ],
       "howToPlay": [
         "Read a numerical trivia question from the app (a year, distance, count, percentage, etc.).",
         "Everyone secretly writes **1 number** on their whiteboard. Flip and line all boards up left-to-right from **smallest to largest** (exact duplicates stack together).",
-        "The app sets **Vegas Odds**: middle slot pays **2:1**, stepping outward to **3:1, 4:1, 5:1**, plus a far-left **6:1** slot for *\"All Guesses Too High.\"*",
-        "**Bet (30s):** Put your 2 tokens on 1 or 2 slots (your own OR someone else’s!). From Round 2+, you may stack won chips on top for huge payouts.",
-        "**Reveal:** The closest guess **without going over** wins! *(All guesses too high? The 6:1 slot wins!)*"
+        "The app sets **Market Multipliers**: middle estimate pays **2×**, stepping outward to **3×, 4×, 5×**, plus a far-left **6×** slot for *\"All Estimates Too High.\"*",
+        "**Invest (30s):** Put your 2 Angel Tokens on 1 or 2 estimates (your own OR someone else’s!). From Round 2+, reinvest earned coins on top for bigger returns.",
+        "**Reveal:** The closest estimate **without going over** wins! *(All estimates too high? The 6× slot wins!)*"
       ],
       "scoringAndWin": [
-        "**Winning Guess Author:** +3 bonus chips!",
-        "**Winning Bets:** Win staked amount × slot odds (each base token = 1 chip) and keep your chips. Losing extra chips go to the bank; your 2 base tokens always return.",
-        "Most chips after **7 rounds** wins!",
-        "**Co-op (Group Bankroll):** Line up guesses as usual, then place **1 shared Team Bet** from a 10-chip bankroll across 7 rounds."
+        "**Winning Estimate Founder:** +3 bonus coins!",
+        "**Winning Investments:** Earn invested amount × multiplier (each Angel Token = 1 coin) and keep your coins. Missed extra coins return to the treasury; your 2 Angel Tokens always come back.",
+        "Biggest coin portfolio after **7 rounds** wins!",
+        "**Co-op (Group Fund):** Line up estimates as usual, then make **1 shared Group Investment** from a 10-coin seed fund across 7 rounds."
       ],
-      "appCompanionTip": "Deals 100+ numerical trivia questions, auto-sorts guesses onto a live 2:1–6:1 Vegas Odds Mat, and pays out every bet automatically."
+      "appCompanionTip": "Deals 100+ numerical trivia questions, auto-sorts estimates onto a live 2×–6× Market Board, and calculates every return automatically."
     },
-    "fullRulesMarkdown": "### The Goal\nBuild the biggest stack of chips over **7 rounds** of wild numerical trivia—either by guessing close or by betting smart on the sharpest (or luckiest!) player at the table.\n\n### Setup\n- Give every player (or team of 2 in 8–12 player groups) a whiteboard and marker.\n- Everyone starts with **2 permanent betting tokens** in the app. Each base token counts as **1 chip** when wagering and is *never* lost—even if your bet misses, both base tokens return next round!\n\n### Step-by-Step Round Flow (7 Rounds)\n1. **Read the Question:** Every answer is a concrete number (e.g., *\"How many muscles are in an elephant's trunk?\"*).\n2. **Write & Sort:** Everyone secretly writes 1 number on their whiteboard. Reveal and physically line the boards up across the table from **smallest (left)** to **largest (right)**. Identical guesses share the same slot.\n3. **Vegas Odds:** Enter the guesses in the app—the center slot(s) pay **2:1**, stepping outward symmetrically to **3:1**, **4:1**, and **5:1**, with a permanent far-left **6:1** space for **\"Smaller Than All Guesses.\"**\n4. **Place Bets (30s):** Put your 2 betting tokens on any 1 or 2 slots (you never have to bet on your own guess!). Starting Round 2, you may stack any of your previously won chips onto your tokens to risk bigger payouts.\n5. **Reveal (\"Price Is Right\" Rule):**\n   - The winning whiteboard is the number **closest to the real answer without going over**.\n   - If **every** guess went over, the **6:1** space wins!\n\n### Payouts & Winning\n- **Winning Author Bonus:** **+3 chips** to whoever wrote the winning guess.\n- **Winning Bets:** Keep your staked chips AND win `(base token + stacked chips) × slot odds`.\n- **Losing Bets:** Any extra won chips you stacked are lost; your 2 permanent base tokens always come back.\n- After Round 7 (famous for wild all-in bets!), the biggest chip stack wins!\n\n### Co-op Mode: Group Bankroll\nToggle **Co-op: Group Bankroll** in the app. Everyone still writes independent guesses and lines them up low-to-high, then the whole table agrees on **1 shared Team Bet** from a **10-Chip Group Bankroll** across 7 rounds to break the house!",
+    "fullRulesMarkdown": "### The Goal\nGrow the biggest coin portfolio over **7 rounds** of wild numerical trivia—either by estimating close or by investing smart in the sharpest (or luckiest!) mind at the table.\n\n### Setup\n- Give every player (or team of 2 in 8–12 player groups) a whiteboard and marker.\n- Everyone starts with **2 permanent Angel Tokens** in the app. Each Angel Token counts as **1 coin** when investing and is *never* lost—even if an investment misses, both Angel Tokens return next round!\n\n### Step-by-Step Round Flow (7 Rounds)\n1. **Read the Question:** Every answer is a concrete number (e.g., *\"How many muscles are in an elephant's trunk?\"*).\n2. **Write & Sort:** Everyone secretly writes 1 number on their whiteboard. Reveal and physically line the boards up across the table from **smallest (left)** to **largest (right)**. Identical estimates share the same slot.\n3. **Market Multipliers:** Enter the estimates in the app—the center slot(s) pay **2×** *(with an even number of unique estimates, the two middle slots start at **3×**)*, stepping outward symmetrically to **3×**, **4×**, and **5×**, with a permanent far-left **6×** space for **\"Smaller Than All Estimates.\"**\n4. **Invest (30s):** Put your 2 Angel Tokens on any 1 or 2 slots (you never have to invest in your own estimate!). Starting Round 2, you may stack any of your previously earned coins onto your tokens to aim for massive returns.\n5. **Reveal (\"Closest Without Going Over\"):**\n   - The winning whiteboard is the number **closest to the real answer without going over**.\n   - If **every** estimate went over, the **6×** space wins!\n\n### Returns & Winning\n- **Founder Bonus:** **+3 coins** to whoever wrote the winning estimate.\n- **Winning Investments:** Keep your invested coins AND earn `(Angel Token + extra coins) × slot multiplier`.\n- **Missed Investments:** Any extra earned coins you invested return to the treasury; your 2 permanent Angel Tokens always come back.\n- After Round 7 (famous for bold final-round investments!), the largest coin portfolio wins!\n\n### Co-op Mode: Group Fund\nToggle **Co-op: Group Fund** in the app. Everyone still writes independent estimates and lines them up low-to-high, then the whole table debates and makes **1 shared Group Investment** from a **10-Coin Seed Fund** across 7 rounds to hit Market Tycoon rank!",
     "appModuleSpec": {
-      "moduleType": "trivia-and-vegas-betting-mat",
+      "moduleType": "trivia-and-investment-market",
       "widgets": [
         "100+ verified numerical trivia questions with hidden answer reveal & fun fact note",
-        "Live Vegas Odds Mat: input/tap each player's whiteboard guess → auto-sorts smallest-to-largest and assigns exact 2:1 / 3:1 / 4:1 / 5:1 + 6:1 Too-High slots!",
-        "Per-player 2-token wager placer with optional chip-stacking slider (Rounds 2–7)",
-        "1-tap Answer Reveal that highlights the winning 'closest without going over' slot and auto-pays every player (+3 author bonus + odds payouts) across 7 rounds"
+        "Live Trivia Market Board: input/tap each player’s whiteboard estimate → auto-sorts smallest-to-largest and assigns exact 2× / 3× / 4× / 5× + 6× Too-High multipliers!",
+        "Per-player 2-token investor controls with optional coin-reinvestment slider (Rounds 2–7)",
+        "1-tap Answer Reveal that highlights the winning closest-without-going-over slot and auto-pays every player (+3 founder bonus + multiplier returns) across 7 rounds"
       ],
       "datasets": [
         "100+ fascinating, surprising, well-verified numerical trivia questions spanning pop culture, science, history, food, and world records"
       ],
       "timers": [
-        "30-second betting countdown"
+        "30-second investing countdown"
       ],
       "passAndPlay": false,
-      "scoreHelper": "Full automated casino banker: sorts guesses, computes Price-is-Right winner, pays 3-chip author bonus + 2:1..6:1 odds, tracks 7 rounds.",
-      "notes": "Because everyone lines up their physical whiteboards in order across the dining table, this feels like a real casino show!"
+      "scoreHelper": "Full automated portfolio tracker: sorts estimates, finds closest-without-going-over winner, pays +3 founder bonus + 2×..6× returns across 7 rounds.",
+      "notes": "Lining up everyone’s physical whiteboards in order across the dining table creates a tactile, interactive market board!"
     },
     "artDirection": {
-      "visualConcept": "Glamorous vintage Las Vegas casino-felt poster with crisp emerald baize, gleaming poker chips, and golden odds arcs.",
-      "focalSubject": "An isometric emerald casino betting table fanned with crisp white number slates in ascending order, topped with stacked coral, cobalt, and marigold poker chips beside a sparkling golden question-mark crest.",
-      "paletteNotes": "Rich casino-felt emerald green backdrop, warm gilded marigold gold, crimson and ivory poker-chip accents.",
-      "mood": "Electric, high-roller excitement, everyone's-in-it energy."
+      "visualConcept": "Crisp mid-century emerald-and-gold studio poster featuring a sleek wooden investment table fanned with blank ivory cards, plain golden star coins, a rising growth arrow, and a gleaming golden crown.",
+      "focalSubject": "An isometric wooden investment desk fanned with crisp blank ivory cards in ascending order, flanked by stacks of star-embossed golden coins beneath a rising golden growth arrow and golden crown.",
+      "paletteNotes": "Rich emerald green backdrop (#047857), warm gilded marigold gold, ivory cream, cobalt blue, and coral chart accents.",
+      "mood": "Clever, upbeat, high-growth investing excitement."
     },
     "hasCoopMode": true
   },

@@ -20,7 +20,7 @@ import { getMarkerColor, MARKER_COLORS } from '../../utils/colors';
 import {
   WITS_AND_WAGERS_QUESTIONS,
   type WitsQuestion,
-} from '../data/wits-and-wagers';
+} from '../data/wits-and-ventures';
 
 type RoundPhase = 'guesses' | 'betting' | 'revealed';
 type WitsPlayMode = 'competitive' | 'coop';
@@ -51,36 +51,36 @@ function getCoopBankrollRank(
 ): { title: string; badge: string; subtitle: string } {
   if (bankroll >= 150) {
     return {
-      title: 'House Breakers! 💎',
-      badge: 'LEGENDARY TABLE',
-      subtitle: `Turned 10 chips into ${bankroll} with ${roundsHit}/7 hits — the Vegas pit boss just locked the vault!`,
+      title: 'Market Tycoons! 💎',
+      badge: 'LEGENDARY FUND',
+      subtitle: `Grew 10 coins into ${bankroll} with ${roundsHit}/7 hits — a hall-of-fame investment run!`,
     };
   }
   if (bankroll >= 75) {
     return {
-      title: 'Trivia Sharks! 🦈',
-      badge: 'MASTER ODDS READERS',
-      subtitle: `Stacked ${bankroll} chips across ${roundsHit}/7 hits — razor-sharp instincts and bold wagers!`,
+      title: 'Venture Pros! 📈',
+      badge: 'SHARP ANALYSTS',
+      subtitle: `Built ${bankroll} coins across ${roundsHit}/7 hits — razor-sharp instincts and bold investments!`,
     };
   }
   if (bankroll >= 35) {
     return {
-      title: 'High Rollers! 🎰',
-      badge: 'BIG WINNERS',
-      subtitle: `Finished strong at ${bankroll} chips (${roundsHit}/7 hits) — you owned the emerald baize tonight!`,
+      title: 'Growth Investors! 🌟',
+      badge: 'BIG RETURNS',
+      subtitle: `Finished strong at ${bankroll} coins (${roundsHit}/7 hits) — your group fund soared tonight!`,
     };
   }
   if (bankroll >= 15) {
     return {
-      title: 'Vegas Regulars! 🎲',
-      badge: 'PROFITABLE NIGHT',
-      subtitle: `Walked away up at ${bankroll} chips (${roundsHit}/7 hits) — steady hands and smart calls!`,
+      title: 'Smart Savers! 🪙',
+      badge: 'STEADY GROWTH',
+      subtitle: `Walked away up at ${bankroll} coins (${roundsHit}/7 hits) — steady hands and smart calls!`,
     };
   }
   return {
-    title: 'Penny Slot Rookies! 🪙',
-    badge: 'HOUSE WINS THIS ONE',
-    subtitle: `Ended at ${bankroll} chips (${roundsHit}/7 hits) — tough bounces! Shuffle up and run it back!`,
+    title: 'Seed Savers! 🌱',
+    badge: 'MARKET DIP',
+    subtitle: `Ended at ${bankroll} coins (${roundsHit}/7 hits) — tough market bounces! Reset and run it back!`,
   };
 }
 
@@ -191,8 +191,8 @@ function buildSortedVegasMat(bettors: BettorPlayer[]): BettingSlot[] {
       const dist = Math.abs(idx - mid);
       odds = Math.min(5, 2 + dist);
     } else {
-      // Official Wits & Wagers rule: with an even number of unique guesses,
-      // skip the 2:1 center slot and start the two middle guesses at 3:1!
+      // With an even number of unique estimates, skip the 2× center slot
+      // and start the two middle estimates at 3×!
       const leftMid = count / 2 - 1;
       const rightMid = count / 2;
       const dist = idx <= leftMid ? leftMid - idx : idx - rightMid;
@@ -701,7 +701,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
       const nextBankroll = Math.max(0, coopBankroll + coopRoundOutcome.netDelta);
       const chosenSlot = coopRoundOutcome.chosenSlot;
       const chosenLabel = !chosenSlot
-        ? 'No Bet'
+        ? 'No Investment'
         : chosenSlot.isAllTooHigh
           ? 'ALL TOO HIGH'
           : `${formatNumber(chosenSlot.value!, currentQuestion.unit === 'year')} (${chosenSlot.authorNames.join(' & ')})`;
@@ -742,7 +742,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
     });
     setBettors(nextBettors);
     awardsToSync.forEach(({ playerId, delta }) => {
-      awardPoints(playerId, delta, `Wits & Wagers Rd ${roundNumber}`);
+      awardPoints(playerId, delta, `Wits & Ventures Rd ${roundNumber}`);
     });
     setPayoutsBanked(true);
     playChime(soundEnabled);
@@ -840,7 +840,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
       <div className="cardstock-card rounded-3xl p-8 text-center space-y-2">
         <Radio className="w-8 h-8 text-[#059669] mx-auto animate-pulse" />
         <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-          Syncing Wits &amp; Wagers Casino…
+          Syncing Wits &amp; Ventures Market…
         </h3>
         <p className="text-sm text-[#525B6E]">
           Connected to Live Table <span className="font-mono font-bold">{sync.roomCode}</span>. Waiting for Host’s trivia question!
@@ -876,12 +876,12 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                     : 'text-[#525B6E] hover:text-[#1F2430]'
                 }`}
               >
-                Co-op: Group Bankroll
+                Co-op: Group Fund
               </button>
             </div>
           ) : (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              {isCoop ? '🎰 Co-op: Group Bankroll' : '🎲 Classic Competitive'}
+              {isCoop ? '📈 Co-op: Group Fund' : '🪙 Classic Competitive'}
             </span>
           )}
 
@@ -893,7 +893,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5]"
               >
                 <TimerIcon className="w-3.5 h-3.5" />
-                30s Bet Timer
+                30s Invest Timer
               </button>
             )}
             <button
@@ -927,7 +927,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           )}
           {viewRoundNumber === 7 && (
             <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]">
-              FINAL ROUND — GO ALL-IN!
+              FINAL ROUND — INVEST BIG!
             </span>
           )}
         </div>
@@ -957,7 +957,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           <div className="grid grid-cols-3 gap-2.5 text-center pt-1">
             <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
-                Group Bankroll
+                Group Fund
               </div>
               <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums inline-flex items-center justify-center gap-1.5 mt-0.5">
                 <Coins className="w-5 h-5 text-[#D97706]" />
@@ -1027,7 +1027,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           </p>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
             <span className="px-3.5 py-1.5 rounded-xl bg-white border border-[#A7F3D0] text-xs font-extrabold text-[#065F46]">
-              Final Bankroll: {viewCoopBankroll} Chips
+              Final Fund: {viewCoopBankroll} Coins
             </span>
             <span className="px-3.5 py-1.5 rounded-xl bg-white border border-[#FDE68A] text-xs font-extrabold text-[#92400E]">
               Accuracy: {viewCoopRoundsHit} / 7 Hits
@@ -1041,7 +1041,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                   onClick={() => {
                     const bonus = Math.max(1, Math.min(5, viewCoopRoundsHit));
                     players.forEach((p) =>
-                      awardPoints(p.id, bonus, `Wits & Wagers Co-op (${viewCoopRank.title})`)
+                      awardPoints(p.id, bonus, `Wits & Ventures Co-op (${viewCoopRank.title})`)
                     );
                     setCoopScoreSynced(true);
                     playChime(soundEnabled);
@@ -1058,7 +1058,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] transition"
               >
                 <RefreshCw className="w-4 h-4" />
-                Deal Another 7-Round Co-op
+                Start Another 7-Round Co-op
               </button>
             </div>
           )}
@@ -1069,10 +1069,10 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
         <div className="rounded-3xl bg-[#ECFDF5] border-2 border-[#059669] p-6 text-center shadow-sm">
           <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-[#065F46] mb-1">
             <Trophy className="w-4 h-4" />
-            Vegas High-Roller Champion!
+            Top Venture Investor!
           </div>
           <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
-            {sortedLeaderboard[0].name} Wins with {sortedLeaderboard[0].chips} Chips!
+            {sortedLeaderboard[0].name} Wins with {sortedLeaderboard[0].chips} Coins!
           </h3>
           {sync.isHost && (
             <button
@@ -1081,7 +1081,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               className="mt-4 inline-flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] transition"
             >
               <RefreshCw className="w-4 h-4" />
-              Deal Another 7-Round Table
+              Start Another 7-Round Market
             </button>
           )}
         </div>
@@ -1147,7 +1147,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 Submit Your Numerical Guess!
               </h3>
               <p className="text-xs text-[#525B6E] mt-0.5">
-                Write your guess on your whiteboard AND optionally send it directly to Host’s Vegas Mat below!
+                Write your estimate on your whiteboard AND optionally send it directly to the Market Board below!
               </p>
             </div>
 
@@ -1179,7 +1179,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               <div className="text-center">
                 <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
                   <CheckCircle2 className="w-4 h-4" />
-                  Guess Sent to Host: {guestSubmittedVal} (you can update it until betting starts!)
+                  Estimate Sent to Host: {guestSubmittedVal} (you can update it until investing starts!)
                 </span>
               </div>
             )}
@@ -1210,7 +1210,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 <p className="text-xs text-[#525B6E]">
                   {sync.isLiveRoom
                     ? 'Connected Guests can send their numbers right from their phones — or enter/edit any player’s guess here!'
-                    : 'Everyone writes a number secretly, flips simultaneously, then enter them below to auto-sort the Vegas mat!'}
+                    : 'Everyone writes a number secretly, flips simultaneously, then enter them below to auto-sort the Market Board!'}
                 </p>
               </div>
               <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
@@ -1301,7 +1301,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl font-extrabold text-base text-white bg-[#047857] hover:bg-[#065F46] disabled:bg-[#94A3B8] shadow-md transition"
             >
               <Sparkles className="w-5 h-5" />
-              Sort Guesses &amp; Open Vegas Betting Mat!
+              Sort Estimates &amp; Open Trivia Market Board!
             </button>
           </div>
         )
@@ -1318,16 +1318,16 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                   Sorted Lowest → Highest • Closest Without Going Over Wins!
                 </span>
                 <h3 className="font-display text-2xl font-extrabold text-white">
-                  Vegas Betting Mat
+                  Trivia Market Board
                 </h3>
                 <p className="text-[11px] font-semibold text-[#A7F3D0] mt-0.5">
                   {isCoop
-                    ? 'Debate as a group! Choose your shared wager below and tap ONE slot (or ALL TOO HIGH) to back together!'
+                    ? 'Debate as a group! Choose your shared investment below and tap ONE estimate (or ALL TOO HIGH) to back together!'
                     : `${
                         (viewSlots.length - 1) % 2 === 0 && viewSlots.length > 1
-                          ? 'Even unique guesses: middle guesses start at 3:1 (official Wits & Wagers rule!).'
-                          : 'Odd unique guesses: middle guess pays 2:1, stepping out to 3:1–5:1.'
-                      } Tap a slot to add a token (you can stack both tokens on the same slot!).`}
+                          ? 'Even unique estimates: middle estimates start at 3× return.'
+                          : 'Odd unique estimates: middle estimate pays 2× return, stepping out to 3×–5×.'
+                      } Tap a slot to place an Angel Token (you can stack both tokens on the same estimate!).`}
                 </p>
               </div>
               {sync.isHost && viewPhase === 'betting' && (
@@ -1383,7 +1383,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                           className="px-2.5 py-0.5 rounded-full text-xs font-extrabold text-white"
                           style={{ backgroundColor: oddsBadgeBg }}
                         >
-                          Pays {slot.odds}:1
+                          Pays {slot.odds}×
                         </span>
                         {isWinner && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-[#047857] text-white">
@@ -1419,16 +1419,16 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                         isCoopSelected && viewCoopBet ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#047857] text-white">
                             <Coins className="w-3 h-3 text-[#FDE047]" />
-                            TEAM BET: {viewCoopBet.wager} → +{viewCoopBet.wager * slot.odds}
+                            TEAM INVEST: {viewCoopBet.wager} → +{viewCoopBet.wager * slot.odds}
                           </span>
                         ) : (
                           <span className="text-[10px] font-semibold text-[#525B6E]">
-                            {viewPhase === 'betting' ? 'Tap to back as Team Bet' : 'Not backed'}
+                            {viewPhase === 'betting' ? 'Tap to invest Group Fund' : 'Not backed'}
                           </span>
                         )
                       ) : slotBets.length === 0 ? (
                         <span className="text-[10px] font-semibold text-[#525B6E]">
-                          {viewPhase === 'betting' ? 'Tap to place token' : 'No bets'}
+                          {viewPhase === 'betting' ? 'Tap to invest token' : 'No investors'}
                         </span>
                       ) : (
                         slotBets.map((bet, idx) => {
@@ -1480,12 +1480,12 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
-                      Shared Group Wager • Bankroll: {viewCoopBankroll} Chips
+                      Shared Group Investment • Fund: {viewCoopBankroll} Coins
                     </span>
                     <p className="text-[11px] font-semibold text-[#525B6E]">
                       {viewCoopBankroll <= 0
-                        ? 'Bankroll is 0 — you get a FREE 1-Chip House Bailout bet to stay in the game!'
-                        : 'Pick a wager size below, then tap the single board slot (or ALL TOO HIGH) to back together.'}
+                        ? 'Fund is at 0 — you get a FREE 1-Coin Seed Grant to stay in the game!'
+                        : 'Pick an investment size below, then tap the single estimate (or ALL TOO HIGH) to back together.'}
                     </p>
                   </div>
                   {viewCoopBet && (
@@ -1498,7 +1498,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       }}
                       className="text-xs font-bold text-[#BE123C] hover:underline"
                     >
-                      Clear Team Bet
+                      Clear Investment
                     </button>
                   )}
                 </div>
@@ -1521,7 +1521,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                             : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#ECFDF5]'
                         }`}
                       >
-                        {isBailoutOne ? '1 Free Chip' : `${amt} Chip${amt > 1 ? 's' : ''}`}
+                        {isBailoutOne ? '1 Free Coin' : `${amt} Coin${amt > 1 ? 's' : ''}`}
                       </button>
                     );
                   })}
@@ -1548,7 +1548,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                         onClick={() => selectCoopWagerAmount(viewCoopBankroll)}
                         className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B] hover:bg-[#FDE68A] transition"
                       >
-                        ALL-IN! ({viewCoopBankroll})
+                        MAX INVEST! ({viewCoopBankroll})
                       </button>
                     </>
                   )}
@@ -1563,9 +1563,9 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                           ? 'ALL TOO HIGH'
                           : formatNumber(viewCoopChosenSlot.value!, viewUnit === 'year')}
                       </strong>{' '}
-                      at <strong>{viewCoopChosenSlot.odds}:1</strong> with{' '}
+                      at <strong>{viewCoopChosenSlot.odds}×</strong> with{' '}
                       <strong>
-                        {viewCoopBet.wager} {viewCoopBet.isHouseBailout ? 'free ' : ''}chip
+                        {viewCoopBet.wager} {viewCoopBet.isHouseBailout ? 'free ' : ''}coin
                         {viewCoopBet.wager === 1 ? '' : 's'}
                       </strong>
                     </span>
@@ -1576,25 +1576,25 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                   </div>
                 ) : (
                   <p className="text-xs font-bold text-[#92400E]">
-                    👆 Tap any odds card on the green mat above to lock in the table&apos;s single Team Bet!
+                    👆 Tap any estimate card on the board above to lock in the table&apos;s Group Investment!
                   </p>
                 )}
               </div>
             )}
 
-            {/* Interactive Player Wager Selector Bar (Competitive Only) */}
+            {/* Interactive Player Investment Selector Bar (Competitive Only) */}
             {viewPhase === 'betting' && !isCoop && sync.isHost && selectedBettor && (
               <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
-                    Optional Digital Wager Tracker: Select Player, Then Tap 1 or 2 Odds Cards Above
+                    Optional Portfolio Tracker: Select Investor, Then Tap 1 or 2 Estimate Cards Above
                   </span>
                   <button
                     type="button"
                     onClick={() => clearPlayerBets(selectedBettor.id)}
                     className="text-xs font-bold text-[#BE123C] hover:underline"
                   >
-                    Clear {selectedBettor.name}’s Bets
+                    Clear {selectedBettor.name}’s Picks
                   </button>
                 </div>
 
@@ -1638,7 +1638,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 {roundNumber >= 2 && selectedBettor.chips > 0 && (
                   <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E5DFD3]">
                     <span className="text-xs font-bold text-[#525B6E]">
-                      Stack extra chips on {selectedBettor.name}’s next token (Available:{' '}
+                      Reinvest extra coins on {selectedBettor.name}’s next token (Available:{' '}
                       <strong>
                         {Math.max(
                           0,
@@ -1662,7 +1662,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                         );
                         setExtraStakeInput(Math.min(avail, Math.max(0, Math.floor(Number(e.target.value) || 0))));
                       }}
-                      aria-label="Extra chips to wager"
+                      aria-label="Extra coins to invest"
                       className="w-20 px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-extrabold tabular-nums"
                     />
                     <button
@@ -1677,33 +1677,33 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       }
                       className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B] hover:bg-[#FDE68A]"
                     >
-                      ALL-IN!
+                      MAX INVEST!
                     </button>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Guest Personal Betting Controls during Betting Phase (Competitive Only) */}
+            {/* Guest Personal Investment Controls (Competitive Only) */}
             {viewPhase === 'betting' && !isCoop && sync.isGuest && guestSelfBettor && (
               <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
-                    Tap 1 or 2 Odds Cards Above to Place Your Tokens ({getPlayerBets(guestSelfBettor.id, viewBets).length}/2 placed)
+                    Tap 1 or 2 Estimate Cards Above to Place Your Angel Tokens ({getPlayerBets(guestSelfBettor.id, viewBets).length}/2 placed)
                   </span>
                   <button
                     type="button"
                     onClick={() => clearPlayerBets(guestSelfBettor.id)}
                     className="text-xs font-bold text-[#BE123C] hover:underline"
                   >
-                    Clear My Bets
+                    Clear My Picks
                   </button>
                 </div>
 
                 {viewRoundNumber >= 2 && guestSelfBettor.chips > 0 && (
                   <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E5DFD3]">
                     <span className="text-xs font-bold text-[#525B6E]">
-                      Stack extra chips on your next token (Available:{' '}
+                      Reinvest extra coins on your next token (Available:{' '}
                       <strong>
                         {Math.max(
                           0,
@@ -1727,7 +1727,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                         );
                         setGuestExtraStake(Math.min(avail, Math.max(0, Math.floor(Number(e.target.value) || 0))));
                       }}
-                      aria-label="Extra chips to wager"
+                      aria-label="Extra coins to invest"
                       className="w-20 px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-extrabold tabular-nums"
                     />
                     <button
@@ -1742,7 +1742,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       }
                       className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B] hover:bg-[#FDE68A]"
                     >
-                      ALL-IN!
+                      MAX INVEST!
                     </button>
                   </div>
                 )}
@@ -1770,15 +1770,15 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="font-display text-xl font-extrabold text-[#1F2430]">
-                    Round {viewRoundNumber} {isCoop ? 'Group Bankroll Result' : 'Payout Summary'}
+                    Round {viewRoundNumber} {isCoop ? 'Group Fund Result' : 'Returns Summary'}
                   </h4>
                   <p className="text-xs text-[#525B6E]">
                     {viewWinningSlot?.isAllTooHigh
-                      ? 'Every guess went over! The 6:1 ALL TOO HIGH spot wins!'
+                      ? 'Every estimate went over! The 6× ALL TOO HIGH spot wins!'
                       : viewWinningSlot
                         ? isCoop
-                          ? `Winning Slot: ${formatNumber(viewWinningSlot.value!, viewUnit === 'year')} by ${viewWinningSlot.authorNames.join(' & ')} (${viewWinningSlot.odds}:1 odds)`
-                          : `Winning Guess: ${formatNumber(viewWinningSlot.value!, viewUnit === 'year')} by ${viewWinningSlot.authorNames.join(' & ')} (+3 Author Bonus + ${viewWinningSlot.odds}:1 bets!)`
+                          ? `Winning Estimate: ${formatNumber(viewWinningSlot.value!, viewUnit === 'year')} by ${viewWinningSlot.authorNames.join(' & ')} (${viewWinningSlot.odds}× return)`
+                          : `Winning Estimate: ${formatNumber(viewWinningSlot.value!, viewUnit === 'year')} by ${viewWinningSlot.authorNames.join(' & ')} (+3 Founder Bonus + ${viewWinningSlot.odds}× returns!)`
                         : 'Answer revealed!'}
                   </p>
                 </div>
@@ -1791,11 +1791,11 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
                     >
                       <Coins className="w-4 h-4" />
-                      {isCoop ? 'Bank Group Result' : 'Bank Chips & Sync Scores'}
+                      {isCoop ? 'Update Group Fund' : 'Bank Coins & Sync Scores'}
                     </button>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                      <CheckCircle2 className="w-4 h-4" /> {isCoop ? 'Bankroll Updated!' : 'Chips Banked!'}
+                      <CheckCircle2 className="w-4 h-4" /> {isCoop ? 'Fund Updated!' : 'Coins Banked!'}
                     </span>
                   )
                 )}
@@ -1816,23 +1816,23 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       }`}
                     >
                       {!viewCoopBet
-                        ? 'No Group Bet Placed This Round'
+                        ? 'No Group Investment Placed This Round'
                         : viewCoopHit
                           ? `🎯 HIT! Backed ${
                               viewCoopChosenSlot?.isAllTooHigh
                                 ? 'ALL TOO HIGH'
                                 : formatNumber(viewCoopChosenSlot?.value ?? 0, viewUnit === 'year')
-                            } at ${viewCoopChosenSlot?.odds ?? 2}:1!`
+                            } at ${viewCoopChosenSlot?.odds ?? 2}×!`
                           : `💥 MISSED! Backed ${
                               viewCoopChosenSlot?.isAllTooHigh
                                 ? 'ALL TOO HIGH'
                                 : formatNumber(viewCoopChosenSlot?.value ?? 0, viewUnit === 'year')
-                            } (${viewCoopBet.wager} chip${viewCoopBet.wager === 1 ? '' : 's'})`}
+                            } (${viewCoopBet.wager} coin${viewCoopBet.wager === 1 ? '' : 's'})`}
                     </div>
                     <p className="text-xs font-semibold text-[#525B6E] mt-0.5">
                       {viewPayoutsBanked
-                        ? `Group Bankroll is now ${viewCoopBankroll} chips (${viewCoopRoundsHit}/${Math.min(viewRoundNumber, 7)} hits).`
-                        : `Projected Bankroll: ${Math.max(0, viewCoopBankroll + viewCoopDelta)} chips`}
+                        ? `Group Fund is now ${viewCoopBankroll} coins (${viewCoopRoundsHit}/${Math.min(viewRoundNumber, 7)} hits).`
+                        : `Projected Fund: ${Math.max(0, viewCoopBankroll + viewCoopDelta)} coins`}
                     </p>
                   </div>
                   <span
@@ -1869,9 +1869,9 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                             <span className="truncate">{b.name}</span>
                           </div>
                           <div className="text-[11px] font-semibold text-[#525B6E]">
-                            {pay.authorBonus > 0 && `+${pay.authorBonus} author `}
-                            {pay.betWinnings > 0 && `+${pay.betWinnings} bets `}
-                            {pay.lostChips > 0 && `−${pay.lostChips} risked`}
+                            {pay.authorBonus > 0 && `+${pay.authorBonus} founder `}
+                            {pay.betWinnings > 0 && `+${pay.betWinnings} returns `}
+                            {pay.lostChips > 0 && `−${pay.lostChips} invested`}
                             {pay.authorBonus === 0 &&
                               pay.betWinnings === 0 &&
                               pay.lostChips === 0 &&
@@ -1904,7 +1904,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-md transition"
                     >
                       <Trophy className="w-4 h-4" />
-                      {isCoop ? 'Bank Final Bet & See Team Rank!' : 'Bank Final Chips & Crown Champion!'}
+                      {isCoop ? 'Update Final Fund & See Team Rank!' : 'Bank Final Coins & Crown Winner!'}
                     </button>
                   ) : (
                     <button
@@ -1931,7 +1931,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
         <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-2.5">
           <div className="flex items-center justify-between">
             <h4 className="font-display text-base font-extrabold text-[#1F2430]">
-              Group Bankroll History ({viewCoopHistory.length} / 7 Rounds)
+              Group Fund History ({viewCoopHistory.length} / 7 Rounds)
             </h4>
             <span className="text-xs font-extrabold text-[#047857]">
               {viewCoopRoundsHit} Hit{viewCoopRoundsHit === 1 ? '' : 's'}
@@ -1951,7 +1951,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                   <span className="font-extrabold text-[#1F2430]">Rd {h.round}:</span>{' '}
                   <span className="font-semibold text-[#525B6E]">
                     Backed <strong>{h.chosenSlotLabel}</strong>
-                    {h.odds > 0 ? ` (${h.odds}:1)` : ''} · Wagered {h.wager}
+                    {h.odds > 0 ? ` (${h.odds}×)` : ''} · Invested {h.wager}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1967,7 +1967,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                     {h.netDelta > 0 ? `+${h.netDelta}` : h.netDelta}
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-white border border-[#E5DFD3] font-extrabold text-[#1F2430] tabular-nums">
-                    {h.bankrollAfter} chips
+                    {h.bankrollAfter} coins
                   </span>
                 </div>
               </div>

@@ -426,7 +426,7 @@ const RAW_PROMPTS: Record<PictionaryCategoryId, string[]> = {
     'Bad Hair Day',
     'Sweet Tooth',
     'Green Thumb',
-    'Poker Face',
+    'Stone Face',
     'Double Take',
     'Blind Spot',
     'Chain Reaction',

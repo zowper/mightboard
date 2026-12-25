@@ -136,7 +136,7 @@ export function DemoWavelength({ soundEnabled }: GameCompanionProps) {
               </div>
             ) : (
               <p className="text-xs text-[#525B6E]">
-                Lock in the team dial, let rivals bet Left/Right, then reveal!
+                Lock in the team dial, let rivals call Left/Right, then reveal!
               </p>
             )}
 

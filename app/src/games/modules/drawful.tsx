@@ -1518,7 +1518,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
               hostIsArtist ? (
                 <div className="cardstock-card rounded-2xl p-5 bg-[#ECFDF5] border border-[#A7F3D0] text-center space-y-1">
                   <p className="font-bold text-[#065F46]">
-                    You&apos;re the Featured Artist! Keep a poker face while friends send fake
+                    You&apos;re the Featured Artist! Keep a straight face while friends send fake
                     titles from their phones.
                   </p>
                   <p className="text-xs text-[#047857]">

@@ -152,7 +152,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
     words: [
       'Paris', 'Tokyo', 'New York', 'London',
       'Rome', 'Sydney', 'Cairo', 'Rio de Janeiro',
-      'Las Vegas', 'Venice', 'Hollywood', 'Amsterdam',
+      'Kyoto', 'Venice', 'Hollywood', 'Amsterdam',
       'Nashville', 'Honolulu', 'Reykjavik', 'Barcelona',
     ],
   },

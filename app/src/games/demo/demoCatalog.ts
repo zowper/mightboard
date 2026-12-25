@@ -80,28 +80,28 @@ Play continues until at least one player reaches **25 points** at the end of a r
     accentColor: '#E11D48',
     defaultTimerSeconds: 60,
     supplies: {
-      whiteboards: '1–2 whiteboards (for jotting brainstormed clues or Left/Right bets)',
+      whiteboards: '1–2 whiteboards (for jotting brainstormed clues or Left/Right calls)',
       markers: '2 dry-erase markers (one per team)',
       extras: ['Pass-the-phone device for the secret spectrum dial'],
     },
     cardRules: {
       overview:
-        'One Broadcaster secretly sees a hidden bullseye on a spectrum (like Cold ↔ Hot) and gives a single clue. Their team rotates the dial to land on the bullseye while the rival team bets Left or Right.',
+        'One Broadcaster secretly sees a hidden bullseye on a spectrum (like Cold ↔ Hot) and gives a single clue. Their team rotates the dial to land on the bullseye while the rival team calls Left or Right.',
       setup: [
         'Split into two teams (toggle Team Mode in the Scorekeeper!).',
-        'Give the opposing team a whiteboard to write "LEFT" or "RIGHT" for their bonus bet.',
+        'Give the opposing team a whiteboard to write "LEFT" or "RIGHT" for their bonus call.',
         'Hand the phone to Round 1’s Broadcaster.',
       ],
       howToPlay: [
         'The Broadcaster draws a Spectrum Card and holds the Privacy Curtain to peek at the secret target zone.',
         'The Broadcaster gives ONE verbal clue that sits right at the target’s spot on the spectrum (no numbers or percentages!).',
         'The Broadcaster’s team discusses and drags the dial needle to their final guess.',
-        'Before revealing, the opposing team holds up their whiteboard betting LEFT or RIGHT of the needle.',
+        'Before revealing, the opposing team holds up their whiteboard calling LEFT or RIGHT of the needle.',
         'Reveal the hidden target zone and award points!',
       ],
       scoringAndWin: [
         'Bullseye center: +4 pts • Adjacent wedge: +3 pts • Outer wedge: +2 pts.',
-        'Opposing team scores +1 pt if their Left/Right bet is correct (unless the Broadcaster’s team hit a 4-pt bullseye).',
+        'Opposing team scores +1 pt if their Left/Right call is correct (unless the Broadcaster’s team hit a 4-pt bullseye).',
         'First team to 10 points wins!',
       ],
       appCompanionTip:
@@ -112,7 +112,7 @@ Play continues until at least one player reaches **25 points** at the end of a r
 ### Giving a Great Broadcaster Clue
 - Your clue can be a word, phrase, person, movie, or everyday object — anything that sits cleanly on the spectrum.
 - **No numbers, percentages, or meta-hints** (don’t say "8 out of 10" or "slightly left of center").
-- Once you speak your clue, stay poker-faced while your team debates!
+- Once you speak your clue, keep a straight face while your team debates!
 
 ### Catch-Up Rule
 If the guessing team scores **4 points** and is **still behind** the other team, they immediately take a bonus turn!`,

@@ -866,28 +866,28 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     computeSummaryCards: (entries, standings) => defaultCompetitiveSummary(entries, standings, 'pts'),
   },
 
-  // #15 Wits & Wagers
-  'wits-and-wagers': {
-    gameId: 'wits-and-wagers',
+  // #32 Wits & Ventures
+  'wits-and-ventures': {
+    gameId: 'wits-and-ventures',
     style: 'competitive',
     defaultView: 'standings',
-    primaryMetricLabel: 'Average Final Bankroll & High Score',
+    primaryMetricLabel: 'Average Portfolio & High Score',
     primaryMetricHint:
-      'Ranked by average Vegas bankroll per game, plus biggest long-shot odds hit!',
-    playerScoreLabel: 'Bankroll',
-    commentPlaceholder: 'e.g., "Went ALL-IN on 6:1 ALL TOO HIGH on Question 7 and swept the table!"',
+      'Ranked by average final coin portfolio per game, plus biggest multiplier hit!',
+    playerScoreLabel: 'Portfolio',
+    commentPlaceholder: 'e.g., "Invested max coins on 6× ALL TOO HIGH on Question 7 and swept the table!"',
     extraFields: [
       {
-        key: 'biggestOdds',
-        label: 'Biggest Odds Hit',
+        key: 'biggestMultiplier',
+        label: 'Biggest Multiplier Hit',
         type: 'select',
-        options: ['2:1', '3:1', '4:1', '5:1', '6:1 All Too High'],
-        defaultValue: '4:1',
+        options: ['2×', '3×', '4×', '5×', '6× All Too High'],
+        defaultValue: '4×',
       },
       { key: 'questions', label: 'Questions Played', type: 'number', defaultValue: 7, min: 1, max: 20 },
     ],
-    computeSessionMetric: (entry) => defaultCompetitiveMetric(entry, 'chips'),
-    computeSummaryCards: (entries, standings) => defaultCompetitiveSummary(entries, standings, 'chips'),
+    computeSessionMetric: (entry) => defaultCompetitiveMetric(entry, 'coins'),
+    computeSummaryCards: (entries, standings) => defaultCompetitiveSummary(entries, standings, 'coins'),
   },
 
   // #16 MonsDRAWsity
@@ -1352,15 +1352,15 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     computeSummaryCards: (entries, standings) => defaultCompetitiveSummary(entries, standings, 'pts'),
   },
 
-  // #30 Wanna Bet?
-  'wanna-bet': {
-    gameId: 'wanna-bet',
+  // #22 Prove It!
+  'prove-it': {
+    gameId: 'prove-it',
     style: 'competitive',
     defaultView: 'standings',
-    primaryMetricLabel: 'Average Stunt & Betting Score',
-    primaryMetricHint: 'Tracks bold stunt-auction winners and sharpest side-bettors.',
+    primaryMetricLabel: 'Average Stunt & Backing Score',
+    primaryMetricHint: 'Tracks bold stunt challengers and sharpest crowd backers.',
     playerScoreLabel: 'Final Score',
-    commentPlaceholder: 'e.g., "Bid 14 marker-cap flips in 60s and landed the 14th at the buzzer!"',
+    commentPlaceholder: 'e.g., "Claimed 14 marker-cap flips in 60s and landed the 14th at the buzzer!"',
     extraFields: [
       { key: 'propFilter', label: 'Challenge Deck', type: 'select', options: ['Zero Props / Whiteboards', 'All Challenges (+ Household)'], defaultValue: 'All Challenges (+ Household)', filterable: true },
       { key: 'bestStunt', label: 'Wildest Stunt Nailed', type: 'text', placeholder: 'e.g. "28 countries on one foot"' },

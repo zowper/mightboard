@@ -18,7 +18,7 @@ export type GameCategory =
   | 'Teams'
   | 'Spectrum'
   | 'Social Deduction'
-  | 'Betting'
+  | 'Investing'
   | 'Puzzle'
   | 'Stunts';
 

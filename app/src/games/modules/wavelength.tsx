@@ -351,7 +351,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
     prevGuestRevealedRef.current = isNowRevealed;
   }, [sync.isGuest, sync.publicState?.shutterOpen, sync.publicState?.needleAngle, sync.publicState?.targetAngle, soundEnabled]);
 
-  // Host listens to Guest actions (needle drag/nudge, rival bet, Guest Psychic lock-clue/respin)
+  // Host listens to Guest actions (needle drag/nudge, rival call, Guest Psychic lock-clue/respin)
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.onAction((from, type, payload) => {
@@ -1548,7 +1548,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
             </div>
           )}
 
-          {/* Fine-Tune Controls during Team Guessing (Hidden from Live Psychic so they stay poker-faced!) */}
+          {/* Fine-Tune Controls during Team Guessing (Hidden from Live Psychic so they keep a straight face!) */}
           {viewPhase === 'team-guessing' && canDragNeedle && (
             <div className="mt-3 max-w-lg mx-auto space-y-4">
               <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4">
@@ -1610,7 +1610,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
               {viewMode === 'competitive' && (
                 <div className="rounded-2xl bg-white border-2 border-[#E5DFD3] p-4">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-2.5 text-center">
-                    {viewTeamNames[viewActiveTeam === 0 ? 1 : 0]} Bonus Bet (+1 pt if right &amp; no bullseye)
+                    {viewTeamNames[viewActiveTeam === 0 ? 1 : 0]} Bonus Call (+1 pt if right &amp; no bullseye)
                   </p>
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
@@ -1721,7 +1721,7 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                     <li>• <strong>Real thing:</strong> Don’t invent something just for this round (fictional things are fine).</li>
                     <li>• <strong>On topic &amp; no synonyms:</strong> Never use words or word-families from the card.</li>
                     <li>• <strong>No numbers or ratios:</strong> Proper titles like <em>Three’s Company</em> are OK.</li>
-                    <li>• <strong>Stay poker-faced:</strong> After giving your clue, say nothing until the reveal!</li>
+                    <li>• <strong>Keep a straight face:</strong> After giving your clue, say nothing until the reveal!</li>
                   </ul>
                 </details>
               </div>

@@ -904,7 +904,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
               }`}
             >
               <Zap className="w-3.5 h-3.5" />
-              {doubleStakes ? 'DOUBLE-STAKES FINALE ACTIVE (+2 pts!)' : 'Toggle Double-Stakes Finale (+2)'}
+              {doubleStakes ? 'DOUBLE-POINTS FINALE ACTIVE (+2 pts!)' : 'Toggle Double-Points Finale (+2)'}
             </button>
             <button
               type="button"

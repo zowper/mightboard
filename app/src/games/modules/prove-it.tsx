@@ -31,7 +31,7 @@ import {
   WANNA_BET_STUNTS,
   type WannaBetPropTier,
   type WannaBetStunt,
-} from '../data/wanna-bet';
+} from '../data/prove-it';
 
 type PropFilter = 'zero-whiteboard' | 'household' | 'all';
 type RoundStep = 'draw' | 'bidding' | 'betting' | 'showtime';
@@ -455,7 +455,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
           delta,
         });
         if (delta !== 0 && p.linkedPlayerId) {
-          awardPoints(p.linkedPlayerId, delta, `Wanna Bet Rd ${round}: Stunt Star`);
+          awardPoints(p.linkedPlayerId, delta, `Prove It! Rd ${round}: Stunt Star`);
         }
         return { ...p, points: Math.max(0, p.points + delta) };
       }
@@ -466,7 +466,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
           playerId: p.id,
           playerName: p.name,
           role: 'pass',
-          betSummary: 'No side-bet placed',
+          betSummary: 'No backing pick',
           delta: 0,
         });
         return p;
@@ -483,12 +483,12 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
         playerId: p.id,
         playerName: p.name,
         role: 'bettor',
-        betSummary: `Bet ${pickText}${dblText} — ${right ? 'Winner!' : bet.doubleDown ? 'Busted ×2' : 'Missed'}`,
+        betSummary: `Backed ${pickText}${dblText} — ${right ? 'Spot On!' : bet.doubleDown ? 'Bold Miss ×2' : 'Missed'}`,
         delta,
       });
 
       if (delta !== 0 && p.linkedPlayerId) {
-        awardPoints(p.linkedPlayerId, delta, `Wanna Bet Rd ${round}: ${pickText}${dblText}`);
+        awardPoints(p.linkedPlayerId, delta, `Prove It! Rd ${round}: ${pickText}${dblText}`);
       }
       return { ...p, points: Math.max(0, p.points + delta) };
     });
@@ -567,7 +567,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
             Live Table · Room {sync.roomCode}
           </div>
           <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Joining Wanna Bet? Stage…
+            Joining Prove It! Stage…
           </h3>
         </div>
       );
@@ -681,20 +681,20 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                 Stunt Star on the Hot Seat
               </p>
               <p className="font-display text-2xl font-extrabold text-[#1F2430]">
-                {pub.starName} bets {pub.starBid || '?'} {pub.stunt.metricUnit}!
+                {pub.starName} claims {pub.starBid || '?'} {pub.stunt.metricUnit}!
               </p>
             </div>
 
             {amStar ? (
               <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 text-center">
                 <p className="font-bold text-sm text-[#065F46]">
-                  Warm up! You&apos;re the Stunt Star — nail your bid for +3 points!
+                  Warm up! You&apos;re the Stunt Star — prove your claim for +3 points!
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] text-center">
-                  Place Your Side-Bet!
+                  Invest Your Backing Vote!
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <button
@@ -752,8 +752,8 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                 >
                   <Zap className="w-4 h-4" />
                   {myBet?.doubleDown
-                    ? '×2 DOUBLE-DOWN ACTIVE (+2 Right / −1 Wrong!)'
-                    : 'Toggle ×2 Double-Down (+2 Right / −1 Wrong)'}
+                    ? '×2 BOLD BOOST ACTIVE (+2 Right / −1 Wrong!)'
+                    : 'Toggle ×2 Bold Boost (+2 Right / −1 Wrong)'}
                 </button>
               </div>
             )}
@@ -954,8 +954,8 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
         <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5DFD3] text-[11px] font-extrabold uppercase tracking-wider">
           {[
             { id: 'draw', label: '1. Draw Stunt' },
-            { id: 'bidding', label: '2. Blind Bid' },
-            { id: 'betting', label: '3. YES / NO / ×2' },
+            { id: 'bidding', label: '2. Secret Pitch' },
+            { id: 'betting', label: '3. Back YES / NO / ×2' },
             { id: 'showtime', label: '4. Showtime & Payout' },
           ].map((s) => (
             <span
@@ -1189,7 +1189,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                 onClick={goToBetting}
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#1F2430] hover:bg-[#11151D] shadow-sm transition"
               >
-                Crown {activeStar?.name ?? 'Stunt Star'} — Open YES / NO Side-Bets!
+                Crown {activeStar?.name ?? 'Stunt Star'} — Open YES / NO Backing!
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -1205,18 +1205,18 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                     Official Stunt Star
                   </span>
                   <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                    {activeStar.name} bets {activeStar.bidInput.trim() || 'their target'}{' '}
+                    {activeStar.name} claims {activeStar.bidInput.trim() || 'their target'}{' '}
                     {currentStunt.metricUnit}!
                   </h3>
                 </div>
                 <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-white text-[#92400E] border border-[#FDE68A]">
-                  +3 pts if Nailed!
+                  +3 pts if Proven!
                 </span>
               </div>
 
               <div className="space-y-2.5">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Side-Bets (+1 Right · ×2 Double-Down = +2 Right / −1 Wrong)
+                  Crowd Backing (+1 Right · ×2 Bold Boost = +2 Right / −1 Wrong)
                 </p>
                 {roster
                   .filter((p) => p.id !== activeStar.id)
@@ -1271,7 +1271,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                                 ? 'bg-[#B45309] text-white border-[#B45309]'
                                 : 'bg-white text-[#92400E] border-[#FDE68A] hover:bg-[#FFFBEB]'
                             }`}
-                            title="Double-Down: +2 if right, -1 if wrong"
+                            title="Bold Boost: +2 if right, -1 if wrong"
                           >
                             <Zap className="w-3.5 h-3.5" />
                             ×2
@@ -1288,7 +1288,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
               >
                 <Flame className="w-4 h-4" />
-                Lock Side-Bets — Launch Showtime Clock!
+                Lock Backing Picks — Launch Showtime Clock!
               </button>
             </div>
           )}
@@ -1564,10 +1564,10 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                 <strong className="text-[#1F2430]">Stunt Star:</strong> +3 pts on success (0 on fail)
               </p>
               <p>
-                <strong className="text-[#1F2430]">YES / NO Bet:</strong> +1 pt if right
+                <strong className="text-[#1F2430]">YES / NO Backer:</strong> +1 pt if right
               </p>
               <p>
-                <strong className="text-[#1F2430]">×2 Double-Down:</strong> +2 pts if right, −1 if wrong
+                <strong className="text-[#1F2430]">×2 Bold Boost:</strong> +2 pts if right, −1 if wrong
               </p>
             </div>
           </div>

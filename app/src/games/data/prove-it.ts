@@ -145,7 +145,7 @@ export const WANNA_BET_STUNTS: WannaBetStunt[] = [
   },
   {
     id: 'wb-014',
-    title: 'No-Laugh Poker Face',
+    title: 'No-Laugh Stone Face',
     prompt: 'Sit in the hot seat without cracking a smile while the table tells jokes or makes faces (no touching!).',
     metricUnit: 'seconds',
     propTier: 'zero-prop',

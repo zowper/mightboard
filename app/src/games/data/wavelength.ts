@@ -106,7 +106,7 @@ export const WAVELENGTH_CARDS: SpectrumCard[] = [
   { id: 'wl-s17', left: 'Should Be Free', right: 'Worth Every Penny', deck: 'spicy' },
   { id: 'wl-s18', left: 'Suspicious to Buy at 3 AM', right: 'Normal to Buy at 3 AM', deck: 'spicy' },
   { id: 'wl-s19', left: 'Terrible Name for a Boat', right: 'Iconic Name for a Boat', deck: 'spicy' },
-  { id: 'wl-s20', left: 'Low-Stakes Drama', right: 'Soap Opera Meltdown', deck: 'spicy' },
+  { id: 'wl-s20', left: 'Tiny Drama', right: 'Soap Opera Meltdown', deck: 'spicy' },
   { id: 'wl-s21', left: 'Smells Like Nostalgia', right: 'Smells Like Regret', deck: 'spicy' },
   { id: 'wl-s22', left: 'Total Mystery', right: 'Completely Explained', deck: 'spicy' },
   { id: 'wl-s23', left: 'Bad Secret Identity', right: 'Foolproof Disguise', deck: 'spicy' },

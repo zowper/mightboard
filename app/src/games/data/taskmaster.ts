@@ -345,7 +345,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     timeSeconds: 60,
     mode: 'seated',
     judgeTip:
-      'Interrogate each contestant for 10 seconds before guessing. Reward poker-faced audacity.',
+      'Interrogate each contestant for 10 seconds before guessing. Reward straight-faced audacity.',
   },
   {
     id: 'tm-s32',
