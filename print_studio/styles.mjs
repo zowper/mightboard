@@ -40,7 +40,7 @@ ${getEmbeddedFontCss()}
   --ink-muted: #6E7689;
   --hairline: #E2DDD2;
   --cut-line: #CFC9BC;
-  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
   --font-sans: 'Plus Jakarta Sans', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
@@ -289,8 +289,9 @@ html, body {
   font-family: var(--font-display);
   font-size: 22.5pt;
   font-weight: 700;
-  line-height: 1.06;
-  letter-spacing: -0.02em;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  font-variant-numeric: lining-nums;
   color: var(--ink);
   margin-bottom: 4px;
   text-wrap: balance;
@@ -528,8 +529,9 @@ html, body {
   font-family: var(--font-display);
   font-size: var(--cb-title-size);
   font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.018em;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  font-variant-numeric: lining-nums;
   color: var(--ink);
 }
 
@@ -1004,8 +1006,9 @@ html, body {
   font-family: var(--font-display);
   font-size: 36pt;
   font-weight: 700;
-  line-height: 1.06;
-  letter-spacing: -0.02em;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  font-variant-numeric: lining-nums;
   color: var(--ink);
   margin-bottom: 8px;
 }
@@ -1038,6 +1041,7 @@ html, body {
   font-family: var(--font-display);
   font-size: 17pt;
   font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--ink);
   line-height: 1.1;
 }
@@ -1123,9 +1127,10 @@ html, body {
   font-family: var(--font-display);
   font-size: 21.5pt;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
+  font-variant-numeric: lining-nums;
   color: var(--ink);
-  line-height: 1.08;
+  line-height: 1.1;
 }
 
 .guide-page-num {
@@ -1203,6 +1208,7 @@ html, body {
   font-family: var(--font-display);
   font-size: 14.5pt;
   font-weight: 700;
+  font-variant-numeric: lining-nums;
   color: var(--ink);
   line-height: 1.15;
   margin-bottom: 4px;
@@ -1630,8 +1636,9 @@ html, body {
   font-family: var(--font-display);
   font-size: 18pt;
   font-weight: 700;
+  font-variant-numeric: lining-nums;
   color: var(--ink);
-  line-height: 1.08;
+  line-height: 1.1;
   margin-bottom: 3px;
 }
 
