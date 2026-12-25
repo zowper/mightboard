@@ -357,24 +357,42 @@ html, body {
   white-space: nowrap;
 }
 
-/* Full-Page 8.5in x 11in Card Front scaling */
-.mode-fullpage .card-front-frame { inset: 0.32in; border-radius: 14px; }
-.mode-fullpage .card-front-top { top: 0.48in; left: 0.48in; right: 0.48in; }
+/* Full-Page 8.5in x 11in Card Front scaling (0.50" matted print border) */
+.mode-fullpage .sheet-fullpage { background: #FFFFFF; }
+.mode-fullpage .card-front { background: #FFFFFF; }
+.mode-fullpage .card-front-art {
+  inset: 0.50in;
+  width: auto;
+  height: auto;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(27, 32, 44, 0.14);
+}
+.mode-fullpage .card-front-art img,
+.mode-fullpage .card-front-art svg {
+  object-position: center center;
+}
+.mode-fullpage .card-front-frame {
+  inset: 0.64in;
+  border: 1pt solid rgba(255, 255, 255, 0.50);
+  border-radius: 12px;
+}
+.mode-fullpage .card-front-top { top: 0.78in; left: 0.78in; right: 0.78in; }
 .mode-fullpage .front-num-badge { padding: 7px 15px 7px 11px; gap: 8px; }
 .mode-fullpage .front-num-dot { width: 12px; height: 12px; }
 .mode-fullpage .front-num-text { font-size: 13pt; }
 .mode-fullpage .front-cat-chip { padding: 7px 15px; font-size: 10pt; }
-.mode-fullpage .card-front-placard { left: 0.48in; right: 0.48in; bottom: 0.48in; border-radius: 16px; }
+.mode-fullpage .card-front-placard { left: 0.78in; right: 0.78in; bottom: 0.78in; border-radius: 14px; }
 .mode-fullpage .placard-stripe { height: 6px; }
-.mode-fullpage .placard-body { padding: 20px 24px 18px 24px; }
-.mode-fullpage .placard-title { font-size: 32pt; margin-bottom: 6px; }
-.mode-fullpage .placard-title.title-long { font-size: 26pt; }
-.mode-fullpage .placard-tagline { font-size: 13pt; margin-bottom: 14px; }
-.mode-fullpage .placard-meta { padding-top: 12px; }
+.mode-fullpage .placard-body { padding: 18px 22px 16px 22px; }
+.mode-fullpage .placard-title { font-size: 30pt; margin-bottom: 5px; }
+.mode-fullpage .placard-title.title-long { font-size: 24.5pt; }
+.mode-fullpage .placard-tagline { font-size: 12.2pt; margin-bottom: 12px; }
+.mode-fullpage .placard-meta { padding-top: 11px; }
 .mode-fullpage .placard-meta-left { gap: 16px; }
-.mode-fullpage .meta-item { font-size: 11.5pt; gap: 6px; }
+.mode-fullpage .meta-item { font-size: 11.2pt; gap: 6px; }
 .mode-fullpage .meta-item svg { width: 16px; height: 16px; }
-.mode-fullpage .meta-mode-pill { font-size: 10pt; padding: 4px 13px; }
+.mode-fullpage .meta-mode-pill { font-size: 9.8pt; padding: 4px 13px; }
 
 /* ============================================================
    CARD BACK (5.5in x 8.5in default + auto-fit density tiers)
@@ -434,9 +452,10 @@ html, body {
   --cb-glance-pad: 4px 6px;
 }
 
-/* Full-Page 8.5in x 11in Card Back scaling */
+/* Full-Page 8.5in x 11in Card Back scaling (pure white outer canvas for clean non-borderless printing) */
 .mode-fullpage .card-back {
-  padding: 0.46in 0.56in 0.42in 0.56in;
+  background: #FFFFFF;
+  padding: 0.50in 0.56in 0.46in 0.56in;
   --cb-title-size: 24.5pt;
   --cb-body-size: 11.4pt;
   --cb-line-height: 1.40;
@@ -451,7 +470,7 @@ html, body {
 }
 
 .mode-fullpage .card-back.density-compact {
-  padding: 0.44in 0.52in 0.42in 0.52in;
+  padding: 0.48in 0.54in 0.44in 0.54in;
   --cb-title-size: 22pt;
   --cb-body-size: 10.2pt;
   --cb-line-height: 1.34;
@@ -466,7 +485,7 @@ html, body {
 }
 
 .mode-fullpage .card-back.density-tight {
-  padding: 0.38in 0.48in 0.36in 0.48in;
+  padding: 0.44in 0.50in 0.40in 0.50in;
   --cb-title-size: 20pt;
   --cb-body-size: 9.5pt;
   --cb-line-height: 1.28;
@@ -918,7 +937,7 @@ html, body {
   height: 11in;
   position: relative;
   overflow: hidden;
-  background: var(--paper);
+  background: #FFFFFF;
   page-break-after: always;
   break-after: page;
   display: flex;
@@ -930,17 +949,20 @@ html, body {
   break-after: auto;
 }
 
-/* Page 1: Festive Gift Cover */
+/* Page 1: Festive Gift Cover (0.50" matted print border) */
 .cover-page {
   padding: 0;
-  background: #FAF6EE;
+  background: #FFFFFF;
 }
 
 .cover-art-bg {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0.50in;
+  width: auto;
+  height: auto;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(27, 32, 44, 0.14);
 }
 
 .cover-art-bg img,
@@ -948,15 +970,15 @@ html, body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center top;
+  object-position: center center;
   display: block;
 }
 
 .cover-inner-frame {
   position: absolute;
-  inset: 0.38in;
-  border: 1.5pt solid rgba(255, 255, 255, 0.55);
-  border-radius: 16px;
+  inset: 0.64in;
+  border: 1.25pt solid rgba(255, 255, 255, 0.58);
+  border-radius: 12px;
   pointer-events: none;
   z-index: 4;
 }
@@ -964,7 +986,7 @@ html, body {
 .cover-ribbon-top {
   position: relative;
   z-index: 10;
-  margin: 0.62in auto 0 auto;
+  margin: 0.80in auto 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -983,10 +1005,10 @@ html, body {
 .cover-hero-card {
   position: relative;
   z-index: 10;
-  margin: auto 0.65in 0.65in 0.65in;
+  margin: auto 0.82in 0.82in 0.82in;
   background: rgba(252, 251, 248, 0.97);
   border: 1px solid rgba(27, 32, 44, 0.10);
-  border-radius: 18px;
+  border-radius: 16px;
   box-shadow: 0 18px 44px rgba(15, 23, 42, 0.22);
   overflow: hidden;
   text-align: center;
@@ -999,18 +1021,18 @@ html, body {
 }
 
 .cover-hero-body {
-  padding: 24px 34px 24px 34px;
+  padding: 20px 30px 20px 30px;
 }
 
 .cover-title {
   font-family: var(--font-display);
-  font-size: 36pt;
+  font-size: 33pt;
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.015em;
   font-variant-numeric: lining-nums;
   color: var(--ink);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .cover-subtitle {
