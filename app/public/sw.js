@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mightboard-v3';
+const CACHE_NAME = 'mightboard-v4';
 
 // Relative to registration scope (works seamlessly at / or /mightboard/)
 const CORE_ASSET_PATHS = [

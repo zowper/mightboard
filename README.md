@@ -1,7 +1,7 @@
 # Mightboard Games — Melinda's Whiteboard Party Box
 
 > **Merry Christmas, Melinda!**  
-> **Mightboard Games** (Melinda + Whiteboard!) is a complete **20-game tabletop party collection** crafted specifically for **12 dry-erase whiteboards**, **colored dry-erase markers**, **QR-linked printable cardstock rule cards**, and a **100% offline-ready companion web app**.
+> **Mightboard Games** (Melinda + Whiteboard!) is a complete **33-game tabletop party collection** crafted specifically for **12 dry-erase whiteboards**, **colored dry-erase markers**, **QR-linked printable cardstock rule cards**, and a **100% offline-ready companion web app**.
 
 ---
 
@@ -22,10 +22,10 @@ Open **Mightboard Games** directly on any iPhone, iPad, Android phone, or tablet
 
 | Folder | Purpose |
 | :--- | :--- |
-| **`app/`** | **Mightboard Games** — offline-friendly React + TypeScript PWA with bespoke interactive companions for all 20 games, universal 12-player Scorekeeper, Web Audio Timer, Pass-the-Phone Privacy Curtain, and Party Toolkit. |
-| **`print/`** | Ready-to-print PDFs for 8.5"×11" US Letter cardstock (2-Up duplex rule cards with QR deep links, Full-Page edition, Festive Gift Cover & Printing Guide, and 20 individual 2-page game PDFs). |
-| **`assets/artwork/`** | 21 bespoke modern mid-century Risograph cover illustrations (Christmas Gift Cover + all 20 games). |
-| **`docs/`** | Verified 20-game master catalog (`GAME_CATALOG.json`) and human-readable rules guide (`GAME_RULES_MASTER.md`). |
+| **`app/`** | **Mightboard Games** — offline-friendly React + TypeScript PWA with bespoke interactive companions for all 33 games, universal 12-player Scorekeeper, Web Audio Timer, Pass-the-Phone Privacy Curtain, and Party Toolkit. |
+| **`print/`** | Ready-to-print PDFs for 8.5"×11" US Letter cardstock (2-Up duplex rule cards with QR deep links + Bonus Party Toolkit Card #34, Full-Page edition, Festive Gift Cover & Printing Guide, and 33 individual 2-page game PDFs). |
+| **`assets/artwork/`** | 34 bespoke modern mid-century Risograph cover illustrations (Christmas Gift Cover + all 33 games). |
+| **`docs/`** | Verified 33-game master catalog (`GAME_CATALOG.json`) and human-readable rules guide (`GAME_RULES_MASTER.md`). |
 | **`print_studio/`** | Automated Chromium PDF card generator if you ever want to tweak rules and re-render PDFs. |
 
 ---
@@ -52,13 +52,13 @@ If you prefer running locally from a laptop:
 2. **Full-Page Binder Edition (`print/Melindas_Game_Cards_FullPage_8.5x11.pdf`)** — *Zero cutting required.*
    - Print double-sided **Portrait — Flip on Long Edge** at 100% scale.
 3. **Gift Cover & Printing Guide (`print/Melindas_Gift_Cover_and_Printing_Guide.pdf`)**
-   - Includes the festive **Mightboard Games** Christmas cover page, QR install card, Quick-Pick guide by group size/vibe, full 20-game directory, and visual printing/cutting diagram.
-4. **Individual Game Cards (`print/individual/01_blank-slate.pdf` … `06_word-bridges.pdf`, `07_invisible-ink.pdf` … `20_decrypto.pdf`)**
+   - Includes the festive **Mightboard Games** Christmas cover page, QR install card, Quick-Pick guide by group size/vibe, full 33-game directory, and visual printing/cutting diagram.
+4. **Individual Game Cards (`print/individual/01_blank-slate.pdf` … `33_cranium.pdf`)**
    - Standalone 2-page (front + back) 5.5"×8.5" PDFs for reprinting any single card.
 
 ---
 
-## The 20-Game Roster
+## The 33-Game Roster
 
 | # | Game | Players | Time | Mode | Highlights |
 | :-: | :--- | :-: | :-: | :--- | :--- |
@@ -82,6 +82,19 @@ If you prefer running locally from a laptop:
 | 18 | **The Chameleon** | 3–10 | 15–20 min | Hidden Role | 4×4 topic grid bluffing & social deduction |
 | 19 | **Say Anything** | 3–12 | 25–30 min | Competitive + Co-op | Witty opinion prompts & betting on the Judge's favorite |
 | 20 | **Decrypto** | 4–12 | 30 min | Teams | Retro team code transmission & rival interception |
+| 21 | **Codenames** | 4–12 | 15–25 min | Teams + Co-op | Multi-word 5×5 Spymaster clues — dodge the Trapdoor! |
+| 22 | **Catch Phrase** | 4–12 | 15–25 min | Teams | Accelerating hot-potato buzzer word-passing frenzy |
+| 23 | **Taboo** | 4–12 | 20–30 min | Teams | Describe target words while dodging 5 forbidden traps |
+| 24 | **Fishbowl** | 4–12 | 25–35 min | Teams | 3 escalating rounds: Describe → Charades → One Word |
+| 25 | **Boggle** | 2–12 | 15–20 min | Competitive | Official 4×4 & 5×5 letter-cube word hunt (unique words score!) |
+| 26 | **Cartographers** | 1–12 | 25–35 min | Competitive | Cozy colored-marker kingdom mapping across 4 seasons |
+| 27 | **Railroad Ink** | 1–12 | 20–25 min | Competitive | Roll 4 route dice & sketch connected highways and railways |
+| 28 | **Qwixx** | 2–12 | 15–20 min | Competitive | Zero-downtime 6-colored-dice roll-and-write |
+| 29 | **Drawful** | 3–12 | 20–30 min | Competitive | Sketch bizarre secret prompts & bluff hilarious fake titles |
+| 30 | **Wanna Bet?** | 3–12 | 20–30 min | Competitive | Stupid human trick stunt auction & YES/NO whiteboard betting |
+| 31 | **Minute to Win It** | 2–12 | 20–35 min | Teams + Co-op | 60-second living-room stunts (Zero-Props & Household blueprints) |
+| 32 | **Taskmaster** | 3–12 | 25–40 min | Competitive | Wax-sealed absurd 2-minute creative tasks judged 5-4-3-2-1 |
+| 33 | **Cranium** *(Whiteboard Ed.)* | 4–12 | 30–45 min | Teams | Draw, hum, spell backwards & trivia — 100% clay-free! |
 
 ---
 

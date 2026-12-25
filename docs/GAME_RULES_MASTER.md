@@ -1,6 +1,6 @@
 # Melinda's Whiteboard Party Game Collection — Master Rules Reference
 
-**20 Curated Party Games** designed specifically around **12 dry-erase whiteboards**, **colored whiteboard markers**, and the **Melinda's Game Night Companion Web App** — complete with printable 5.5"×8.5" cardstock rule cards and full-page reference sheets.
+**33 Curated Party Games** designed specifically around **12 dry-erase whiteboards**, **colored whiteboard markers**, and the **Mightboard Games Companion Web App** — complete with printable 5.5"×8.5" cardstock rule cards and full-page reference sheets.
 
 ---
 
@@ -28,6 +28,19 @@
 | 18 | **The Chameleon** | Bonus #5 | 3–10 | 15–20 min | Hidden Role | 4×4 word grid social deduction & bluffing | Emerald `#047857` |
 | 19 | **Say Anything** | Bonus #6 | 3–12 | 25–30 min | Competitive + Co-op | Personal opinion prompts & betting on the Judge | Coral `#C2410C` |
 | 20 | **Decrypto** | Bonus #7 | 4–12 | 30 min | Teams | Retro team code transmission & interception | Cobalt `#1D4ED8` |
+| 21 | **Codenames** | Expansion | 4–12 | 15–25 min | Teams + Co-op | 5×5 multi-word Spymaster clues (cozy Trapdoor!) | Berry `#B91C1C` |
+| 22 | **Catch Phrase** | Expansion | 4–12 | 15–25 min | Teams | Accelerating hot-potato buzzer word frenzy | Coral `#C2410C` |
+| 23 | **Taboo** | Expansion | 4–12 | 20–30 min | Teams | Describe target words dodging 5 forbidden words | Plum `#6D28D9` |
+| 24 | **Fishbowl** | Expansion | 4–12 | 25–35 min | Teams | 3 escalating rounds: Describe → Charades → 1 Word | Cyan `#0E7490` |
+| 25 | **Boggle** | Expansion | 2–12 | 15–20 min | Competitive | Authentic 4×4 & 5×5 letter-cube word hunting | Marigold `#B45309` |
+| 26 | **Cartographers** | Expansion | 1–12 | 25–35 min | Competitive | Cozy 4-season colored-marker kingdom mapping | Emerald `#047857` |
+| 27 | **Railroad Ink** | Expansion | 1–12 | 20–25 min | Competitive | 7 rounds of route dice drawing highways & rails | Cobalt `#1D4ED8` |
+| 28 | **Qwixx** | Expansion | 2–12 | 15–20 min | Competitive | Zero-downtime 6-dice colored row roll-and-write | Coral `#BE123C` |
+| 29 | **Drawful** | Expansion | 3–12 | 20–30 min | Competitive | Absurd secret whiteboard sketches & fake-title bluffs | Indigo `#4338CA` |
+| 30 | **Wanna Bet?** | Expansion | 3–12 | 20–30 min | Competitive | Stupid human trick blind-bid auction & YES/NO bets | Marigold `#B45309` |
+| 31 | **Minute to Win It** | Expansion | 2–12 | 20–35 min | Teams + Co-op | 60-second stunt blueprints (Team Showdown + Co-op Ladder) | Teal `#0F766E` |
+| 32 | **Taskmaster** | Expansion | 3–12 | 25–40 min | Competitive | Wax-sealed 2-minute creative tasks judged 5-4-3-2-1 | Crimson `#991B1B` |
+| 33 | **Cranium** *(No Clay!)* | Requested | 4–12 | 30–45 min | Teams | 4-deck variety race (Creative Cat uses whiteboards!) | Violet `#7C3AED` |
 
 ---
 

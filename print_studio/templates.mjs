@@ -405,6 +405,85 @@ function wrapHtml(title, pageCss, bodyHtml, bodyClass = '') {
 </html>`;
 }
 
+export function renderBonusToolkitFront() {
+  const dots = ['#2563EB', '#E11D48', '#059669', '#D97706', '#7C3AED', '#0D9488', '#DC2626', '#4F46E5', '#0891B2', '#65A30D', '#C026D3', '#475569'];
+  return `
+  <article class="bonus-front-card">
+    <div class="bonus-front-frame"></div>
+    <div class="bonus-front-top">
+      <span class="bonus-pill">★ Bonus Reference Card</span>
+      <span class="bonus-pill">33 Games</span>
+    </div>
+    <div class="bonus-front-center">
+      <div class="bonus-qr-hero" data-qr-url="${APP_BASE_URL}">
+        ${renderQrSvg(APP_BASE_URL)}
+      </div>
+      <div style="font-family:ui-monospace,'DejaVu Sans Mono',monospace;font-size:9pt;font-weight:700;color:#FDE68A;letter-spacing:0.03em;">
+        ${APP_DISPLAY_URL}
+      </div>
+    </div>
+    <div class="bonus-front-placard">
+      <div class="cover-color-strip">
+        <span style="background:#E11D48"></span>
+        <span style="background:#D97706"></span>
+        <span style="background:#059669"></span>
+        <span style="background:#0D9488"></span>
+        <span style="background:#2563EB"></span>
+        <span style="background:#7C3AED"></span>
+      </div>
+      <div class="bonus-front-placard-body">
+        <h1>Party Toolkit &amp; Live Sync</h1>
+        <p>Scan to open <strong>Mightboard Games</strong>, install 100% offline on any phone, or connect up to 12 phones to one Live Table!</p>
+        <div class="bonus-color-dots">
+          ${dots.map((c) => `<span style="background:${c}"></span>`).join('')}
+        </div>
+      </div>
+    </div>
+  </article>`;
+}
+
+export function renderBonusToolkitBack() {
+  const bonusGame = {
+    id: 'party-toolkit',
+    number: 34,
+    title: 'Party Toolkit & Live Sync',
+    difficulty: 'Quick-Start',
+    players: '1–12+',
+    playTime: 'Anytime',
+    mode: 'Reference',
+    categories: ['Toolkit', 'Sync'],
+    accentColor: '#047857',
+    supplies: { whiteboards: '12 boards + 12 marker colors' },
+    cardRules: {
+      overview:
+        'Keep this handy card on top of your deck for instant Live Multi-Phone Table Sync, offline installation, and universal whiteboard game-night tools!',
+      setup: [
+        'Install Offline (10 Seconds): Scan the QR code on the front, open in Safari (iPhone) → Share → Add to Home Screen, or Chrome (Android) → ⋮ → Install App.',
+        'Match Your Marker Color: Assign each player their physical dry-erase marker color in the Scorekeeper so scores, timers, and private prompts stay color-coded!',
+      ],
+      howToPlay: [
+        'Live Multi-Phone Table Sync: Tap "Live Table" in the top nav → Start Room to get a 4-letter Room Code + QR code.',
+        'Up to 12 friends scan or enter the code on their own phones! Everyone shares live boards, timers, and scores while receiving private words, Spymaster keys, and prompts secretly.',
+        'Solo Single-Phone Play: No extra phones needed! Every hidden-role game includes a built-in Hold-to-Peek Privacy Curtain for smooth pass-the-phone play.',
+        'Built-In Party Toolkit: Open the top-nav Toolkit anytime for a 1–3 Dice Roller, Random First-Player Picker, Dry-Erase Color & Letter Spinner, Coin Flip, and Web Audio Timer!',
+      ],
+      scoringAndWin: [
+        'Hall of Fame & Smart Leaderboards: Open any game’s Leaderboard tab to save wins, averages, and funny game-night memories offline!',
+        'Co-op Mode Toggle: 18 of your 33 games are playable cooperatively—check the Co-op badge on the Game Shelf!',
+      ],
+      appCompanionTip:
+        'Scan this QR code anytime to open the full 33-game Mightboard Games shelf and Party Toolkit.',
+    },
+  };
+  return renderCardBack(bonusGame, 'compact').replace(
+    `data-qr-url="${escapeHtml(getGameDeepLink('party-toolkit'))}"`,
+    `data-qr-url="${APP_BASE_URL}"`
+  ).replace(
+    renderQrSvg(getGameDeepLink('party-toolkit')),
+    renderQrSvg(APP_BASE_URL)
+  );
+}
+
 /**
  * 2-Up US Letter Landscape (11in x 8.5in)
  * Mathematically exact Short-Edge Landscape Duplex Imposition:
@@ -419,14 +498,14 @@ export function render2UpDocument(games, artMap, densityMap = {}) {
     const cardA = games[i];
     const cardB = games[i + 1] || null;
 
-    // Front Sheet: A on Left, B on Right
+    // Front Sheet: A on Left, B on Right (Bonus Toolkit card fills odd slot cleanly!)
     sheets.push(`
       <section class="sheet sheet-2up sheet-2up-front">
         <div class="card-slot">${renderCardFront(cardA, artMap[cardA.id])}</div>
         <div class="card-slot">${
           cardB
             ? renderCardFront(cardB, artMap[cardB.id])
-            : `<div class="card-blank">Spare Card Slot</div>`
+            : renderBonusToolkitFront()
         }</div>
         <div class="trim-overlay">
           <div class="trim-tick-top"></div>
@@ -441,7 +520,7 @@ export function render2UpDocument(games, artMap, densityMap = {}) {
         <div class="card-slot">${
           cardB
             ? renderCardBack(cardB, densityMap[cardB.id] || 'normal')
-            : `<div class="card-blank"></div>`
+            : renderBonusToolkitBack()
         }</div>
         <div class="card-slot">${renderCardBack(cardA, densityMap[cardA.id] || 'normal')}</div>
         <div class="trim-overlay">
@@ -804,6 +883,56 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
         <div class="guide-page-num">Page 3 of 4</div>
       </header>
 
+      ${
+        totalGames > 22
+          ? (() => {
+              const splitIdx = Math.ceil(games.length / 2);
+              const leftGames = games.slice(0, splitIdx);
+              const rightGames = games.slice(splitIdx);
+              const renderColTable = (list, includeBonusRow = false) => `
+                <table class="directory-col-table">
+                  <thead>
+                    <tr>
+                      <th style="width:26px;">#</th>
+                      <th>Game &amp; Hook</th>
+                      <th style="width:52px;text-align:right;">Size</th>
+                      <th style="width:62px;text-align:right;">Mode</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${list
+                      .map(
+                        (g) => `
+                      <tr>
+                        <td><span class="dir-num" style="background:${escapeHtml(g.accentColor || '#2563EB')}">${padNum(g.number)}</span></td>
+                        <td>
+                          <span class="dir-title">${escapeHtml(g.title)}</span>
+                          <span class="dir-tag">${escapeHtml(g.tagline)}</span>
+                        </td>
+                        <td class="dir-meta-stack"><strong>${escapeHtml(g.players)}</strong>${escapeHtml(g.playTime.replace(' min', 'm'))}</td>
+                        <td style="text-align:right;"><span class="dir-mode-mini">${escapeHtml(g.hasCoopMode && g.mode !== 'Cooperative' ? `${g.mode}+` : g.mode)}</span></td>
+                      </tr>`
+                      )
+                      .join('')}
+                    ${
+                      includeBonusRow
+                        ? `
+                      <tr>
+                        <td><span class="dir-num" style="background:#047857">★</span></td>
+                        <td>
+                          <span class="dir-title">Party Toolkit &amp; Live Sync</span>
+                          <span class="dir-tag">Bonus card #34 — QR install, timers &amp; house tips</span>
+                        </td>
+                        <td class="dir-meta-stack"><strong>1–12+</strong>Any</td>
+                        <td style="text-align:right;"><span class="dir-mode-mini">Bonus</span></td>
+                      </tr>`
+                        : ''
+                    }
+                  </tbody>
+                </table>`;
+              return `<div class="directory-2col">${renderColTable(leftGames, false)}${renderColTable(rightGames, games.length % 2 === 1)}</div>`;
+            })()
+          : `
       <table class="${tableClass}">
         <thead>
           <tr>
@@ -833,7 +962,8 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
             )
             .join('')}
         </tbody>
-      </table>
+      </table>`
+      }
 
       <footer class="guide-footer">
         <span>Mightboard Games · ${APP_DISPLAY_URL} · Flip any card and scan its QR code to play!</span>

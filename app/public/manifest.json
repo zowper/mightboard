@@ -1,7 +1,7 @@
 {
   "name": "Mightboard Games",
   "short_name": "Mightboard",
-  "description": "Melinda's Whiteboard Party Game Box — 20 dry-erase party games with scorekeeper, timer, secret decks, dials & party toolkit.",
+  "description": "Melinda's Whiteboard Party Game Box — 33 dry-erase party games with scorekeeper, timer, secret decks, dials, puzzles, stunts & party toolkit.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

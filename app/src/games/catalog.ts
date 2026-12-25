@@ -26,6 +26,19 @@ const DEFAULT_TIMER_SECONDS: Record<string, number> = {
   'the-chameleon': 120,
   'say-anything': 60,
   decrypto: 60,
+  codenames: 90,
+  'catch-phrase': 60,
+  taboo: 60,
+  fishbowl: 60,
+  boggle: 180,
+  cartographers: 60,
+  'railroad-ink': 60,
+  qwixx: 30,
+  drawful: 60,
+  'wanna-bet': 60,
+  'minute-to-win-it': 60,
+  taskmaster: 120,
+  cranium: 60,
 };
 
 export const GAME_CATALOG: GameDefinition[] = (rawCatalog as unknown as GameDefinition[]).map(

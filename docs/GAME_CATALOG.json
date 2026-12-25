@@ -1399,5 +1399,906 @@
       "paletteNotes": "Deep electric cobalt and royal navy backdrop, crisp ivory puzzle lines, marigold signal waves, crimson alert pip.",
       "mood": "Clever, taut, vintage codebreaker brilliance."
     }
+  },
+  {
+    "id": "codenames",
+    "number": 21,
+    "title": "Codenames",
+    "tagline": "Link multiple words with one clever clue—dodge the Trapdoor!",
+    "source": "recommended",
+    "players": "4–12",
+    "minPlayers": 4,
+    "maxPlayers": 12,
+    "playTime": "15–25 min",
+    "difficulty": "Easy",
+    "mode": "Teams",
+    "hasCoopMode": true,
+    "categories": [
+      "Word",
+      "Deduction",
+      "Teams"
+    ],
+    "accentColor": "#B91C1C",
+    "supplies": {
+      "whiteboards": "2 Spymaster scratchpad boards + optional big clue display board",
+      "markers": "Red & Blue markers for Spymaster notes and Clue—Number signs",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "Two rival teams compete to uncover all their secret words on a 5×5 grid using clever multi-word clues—without stepping on the hidden Trapdoor!",
+      "setup": [
+        "Split into Red & Blue teams; pick 1 Spymaster per team (or toggle Co-op Team Mode for 2–6 players!).",
+        "Open Codenames in the app to deal a 5×5 word grid. Spymasters view the secret color key privately (instant on separate phones via Live Table Sync!)."
+      ],
+      "howToPlay": [
+        "The active Spymaster writes ONE clue word and a NUMBER on their whiteboard (e.g., \"OCEAN — 3\") indicating how many grid words connect to it.",
+        "Spymasters stay poker-faced and silent after giving their clue. Never use any word visible on the board or its root.",
+        "Field Operatives debate and tap a grid word: your color = keep guessing (up to Number + 1 guesses!). Neutral cream tile = turn ends.",
+        "Opponent’s color = helps them AND ends your turn immediately! Hidden Trapdoor tile = instant defeat!",
+        "Alternate turns until one team uncovers every single word in its color!"
+      ],
+      "scoringAndWin": [
+        "Starting team needs 9 words; second team needs 8 words (7 Neutral tiles, 1 Trapdoor).",
+        "Uncover all your team’s words first to win—or win instantly if rivals step on the Trapdoor!",
+        "Co-op Mode: Clear all 9 green target words within 6 turns without hitting the Trapdoor!"
+      ],
+      "appCompanionTip": "The app deals 250+ rich words on a live 5×5 grid, sends secret Spymaster color keys privately via Live Sync (or Hold-to-Peek), and includes Co-op Mode."
+    },
+    "fullRulesMarkdown": "### Objective\nUncover every secret agent word belonging to your team on a **5×5 grid** before the rival team does—while steering clear of the instant-loss **Trapdoor**!\n\n### Setup\n- Divide into **Red Team** and **Blue Team**, choosing **1 Spymaster** per team (everyone else is a Field Operative).\n- Launch **Codenames** in the companion app to deal 25 words on a 5×5 grid. In a **Live Table**, both Spymasters automatically see the secret color key right on their own phones while everyone else sees the clean word grid! In Solo mode, Spymasters use the **Hold-to-Peek Keycard**.\n- Give each Spymaster a whiteboard to quietly plan links and write their official **`CLUE — NUMBER`** sign.\n\n### How to Play\n1. **Give One Clue:** The active Spymaster announces **one single word** plus **one number** (e.g., `CAMPFIRE — 3`). You may also say `0` (none of our words relate to this!) or `∞` (unlimited guesses).\n2. **Stay Poker-Faced:** Once the clue is spoken, the Spymaster gives zero hints, nods, or sighs.\n3. **Guess Words (Up to Number + 1):** Operatives discuss aloud and tap one word at a time:\n   - **Your Team’s Color:** Correct! You may stop anytime or keep guessing up to **Number + 1** total guesses (great for catching up on earlier clues!).\n   - **Neutral Bystander (Cream):** Turn ends peacefully.\n   - **Rival Team’s Color:** Helps the opponent AND ends your turn immediately.\n   - **The Trapdoor (Dark Charcoal):** Instant loss—the rival team wins!\n\n### Cozy Co-op Mode (2–6 Players)\nSwitch to **Co-op Mode** in the app: one Clue-Giver guides the whole table to uncover **9 Emerald Target Words** within **6 Turns** without hitting either of the **2 Trapdoors**!",
+    "appModuleSpec": {
+      "moduleType": "5x5-spymaster-grid",
+      "widgets": [
+        "Interactive 5×5 Codenames word grid with tap-to-reveal color tiles",
+        "Private Spymaster Keycard view (auto-routed to Spymaster seats in Live Table Sync, Hold-to-Peek in Solo)",
+        "Clue + Number log bar and Remaining Words counters (9 vs 8)",
+        "Co-op Mode toggle (9 targets in 6 turns, 2 Trapdoors)"
+      ],
+      "datasets": [
+        "250+ classic, association-rich Codenames words"
+      ],
+      "timers": [
+        "Optional 90s sand timer"
+      ],
+      "passAndPlay": true,
+      "scoreHelper": "Tracks Red vs Blue remaining tiles, Trapdoor trigger, and Co-op turn limit.",
+      "notes": "Uses cozy \"Trapdoor\" terminology instead of \"Assassin\"."
+    },
+    "artDirection": {
+      "visualConcept": "Mid-century cozy spycraft editorial poster with isometric cream, cobalt, and berry clue tiles orbiting a brass spyglass and whimsical secret trapdoor.",
+      "focalSubject": "A stylized 5×5 mosaic of tilted clue tiles around a gleaming brass spyglass and tiny wooden trapdoor with golden stars.",
+      "paletteNotes": "Crimson-berry backdrop (#B91C1C), warm cream, cobalt blue, marigold gold.",
+      "mood": "Clever, tense, electric team-strategy fun."
+    }
+  },
+  {
+    "id": "catch-phrase",
+    "number": 22,
+    "title": "Catch Phrase",
+    "tagline": "Talk fast, pass the phone—don’t hold the buzzer!",
+    "source": "recommended",
+    "players": "4–12",
+    "minPlayers": 4,
+    "maxPlayers": 12,
+    "playTime": "15–25 min",
+    "difficulty": "Easy",
+    "mode": "Teams",
+    "categories": [
+      "Party",
+      "Speed",
+      "Teams"
+    ],
+    "accentColor": "#C2410C",
+    "supplies": {
+      "whiteboards": "1–2 whiteboards as big dramatic First-to-7 team scoreboards",
+      "markers": "2 colored markers for Team 1 & Team 2 tallies",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "Hot-potato word frenzy! Shout clues to get your teammates to guess the phrase, then pass the phone before the accelerating timer buzzes in your hands!",
+      "setup": [
+        "Split into 2 teams and sit in an alternating circle (Team 1, Team 2, Team 1, Team 2…).",
+        "Prop a whiteboard up as the big First-to-7 scoreboard and pick a category in the companion app."
+      ],
+      "howToPlay": [
+        "Tap START ROUND! The app begins an accelerating tick-tick-tick countdown with a secret random duration (45–75 seconds).",
+        "Give rapid-fire verbal clues or gestures to get YOUR team to shout the exact phrase on screen.",
+        "Forbidden: Saying any part of the word, rhyming with it, or naming its first letter/syllable count.",
+        "The instant your team nails it, tap NEXT WORD and pass the phone clockwise to the opponent on your left!",
+        "When the buzzer blares, whichever team is holding the phone loses the round—the OTHER team scores 1 point!"
+      ],
+      "scoringAndWin": [
+        "Round Winner (team NOT caught by the buzzer): +1 point!",
+        "Bonus Steal (optional classic rule): If the losing team’s phrase wasn’t guessed yet, the winning team gets ONE free guess at it for +1 bonus point!",
+        "First team to reach 7 points wins the match!"
+      ],
+      "appCompanionTip": "The app powers an authentic accelerating hot-potato Web Audio buzzer with secret random timers, 240+ phrases across 6 categories, and a First-to-7 scoreboard."
+    },
+    "fullRulesMarkdown": "### Objective\nPure living-room adrenaline! Get your teammates to shout the secret phrase as fast as possible and pass the phone before the accelerating hot-potato buzzer catches your team. First team to **7 points** wins!\n\n### Setup\n- Divide into **2 Teams** and sit **alternating around the circle** (A, B, A, B…) so passing clockwise always hands the phone to an opponent!\n- Prop up 1 or 2 whiteboards as giant **First-to-7** team scoreboards.\n- Open **Catch Phrase** in the companion app and choose a category (**Everything**, **Everyday Life**, **Food & Drink**, **Entertainment**, **Fun & Games**, or **Places & World**).\n\n### How to Play\n1. **Start the Hot Potato:** Tap **Start Round**. A hidden randomized timer (45–75 seconds) begins ticking—slowly at first, then faster and faster as time runs low!\n2. **Describe Fast:** Say anything—or even act it out—to get your teammates to say the exact word/phrase on screen.\n   - **No-Nos:** Never say any word (or root) from the phrase, no `\"rhymes with...\"`, and no `\"starts with the letter...\"`.\n3. **Pass Immediately:** The second a teammate shouts the right answer, tap **Got It / Next** and physically pass the phone clockwise to the opposing player on your left (or tap **Pass to Next Team** in Live Table Sync!).\n4. **BUZZER!:** When the buzzer erupts, the team currently holding the phone is caught! The **other team scores 1 point**.\n   - *Optional Bonus Point:* Before clearing, the scoring team may make **one group guess** at the unfinished phrase for a **+1 bonus point**!\n\n### Winning\nFirst team to reach **7 points** wins!",
+    "appModuleSpec": {
+      "moduleType": "hot-potato-buzzer-deck",
+      "widgets": [
+        "Randomized accelerating Web Audio hot-potato timer (45–75s, hidden remaining time with tension pulse)",
+        "6-category Catch Phrase deck (240+ punchy words & phrases) with huge readable display",
+        "One-tap Next Word, Skip, and Team-Caught score buttons racing to 7",
+        "Live Table Sync broadcast of team scores, active team, and buzzer alert"
+      ],
+      "datasets": [
+        "240+ lively Catch Phrase prompts across 6 categories"
+      ],
+      "timers": [
+        "Hidden 45–75s accelerating hot-potato buzzer"
+      ],
+      "passAndPlay": true,
+      "scoreHelper": "Tracks First-to-7 Team Scoreboard and optional Bonus Steal point.",
+      "notes": "Keep NEXT button huge and thumb-friendly for frantic mid-pass tapping!"
+    },
+    "artDirection": {
+      "visualConcept": "Kinetic mid-century poster of a retro handheld party buzzer disc soaring between catching hands with electric marigold soundwaves.",
+      "focalSubject": "A retro cream-and-teal buzzer disc arcing through the air between two stylized hands with lightning sparks.",
+      "paletteNotes": "Burnt-tangerine coral backdrop (#C2410C), warm cream, marigold gold, teal.",
+      "mood": "Frantic, hilarious, high-energy hot-potato panic."
+    }
+  },
+  {
+    "id": "taboo",
+    "number": 23,
+    "title": "Taboo",
+    "tagline": "Describe the word—dodge all five forbidden traps!",
+    "source": "recommended",
+    "players": "4–12",
+    "minPlayers": 4,
+    "maxPlayers": 12,
+    "playTime": "20–30 min",
+    "difficulty": "Easy",
+    "mode": "Teams",
+    "categories": [
+      "Word",
+      "Speed",
+      "Teams"
+    ],
+    "accentColor": "#6D28D9",
+    "supplies": {
+      "whiteboards": "1–2 whiteboards for live team scoreboards & round streaks",
+      "markers": "2 colored markers for Team A & Team B tallies",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "Race a 60-second clock to get your team to guess as many words as possible without speaking any of the 5 Forbidden Words—while a rival hovers over the buzzer!",
+      "setup": [
+        "Split into 2 teams (Team A & Team B). Keep a whiteboard handy as the big team scoreboard.",
+        "One opposing player sits beside the Clue-Giver as the Watchdog (or joins via Live Table Sync to see the card & tap the loud Buzzer from their own phone!)."
+      ],
+      "howToPlay": [
+        "Start the 60-second timer! Describe the bold Target Word at the top without saying it OR any of the 5 Forbidden Words below it.",
+        "No parts of forbidden words, no \"sounds like\" or \"rhymes with\", no gestures, and no sound effects!",
+        "Teammates shout freely—tap GOT IT (+1 pt for your team) the instant they nail it and jump to the next card!",
+        "Slip up and say a Forbidden Word? The Watchdog slams BUZZ! (+1 pt to the opposing team!) and skips to the next card.",
+        "Stuck on a tough word? Tap PASS (+1 pt to the opposing team) to move on. Rotate turns until everyone has given clues!"
+      ],
+      "scoringAndWin": [
+        "Each card guessed cleanly = +1 point for the active team.",
+        "Each Buzz (forbidden word spoken) or Pass = +1 point for the opposing team!",
+        "Highest total score after an equal number of rounds (or first to 25 points) wins!"
+      ],
+      "appCompanionTip": "The app packs 160+ classic 5-forbidden-word Taboo cards, a 60s clock, a loud Web Audio BUZZER button, and Live Table Watchdog view."
+    },
+    "fullRulesMarkdown": "### Objective\nLead your team to the highest score by describing as many Target Words as possible in **60 seconds** without uttering any of the **5 Forbidden Words**!\n\n### Setup\n- Divide into **2 Teams** (**Team A** & **Team B**). Set up a whiteboard to keep the big running score.\n- On each turn, **1 opposing player** acts as the **Watchdog**—peeking over the Clue-Giver’s shoulder (or using **Live Table Sync** on their own phone!) ready to smash the **BUZZER**!\n\n### How to Play (60-Second Turns)\n1. **Start the Clock:** Tap **Start 60s Turn**. Read the bold **Target Word** and all **5 Forbidden Words** carefully!\n2. **Give Clues:** Talk fast to guide your teammates to say the exact Target Word.\n   - **Strictly Forbidden:** Saying the Target Word, any of the 5 Forbidden Words, any portion/plural/root of them (e.g., no `\"spaceship\"` if `\"space\"` is forbidden), gestures, sound effects, or `\"rhymes with / starts with\"`.\n3. **Tap Outcomes Rapidly:**\n   - **Got It! (+1 Active Team):** Teammates nailed the word—next card!\n   - **BUZZ! (+1 Opposing Team):** Watchdog caught a forbidden word or rule slip—loud buzzer plays and card advances!\n   - **Pass (+1 Opposing Team):** Skip a stumper card to keep momentum going.\n\n### Winning\nAlternate turns so every player gives clues once (or twice in smaller groups)—or race first to **25 points**!",
+    "appModuleSpec": {
+      "moduleType": "forbidden-word-buzzer-deck",
+      "widgets": [
+        "160+ rich Taboo cards (Target Word + 5 tightly crafted Forbidden Words)",
+        "60-second countdown timer with tick & end buzzer",
+        "Oversized GOT IT (+1), PASS (+1 rival), and red BUZZ! (+1 rival + sound) action buttons",
+        "Live Table Sync Watchdog view so an opponent can hold the buzzer on their own phone"
+      ],
+      "datasets": [
+        "160+ balanced family-friendly Taboo cards"
+      ],
+      "timers": [
+        "60-second turn timer"
+      ],
+      "passAndPlay": true,
+      "scoreHelper": "Tracks Team A vs Team B scores, per-turn breakdown (Got It / Buzz / Pass), and race to 25.",
+      "notes": "Make the BUZZ button punchy with immediate harsh Web Audio buzz sound!"
+    },
+    "artDirection": {
+      "visualConcept": "Playful mid-century game-show poster featuring a vintage brass megaphone, blank speech bubbles, a gleaming coral buzzer dome, and five crossed-out striped tape strips.",
+      "focalSubject": "A retro brass megaphone alongside a glowing coral dome buzzer and five playful crossed-out strips.",
+      "paletteNotes": "Royal plum backdrop (#6D28D9), cream, coral red, marigold gold, teal.",
+      "mood": "Snappy, mischievous, laugh-out-loud verbal gymnastics."
+    }
+  },
+  {
+    "id": "fishbowl",
+    "number": 24,
+    "title": "Fishbowl",
+    "tagline": "One bowl of clues—Describe, Act, then ONE Word!",
+    "source": "recommended",
+    "players": "4–12",
+    "minPlayers": 4,
+    "maxPlayers": 12,
+    "playTime": "25–35 min",
+    "difficulty": "Easy",
+    "mode": "Teams",
+    "categories": [
+      "Party",
+      "Speed",
+      "Teams"
+    ],
+    "accentColor": "#0E7490",
+    "supplies": {
+      "whiteboards": "1–2 whiteboards for brainstorming prompts & tracking 3-round team scores",
+      "markers": "2 colored markers for Team Coral & Team Cobalt",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "Three hilarious games in one! Play through the exact same bowl of prompts three times: Round 1 Describe It, Round 2 Charades, and Round 3 ONE single word!",
+      "setup": [
+        "Split into 2 teams (Team Coral & Team Cobalt). Fill the app’s Fishbowl with 3–5 prompts per player (type your own via Live Sync/Pass-and-Play OR tap Auto-Fill Deck!).",
+        "Track each team’s Round 1, Round 2, and Round 3 totals on a whiteboard or right in the app."
+      ],
+      "howToPlay": [
+        "Alternate 60-second turns between teams. Draw prompts from the bowl one by one—each correct guess scores +1 pt and removes that slip for this round!",
+        "Round 1 — Describe It (Taboo Style): Say anything EXCEPT the words on the slip (no rhyming or spelling). Unlimited passes allowed (or 1 pass/turn house rule).",
+        "Round 2 — Charades (Acting Only!): Refill the bowl with the EXACT same slips! Act silently with gestures and facial expressions—zero words or sounds!",
+        "Round 3 — One Word Only!: Refill the bowl one last time! Say ONLY ONE single word per slip—inside jokes from Rounds 1 & 2 make everyone cry laughing!",
+        "Carry-Over Rule: If the bowl empties mid-turn, pause your leftover seconds, refill for the next Round, and finish your remaining time!"
+      ],
+      "scoringAndWin": [
+        "Every guessed prompt scores +1 point for the active team across all 3 rounds.",
+        "Total all 3 rounds after Round 3 empties the bowl—highest combined score wins!",
+        "Optional Round 4 (Chaos Encore!): Act out the slip under a blanket or using only sound effects!"
+      ],
+      "appCompanionTip": "The app hosts the shared Fishbowl (accepting custom player entries via Live Sync or auto-filling 160+ funny prompts), shuffles between all 3 rounds, and preserves carry-over seconds!"
+    },
+    "fullRulesMarkdown": "### Objective\nAlso beloved as **Monikers**, **Time’s Up!**, and **Salad Bowl**—three escalating party classics in one unforgettable arc! Score the most points across **3 Rounds** using the **exact same pool of prompts**, turning innocent clues into hilarious table-wide inside jokes.\n\n### Setup\n- Divide into **2 Teams** (**Team Coral** & **Team Cobalt**) and sit alternating around the circle.\n- **Fill the Bowl (25–45 prompts total):** Every player submits **3–5 funny people, objects, movies, or phrases** into the app (instantly from their own phones in Live Table Sync, via Pass-and-Play, or with 1-tap **Auto-Fill Curated Bowl**!).\n\n### The 3 Escalating Rounds (60-Second Turns)\n1. **Round 1 — Describe It (Taboo Style):** Talk fast to get your team to guess the prompt without saying any word in it, rhyming, or spelling. *(Passed slips go back into the bowl!)*\n2. **Round 2 — Charades (Act It Out!):** The app puts **every single slip right back into the bowl**! Now act out each prompt silently—zero words, zero sound effects!\n3. **Round 3 — One Word Only!:** Every slip goes back in one last time! Give **strictly ONE single word** per prompt (no gestures!) and pray your teammates remember the chaos from Rounds 1 & 2!\n\n### Carry-Over Timer & Winning\n- When the final slip of Round 1 or Round 2 is guessed mid-turn, the app **pauses your leftover seconds** so your team starts the next round with that exact remaining time!\n- Highest cumulative score across all 3 rounds wins!",
+    "appModuleSpec": {
+      "moduleType": "3-round-escalating-bowl",
+      "widgets": [
+        "Bowl Builder: Live Sync & Pass-and-Play custom prompt submission + 1-tap Curated Auto-Fill (160+ hilarious prompts)",
+        "Round 1 (Describe) → Round 2 (Charades) → Round 3 (One Word) automatic bowl reshuffler with banner instructions",
+        "60-second turn timer with automatic Carry-Over Seconds pause when a round empties mid-turn",
+        "Per-round & cumulative Team Coral vs Team Cobalt scoreboard"
+      ],
+      "datasets": [
+        "160+ hilarious, actable, memorable Fishbowl/Monikers prompts"
+      ],
+      "timers": [
+        "60-second turn timer with carry-over"
+      ],
+      "passAndPlay": true,
+      "scoreHelper": "Tracks per-round scores for both teams and cumulative 3-round champion.",
+      "notes": "Supports both custom group-authored bowls AND instant zero-prep play."
+    },
+    "artDirection": {
+      "visualConcept": "Joyful mid-century Risograph poster of a gleaming glass fishbowl overflowing with colorful folded slips and a leaping coral goldfish.",
+      "focalSubject": "A round cream glass fishbowl bursting with folded pastel slips and a happy leaping coral goldfish amid theater masks and stars.",
+      "paletteNotes": "Ocean-cyan backdrop (#0E7490), translucent cream, coral orange, marigold, mint.",
+      "mood": "Joyful, theatrical, escalating comedy gold."
+    }
+  },
+  {
+    "id": "boggle",
+    "number": 25,
+    "title": "Boggle",
+    "tagline": "Hunt hidden words in the grid—only unique finds score!",
+    "source": "recommended",
+    "players": "2–12",
+    "minPlayers": 2,
+    "maxPlayers": 12,
+    "playTime": "15–20 min",
+    "difficulty": "Easy",
+    "mode": "Competitive",
+    "categories": [
+      "Word",
+      "Speed",
+      "Puzzle"
+    ],
+    "accentColor": "#B45309",
+    "supplies": {
+      "whiteboards": "1 per player (list every word you spot, then cross off duplicates!)",
+      "markers": "1 marker per player",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "Race a 3-minute timer to trace as many words as possible through neighboring letters on a tumbled dice grid—duplicate words cancel out!",
+      "setup": [
+        "Give every player a whiteboard and marker. Choose 4×4 Classic (3+ letter words) or 5×5 Big Boggle (4+ letter words) in the app.",
+        "Set the app in the center (or share live on every phone via Live Table Sync!) and tap SHAKE DICE."
+      ],
+      "howToPlay": [
+        "Start the 3-minute timer! Search the grid for words formed by chaining adjacent letter cubes—horizontally, vertically, or diagonally.",
+        "Each cube may only be used ONCE per word! The special \"Qu\" cube counts as 2 letters (great for longer word bonuses!).",
+        "No proper nouns, abbreviations, or hyphenated words. Plural forms & verb tenses (e.g., CAT and CATS) both count as separate words!",
+        "Markers down at the buzzer! Players read their lists aloud; any word written by 2 or more players gets crossed off by everyone.",
+        "Score your surviving unique words by length! Play 3 rounds or first to 50 points."
+      ],
+      "scoringAndWin": [
+        "4×4 Classic: 3–4 letters = 1 pt · 5 = 2 pts · 6 = 3 pts · 7 = 5 pts · 8+ = 11 pts!",
+        "5×5 Big Boggle (4+ letters min): 4 = 1 pt · 5 = 2 · 6 = 3 · 7 = 5 · 8+ = 11 pts!",
+        "Highest total after 3 rounds (or first to 50 points) wins!"
+      ],
+      "appCompanionTip": "The app rolls authentic official 16-cube (4×4) and 25-cube (5×5) Boggle letter distributions with 90° board rotation, a 3-minute buzzer, and a word-length score helper."
+    },
+    "fullRulesMarkdown": "### Objective\nSpot the sharpest, longest, most unique words hidden inside a tumbled grid of letter dice before the **3-minute timer** runs out!\n\n### Setup\n- Give every player a whiteboard and marker.\n- Choose **4×4 Classic Boggle** (official 16-cube letter distribution, minimum 3-letter words) or **5×5 Big Boggle** (official 25-cube distribution, minimum 4-letter words).\n- Tap **Shake Dice** in the companion app! In **Live Table Sync**, every player sees the exact same grid on their own phone and can even rotate their personal view 90°!\n\n### Word-Tracing Rules\n- Letters must touch horizontally, vertically, or diagonally in an unbroken chain.\n- You may **never reuse the same physical cube** twice within a single word.\n- The **`Qu`** cube counts as **2 letters** (`Q` + `U`).\n- Multiple forms of a word (`PLAY`, `PLAYS`, `PLAYED`) all count separately! No proper nouns or abbreviations.\n\n### Comparing & Official Scoring\nWhen time expires, markers down! Read lists aloud and **cross off every word found by 2 or more players**. Tally surviving unique words:\n\n| Word Length | 3 (4×4 only) | 4 | 5 | 6 | 7 | 8+ |\n|---|---|---|---|---|---|---|\n| **Points** | 1 | 1 | 2 | 3 | 5 | 11 |\n\nPlay **3 rounds** (highest total wins) or race first to **50 points**!",
+    "appModuleSpec": {
+      "moduleType": "letter-cube-grid-and-timer",
+      "widgets": [
+        "Official 4×4 (16 dice) & 5×5 Big Boggle (25 dice) authentic cube-face generator with Qu tile",
+        "One-tap 90° board rotation (local per phone in Live Sync!) and high-contrast letter tiles",
+        "3:00 / 2:00 / 1:30 timer with final 10-second urgent ticks & buzzer",
+        "Interactive Quick Word-Length Score Helper (+1/+2/+3/+5/+11 buttons) + 3-round scoreboard"
+      ],
+      "datasets": [
+        "Official 16-cube 4×4 and 25-cube 5×5 Boggle letter distributions"
+      ],
+      "timers": [
+        "3:00 Classic",
+        "2:00 Turbo"
+      ],
+      "passAndPlay": false,
+      "scoreHelper": "Quick word-length tally helper and multi-round player standings.",
+      "notes": "Rotating the grid locally lets players across the table read comfortably!"
+    },
+    "artDirection": {
+      "visualConcept": "Crisp mid-century poster of tumbling wooden/ivory game cubes decorated with geometric stars (no letters!) beside a vintage teal hourglass.",
+      "focalSubject": "An isometric square dice tray spilling rounded ivory geometric cubes beside a vintage teal sandglass.",
+      "paletteNotes": "Ochre-marigold backdrop (#B45309), warm cream, deep teal, coral, cobalt.",
+      "mood": "Focused, brisk, classic tabletop word-hunting."
+    }
+  },
+  {
+    "id": "cartographers",
+    "number": 26,
+    "title": "Cartographers",
+    "tagline": "Sketch colorful kingdoms across four changing seasons!",
+    "source": "recommended",
+    "players": "1–12",
+    "minPlayers": 1,
+    "maxPlayers": 12,
+    "playTime": "25–35 min",
+    "difficulty": "Medium",
+    "mode": "Competitive",
+    "categories": [
+      "Drawing",
+      "Puzzle"
+    ],
+    "accentColor": "#047857",
+    "supplies": {
+      "whiteboards": "1 per player (draw a 9×9 or 11×11 grid with 4 mountain peaks!)",
+      "markers": "4 shared marker colors: Green (Forest), Red (Village), Yellow (Farm), Blue (Water)",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "Chart a royal kingdom on your whiteboard grid using colored markers! Every player draws the same revealed shape each turn to score rotating seasonal goals.",
+      "setup": [
+        "Each player draws a 9×9 Cozy Grid (or 11×11 Royal Grid) on their whiteboard and marks 4 Mountain peaks (shown in the app’s setup guide).",
+        "Open Cartographers in the app to deal 4 public Scoring Edicts (A, B, C, D) that score in rotating pairs across 4 Seasons!"
+      ],
+      "howToPlay": [
+        "Each turn, flip 1 Explore Card showing a shape (rotated or flipped however you like!) and a Terrain color (Forest/Green, Village/Red, Farm/Yellow, or Water/Blue).",
+        "Everyone draws that shape simultaneously on empty squares of their map. (Some cards offer a choice of 2 shapes—the smaller one grants +1 Gold Coin!)",
+        "Coins: Earn +1 Coin whenever you surround all 4 sides of a Mountain peak OR pick a Coin shape—Coins score EVERY remaining season!",
+        "Cozy Twist — Mischievous Storm: When a Storm card flips, swap whiteboards left! Draw the wild storm swirl anywhere on your neighbor’s map (−1 ★ per empty edge next to it at season’s end, so fill around it!).",
+        "When a Season’s time threshold fills (Spring 8, Summer 8, Fall 7, Winter 6), score that season’s 2 active Edicts + Coins − Storm gaps!"
+      ],
+      "scoringAndWin": [
+        "Spring scores Edicts A + B · Summer scores B + C · Fall scores C + D · Winter scores D + A!",
+        "Add your total Coins EVERY season, and subtract 1 ★ for each empty square orthogonally touching a Storm tile.",
+        "After Winter ends, total all 4 Season scores—the Royal Cartographer with the most Stars (★) wins!"
+      ],
+      "appCompanionTip": "The app deals 4 illustrated Scoring Edicts (A–D), renders crisp SVG polyomino shapes & colored terrain Explore cards, tracks Season Time automatically, and totals all 4 seasons."
+    },
+    "fullRulesMarkdown": "### Objective\nShowcase your colored markers! Over **4 Seasons (Spring, Summer, Fall, Winter)**, every player simultaneously sketches shared terrain shapes onto their own whiteboard map to earn the most **Reputation Stars (★)** from rotating Royal Edicts.\n\n### Whiteboard & Colored Marker Setup\n- Every player draws a **9×9 Cozy Grid** (fastest for whiteboards!) or **11×11 Royal Grid** and marks the **4 Mountain Peaks (`▲`)** shown in the app’s visual Map Guide.\n- Share **4 marker colors**: **Green** = Forest (trees), **Red** = Village (houses), **Yellow** = Farm (wheat), **Blue** = Water (waves), plus **Purple/Black** for Storm swirls.\n- The app randomly deals **4 Public Scoring Edicts (`A`, `B`, `C`, `D`)**.\n\n### Playing Across 4 Seasons\nEach season has a **Time Budget**: **Spring (8)** · **Summer (8)** · **Fall (7)** · **Winter (6)**.\n1. **Flip Explore Card:** Everyone sees the same card showing **Time (0–2)**, **Terrain Color(s)**, and **Polyomino Shape(s)**. You may **rotate or mirror** the shape freely!\n2. **Draw Simultaneously:** Fill empty grid squares with that terrain color. *(If a shape cannot legally fit anywhere, draw a single 1×1 square of ANY terrain instead!)*\n3. **Gold Coins:** Gain **+1 Coin** whenever you choose a coin-marked shape OR completely surround all 4 orthogonal sides of a Mountain (`▲`). Coins pay **+1 ★ in EVERY remaining season**!\n4. **Cozy Twist — Mischievous Storm:** When a Storm card appears, pass your whiteboard 1 seat left (or right in even seasons) and draw the swirling Storm shape onto your neighbor’s open squares! At season’s end, every **empty** orthogonal space next to a Storm tile costs **−1 ★**—so build around Storms to tame them!\n\n### Seasonal Scoring\n- **Spring:** Edicts **A + B** + Coins − Storm Gaps\n- **Summer:** Edicts **B + C** + Coins − Storm Gaps\n- **Fall:** Edicts **C + D** + Coins − Storm Gaps\n- **Winter:** Edicts **D + A** + Coins − Storm Gaps\n\nHighest 4-season grand total wins!",
+    "appModuleSpec": {
+      "moduleType": "seasonal-map-flip-and-write",
+      "widgets": [
+        "4-Season tracker (Spring A+B / Summer B+C / Fall C+D / Winter D+A) with automatic Time Threshold counter (8/8/7/6)",
+        "16 distinct Royal Scoring Edicts (4 Forest, 4 Water/Farm, 4 Village, 4 Geometry) dealing 1 of each category per game",
+        "Crisp SVG Polyomino Explore Card deck with terrain colors, Coin bonuses, Ruins/Temple wilds, and cozy Mischievous Storm cards",
+        "Reference Whiteboard Grid Diagram (9×9 & 11×11 mountain coordinates) + 4-Season Score Calculator"
+      ],
+      "datasets": [
+        "16 Royal Scoring Edicts",
+        "17 Explore & Mischievous Storm polyomino cards"
+      ],
+      "timers": [],
+      "passAndPlay": false,
+      "scoreHelper": "Tracks Spring, Summer, Fall, Winter scores per player and crowns the top Cartographer.",
+      "notes": "Uses playful \"Mischievous Storm\" swirls instead of monster ambushes for cozy tone!"
+    },
+    "artDirection": {
+      "visualConcept": "Storybook mid-century mapmaking poster showing an unrolled gridded parchment kingdom map with pine trees, red cottages, wheat fields, winding blue river, brass compass, and quill.",
+      "focalSubject": "An unrolled warm parchment grid map bursting with miniature colored kingdom terrains and a golden compass rose.",
+      "paletteNotes": "Emerald-forest backdrop (#047857), warm parchment cream, marigold gold, terracotta red, sky blue.",
+      "mood": "Cozy, creative, deeply satisfying spatial artistry."
+    }
+  },
+  {
+    "id": "railroad-ink",
+    "number": 27,
+    "title": "Railroad Ink",
+    "tagline": "Roll four route dice—connect highways & rails across 7 rounds!",
+    "source": "recommended",
+    "players": "1–12",
+    "minPlayers": 1,
+    "maxPlayers": 12,
+    "playTime": "20–25 min",
+    "difficulty": "Easy",
+    "mode": "Competitive",
+    "categories": [
+      "Drawing",
+      "Puzzle"
+    ],
+    "accentColor": "#1D4ED8",
+    "supplies": {
+      "whiteboards": "1 per player (draw a 7×7 grid with 12 edge exits — guide in app!)",
+      "markers": "2 colored markers per player (e.g., Blue for Highways, Black/Red for Railways!)",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "Roll four route dice each round and sketch connecting highways and railroads across your 7×7 whiteboard map to link exits and build epic transit networks!",
+      "setup": [
+        "Each player draws a 7×7 grid on their whiteboard, marks the 3×3 center box, and labels the 12 edge Exits (alternating Highway & Rail—diagram right in the app!).",
+        "Play 7 simultaneous rounds! Use 2 marker colors (e.g., Blue dashed lines = Highway, Black cross-hatched = Railway) for crystal-clear maps."
+      ],
+      "howToPlay": [
+        "Tap ROLL ROUTE DICE in the app! Every player must draw all 4 rolled route tiles somewhere on their 7×7 grid (rotate or flip freely!).",
+        "Every new route must connect to at least one existing Edge Exit or previously drawn matching route (Highways connect to Highways, Rails to Rails—only Stations switch between them!).",
+        "Overpass Tile: Lets a Highway cross cleanly over a Railway without connecting them!",
+        "Special Routes (Max 3 per game, 1 per round): Once per round you may ALSO draw 1 of the 6 grand 4-way junction tiles shown in the app (each unique Special Route may only be used once!).",
+        "Repeat for 7 rounds, then tally your network with the app’s instant Score Calculator!"
+      ],
+      "scoringAndWin": [
+        "Connected Exit Networks: 2 exits = 4 pts · 3 = 8 · 4 = 12 · 5 = 16 · 6 = 20 · 7 = 24 · 8 = 28 · 9 = 32 · 10 = 36 · 11 = 40 · 12 = 45 pts!",
+        "Bonuses: +1 pt per tile in your Longest Highway · +1 pt per tile in your Longest Railway · +1 pt per filled square in the Center 3×3!",
+        "Errors: −1 pt for every open unfinished route end (not touching an outer board border). Highest total after 7 rounds wins!"
+      ],
+      "appCompanionTip": "The app rolls 4 authentic visual SVG Route Dice across 7 rounds, displays all 6 Special Routes with used-checkmarks, shows the 7×7 Exit Blueprint, and computes every score!"
+    },
+    "fullRulesMarkdown": "### Objective\nDesign the grandest transit network in **7 brisk rounds**! Connect as many of the **12 border Exits** as possible while building long highways, long railways, and filling the bustling **3×3 center**—without leaving messy dead-end tracks!\n\n### Whiteboard 7×7 Blueprint\n- Draw a **7×7 grid** and outline the **3×3 center squares**.\n- Mark the **12 border Exits** (3 per side, placed at cells #2, #4, and #6 of each edge—matching the interactive blueprint in the companion app): **Top/Bottom** alternate `Highway · Rail · Highway`, **Left/Right** alternate `Rail · Highway · Rail`.\n- **Tip:** Draw Highways as dashed Blue lines and Railways as solid/ticked Red or Black tracks!\n\n### Playing 7 Rounds\n1. **Roll 4 Route Dice:** The app rolls **3 Standard Route Dice** (straight, curve, T-junction in Highway or Rail) plus **1 Special Connector Die** (Overpass or Straight/Curved Station).\n2. **Draw All 4 Routes:** Everyone simultaneously draws all 4 rolled tiles into empty grid squares (rotated or mirrored freely). Each drawn route must connect to a matching Exit or an existing matching route. *(If a die legally cannot fit, skip it.)*\n3. **Special Routes (Optional, 1/Round, Max 3/Game):** Choose from **6 deluxe 4-way junction tiles** displayed in the app to rescue tricky spots or link huge networks! Each of the 6 may be used at most once.\n\n### Official 7-Round Scoring\n- **Connected Exits (per separate network):** `2 exits = 4 pts`, `3 = 8`, `4 = 12`, `5 = 16`, `6 = 20`, `7 = 24`, `8 = 28`, `9 = 32`, `10 = 36`, `11 = 40`, `12 = 45 pts`!\n- **Longest Continuous Highway:** `+1 pt` per grid space.\n- **Longest Continuous Railway:** `+1 pt` per grid space.\n- **Center 3×3 Squares:** `+1 pt` per filled square inside the center 3×3 (max 9).\n- **Open-End Penalties:** `−1 pt` per unfinished route end pointing into an empty square or mismatched route *(ends touching the outer board edge are safe!)*.",
+    "appModuleSpec": {
+      "moduleType": "route-dice-roller-and-scorer",
+      "widgets": [
+        "4 custom crisp SVG Route Dice (3 authentic Standard dice + 1 authentic Overpass/Station die) with animated roll",
+        "7-Round tracker + visual 6-Special-Route selector (tracks up to 3 used per game)",
+        "Expandable 7×7 Whiteboard Exit Blueprint diagram showing exact Highway & Rail edge positions",
+        "Instant Railroad Ink Score Calculator (Exit Networks + Longest Hwy + Longest Rail + Center 3×3 − Errors)"
+      ],
+      "datasets": [
+        "Official 4-die Railroad Ink face distributions & 6 Special Route junctions"
+      ],
+      "timers": [],
+      "passAndPlay": false,
+      "scoreHelper": "Computes exact exit network table, bonuses, open-end errors, and ranks players.",
+      "notes": "Every route die face is rendered as crisp high-contrast SVG so players can copy it effortlessly!"
+    },
+    "artDirection": {
+      "visualConcept": "Vibrant mid-century transit poster showing an isometric cream tile with a crimson vintage steam train crossing over a dashed golden highway overpass beside tumbling white route dice.",
+      "focalSubject": "A crimson-and-gold steam locomotive puffing cream steam over a highway overpass flanked by two route dice.",
+      "paletteNotes": "Cobalt-royal blue backdrop (#1D4ED8), warm cream, crimson red, marigold gold.",
+      "mood": "Clever, crisp, satisfying puzzle-building."
+    }
+  },
+  {
+    "id": "qwixx",
+    "number": 28,
+    "title": "Qwixx",
+    "tagline": "Roll six bright dice—every player acts on EVERY roll!",
+    "source": "recommended",
+    "players": "2–12",
+    "minPlayers": 2,
+    "maxPlayers": 12,
+    "playTime": "15–20 min",
+    "difficulty": "Easy",
+    "mode": "Competitive",
+    "categories": [
+      "Puzzle",
+      "Party"
+    ],
+    "accentColor": "#BE123C",
+    "supplies": {
+      "whiteboards": "1 per player (write the 4 colored number rows & 4 penalty boxes!)",
+      "markers": "Colored markers (Red, Yellow/Orange, Green, Blue) or any 1 marker per player",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "Zero-downtime roll-and-write! Cross off numbers left-to-right across four colored rows—stay greedy for massive combos, because skipped numbers are gone forever!",
+      "setup": [
+        "Each player writes 4 rows on their whiteboard: RED (2→12), YELLOW (2→12), GREEN (12→2), BLUE (12→2), plus 4 Penalty boxes (−5 each).",
+        "Open Qwixx in the companion app to roll all 6 colored dice and highlight every legal combo automatically!"
+      ],
+      "howToPlay": [
+        "Active player rolls all 6 dice (2 White + Red, Yellow, Green, Blue) and announces the WHITE SUM.",
+        "Action 1 (EVERYONE!): Any player may cross off the White Sum in ANY one unlocked color row. Rule: always cross left-to-right—never go backward!",
+        "Action 2 (Active Player ONLY): You may ALSO cross off 1 White die + 1 Colored die in that color’s row!",
+        "Penalty: If the Active Player chooses NOT to cross off any number on their own turn, they must check 1 Penalty Box (−5 pts)! (Other players never take penalties.)",
+        "Locking a Row: Have 5+ X’s in a row and cross its final number (12 for Red/Yellow; 2 for Green/Blue)? Mark the Lock Icon (+1 bonus X!) and retire that colored die!"
+      ],
+      "scoringAndWin": [
+        "Game ends immediately when ANY 2 colored rows are locked OR any player checks their 4th Penalty Box!",
+        "Triangular Row Scoring: 1 X = 1 · 2 = 3 · 3 = 6 · 4 = 10 · 5 = 15 · 6 = 21 · 7 = 28 · 8 = 36 · 9 = 45 · 10 = 55 · 11 = 66 · 12 = 78 pts!",
+        "Sum all 4 rows minus 5 pts per Penalty Box. Highest total wins!"
+      ],
+      "appCompanionTip": "The app rolls all 6 animated colored dice, computes every legal White + Color sum instantly, tracks locked rows, and includes a 1-tap Triangular Score Calculator."
+    },
+    "fullRulesMarkdown": "### Objective\nThe beloved zero-downtime dice classic! Score the highest total by crossing off as many numbers as possible from **left to right** across 4 colored rows—knowing every skipped number is permanently locked behind you.\n\n### Whiteboard Sheet Setup (30 Seconds!)\nWrite these 4 rows across your whiteboard (great with Melinda’s colored markers!):\n- **RED:** `2  3  4  5  6  7  8  9  10  11  12  [🔒]`\n- **YELLOW:** `2  3  4  5  6  7  8  9  10  11  12  [🔒]`\n- **GREEN:** `12  11  10  9  8  7  6  5  4  3  2  [🔒]`\n- **BLUE:** `12  11  10  9  8  7  6  5  4  3  2  [🔒]`\n- **Penalties:** `[ ] [ ] [ ] [ ]` *(−5 pts each)*\n\n### Turn Flow (Zero Downtime!)\n1. **Roll 6 Dice:** The rotating Active Player taps **Roll** in the app (rolling 2 White + all unlocked Colored dice) and calls out the **White Sum**.\n2. **Action 1 — Everyone May Play:** Every player at the table may cross off the **White Sum** in any 1 unlocked row.\n3. **Action 2 — Active Player Bonus:** Next, the Active Player *only* may pair **1 White die + 1 Colored die** and cross off that sum in that matching color row.\n4. **Strict Left-to-Right Rule:** You may skip numbers, but once you cross a number, you can **never** cross anything to its left in that row.\n5. **Missed Roll Penalty:** If the Active Player crosses **zero** numbers during both Action 1 and Action 2, they mark **1 Penalty Box (−5 pts)**. *(Non-active players may freely skip without penalty.)*\n\n### Locking Rows & End Game\n- To cross the rightmost number (`12` in Red/Yellow; `2` in Green/Blue), you must already have **at least 5 X’s** in that row. Crossing it also scores the **Lock Icon (`🔒`) as +1 extra X** and removes that colored die from play!\n- Game ends immediately when **2 rows are locked** OR any player marks their **4th Penalty Box**.\n- **Triangular Scoring per Row:** `1=1, 2=3, 3=6, 4=10, 5=15, 6=21, 7=28, 8=36, 9=45, 10=55, 11=66, 12=78` minus `5 × Penalties`!",
+    "appModuleSpec": {
+      "moduleType": "six-dice-roll-and-write",
+      "widgets": [
+        "Animated 6-dice roller (2 White + Red, Yellow, Green, Blue) with automatic die removal when locked",
+        "Instant Legal Sums HUD showing White Sum + every valid Red/Yellow/Green/Blue combo",
+        "Row-Lock toggles (ends game alert at 2 locks) and Active Roller turn indicator",
+        "Interactive Qwixx Triangular Score Calculator (sliders/taps for X counts per row & penalties)"
+      ],
+      "datasets": [
+        "Official Qwixx triangular scoring table & whiteboard layout reference"
+      ],
+      "timers": [],
+      "passAndPlay": false,
+      "scoreHelper": "Calculates triangular row scores minus penalties and ranks all players.",
+      "notes": "Super accessible for 2 to 12 players simultaneously—zero waiting between turns!"
+    },
+    "artDirection": {
+      "visualConcept": "Punchy mid-century poster of six cascading jewel-toned & ivory dice (pips only, zero numerals) tumbling over four colorful checklist ribbons and a gleaming golden padlock.",
+      "focalSubject": "Six tumbling colorful pip dice above four bright horizontal checklist strips and a golden padlock.",
+      "paletteNotes": "Berry-coral rose backdrop (#BE123C), ivory, marigold, emerald, cobalt.",
+      "mood": "Snappy, colorful, addictive push-your-luck excitement."
+    }
+  },
+  {
+    "id": "drawful",
+    "number": 29,
+    "title": "Drawful",
+    "tagline": "Draw bizarre prompts—then bluff hilarious fake titles!",
+    "source": "recommended",
+    "players": "3–12",
+    "minPlayers": 3,
+    "maxPlayers": 12,
+    "playTime": "20–30 min",
+    "difficulty": "Easy",
+    "mode": "Competitive",
+    "categories": [
+      "Drawing",
+      "Bluffing",
+      "Party"
+    ],
+    "accentColor": "#4338CA",
+    "supplies": {
+      "whiteboards": "1 per player (draw your absurd prompt & write your secret vote number!)",
+      "markers": "Full set of colored markers (multi-color doodles make every reveal funnier!)",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "Sketch a ridiculously weird secret prompt on your whiteboard—then hold up one masterpiece at a time while everyone invents convincing fake titles to fool the room!",
+      "setup": [
+        "Give every player a whiteboard and colored markers. Open Drawful in the app to privately deal each artist their own absurd prompt (instant via Live Sync, or Pass-and-Peek!).",
+        "Play 1 full gallery round (every player’s whiteboard gets spotlighted!)—or 2 rounds with 3–5 players."
+      ],
+      "howToPlay": [
+        "Sketch Simultaneously (60s): Everyone draws their bizarre secret prompt in full color on their whiteboard (strictly NO letters or numbers!).",
+        "Gallery Spotlight: One Artist holds up their whiteboard for the whole table to stare at in bewildered silence.",
+        "Submit Fake Titles: Every OTHER player invents a plausible (or hilarious!) fake title and submits it into the app’s Bluff Box.",
+        "Shuffle & Vote: The app seamlessly mixes the REAL prompt among all fake titles in identical font! Non-artists secretly write the number they think is REAL on their board (or tap in Live Sync) and reveal!",
+        "Score the Reveal: Celebrate every fooled friend, award points, and spotlight the next Artist’s whiteboard!"
+      ],
+      "scoringAndWin": [
+        "Spot the Real Prompt: +1,000 pts! Artist also earns +500 pts for every player who guessed their real prompt!",
+        "Fool a Friend: +500 pts to the Bluff Author for every player tricked into voting for their fake title!",
+        "Highest total after every Artist’s whiteboard has been showcased wins!"
+      ],
+      "appCompanionTip": "The app deals 160+ hilarious Drawful prompts privately, collects fake titles anonymously (shuffling the truth seamlessly in identical font!), and automates all +1,000/+500 payouts."
+    },
+    "fullRulesMarkdown": "### Objective\nThe beloved comedy collision of *Pictionary* and *Balderdash*—made **even better** with real physical whiteboards and colored markers instead of tiny phone screens!\n\n### Setup\n- Hand every player a whiteboard and share your rainbow pack of colored markers.\n- Open **Drawful** in the companion app: each player privately receives a unique, wonderfully weird prompt (automatically on their own phone in **Live Table Sync**, or via **Pass-and-Peek** in Solo mode).\n\n### How to Play\n1. **60-Second Simultaneous Sketch:** Start the 60s timer! Everyone draws their bizarre secret prompt on their whiteboard in full color. **No words, letters, or numbers!**\n2. **Gallery Spotlight (1 Artist at a Time):** The first Artist sets their finished whiteboard up where everyone can see it.\n3. **Submit Fake Titles:** Every *other* player tries to figure out what on earth they’re looking at—and enters a convincing fake title into the app’s **Bluff Box** (right from their phone in Live Sync, or Pass-and-Play!).\n4. **The Mixed Lineup:** The app shuffles the Artist’s **Real Prompt** seamlessly into the fake titles using identical typography and numbers them `1, 2, 3…`.\n5. **Simultaneous Vote & Reveal:** Everyone (except the Artist) votes for which title they believe was the **Real Prompt**—never vote for your own fake!\n\n### Official Scoring\n- **Spotting the Real Prompt:** `+1,000 pts` to each correct guesser!\n- **Artist Bonus:** `+500 pts` to the Artist for *each* player who guessed their real prompt!\n- **Bluff Master:** `+500 pts` to a fake title’s author for *each* player fooled by their decoy!\n- *(Bonus Laughs: Award an honorary Star/Heart to your favorite hilarious fake title!)*\n\nAfter every player’s masterpiece has been showcased, the highest score wins!",
+    "appModuleSpec": {
+      "moduleType": "gallery-drawing-bluff-box",
+      "widgets": [
+        "Private absurd prompt dealer (160+ hilarious family-friendly prompts) via Live Table Sync or Pass-and-Peek",
+        "60-second simultaneous sketching timer",
+        "Per-artist Gallery Spotlight with anonymous Bluff Box title collector (shuffles real prompt invisibly!)",
+        "Interactive voting & automated +1,000 / +500 scoring reveal with funniest-decoy heart tally"
+      ],
+      "datasets": [
+        "160+ wonderfully weird, drawable family-friendly prompts"
+      ],
+      "timers": [
+        "60-second sketching timer"
+      ],
+      "passAndPlay": true,
+      "scoreHelper": "Automates +1,000 truth guesses, +500 artist bonuses, and +500 per fooled player.",
+      "notes": "Uses real whiteboards for drawing and the app for zero-giveaway prompt shuffling!"
+    },
+    "artDirection": {
+      "visualConcept": "Whimsical mid-century gallery poster featuring an easel displaying a hilarious colorful doodle of a top-hatted octopus on a unicycle surrounded by blank speech-bubble plaques.",
+      "focalSubject": "A framed white easel holding a quirky colorful doodle of an octopus on a unicycle flanked by blank title plaques and dry-erase markers.",
+      "paletteNotes": "Deep twilight-indigo backdrop (#4338CA), warm ivory, marigold, coral, mint teal.",
+      "mood": "Absurd, theatrical, uncontrollable table laughter."
+    }
+  },
+  {
+    "id": "wanna-bet",
+    "number": 30,
+    "title": "Wanna Bet?",
+    "tagline": "Bid bold on silly stunts—everyone else bets NAIL IT or FAIL!",
+    "source": "recommended",
+    "players": "3–12",
+    "minPlayers": 3,
+    "maxPlayers": 12,
+    "playTime": "20–30 min",
+    "difficulty": "Easy",
+    "mode": "Competitive",
+    "categories": [
+      "Stunts",
+      "Betting",
+      "Party"
+    ],
+    "accentColor": "#B45309",
+    "supplies": {
+      "whiteboards": "1 per player (secretly bid your boldest stunt number & hold up YES / NO bets!)",
+      "markers": "1 marker per player (markers & caps double as fun stunt props!)",
+      "extras": [
+        "Optional everyday household items (coins, spoons, cups) — or toggle Zero-Props / Whiteboard-Only mode!"
+      ]
+    },
+    "cardRules": {
+      "overview": "Outbid the room on hilarious 60-second \"stupid human tricks\"—then watch the highest bidder try to pull it off while everyone else bets YES or NO!",
+      "setup": [
+        "Give every player a whiteboard and marker. Pick your deck filter in the app: Zero-Props / Whiteboard-Only OR All Challenges (+ Everyday Household Items).",
+        "Play 6–8 rounds (or race first to 12 points)!"
+      ],
+      "howToPlay": [
+        "Draw a Quantifiable Stunt in the app (e.g., \"Flip & land marker caps upright in 60s\", \"Name countries while standing on 1 foot\", or \"Balance markers on the back of one hand\").",
+        "Blind Bid: Everyone secretly writes the boldest number they think THEY can achieve on their whiteboard and flips on 3-2-1! (Optional: allow 10s of live auction outbidding!)",
+        "Pick the Stunt Star: The highest bidder steps up! (Tie? Quick bid-off—highest number takes the spotlight!)",
+        "Side-Betting: Before the clock starts, every OTHER player writes YES (Nail It!) or NO (Fail!)—plus optional \"×2\" Double-Down—on their whiteboard and holds it up!",
+        "Showtime! Start the app’s dramatic timer while the room cheers, counts aloud, and watches the Stunt Star try to beat their own bid!"
+      ],
+      "scoringAndWin": [
+        "Stunt Star Nails the Bid: Stunt Star +3 pts! Everyone who bet YES earns +1 pt (+2 on Double-Down)!",
+        "Stunt Star Falls Short: Stunt Star 0 pts! Everyone who bet NO earns +1 pt (+2 on Double-Down)!",
+        "Double-Down Risk: Bet ×2 and get it WRONG? Lose −1 pt! First to 12 points (or highest after 8 rounds) wins!"
+      ],
+      "appCompanionTip": "The app packs 90+ silly living-room stunts with a 1-tap Zero-Props / Whiteboard-Only filter, Blind-Bid & YES/NO Bet Tracker, and dramatic game-show timer."
+    },
+    "fullRulesMarkdown": "### Objective\nInspired by classic *Wanna Bet?* and *Stupid Human Tricks*! Prove your bravado—or expose your friends’ overconfidence—by bidding on hilarious quantifiable living-room stunts and betting **YES** or **NO** on whether they’ll actually pull it off!\n\n### Setup\n- Every player gets a whiteboard and marker.\n- Choose your prop comfort level in the app: **Zero-Props / Whiteboard-Only** (play anywhere immediately using just bodies, brains, whiteboards & markers!) or **All Challenges (+ Everyday Household Items)** like coins, spoons, cups, or pillows.\n\n### How to Play Each Round\n1. **Reveal the Stunt:** Read the quantifiable challenge aloud (e.g., *“How many times can you flip a marker cap off the edge of a table and land it standing up in 60 seconds?”* or *“How many US states can you shout while balancing on one foot with your eyes closed?”*).\n2. **Blind Whiteboard Bid:** Everyone secretly writes the boldest number they think **they personally** can achieve and reveals on `3… 2… 1…`! *(Optional Live Auction: spend 10 seconds letting rivals raise each other!)*\n3. **Crown the Stunt Star:** The highest bidder takes center stage! Ties are settled by a quick 1-up bid-off.\n4. **Side-Bets on Whiteboards:** Every *other* player writes **`YES` (Nail It!)** or **`NO` (Fail!)** big on their whiteboard—and may optionally add **`×2`** to Double-Down! Hold all boards up before the timer starts.\n5. **Run the Clock!** Start the app’s countdown timer while everyone counts aloud!\n\n### Scoring (First to 12 Points or 8 Rounds)\n- **Stunt Star Succeeds:** Stunt Star **+3 pts** · Correct `YES` bets **+1 pt** *(+2 if Double-Down)* · Wrong `×2` bets **−1 pt**.\n- **Stunt Star Fails:** Stunt Star **0 pts** · Correct `NO` bets **+1 pt** *(+2 if Double-Down)* · Wrong `×2` bets **−1 pt**.",
+    "appModuleSpec": {
+      "moduleType": "stunt-auction-and-side-betting",
+      "widgets": [
+        "90+ hilarious quantifiable stunts with 1-tap filter: Zero-Props / Whiteboard-Only vs Household Props",
+        "Blind-Bid & Highest-Bidder Stunt Star selector",
+        "YES / NO / ×2 Double-Down side-bet tracker (supports Live Table Sync phone betting!)",
+        "Dramatic 30s / 60s stunt timer with urgent warning ticks & game-show buzzer + auto-payout scorer"
+      ],
+      "datasets": [
+        "90+ family-friendly quantifiable stupid human tricks & living-room stunts"
+      ],
+      "timers": [
+        "60-second & 30-second stunt timers"
+      ],
+      "passAndPlay": false,
+      "scoreHelper": "Automates +3 Stunt Star payouts, +1 YES/NO bets, and +2/−1 Double-Down outcomes.",
+      "notes": "Zero-Props filter guarantees you can always play with nothing but whiteboards, markers, and laughs!"
+    },
+    "artDirection": {
+      "visualConcept": "Whimsical circus-meets-living-room poster of a brass stopwatch, striped betting chips, and teacups balancing precariously on a wooden paddle amid golden confetti.",
+      "focalSubject": "A gleaming brass stopwatch and stacked betting chips balancing alongside teacups on a lively ivory paddle.",
+      "paletteNotes": "Warm golden-amber backdrop (#B45309), ivory cream, coral red, cobalt blue, emerald.",
+      "mood": "Daring, boisterous, hilarious party bravado."
+    }
+  },
+  {
+    "id": "minute-to-win-it",
+    "number": 31,
+    "title": "Minute to Win It",
+    "tagline": "Sixty seconds. Absurd living-room stunts. Pure glory!",
+    "source": "recommended",
+    "players": "2–12",
+    "minPlayers": 2,
+    "maxPlayers": 12,
+    "playTime": "20–35 min",
+    "difficulty": "Easy",
+    "mode": "Teams",
+    "hasCoopMode": true,
+    "categories": [
+      "Stunts",
+      "Speed",
+      "Teams"
+    ],
+    "accentColor": "#0F766E",
+    "supplies": {
+      "whiteboards": "1–2 whiteboards for Team Scoreboard & Whiteboard Stunt challenges!",
+      "markers": "Colored markers (used in scoring & whiteboard-balance/flip stunts!)",
+      "extras": [
+        "Optional household items (cups, cookies, coins, spoons) — or toggle Zero-Props / Whiteboard-Only mode!"
+      ]
+    },
+    "cardRules": {
+      "overview": "Race a 60-second game-show clock across outrageous tabletop and balance stunts—head-to-head in Teams or together on a Co-op 10-Stunt Ladder!",
+      "setup": [
+        "Pick Team Showdown (2 teams face off head-to-head) OR Co-op 10-Stunt Ladder (shared 3 Lives!) in the app.",
+        "Toggle Zero-Props / Whiteboard-Only for instant zero-prep play, or All Blueprints (+ Everyday Household Props like cups, spoons, coins & cookies)."
+      ],
+      "howToPlay": [
+        "Draw a Blueprint Card in the app and read the Goal, Props, and Failure Condition aloud.",
+        "Team Showdown: Each team nominates 1 Challenger (rotate players so everyone competes!). Both race simultaneously—or take back-to-back 60s attempts!",
+        "Tap START 60 SECONDS! Hit the goal before the buzzer blares to win the stunt! (For Tiebreakers or Head-to-Head speed stunts, first to finish wins!)",
+        "Co-op Ladder Mode: Send 1 hero per round to beat escalating Blueprints! Succeed = climb 1 rung (1→10); Fail = lose 1 of your 3 shared Lives!",
+        "Celebrate victories on the big whiteboard scoreboard and advance to the next Blueprint!"
+      ],
+      "scoringAndWin": [
+        "Team Showdown: +1 pt per won Blueprint (or +2 pts for Double-Stakes Finale stunts!). First team to 7 stunts (or most after 8 rounds) wins!",
+        "Co-op 10-Stunt Ladder: Clear all 10 Blueprints before losing 3 Lives to become Living-Room Legends!"
+      ],
+      "appCompanionTip": "The app delivers 75+ structured 60-second Blueprint Cards with Zero-Props & Household filters, failure rules, dramatic countdown audio, and Team + Co-op Ladder modes."
+    },
+    "fullRulesMarkdown": "### Objective\nBring the high-voltage TV game show straight into your living room! Conquer hilarious **60-second physical, balance, dexterity, and whiteboard stunts** before the final buzzer.\n\n### Two Ways to Play\n- **Team Showdown (Default, 4–12 Players):** Split into 2 Teams. Each round, both teams send a rotating Challenger to tackle the revealed Blueprint (simultaneously head-to-head or back-to-back on the 60s clock). First team to **7 wins** (or highest after 8 Blueprints) takes the trophy!\n- **Co-op 10-Stunt Ladder (2–12 Players):** Work together with **3 shared Lives** to climb from Rung 1 to Rung 10! Pick the best teammate for each revealed Blueprint—every clear climbs 1 rung, every fail costs 1 Life!\n\n### Instant Prop Filtering\n- **Zero-Props / Whiteboard-Only:** 35+ instant challenges using only your bodies, whiteboards, and markers (*Marker Tower*, *Whiteboard Waiter Walk*, *Cap-Flip Bullseye*, *Speed Alphabet Backward*, *One-Handed Marker Catch*).\n- **Everyday Household Props:** 40+ iconic classics (*Cookie Face*, *Cup Pyramid*, *Spoon Frog*, *Tissue Box Shake*, *Coin Stack*, *Bottle Flip*, *Pencil Bounce*).\n\n### Game-Show Etiquette\n- Read the **Blueprint Goal** and **Foul Rule** clearly before starting.\n- When the 10-second urgent countdown ticks start, the whole room counts down `3… 2… 1…`!",
+    "appModuleSpec": {
+      "moduleType": "stunt-blueprint-showdown",
+      "widgets": [
+        "75+ Blueprint Cards displaying Props Needed, Goal, Difficulty badge, and Foul/Failure Rule",
+        "1-tap Prop Filter (Zero-Props / Whiteboard-Only vs Everyday Household vs All)",
+        "Mode Switcher: Team Showdown (First to 7) vs Co-op 10-Stunt Ladder (3 Lives)",
+        "Full-width dramatic 60-second game-show countdown timer with 10s urgent ticks & buzzer"
+      ],
+      "datasets": [
+        "75+ tested 60-second Minute to Win It blueprints (35+ zero-prop/whiteboard, 40+ household)"
+      ],
+      "timers": [
+        "60-second game-show countdown"
+      ],
+      "passAndPlay": false,
+      "scoreHelper": "Tracks Team Showdown scores or Co-op Ladder progress (Rungs 1–10 & 3 Lives).",
+      "notes": "Every blueprint lists exact household props upfront so the group can skip any card in 1 tap if they lack a prop!"
+    },
+    "artDirection": {
+      "visualConcept": "Dynamic mid-century TV-studio poster with a golden spotlight shining on a sleek stopwatch framed by a cheerful pyramid of coral party cups and bouncing cream balls.",
+      "focalSubject": "A studio stopwatch under a golden spotlight beside a playful pyramid of coral party cups and bouncing ping-pong balls.",
+      "paletteNotes": "Deep ocean-teal backdrop (#0F766E), warm ivory, coral red, marigold gold.",
+      "mood": "High-voltage, joyful, game-show spectacle."
+    }
+  },
+  {
+    "id": "taskmaster",
+    "number": 32,
+    "title": "Taskmaster",
+    "tagline": "Crack the wax seal—complete absurd tasks for the Taskmaster’s favor!",
+    "source": "recommended",
+    "players": "3–12",
+    "minPlayers": 3,
+    "maxPlayers": 12,
+    "playTime": "25–40 min",
+    "difficulty": "Easy",
+    "mode": "Competitive",
+    "categories": [
+      "Stunts",
+      "Party"
+    ],
+    "accentColor": "#991B1B",
+    "supplies": {
+      "whiteboards": "1 per player (essential creative canvas, prop, and secret reveal slate!)",
+      "markers": "Full set of colored markers",
+      "extras": [
+        "Optional household items around the room — or filter to Seated / Whiteboard-Only Tasks!"
+      ]
+    },
+    "cardRules": {
+      "overview": "Open a wax-sealed envelope to reveal an absurd 2-minute creative challenge—outwit the wording, impress the rotating Taskmaster, and claim the 5-point top spot!",
+      "setup": [
+        "Choose the first Taskmaster (rotates each task—or stays 1 dedicated comedic Judge for a 5-Task Episode!).",
+        "Give every Contestant a whiteboard and marker. Pick Seated / Whiteboard-Only OR Living-Room Roaming tasks in the app."
+      ],
+      "howToPlay": [
+        "Tap BREAK WAX SEAL to unveil the secret Task aloud (e.g., \"Draw the most majestic horse with your eyes closed in 45s\", \"Build the tallest tower using ONLY whiteboards & markers\", or \"Invent the best new holiday in 2 minutes\").",
+        "Read EVERY word carefully—clever loopholes are celebrated unless explicitly forbidden!",
+        "Start the Task Timer (60s, 2m, or 3m as listed on the envelope)! All Contestants scramble simultaneously to create, build, write, or perform their attempt.",
+        "Showcase: Contestants present their masterpieces one by one while pleading their case to the Taskmaster!",
+        "Judgment: The Taskmaster ranks every attempt from best to funniest disaster, awarding 5, 4, 3, 2, 1 points (or 0 for disqualifications!)."
+      ],
+      "scoringAndWin": [
+        "Taskmaster Podium each task: 1st = 5 pts · 2nd = 4 pts · 3rd = 3 pts · 4th = 2 pts · 5th+ = 1 pt (Taskmaster may also award a cheeky 0 for broken rules!).",
+        "Play a 5-Task Episode (4 regular tasks + 1 live Final Studio Task)!",
+        "Contestant with the highest episode total wins the Golden Trophy!"
+      ],
+      "appCompanionTip": "The app features a dramatic Tap-to-Break Wax Seal envelope reveal, 80+ hilarious tasks (Seated/Whiteboard vs Living-Room filters), countdown timers, and a 5-4-3-2-1 Podium Scorer."
+    },
+    "fullRulesMarkdown": "### Objective\nInspired by the wildly beloved comedy panel show! Crack open a **wax-sealed Task Envelope**, scramble to fulfill absurdly worded creative challenges before time expires, and win the whimsically capricious favor of the **Taskmaster**!\n\n### Setup\n- Decide whether to **rotate the Taskmaster** every task (so everyone competes equally!) OR elect **1 theatrical Taskmaster** for an entire **5-Task Episode**.\n- Give every Contestant a whiteboard and colored markers.\n- Select your energy level in the companion app: **Seated / Whiteboard-Only** (creative sketching, writing, balancing, acting right at the table) or **Living-Room Roaming** (grabbing clever household objects within 2 minutes!).\n\n### Episode Structure (5 Tasks)\n1. **Crack the Wax Seal:** Tap the crimson wax seal in the app to dramatically open the Task Envelope and read every word aloud. *All the information is on the task!*\n2. **Scramble (45s – 3m):** Start the envelope’s timer. Contestants execute their wildest ideas—creative lateral thinking and cheeky loopholes are half the fun!\n3. **Studio Showcase:** Each Contestant unveils their whiteboard, creation, or performance and defends their genius to the room.\n4. **Taskmaster Judgment:** Using the app’s **5-4-3-2-1 Podium Awarder**, the Taskmaster ranks every Contestant (from **5 pts** for brilliance down to **1 pt** for heroic failure—or **0 pts** for a hilarious rule disqualification!).\n\n### Winning\nAfter **5 Tasks**, the Contestant with the highest cumulative score lifts the Golden Crown Trophy!",
+    "appModuleSpec": {
+      "moduleType": "wax-seal-task-and-podium-judge",
+      "widgets": [
+        "Animated Wax-Seal Envelope reveal displaying Task wording, Timer length, and \"All the information is on the task\" flair",
+        "80+ hilarious original tasks filterable by Seated/Whiteboard-Only vs Living-Room Roaming",
+        "Integrated task timer (30s / 60s / 2m / 3m auto-loaded per task)",
+        "5-4-3-2-1-0 Podium Rank Awarder & 5-Task Episode scoreboard"
+      ],
+      "datasets": [
+        "80+ witty, cozy, loophole-friendly Taskmaster challenges"
+      ],
+      "timers": [
+        "Task-specific 30s / 60s / 120s / 180s timers"
+      ],
+      "passAndPlay": false,
+      "scoreHelper": "One-tap 5/4/3/2/1/0 point awards per contestant and 5-Task Episode trophy ceremony.",
+      "notes": "Keep every task 100% cozy, mess-free, and hilarious for all ages!"
+    },
+    "artDirection": {
+      "visualConcept": "Theatrical mid-century poster featuring an antique cream envelope sealed with an embossed crimson-and-gold royal wax seal before a gleaming golden crown trophy and tiny duck figurine.",
+      "focalSubject": "A jaunty cream envelope with a crimson wax seal resting before a golden crown trophy and whimsical sparkles.",
+      "paletteNotes": "Deep theatrical crimson backdrop (#991B1B), antique cream, marigold gold, charcoal.",
+      "mood": "Witty, theatrical, gleefully chaotic comedy."
+    }
+  },
+  {
+    "id": "cranium",
+    "number": 33,
+    "title": "Cranium",
+    "tagline": "Draw, hum, spell backwards & outsmart—zero clay needed!",
+    "source": "requested",
+    "players": "4–12",
+    "minPlayers": 4,
+    "maxPlayers": 12,
+    "playTime": "30–45 min",
+    "difficulty": "Easy",
+    "mode": "Teams",
+    "categories": [
+      "Party",
+      "Trivia",
+      "Drawing",
+      "Word",
+      "Teams"
+    ],
+    "accentColor": "#7C3AED",
+    "supplies": {
+      "whiteboards": "1 per team (for Creative Cat sketching, blindfold doodles & Word Worm puzzles!)",
+      "markers": "Colored markers per team (NO sculpting clay required!)",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "The ultimate four-brain variety showdown adapted for whiteboards! Race around Planet Cranium by conquering Creative Cat, Data Head, Word Worm, and Star Performer challenges—100% clay-free!",
+      "setup": [
+        "Split into 2–4 teams and give each team a whiteboard and markers. Open Cranium in the app for the virtual board track, Color Die, and 4 decks!",
+        "All teams start on the launch Planet. Pick a fast route (12 spaces) or full orbit (16 spaces) to Cranium Central!"
+      ],
+      "howToPlay": [
+        "Draw a card matching your space’s color (Purple Planet spaces let your team pick ANY of the 4 decks—or trigger a thrilling ALL-PLAY where every team races simultaneously!).",
+        "Creative Cat (Blue — Zero Clay!): Sketch a clue on your whiteboard—Standard Sketch, Eyes-Closed Doodle, or Non-Dominant-Hand Drawing! (No letters or talking!)",
+        "Data Head (Red): Answer quirky Trivia, True/False, or Multiple Choice brainteasers together.",
+        "Word Worm (Yellow): Spell tricky words BACKWARDS, unscramble Anagrams, or nail clever Definitions using your whiteboard!",
+        "Star Performer (Green): Hum a famous tune, act out Charades, or perform a hilarious Celebrity/Character Impression! Succeed in 60s → roll the Color Die and advance to the next matching color!"
+      ],
+      "scoringAndWin": [
+        "Solve your card within 60 seconds → roll the Color Die and jump ahead to the next square of that color (Purple = jump to the next Planet!).",
+        "Miss? Stay put and pass clockwise! Win an opponent’s All-Play → earn a free Color Die roll!",
+        "Reach Cranium Central and conquer ONE challenge from each of the 4 colors (or 1 final All-Category Finale) to win!"
+      ],
+      "appCompanionTip": "The app hosts the interactive Planet Cranium board track, 10-sided Color Die, 60s timer, and 240+ clay-free cards across Creative Cat, Data Head, Word Worm & Star Performer."
+    },
+    "fullRulesMarkdown": "### Objective\nEveryone gets to shine! Race your team around the virtual board to **Cranium Central** by mastering all **four brain categories**—tailor-made for whiteboards and colored markers with **zero messy sculpting clay**!\n\n### The 4 Whiteboard-Friendly Decks\n- **Creative Cat (Blue — Whiteboard Edition!):** Replaces clay sculpting with three hilarious whiteboard challenges: **Quick Sketch**, **Eyes-Closed Doodle**, and **Non-Dominant-Hand Sketch**! *(No letters, numbers, or talking!)*\n- **Data Head (Red):** Pop-culture trivia, surprising **Fact or Fiction**, and **Multiple Choice** stumpers.\n- **Word Worm (Yellow):** **Spell It Backwards** (aloud or on your whiteboard!), **Anagrams**, and **Zany Word Definitions**.\n- **Star Performer (Green):** **Hum-dinger** (hum a well-known song—no lyrics!), **Charades**, and **Silly Impressions**.\n\n### Turn Flow\n1. **Draw Matching Card:** Draw from the color deck of your current board space. *(On a **Purple Planet** space, choose any category—and look out for **ALL-PLAY** cards where every team races simultaneously!)*\n2. **Beat the 60-Second Clock:** Start the 60s timer! On **Creative Cat** and **Star Performer**, teammates guess freely; on **Data Head** and **Word Worm**, confer quickly and lock in your team’s answer.\n3. **Roll & Advance:** Succeed → roll the **Color Die** (Blue, Red, Yellow, Green, or **Purple Wild**) and hop straight to the next space of that color! Miss → stay put and pass the turn clockwise.\n\n### Winning at Cranium Central\nOnce your team reaches **Cranium Central**, opponents pick your final gauntlet (choose **Quick Finale**: win 1 card of rivals’ choice, or **Classic Finale**: complete 1 card from each of the 4 colors!). First team to conquer Cranium Central wins!",
+    "appModuleSpec": {
+      "moduleType": "four-deck-board-track-variety",
+      "widgets": [
+        "Interactive SVG Cranium Board Track (12-space Quick or 16-space Classic orbit) with 2–4 team tokens and Purple Planet nodes",
+        "Animated Color Die (Blue / Red / Yellow / Green / Purple Wild) unlocked on card success",
+        "4 rich color-coded decks (240+ clay-free cards total: Creative Cat Sketch/Blind/Off-Hand, Data Head, Word Worm, Star Performer) with All-Play tags",
+        "60-second timer + Hold-to-Peek Actor/Artist privacy shield + Cranium Central Finale checklist"
+      ],
+      "datasets": [
+        "60+ Creative Cat (Sketch / Eyes-Closed / Non-Dominant Hand — zero clay!)",
+        "60+ Data Head (Trivia / True-False / Multiple Choice)",
+        "60+ Word Worm (Backwards Spelling / Anagrams / Definitions)",
+        "60+ Star Performer (Hum-dinger / Charades / Impressions)"
+      ],
+      "timers": [
+        "60-second challenge timer"
+      ],
+      "passAndPlay": true,
+      "scoreHelper": "Tracks team board positions, Color Die rolls, All-Play bonuses, and Cranium Central 4-color finale.",
+      "notes": "100% clay-free! Creative Cat shines with whiteboards and colored markers."
+    },
+    "artDirection": {
+      "visualConcept": "Joyful mid-century pop-science poster of a glowing lightbulb planet orbited by four bright emblems: a blue paintbrush, red trivia star, marigold pencil, and emerald musical note.",
+      "focalSubject": "A radiant warm-cream lightbulb planet encircled by colorful rings and four playful category icons (paintbrush, star, pencil, musical note).",
+      "paletteNotes": "Vibrant royal-violet purple backdrop (#7C3AED), warm cream, cobalt, coral red, marigold, emerald.",
+      "mood": "Playful, imaginative, all-brains-invited variety magic."
+    }
   }
 ]

@@ -1421,6 +1421,202 @@ html, body {
   white-space: nowrap;
 }
 
+/* 2-Column Directory Grid for 23+ Games (fits 33 games + bonus cleanly on Page 3!) */
+.directory-2col {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.directory-col-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 7.1pt;
+}
+
+.directory-col-table th {
+  text-align: left;
+  font-size: 6.3pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ink-muted);
+  padding: 3.5px 4.5px;
+  border-bottom: 1.5px solid var(--ink);
+  background: var(--paper-warm);
+}
+
+.directory-col-table td {
+  padding: 3.3px 4.5px;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: middle;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.directory-col-table tr:nth-child(even) td {
+  background: rgba(245, 241, 232, 0.48);
+}
+
+.directory-col-table .dir-num {
+  width: 20px;
+  height: 16px;
+  font-size: 6.4pt;
+}
+
+.directory-col-table .dir-title {
+  font-size: 7.4pt;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 1.85in;
+}
+
+.directory-col-table .dir-tag {
+  font-size: 6.0pt;
+  max-width: 1.85in;
+  color: var(--ink-muted);
+}
+
+.directory-col-table .dir-meta-stack {
+  font-size: 6.4pt;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--ink-secondary);
+}
+
+.directory-col-table .dir-meta-stack strong {
+  color: var(--ink);
+  display: block;
+}
+
+.directory-col-table .dir-mode-mini {
+  display: inline-block;
+  padding: 1.5px 5px;
+  border-radius: 999px;
+  font-size: 6.0pt;
+  font-weight: 700;
+  background: var(--paper-warm);
+  border: 1px solid var(--hairline);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+/* Bonus Card #34 (Party Toolkit & Live Table Sync Quick-Start for odd 2-up decks) */
+.bonus-front-card {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.36in;
+  background: linear-gradient(150deg, #143D33 0%, #1A4D3E 55%, #0F2D25 100%);
+  color: #FCFBF8;
+}
+
+.bonus-front-frame {
+  position: absolute;
+  inset: 0.22in;
+  border: 1.5px solid rgba(253, 230, 138, 0.42);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+.bonus-front-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.bonus-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(252, 251, 248, 0.14);
+  border: 1px solid rgba(253, 230, 138, 0.55);
+  color: #FDE68A;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 7pt;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.bonus-front-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  margin: auto 0;
+}
+
+.bonus-qr-hero {
+  width: 1.55in;
+  height: 1.55in;
+  background: #FFFFFF;
+  border-radius: 12px;
+  padding: 7px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+.bonus-qr-hero svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.bonus-front-placard {
+  position: relative;
+  z-index: 2;
+  background: #FCFBF8;
+  color: var(--ink);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+}
+
+.bonus-front-placard-body {
+  padding: 11px 14px 12px;
+}
+
+.bonus-front-placard h1 {
+  font-family: var(--font-display);
+  font-size: 18pt;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.08;
+  margin-bottom: 3px;
+}
+
+.bonus-front-placard p {
+  font-size: 8.2pt;
+  line-height: 1.35;
+  color: var(--ink-secondary);
+}
+
+.bonus-color-dots {
+  display: flex;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.bonus-color-dots span {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
 /* Printing & Cutting Guide (Page 4) */
 .spec-grid {
   display: grid;

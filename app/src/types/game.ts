@@ -18,7 +18,9 @@ export type GameCategory =
   | 'Teams'
   | 'Spectrum'
   | 'Social Deduction'
-  | 'Betting';
+  | 'Betting'
+  | 'Puzzle'
+  | 'Stunts';
 
 export type PlayerCountFilter = 'all' | '2' | '3-4' | '5-6' | '7-12';
 

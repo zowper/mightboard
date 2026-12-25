@@ -21,17 +21,21 @@ type CuratedCollection =
   | 'new-picks'
   | 'big-groups'
   | 'drawing'
+  | 'puzzles'
+  | 'stunts'
   | 'coop';
 
 type SortOption = 'number' | 'title' | 'players' | 'quickest';
 
 const CURATED_COLLECTIONS: { id: CuratedCollection; label: string }[] = [
-  { id: 'all', label: 'All 20' },
-  { id: 'pdf-classics', label: 'PDF Classics' },
-  { id: 'new-picks', label: 'New Picks' },
+  { id: 'all', label: 'All Games' },
   { id: 'big-groups', label: 'Big Groups 10–12' },
+  { id: 'stunts', label: 'Stunts & Laughs' },
+  { id: 'puzzles', label: 'Puzzles & Dice' },
   { id: 'drawing', label: 'Drawing' },
   { id: 'coop', label: 'Co-op' },
+  { id: 'new-picks', label: 'Expansion Picks' },
+  { id: 'pdf-classics', label: 'Original Classics' },
 ];
 
 function parseMinMinutes(playTime: string): number {
@@ -59,6 +63,8 @@ const CATEGORY_FILTERS: ('all' | GameCategory)[] = [
   'all',
   'Word',
   'Drawing',
+  'Puzzle',
+  'Stunts',
   'Deduction',
   'Bluffing',
   'Trivia',
@@ -84,6 +90,12 @@ function matchesCollection(entry: GameRegistryEntry, collection: CuratedCollecti
   if (collection === 'drawing') {
     return g.categories.some((c) => c.toLowerCase() === 'drawing');
   }
+  if (collection === 'puzzles') {
+    return g.categories.some((c) => c.toLowerCase() === 'puzzle');
+  }
+  if (collection === 'stunts') {
+    return g.categories.some((c) => c.toLowerCase() === 'stunts');
+  }
   if (collection === 'coop') return g.mode === 'Cooperative' || Boolean(g.hasCoopMode);
   return true;
 }
@@ -104,6 +116,8 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
       'new-picks': 0,
       'big-groups': 0,
       drawing: 0,
+      puzzles: 0,
+      stunts: 0,
       coop: 0,
     };
     for (const entry of entries) {
@@ -111,6 +125,8 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
       if (matchesCollection(entry, 'new-picks')) counts['new-picks'] += 1;
       if (matchesCollection(entry, 'big-groups')) counts['big-groups'] += 1;
       if (matchesCollection(entry, 'drawing')) counts.drawing += 1;
+      if (matchesCollection(entry, 'puzzles')) counts.puzzles += 1;
+      if (matchesCollection(entry, 'stunts')) counts.stunts += 1;
       if (matchesCollection(entry, 'coop')) counts.coop += 1;
     }
     return counts;
@@ -248,7 +264,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search all 20 games by name, vibe, or mechanic..."
+              placeholder={`Search all ${entries.length} games by name, vibe, or mechanic...`}
               aria-label="Search games"
               className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white border border-[#D3C9B8] text-sm font-medium text-[#1F2430] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB]"
             />

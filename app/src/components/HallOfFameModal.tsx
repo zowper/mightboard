@@ -174,7 +174,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
                 Hall of Fame &amp; Game Night Memories
               </h2>
               <p className="text-xs text-[#525B6E]">
-                All-time history across all 20 Mightboard Games • Saved offline
+                All-time history across all 33 Mightboard Games • Saved offline
               </p>
             </div>
           </div>
@@ -205,7 +205,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
                 Titles Played
               </div>
               <div className="font-display text-2xl font-extrabold text-[#1D4ED8] tabular-nums mt-0.5">
-                {stats.distinctGames} / 20
+                {stats.distinctGames} / 33
               </div>
             </div>
             <div className="cardstock-card rounded-xl p-3.5 text-center">
@@ -262,7 +262,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
                   Your Hall of Fame Awaits!
                 </p>
                 <p className="text-xs sm:text-sm text-[#525B6E] max-w-md mx-auto">
-                  Open any of the 20 games and switch to its <strong>Leaderboard</strong> tab to log scores, difficulty levels, and funny game-night memories.
+                  Open any of the 33 games and switch to its <strong>Leaderboard</strong> tab to log scores, difficulty levels, and funny game-night memories.
                 </p>
               </div>
             ) : (

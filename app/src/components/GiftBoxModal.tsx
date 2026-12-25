@@ -24,43 +24,70 @@ interface GiftBoxModalProps {
 
 const RECOMMENDATIONS = [
   {
-    vibe: 'Instant Icebreakers (0 Prep)',
+    vibe: 'Loud Verbal & Team Classics',
+    accent: '#9F1239',
+    softBg: '#FFF1F2',
+    border: '#FECDD3',
+    picks: [
+      { id: 'codenames', label: 'Codenames' },
+      { id: 'catch-phrase', label: 'Catch Phrase' },
+      { id: 'taboo', label: 'Taboo' },
+      { id: 'fishbowl', label: 'Fishbowl' },
+      { id: 'cranium', label: 'Cranium' },
+    ],
+  },
+  {
+    vibe: 'Stunts & Stupid Human Tricks',
+    accent: '#92400E',
+    softBg: '#FFFBEB',
+    border: '#FDE68A',
+    picks: [
+      { id: 'wanna-bet', label: 'Wanna Bet?' },
+      { id: 'minute-to-win-it', label: 'Minute to Win It' },
+      { id: 'taskmaster', label: 'Taskmaster' },
+    ],
+  },
+  {
+    vibe: 'Roll-and-Write & Spatial Puzzles (1–12p)',
+    accent: '#065F46',
+    softBg: '#ECFDF5',
+    border: '#A7F3D0',
+    picks: [
+      { id: 'cartographers', label: 'Cartographers' },
+      { id: 'railroad-ink', label: 'Railroad Ink' },
+      { id: 'qwixx', label: 'Qwixx' },
+      { id: 'boggle', label: 'Boggle' },
+    ],
+  },
+  {
+    vibe: 'Laugh-Out-Loud Drawing & Bluffing',
+    accent: '#5B21B6',
+    softBg: '#F5F3FF',
+    border: '#DDD6FE',
+    picks: [
+      { id: 'drawful', label: 'Drawful' },
+      { id: 'monsdrawsity', label: 'MonsDRAWsity' },
+      { id: 'telestrations', label: 'Telestrations' },
+      { id: 'fake-artist-goes-to-new-york', label: 'Fake Artist' },
+    ],
+  },
+  {
+    vibe: 'Instant Icebreakers & Betting',
     accent: '#1E40AF',
     softBg: '#EFF6FF',
     border: '#BFDBFE',
     picks: [
       { id: 'blank-slate', label: 'Blank Slate' },
       { id: 'herd-mentality', label: 'Herd Mentality' },
+      { id: 'wits-and-wagers', label: 'Wits & Wagers' },
       { id: 'say-anything', label: 'Say Anything' },
     ],
   },
   {
-    vibe: 'Big Holiday Crowds (8–12 Players)',
-    accent: '#9F1239',
-    softBg: '#FFF1F2',
-    border: '#FECDD3',
-    picks: [
-      { id: 'telestrations', label: 'Telestrations' },
-      { id: 'wits-and-wagers', label: 'Wits & Wagers' },
-      { id: 'fake-artist-goes-to-new-york', label: 'Fake Artist' },
-    ],
-  },
-  {
-    vibe: 'Laugh-Out-Loud Drawing',
-    accent: '#5B21B6',
-    softBg: '#F5F3FF',
-    border: '#DDD6FE',
-    picks: [
-      { id: 'monsdrawsity', label: 'MonsDRAWsity' },
-      { id: 'pictionary', label: 'Pictionary' },
-      { id: 'telestrations', label: 'Telestrations' },
-    ],
-  },
-  {
     vibe: 'Clever Co-op & Word Connections',
-    accent: '#065F46',
-    softBg: '#ECFDF5',
-    border: '#A7F3D0',
+    accent: '#115E59',
+    softBg: '#F0FDFA',
+    border: '#99F6E4',
     picks: [
       { id: 'just-one', label: 'Just One' },
       { id: 'back-to-back', label: 'Back to Back' },
@@ -142,7 +169,7 @@ export function GiftBoxModal({ onSelectGame }: GiftBoxModalProps) {
                 Mightboard Games — Gift Box &amp; Guide
               </h2>
               <p className="text-xs text-[#525B6E]">
-                Merry Christmas, Melinda! Everything inside your 20-game Whiteboard Party Box
+                Merry Christmas, Melinda! Everything inside your 33-game Whiteboard Party Box
               </p>
             </div>
           </div>
@@ -237,7 +264,7 @@ export function GiftBoxModal({ onSelectGame }: GiftBoxModalProps) {
               <div className="cardstock-card rounded-xl p-3.5 flex items-start gap-3">
                 <BookOpen className="w-5 h-5 text-[#059669] shrink-0 mt-0.5" />
                 <div>
-                  <div className="text-sm font-bold text-[#1F2430]">20 QR-Linked Rule Cards</div>
+                  <div className="text-sm font-bold text-[#1F2430]">33 QR-Linked Rule Cards</div>
                   <p className="text-xs text-[#525B6E] mt-0.5">
                     Illustrated 5.5&quot;×8.5&quot; cardstock cards: scan any card back to launch that game directly.
                   </p>

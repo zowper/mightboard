@@ -33,7 +33,7 @@ export function HolidayBanner() {
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#525B6E] mt-0.5">
-              Welcome to <strong className="text-[#1F2430]">Mightboard Games</strong> — 12 whiteboards, vibrant markers, and your offline companion app for 20 tabletop party games.{' '}
+              Welcome to <strong className="text-[#1F2430]">Mightboard Games</strong> — 12 whiteboards, vibrant markers, and your offline companion app for 33 tabletop party games.{' '}
               <button
                 type="button"
                 onClick={() => setGiftGuideOpen(true)}

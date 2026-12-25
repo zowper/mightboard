@@ -1099,6 +1099,373 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     formatPlayerAvg: (v) => `${round2(v)} err`,
     formatPlayerBest: (v) => `${Math.round(v)} err`,
   },
+
+  // #21 Codenames
+  codenames: {
+    gameId: 'codenames',
+    style: 'teams',
+    defaultView: 'sessions',
+    primaryMetricLabel: 'Team Win Record & Turns Taken',
+    primaryMetricHint: 'Tracks Red vs. Blue team victories (or Co-op solves) and cleanest Spymaster runs.',
+    groupScoreLabel: 'Words Cleared',
+    groupScorePlaceholder: 'e.g. 9',
+    playerScoreLabel: 'Team Score (opt)',
+    filterFieldKey: 'winningTeam',
+    commentPlaceholder: 'e.g., "Melinda dropped OCEAN 4 and our team swept all 4 words!"',
+    extraFields: [
+      {
+        key: 'winningTeam',
+        label: 'Winning Side',
+        type: 'select',
+        options: ['Red Team', 'Blue Team', 'Co-op Team Win'],
+        defaultValue: 'Red Team',
+        filterable: true,
+      },
+      { key: 'turnsTaken', label: 'Turns Taken', type: 'number', defaultValue: 5, min: 1, max: 15 },
+      { key: 'trapdoorHit', label: 'Ended via Trapdoor?', type: 'select', options: ['No — Clean Sweep', 'Yes — Trapdoor Hit'], defaultValue: 'No — Clean Sweep' },
+    ],
+    computeSessionMetric: (entry) => {
+      const team = String(entry.details.winningTeam || 'Red Team');
+      const turns = Math.max(1, num(entry.details.turnsTaken, 5));
+      return {
+        value: turns,
+        display: `${team} (${turns} turns)`,
+        subtext: String(entry.details.trapdoorHit || 'Clean Sweep'),
+        sortable: 100 - turns,
+      };
+    },
+    computeSummaryCards: (entries) => {
+      if (entries.length === 0) {
+        return [
+          { label: 'Red vs. Blue', value: '0 – 0', subtext: 'Team Spymaster record', tone: 'accent' },
+          { label: 'Fastest Sweep', value: '—', subtext: 'Fewest turns to win', tone: 'emerald' },
+          { label: 'Boards Played', value: '0', subtext: 'Log a match to track', tone: 'default' },
+        ];
+      }
+      const red = entries.filter((e) => String(e.details.winningTeam) === 'Red Team').length;
+      const blue = entries.filter((e) => String(e.details.winningTeam) === 'Blue Team').length;
+      const fastest = Math.min(...entries.map((e) => Math.max(1, num(e.details.turnsTaken, 6))));
+      return [
+        { label: 'Red vs. Blue', value: `${red} – ${blue}`, subtext: `${entries.length - red - blue} Co-op wins`, tone: 'accent' },
+        { label: 'Fastest Sweep', value: `${fastest} turns`, subtext: 'Cleanest Spymaster clues', tone: 'emerald' },
+        { label: 'Boards Played', value: String(entries.length), subtext: '5×5 grids cleared', tone: 'default' },
+      ];
+    },
+  },
+
+  // #22 Catch Phrase
+  'catch-phrase': {
+    gameId: 'catch-phrase',
+    style: 'teams',
+    defaultView: 'sessions',
+    primaryMetricLabel: 'Team Match Score (First to 7)',
+    primaryMetricHint: 'Tracks winning team scores and hot-potato winning streaks.',
+    groupScoreLabel: 'Winning Score',
+    groupScorePlaceholder: 'e.g. 7',
+    playerScoreLabel: 'Team Pts',
+    filterFieldKey: 'winningTeam',
+    commentPlaceholder: 'e.g., "The buzzer went off mid-pass during a 6-6 sudden death!"',
+    extraFields: [
+      { key: 'winningTeam', label: 'Winning Team', type: 'select', options: ['Team 1', 'Team 2'], defaultValue: 'Team 1', filterable: true },
+      { key: 'losingScore', label: 'Runner-Up Score', type: 'number', defaultValue: 5, min: 0, max: 10 },
+    ],
+    computeSessionMetric: (entry) => {
+      const win = num(entry.teamOrGroupScore, 7);
+      const lose = num(entry.details.losingScore, 0);
+      return { value: win, display: `${String(entry.details.winningTeam || 'Team 1')} (${win}–${lose})`, subtext: 'Hot-potato showdown', sortable: win - lose };
+    },
+    computeSummaryCards: (entries) => {
+      if (entries.length === 0) {
+        return [
+          { label: 'Team 1 vs. Team 2', value: '0 – 0', subtext: 'Match record', tone: 'accent' },
+          { label: 'Nail-Biters', value: '0', subtext: 'Won by 1 point', tone: 'gold' },
+          { label: 'Matches Logged', value: '0', subtext: 'Ready to buzz', tone: 'default' },
+        ];
+      }
+      const t1 = entries.filter((e) => String(e.details.winningTeam) === 'Team 1').length;
+      const close = entries.filter((e) => Math.abs(num(e.teamOrGroupScore, 7) - num(e.details.losingScore, 0)) <= 1).length;
+      return [
+        { label: 'Team 1 vs. Team 2', value: `${t1} – ${entries.length - t1}`, subtext: 'All-time series', tone: 'accent' },
+        { label: 'Nail-Biters', value: String(close), subtext: 'Decided by 1 point', tone: 'gold' },
+        { label: 'Matches Logged', value: String(entries.length), subtext: 'Buzzer showdowns', tone: 'default' },
+      ];
+    },
+  },
+
+  // #23 Taboo
+  taboo: {
+    gameId: 'taboo',
+    style: 'teams',
+    defaultView: 'sessions',
+    primaryMetricLabel: 'Winning Team Score & Best 60s Round',
+    primaryMetricHint: 'Tracks team scores, forbidden-word buzzes, and record 60-second runs.',
+    groupScoreLabel: 'Winning Team Score',
+    groupScorePlaceholder: 'e.g. 24',
+    playerScoreLabel: 'Team Pts',
+    commentPlaceholder: 'e.g., "Got 9 words in 60 seconds without a single buzzer!"',
+    extraFields: [
+      { key: 'winningTeam', label: 'Winning Team', type: 'select', options: ['Team A', 'Team B'], defaultValue: 'Team A', filterable: true },
+      { key: 'bestRound', label: 'Best 60s Run', type: 'number', placeholder: 'e.g. 8', min: 0 },
+      { key: 'buzzes', label: 'Total Buzzes', type: 'number', placeholder: 'e.g. 3', min: 0 },
+    ],
+    computeSessionMetric: (entry) => {
+      const score = num(entry.teamOrGroupScore, 0);
+      return { value: score, display: `${score} pts`, subtext: `${String(entry.details.winningTeam || 'Team A')} • Best run: ${entry.details.bestRound || '—'}`, sortable: score };
+    },
+    computeSummaryCards: (entries) => {
+      if (entries.length === 0) {
+        return [
+          { label: 'Top Team Score', value: '—', subtext: 'Log a match', tone: 'accent' },
+          { label: 'Best 60s Run', value: '—', subtext: 'Most cards in 1 min', tone: 'gold' },
+          { label: 'Matches Logged', value: '0', subtext: 'Watch those buzzers', tone: 'default' },
+        ];
+      }
+      const best = Math.max(...entries.map((e) => num(e.teamOrGroupScore, 0)));
+      const bestRun = Math.max(...entries.map((e) => num(e.details.bestRound, 0)));
+      return [
+        { label: 'Top Team Score', value: `${best} pts`, subtext: 'Highest winning score', tone: 'accent' },
+        { label: 'Best 60s Run', value: bestRun > 0 ? `${bestRun} cards` : '—', subtext: 'Single-turn record', tone: 'gold' },
+        { label: 'Matches Logged', value: String(entries.length), subtext: 'Taboo showdowns', tone: 'default' },
+      ];
+    },
+  },
+
+  // #24 Fishbowl
+  fishbowl: {
+    gameId: 'fishbowl',
+    style: 'teams',
+    defaultView: 'sessions',
+    primaryMetricLabel: 'Total 3-Round Score',
+    primaryMetricHint: 'Tracks combined scores across Describe, Charades, and One-Word rounds.',
+    groupScoreLabel: 'Winning Team Total',
+    groupScorePlaceholder: 'e.g. 42',
+    playerScoreLabel: 'Team Pts',
+    commentPlaceholder: 'e.g., "Round 3 one-word clues had everyone crying laughing!"',
+    extraFields: [
+      { key: 'winningTeam', label: 'Winning Team', type: 'select', options: ['Team Coral', 'Team Cobalt'], defaultValue: 'Team Coral', filterable: true },
+      { key: 'bowlSize', label: 'Slips in Bowl', type: 'number', defaultValue: 30, min: 10, max: 120 },
+    ],
+    computeSessionMetric: (entry) => {
+      const score = num(entry.teamOrGroupScore, 0);
+      return { value: score, display: `${score} pts`, subtext: `${String(entry.details.winningTeam || 'Team Coral')} • ${entry.details.bowlSize || 30} slips`, sortable: score };
+    },
+    computeSummaryCards: (entries) => {
+      if (entries.length === 0) {
+        return [
+          { label: 'High Team Total', value: '—', subtext: 'Across all 3 rounds', tone: 'accent' },
+          { label: 'Avg Bowl Size', value: '—', subtext: 'Slips per game', tone: 'emerald' },
+          { label: 'Games Logged', value: '0', subtext: 'Describe → Act → 1 Word', tone: 'default' },
+        ];
+      }
+      const best = Math.max(...entries.map((e) => num(e.teamOrGroupScore, 0)));
+      const avgBowl = entries.reduce((s, e) => s + num(e.details.bowlSize, 30), 0) / entries.length;
+      return [
+        { label: 'High Team Total', value: `${best} pts`, subtext: '3-round champion', tone: 'accent' },
+        { label: 'Avg Bowl Size', value: `${round1(avgBowl)} slips`, subtext: 'Prompts per night', tone: 'emerald' },
+        { label: 'Games Logged', value: String(entries.length), subtext: 'Fishbowl nights', tone: 'default' },
+      ];
+    },
+  },
+
+  // #25 Boggle
+  boggle: {
+    gameId: 'boggle',
+    style: 'competitive',
+    defaultView: 'standings',
+    primaryMetricLabel: 'Player Average Score & Longest Word',
+    primaryMetricHint: 'Ranked by average unique-word score per game, filterable by 4×4 Classic or 5×5 Big Boggle.',
+    playerScoreLabel: 'Final Score',
+    filterFieldKey: 'gridSize',
+    commentPlaceholder: 'e.g., "Spotted QUARTZ on the 5×5 board with 4 seconds left!"',
+    extraFields: [
+      { key: 'gridSize', label: 'Board Size', type: 'select', options: ['4×4 Classic', '5×5 Big Boggle'], defaultValue: '4×4 Classic', filterable: true },
+      { key: 'longestWord', label: 'Longest Unique Word', type: 'text', placeholder: 'e.g. STARLIGHT (9)' },
+    ],
+    computeSessionMetric: (entry) => defaultCompetitiveMetric(entry, 'pts'),
+    computeSummaryCards: (entries, standings) => defaultCompetitiveSummary(entries, standings, 'pts'),
+  },
+
+  // #26 Cartographers
+  cartographers: {
+    gameId: 'cartographers',
+    style: 'competitive',
+    defaultView: 'standings',
+    primaryMetricLabel: 'Average Kingdom Score (4 Seasons)',
+    primaryMetricHint: 'Ranked by average final map score across Spring, Summer, Fall, and Winter.',
+    playerScoreLabel: 'Total Stars',
+    commentPlaceholder: 'e.g., "Connected a 14-tile emerald forest right before Winter ended!"',
+    extraFields: [
+      { key: 'coins', label: 'Top Coins Earned', type: 'number', placeholder: 'e.g. 9', min: 0 },
+      { key: 'gridSize', label: 'Map Grid', type: 'select', options: ['9×9 Cozy Map', '11×11 Royal Map'], defaultValue: '9×9 Cozy Map', filterable: true },
+    ],
+    computeSessionMetric: (entry) => defaultCompetitiveMetric(entry, '★'),
+    computeSummaryCards: (entries, standings) => defaultCompetitiveSummary(entries, standings, '★'),
+  },
+
+  // #27 Railroad Ink
+  'railroad-ink': {
+    gameId: 'railroad-ink',
+    style: 'competitive',
+    defaultView: 'standings',
+    primaryMetricLabel: 'Average Network Score (7 Rounds)',
+    primaryMetricHint: 'Ranked by average transit network score across 7 rounds of route dice.',
+    playerScoreLabel: 'Network Score',
+    commentPlaceholder: 'e.g., "Linked 9 exits with zero open-end errors for a 58-pt masterpiece!"',
+    extraFields: [
+      { key: 'exitsConnected', label: 'Best Exits Linked', type: 'number', placeholder: 'e.g. 9', min: 0, max: 12 },
+      { key: 'openEnds', label: 'Winner Open Ends (−1)', type: 'number', placeholder: 'e.g. 1', min: 0 },
+    ],
+    computeSessionMetric: (entry) => defaultCompetitiveMetric(entry, 'pts'),
+    computeSummaryCards: (entries, standings) => defaultCompetitiveSummary(entries, standings, 'pts'),
+  },
+
+  // #28 Qwixx
+  qwixx: {
+    gameId: 'qwixx',
+    style: 'competitive',
+    defaultView: 'standings',
+    primaryMetricLabel: 'Average Qwixx Score',
+    primaryMetricHint: 'Ranked by average score per game across all 4 colored rows minus penalties.',
+    playerScoreLabel: 'Final Score',
+    commentPlaceholder: 'e.g., "Locked both Red and Green for a huge 104-point finish!"',
+    extraFields: [
+      { key: 'rowsLocked', label: 'Rows Locked', type: 'number', defaultValue: 2, min: 0, max: 4 },
+      { key: 'penalties', label: 'Winner Penalties', type: 'number', defaultValue: 1, min: 0, max: 4 },
+    ],
+    computeSessionMetric: (entry) => defaultCompetitiveMetric(entry, 'pts'),
+    computeSummaryCards: (entries, standings) => defaultCompetitiveSummary(entries, standings, 'pts'),
+  },
+
+  // #29 Drawful
+  drawful: {
+    gameId: 'drawful',
+    style: 'competitive',
+    defaultView: 'standings',
+    primaryMetricLabel: 'Average Bluff & Drawing Score',
+    primaryMetricHint: 'Ranked by average points from fooling friends with fake titles and spotting real prompts.',
+    playerScoreLabel: 'Final Score',
+    commentPlaceholder: 'e.g., "Everyone voted for \'Caffeinated Owl\' instead of \'Moon Dentist\'!"',
+    extraFields: [
+      { key: 'favoritePrompt', label: 'Funniest Prompt/Title', type: 'text', placeholder: 'e.g. "Squirrel Filing Taxes"' },
+    ],
+    computeSessionMetric: (entry) => defaultCompetitiveMetric(entry, 'pts'),
+    computeSummaryCards: (entries, standings) => defaultCompetitiveSummary(entries, standings, 'pts'),
+  },
+
+  // #30 Wanna Bet?
+  'wanna-bet': {
+    gameId: 'wanna-bet',
+    style: 'competitive',
+    defaultView: 'standings',
+    primaryMetricLabel: 'Average Stunt & Betting Score',
+    primaryMetricHint: 'Tracks bold stunt-auction winners and sharpest side-bettors.',
+    playerScoreLabel: 'Final Score',
+    commentPlaceholder: 'e.g., "Bid 14 marker-cap flips in 60s and landed the 14th at the buzzer!"',
+    extraFields: [
+      { key: 'propFilter', label: 'Challenge Deck', type: 'select', options: ['Zero Props / Whiteboards', 'All Challenges (+ Household)'], defaultValue: 'All Challenges (+ Household)', filterable: true },
+      { key: 'bestStunt', label: 'Wildest Stunt Nailed', type: 'text', placeholder: 'e.g. "28 countries on one foot"' },
+    ],
+    computeSessionMetric: (entry) => defaultCompetitiveMetric(entry, 'pts'),
+    computeSummaryCards: (entries, standings) => defaultCompetitiveSummary(entries, standings, 'pts'),
+  },
+
+  // #31 Minute to Win It
+  'minute-to-win-it': {
+    gameId: 'minute-to-win-it',
+    style: 'teams',
+    defaultView: 'sessions',
+    primaryMetricLabel: 'Stunts Completed & Team Record',
+    primaryMetricHint: 'Tracks winning team stunt totals or Co-op 10-Stunt Ladder streaks.',
+    groupScoreLabel: 'Stunts Completed',
+    groupScorePlaceholder: 'e.g. 8',
+    playerScoreLabel: 'Team Pts',
+    filterFieldKey: 'playStyle',
+    commentPlaceholder: 'e.g., "Swept 7 stunts in a row — the Cookie Face tiebreaker was legendary!"',
+    extraFields: [
+      { key: 'playStyle', label: 'Mode', type: 'select', options: ['Team Showdown', 'Co-op 10-Stunt Ladder'], defaultValue: 'Team Showdown', filterable: true },
+      { key: 'winningTeam', label: 'Winning Team', type: 'text', placeholder: 'e.g. Team Emerald' },
+    ],
+    computeSessionMetric: (entry) => {
+      const stunts = num(entry.teamOrGroupScore, 0);
+      return { value: stunts, display: `${stunts} stunts`, subtext: `${String(entry.details.playStyle || 'Team Showdown')}${entry.details.winningTeam ? ` • ${entry.details.winningTeam}` : ''}`, sortable: stunts };
+    },
+    computeSummaryCards: (entries) => {
+      if (entries.length === 0) {
+        return [
+          { label: 'Top Stunt Run', value: '—', subtext: 'Most stunts cleared', tone: 'accent' },
+          { label: 'Avg Stunts / Night', value: '—', subtext: '60-second victories', tone: 'emerald' },
+          { label: 'Showdowns Logged', value: '0', subtext: 'Ready to race the clock', tone: 'default' },
+        ];
+      }
+      const best = Math.max(...entries.map((e) => num(e.teamOrGroupScore, 0)));
+      const avg = entries.reduce((s, e) => s + num(e.teamOrGroupScore, 0), 0) / entries.length;
+      return [
+        { label: 'Top Stunt Run', value: `${best} stunts`, subtext: 'All-time record', tone: 'accent' },
+        { label: 'Avg Stunts / Night', value: round1(avg), subtext: '60-second victories', tone: 'emerald' },
+        { label: 'Showdowns Logged', value: String(entries.length), subtext: 'Minute to Win It nights', tone: 'default' },
+      ];
+    },
+  },
+
+  // #32 Taskmaster
+  taskmaster: {
+    gameId: 'taskmaster',
+    style: 'competitive',
+    defaultView: 'standings',
+    primaryMetricLabel: 'Average Episode Score (5-4-3-2-1)',
+    primaryMetricHint: 'Ranked by average points earned across creative Taskmaster episodes.',
+    playerScoreLabel: 'Episode Points',
+    commentPlaceholder: 'e.g., "Won 5 points for the tallest whiteboard tower using a shoe as anchor!"',
+    extraFields: [
+      { key: 'tasksCompleted', label: 'Tasks in Episode', type: 'number', defaultValue: 5, min: 1, max: 12 },
+      { key: 'bestTask', label: 'MVP Task Moment', type: 'text', placeholder: 'e.g. "Blindfolded self-portrait"' },
+    ],
+    computeSessionMetric: (entry) => defaultCompetitiveMetric(entry, 'pts'),
+    computeSummaryCards: (entries, standings) => defaultCompetitiveSummary(entries, standings, 'pts'),
+  },
+
+  // #33 Cranium
+  cranium: {
+    gameId: 'cranium',
+    style: 'teams',
+    defaultView: 'sessions',
+    primaryMetricLabel: 'Cranium Planet Victories',
+    primaryMetricHint: 'Tracks winning teams across Creative Cat, Data Head, Word Worm, and Star Performer.',
+    groupScoreLabel: 'Challenges Won',
+    groupScorePlaceholder: 'e.g. 14',
+    playerScoreLabel: 'Team Pts',
+    filterFieldKey: 'winningTeam',
+    commentPlaceholder: 'e.g., "Spelled CHRYSANTHEMUM backwards on the final Planet Cranium turn!"',
+    extraFields: [
+      { key: 'winningTeam', label: 'Winning Team', type: 'select', options: ['Team Purple', 'Team Gold', 'Team Teal', 'Team Coral'], defaultValue: 'Team Purple', filterable: true },
+      { key: 'allPlaysWon', label: 'All-Plays Won', type: 'number', placeholder: 'e.g. 4', min: 0 },
+    ],
+    computeSessionMetric: (entry) => {
+      const won = num(entry.teamOrGroupScore, 0);
+      return { value: won, display: `${String(entry.details.winningTeam || 'Team Purple')} (${won} won)`, subtext: `All-Plays won: ${entry.details.allPlaysWon || '—'}`, sortable: won };
+    },
+    computeSummaryCards: (entries) => {
+      if (entries.length === 0) {
+        return [
+          { label: 'Top Team', value: '—', subtext: 'Most Cranium victories', tone: 'accent' },
+          { label: 'Best Challenge Run', value: '—', subtext: 'Most cards solved', tone: 'gold' },
+          { label: 'Games Logged', value: '0', subtext: '4-category variety nights', tone: 'default' },
+        ];
+      }
+      const counts = new Map<string, number>();
+      entries.forEach((e) => {
+        const t = String(e.details.winningTeam || 'Team Purple');
+        counts.set(t, (counts.get(t) || 0) + 1);
+      });
+      const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+      const best = Math.max(...entries.map((e) => num(e.teamOrGroupScore, 0)));
+      return [
+        { label: 'Top Team', value: top ? `${top[0]} (${top[1]})` : '—', subtext: 'Planet Cranium champs', tone: 'accent' },
+        { label: 'Best Challenge Run', value: `${best} cards`, subtext: 'Most challenges solved', tone: 'gold' },
+        { label: 'Games Logged', value: String(entries.length), subtext: 'Cranium nights', tone: 'default' },
+      ];
+    },
+  },
 };
 
 const LEGACY_CONFIG_ALIASES: Record<string, string> = {
