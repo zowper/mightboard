@@ -1,75 +1,7 @@
 [
   {
-    "id": "fake-artist-goes-to-new-york",
-    "number": 1,
-    "title": "A Fake Artist Goes to New York",
-    "tagline": "One shared drawing, one clueless imposter!",
-    "source": "requested",
-    "players": "5–12",
-    "minPlayers": 5,
-    "maxPlayers": 12,
-    "playTime": "15–20 min",
-    "difficulty": "Easy",
-    "mode": "Hidden Role",
-    "categories": [
-      "Drawing",
-      "Social Deduction",
-      "Bluffing"
-    ],
-    "accentColor": "#DC2626",
-    "supplies": {
-      "whiteboards": "1 central shared canvas whiteboard!",
-      "markers": "1 UNIQUE colored marker per artist (up to 11 colors!)",
-      "extras": []
-    },
-    "cardRules": {
-      "overview": "Draw a secret subject together one stroke at a time on one whiteboard—while one Fake Artist who has no idea what you're drawing tries to blend right in!",
-      "setup": [
-        "Place 1 central whiteboard on the table and give every Artist a DIFFERENT colored marker.",
-        "Choose 1 Question Master (QM) to run the round (rotates each round). Use the companion app to pick a Category + Secret Word and deal roles privately—everyone sees the word except 1 Fake Artist, who sees an \"X\"!"
-      ],
-      "howToPlay": [
-        "The QM announces ONLY the Category aloud (e.g., \"Animal\" or \"Food\").",
-        "Going clockwise around the table, each Artist adds ONE single continuous stroke (no lifting the marker!) in their own color to the shared whiteboard.",
-        "Complete 2 full rounds so every Artist has drawn exactly 2 strokes total. Real Artists: prove you know the word without making it too obvious for the Fake!",
-        "Vote: Count 3-2-1 and point simultaneously at who you think is the Fake Artist!",
-        "Redemption: If the Fake Artist gets the most votes, they get ONE last-ditch guess at the Secret Word!"
-      ],
-      "scoringAndWin": [
-        "Fake NOT caught (or a tie spares them): Fake Artist & QM score 2 points each!",
-        "Fake IS caught & guesses the Secret Word RIGHT: Fake Artist & QM still steal 2 points each!",
-        "Fake IS caught & guesses WRONG: All Real Artists score 1 point each! First player to 5 points wins."
-      ],
-      "appCompanionTip": "The companion app deals secret word/\"X\" roles cleanly via Pass-and-Peek (plus an optional QM-free Auto-Deal mode!), tracks strokes across 2 rounds, and scores first to 5."
-    },
-    "fullRulesMarkdown": "### Objective\n*(Classic Oink Games party masterpiece—tailor-made for a whiteboard and a rainbow pack of colored markers!)*  \nReal Artists work together to prove they know the Secret Word and catch the **Fake Artist**, while the **Fake Artist** and **Question Master** conspire to survive undetected—or deduce the word at the buzzer! First to **5 points** wins.\n\n### Whiteboard & Colored Marker Setup\n- Place **1 central whiteboard** in the middle of the table.\n- Choose the **Question Master (QM)** for Round 1 (rotates clockwise). Every other player is an **Artist** and takes a **unique marker color** (so everyone can see who drew which two strokes!).\n- Use the companion app's Role Dealer: the QM picks/enters a Category + Secret Word (or lets the app generate one!), and passes the device so every Artist privately sees either the **Secret Word** or a bold **\"X\"** (the Fake Artist).\n\n### Gameplay\n1. **Announce Category:** QM announces ONLY the general Category aloud.\n2. **Two Rounds of One-Stroke Drawing:** Going clockwise, each Artist adds **1 single mark/line** without lifting their marker from the whiteboard. *(You may draw a dot, curve, or simple stroke—never write letters!)* Go around the circle **twice** so every Artist has drawn exactly **2 strokes**.\n3. **The Accusation:** Briefly debate suspicious strokes, then count `3… 2… 1…` and point simultaneously at the suspected Fake Artist.\n\n### Official Oink Games Scoring\n- **Scenario A — Fake Escapes** *(another player receives the most votes, or a tie spares the Fake)*: **Fake Artist (+2 pts)** and **Question Master (+2 pts)**. Real Artists score 0.\n- **Scenario B — Fake Is Caught** *(Fake Artist receives the most votes)*: The Fake Artist gets **1 final guess** at the Secret Word:\n  - **Wrong Guess:** Every **Real Artist (+1 pt)**. Fake & QM score 0.\n  - **Correct Guess:** **Fake Artist (+2 pts)** and **Question Master (+2 pts)** pull off a dramatic heist!\n\n### Winning\nRotate the Question Master clockwise. The game ends immediately as soon as any player reaches **5 points**!",
-    "appModuleSpec": {
-      "moduleType": "hidden-role-pass-and-peek",
-      "widgets": [
-        "Category + Secret Word deck (100+ drawable words) + Custom Word entry option for the QM",
-        "Auto-QM option (app acts as silent QM so everyone can draw!)",
-        "Pass-and-Peek Role Dealer showing either the Secret Word or giant red 'X' (Fake Artist)",
-        "2-Round Stroke Turn indicator + 3-2-1 Vote countdown",
-        "First-to-5 Scoreboard with 1-tap outcome buttons (Fake Escaped / Fake Guessed It / Artists Win!)"
-      ],
-      "datasets": [
-        "120+ visual, drawable Category + Secret Word pairs (Food, Animals, Landmarks, Movies, Everyday Objects)"
-      ],
-      "timers": [],
-      "passAndPlay": true,
-      "scoreHelper": "Automates exact Oink Games payouts (+2 Fake & QM vs. +1 Real Artists) and crowns first to 5.",
-      "notes": "Make the Pass-and-Peek screen completely uniform in layout/timing so bystanders can't tell who got 'X'!"
-    },
-    "artDirection": {
-      "visualConcept": "Iconic gallery-heist pop-art poster set in New York, showcasing a whimsical gallery frame where multicolored minimalist marker lines form a playful mystery creature—with one suspiciously rogue crimson scribble.",
-      "focalSubject": "An ornate gold museum frame hanging against a bold crimson New York skyline silhouette, containing a charming minimalist rainbow-colored single-line sketch of a pigeon wearing a tiny beret, crossed by one cheeky rogue dotted line.",
-      "paletteNotes": "Bold crimson-red gallery backdrop, crisp white museum canvas, vibrant multi-colored marker strokes (cobalt, emerald, marigold, plum), gold frame trim.",
-      "mood": "Sly, artistic, mischievous gallery intrigue."
-    }
-  },
-  {
     "id": "back-to-back",
-    "number": 2,
+    "number": 1,
     "title": "Back to Back",
     "tagline": "Guess the word—then nail a hidden clue!",
     "source": "requested",
@@ -136,7 +68,7 @@
   },
   {
     "id": "balderdash",
-    "number": 3,
+    "number": 2,
     "title": "Balderdash",
     "tagline": "Invent brilliant lies and spot the wild truth!",
     "source": "recommended",
@@ -207,7 +139,7 @@
   },
   {
     "id": "blank-slate",
-    "number": 4,
+    "number": 3,
     "title": "Blank Slate",
     "tagline": "Think alike—just not too alike!",
     "source": "pdf",
@@ -278,7 +210,7 @@
   },
   {
     "id": "boggle",
-    "number": 5,
+    "number": 4,
     "title": "Boggle",
     "tagline": "Hunt hidden words in the grid—only unique finds score!",
     "source": "recommended",
@@ -348,7 +280,7 @@
   },
   {
     "id": "cartographers",
-    "number": 6,
+    "number": 5,
     "title": "Cartographers",
     "tagline": "Sketch colorful kingdoms across four changing seasons!",
     "source": "recommended",
@@ -415,7 +347,7 @@
   },
   {
     "id": "catch-phrase",
-    "number": 7,
+    "number": 6,
     "title": "Catch Phrase",
     "tagline": "Talk fast, pass the phone—don’t hold the buzzer!",
     "source": "recommended",
@@ -480,6 +412,73 @@
       "focalSubject": "A retro cream-and-teal buzzer disc arcing through the air between two stylized hands with lightning sparks.",
       "paletteNotes": "Burnt-tangerine coral backdrop (#C2410C), warm cream, marigold gold, teal.",
       "mood": "Frantic, hilarious, high-energy hot-potato panic."
+    }
+  },
+  {
+    "id": "the-chameleon",
+    "number": 7,
+    "title": "The Chameleon",
+    "tagline": "Give one clever word—don't get caught blending in!",
+    "source": "recommended",
+    "players": "3–10",
+    "minPlayers": 3,
+    "maxPlayers": 10,
+    "playTime": "15–20 min",
+    "difficulty": "Easy",
+    "mode": "Hidden Role",
+    "categories": [
+      "Social Deduction",
+      "Word",
+      "Bluffing"
+    ],
+    "accentColor": "#047857",
+    "supplies": {
+      "whiteboards": "1 per player (write your 1-word clue & vote simultaneously!)",
+      "markers": "1 marker per player",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "Everyone knows the secret word on a 4×4 Topic Grid except one sneaky Chameleon—give clues tight enough to look innocent, yet vague enough not to tip them off!",
+      "setup": [
+        "Give every player a whiteboard and marker. Open The Chameleon in the companion app to display a 4×4 Topic Grid (16 words).",
+        "Pass the app around for quick private role checks: Detectives see the secret grid coordinate (e.g., B3), while 1 player sees \"YOU ARE THE CHAMELEON!\""
+      ],
+      "howToPlay": [
+        "Everyone studies the 16-word Topic Grid in the center (e.g., Category: Movies, Foods, or Professions).",
+        "Clue Phase: Going clockwise (starting with a rotating leader), each player says—or writes on their whiteboard—ONE single-word clue relating to the secret word.",
+        "Detectives: Don't be too obvious or the Chameleon will learn the word! Chameleon: Listen closely and bluff a plausible word!",
+        "Debate & Vote: Argue over any suspicious clues, then write your suspect's name on your whiteboard and reveal all votes on 3-2-1!",
+        "Last Chance: If the Chameleon gets the most votes, they stare at the 4×4 grid and get ONE shot to guess the secret word!"
+      ],
+      "scoringAndWin": [
+        "Chameleon escapes (wrong person accused—in a tie, the Dealer's vote breaks it): Chameleon scores 2 points!",
+        "Chameleon caught AND guesses the secret word right: Chameleon steals 1 point!",
+        "Chameleon caught AND guesses wrong: Every Detective scores 2 points! First player to 5 points wins."
+      ],
+      "appCompanionTip": "The companion app displays 40+ crisp 4×4 Topic Grids, secretly deals Detective coordinates and the Chameleon role (replacing dice & code cards), and tracks scores to 5."
+    },
+    "fullRulesMarkdown": "### Objective\nA razor-sharp word-bluffing duel! **Detectives** must unmask the **Chameleon** without giving away the secret word on the 4×4 grid; the **Chameleon** must blend in—or deduce the secret word if cornered! First to **5 points** wins.\n\n### Setup\n- Display a **4×4 Topic Grid** (columns A–D, rows 1–4, 16 related words) on the companion app in view of the whole table.\n- Pass the device quickly so each player taps **Hold to Peek**:\n  - **Detectives** see the secret coordinate (e.g., `C2`) AND the highlighted word.\n  - **1 Chameleon** sees only `YOU ARE THE CHAMELEON!`.\n- Give every player a whiteboard and marker for writing clues (great to keep everyone's clues visible during debate!) and casting simultaneous votes.\n\n### Gameplay\n1. **One-Word Clues:** Starting with the round's rotating Dealer and moving clockwise, every player announces **one single-word clue** and writes it big on their whiteboard so the whole table can compare every clue side by side!\n   - *Optional Spicy Whiteboard Variant:* Everyone writes their clue in secret simultaneously and flips together—eliminating turn-order luck!\n2. **Accusation & Vote:** Discuss who sounds too vague, too panicked, or strangely off-target. Everyone writes a suspect's name on the back of their whiteboard and reveals simultaneously! *(In a tie, the Dealer's vote breaks it—or house-rule a tie as a Chameleon escape.)*\n3. **The Reveal & Escape Guess:**\n   - If an innocent Detective is accused, the Chameleon reveals themselves and **wins 2 points**.\n   - If the Chameleon is caught, they get **1 final guess** at the secret word from the 4×4 grid!\n\n### Official Scoring (First to 5 Points)\n- **Chameleon Escapes:** Chameleon **+2 pts** (Detectives 0).\n- **Chameleon Caught & Guesses Word Right:** Chameleon **+1 pt** (Detectives 0).\n- **Chameleon Caught & Guesses Wrong:** Every Detective **+2 pts** (Chameleon 0).",
+    "appModuleSpec": {
+      "moduleType": "4x4-topic-grid-and-hidden-role-dealer",
+      "widgets": [
+        "40+ curated 4×4 Topic Grids (16 cohesive words per grid with A–D / 1–4 headers)",
+        "Uniform Pass-and-Peek Role Dealer (automatically selects random coordinate A1–D4, reveals secret word to Detectives and 'CHAMELEON' to 1 hidden player)",
+        "Large persistent 4×4 Topic Grid table display during Clue & Debate phase",
+        "First-to-5 Scoreboard with exact 3-outcome buttons (Chameleon Escaped +2 / Caught & Guessed +1 / Detectives Win +2)"
+      ],
+      "datasets": [
+        "40+ rich 4×4 Topic Grids (640+ carefully balanced words across Food, Movies, Countries, Animals, Sports, Mythical Creatures, Jobs, Musical Instruments, etc.)"
+      ],
+      "timers": [],
+      "passAndPlay": true,
+      "scoreHelper": "Tracks scores per player, automatically awards +2 / +1 / +2 outcomes, and celebrates first to 5.",
+      "notes": "Having players write their spoken 1-word clues on their whiteboards keeps all clues visible during the hilarious debate!"
+    },
+    "artDirection": {
+      "visualConcept": "Sleek mid-century graphic wildlife poster showing a charming geometric chameleon cleverly camouflaged across a colorful 4×4 patchwork grid.",
+      "focalSubject": "A stylized emerald-and-teal chameleon perched across a crisp 4×4 mosaic of pastel and jewel-toned geometric tiles, one cheeky curling tail and big expressive swivel eye blending mischievously into the pattern.",
+      "paletteNotes": "Lush emerald green backdrop, vibrant teal, marigold, coral, and cream patchwork squares.",
+      "mood": "Clever, stealthy, playful suspicion."
     }
   },
   {
@@ -836,8 +835,76 @@
     }
   },
   {
-    "id": "fishbowl",
+    "id": "fake-artist-goes-to-new-york",
     "number": 13,
+    "title": "A Fake Artist Goes to New York",
+    "tagline": "One shared drawing, one clueless imposter!",
+    "source": "requested",
+    "players": "5–12",
+    "minPlayers": 5,
+    "maxPlayers": 12,
+    "playTime": "15–20 min",
+    "difficulty": "Easy",
+    "mode": "Hidden Role",
+    "categories": [
+      "Drawing",
+      "Social Deduction",
+      "Bluffing"
+    ],
+    "accentColor": "#DC2626",
+    "supplies": {
+      "whiteboards": "1 central shared canvas whiteboard!",
+      "markers": "1 UNIQUE colored marker per artist (up to 11 colors!)",
+      "extras": []
+    },
+    "cardRules": {
+      "overview": "Draw a secret subject together one stroke at a time on one whiteboard—while one Fake Artist who has no idea what you're drawing tries to blend right in!",
+      "setup": [
+        "Place 1 central whiteboard on the table and give every Artist a DIFFERENT colored marker.",
+        "Choose 1 Question Master (QM) to run the round (rotates each round). Use the companion app to pick a Category + Secret Word and deal roles privately—everyone sees the word except 1 Fake Artist, who sees an \"X\"!"
+      ],
+      "howToPlay": [
+        "The QM announces ONLY the Category aloud (e.g., \"Animal\" or \"Food\").",
+        "Going clockwise around the table, each Artist adds ONE single continuous stroke (no lifting the marker!) in their own color to the shared whiteboard.",
+        "Complete 2 full rounds so every Artist has drawn exactly 2 strokes total. Real Artists: prove you know the word without making it too obvious for the Fake!",
+        "Vote: Count 3-2-1 and point simultaneously at who you think is the Fake Artist!",
+        "Redemption: If the Fake Artist gets the most votes, they get ONE last-ditch guess at the Secret Word!"
+      ],
+      "scoringAndWin": [
+        "Fake NOT caught (or a tie spares them): Fake Artist & QM score 2 points each!",
+        "Fake IS caught & guesses the Secret Word RIGHT: Fake Artist & QM still steal 2 points each!",
+        "Fake IS caught & guesses WRONG: All Real Artists score 1 point each! First player to 5 points wins."
+      ],
+      "appCompanionTip": "The companion app deals secret word/\"X\" roles cleanly via Pass-and-Peek (plus an optional QM-free Auto-Deal mode!), tracks strokes across 2 rounds, and scores first to 5."
+    },
+    "fullRulesMarkdown": "### Objective\n*(Classic Oink Games party masterpiece—tailor-made for a whiteboard and a rainbow pack of colored markers!)*  \nReal Artists work together to prove they know the Secret Word and catch the **Fake Artist**, while the **Fake Artist** and **Question Master** conspire to survive undetected—or deduce the word at the buzzer! First to **5 points** wins.\n\n### Whiteboard & Colored Marker Setup\n- Place **1 central whiteboard** in the middle of the table.\n- Choose the **Question Master (QM)** for Round 1 (rotates clockwise). Every other player is an **Artist** and takes a **unique marker color** (so everyone can see who drew which two strokes!).\n- Use the companion app's Role Dealer: the QM picks/enters a Category + Secret Word (or lets the app generate one!), and passes the device so every Artist privately sees either the **Secret Word** or a bold **\"X\"** (the Fake Artist).\n\n### Gameplay\n1. **Announce Category:** QM announces ONLY the general Category aloud.\n2. **Two Rounds of One-Stroke Drawing:** Going clockwise, each Artist adds **1 single mark/line** without lifting their marker from the whiteboard. *(You may draw a dot, curve, or simple stroke—never write letters!)* Go around the circle **twice** so every Artist has drawn exactly **2 strokes**.\n3. **The Accusation:** Briefly debate suspicious strokes, then count `3… 2… 1…` and point simultaneously at the suspected Fake Artist.\n\n### Official Oink Games Scoring\n- **Scenario A — Fake Escapes** *(another player receives the most votes, or a tie spares the Fake)*: **Fake Artist (+2 pts)** and **Question Master (+2 pts)**. Real Artists score 0.\n- **Scenario B — Fake Is Caught** *(Fake Artist receives the most votes)*: The Fake Artist gets **1 final guess** at the Secret Word:\n  - **Wrong Guess:** Every **Real Artist (+1 pt)**. Fake & QM score 0.\n  - **Correct Guess:** **Fake Artist (+2 pts)** and **Question Master (+2 pts)** pull off a dramatic heist!\n\n### Winning\nRotate the Question Master clockwise. The game ends immediately as soon as any player reaches **5 points**!",
+    "appModuleSpec": {
+      "moduleType": "hidden-role-pass-and-peek",
+      "widgets": [
+        "Category + Secret Word deck (100+ drawable words) + Custom Word entry option for the QM",
+        "Auto-QM option (app acts as silent QM so everyone can draw!)",
+        "Pass-and-Peek Role Dealer showing either the Secret Word or giant red 'X' (Fake Artist)",
+        "2-Round Stroke Turn indicator + 3-2-1 Vote countdown",
+        "First-to-5 Scoreboard with 1-tap outcome buttons (Fake Escaped / Fake Guessed It / Artists Win!)"
+      ],
+      "datasets": [
+        "120+ visual, drawable Category + Secret Word pairs (Food, Animals, Landmarks, Movies, Everyday Objects)"
+      ],
+      "timers": [],
+      "passAndPlay": true,
+      "scoreHelper": "Automates exact Oink Games payouts (+2 Fake & QM vs. +1 Real Artists) and crowns first to 5.",
+      "notes": "Make the Pass-and-Peek screen completely uniform in layout/timing so bystanders can't tell who got 'X'!"
+    },
+    "artDirection": {
+      "visualConcept": "Iconic gallery-heist pop-art poster set in New York, showcasing a whimsical gallery frame where multicolored minimalist marker lines form a playful mystery creature—with one suspiciously rogue crimson scribble.",
+      "focalSubject": "An ornate gold museum frame hanging against a bold crimson New York skyline silhouette, containing a charming minimalist rainbow-colored single-line sketch of a pigeon wearing a tiny beret, crossed by one cheeky rogue dotted line.",
+      "paletteNotes": "Bold crimson-red gallery backdrop, crisp white museum canvas, vibrant multi-colored marker strokes (cobalt, emerald, marigold, plum), gold frame trim.",
+      "mood": "Sly, artistic, mischievous gallery intrigue."
+    }
+  },
+  {
+    "id": "fishbowl",
+    "number": 14,
     "title": "Fishbowl",
     "tagline": "One bowl of clues—Describe, Act, then ONE Word!",
     "source": "recommended",
@@ -906,7 +973,7 @@
   },
   {
     "id": "herd-mentality",
-    "number": 14,
+    "number": 15,
     "title": "Herd Mentality",
     "tagline": "Think like the herd—dodge the Pink Cow!",
     "source": "pdf",
@@ -977,7 +1044,7 @@
   },
   {
     "id": "invisible-ink",
-    "number": 15,
+    "number": 16,
     "title": "Invisible Ink",
     "tagline": "Write clues letter by letter — shout Freeze! before rivals catch on!",
     "source": "pdf",
@@ -1047,7 +1114,7 @@
   },
   {
     "id": "just-one",
-    "number": 16,
+    "number": 17,
     "title": "Just One",
     "tagline": "One secret word. Don't duplicate clues!",
     "source": "pdf",
@@ -1114,7 +1181,7 @@
   },
   {
     "id": "master-word",
-    "number": 17,
+    "number": 18,
     "title": "Master Word",
     "tagline": "Deduce the secret word in seven clever rounds.",
     "source": "pdf",
@@ -1183,7 +1250,7 @@
   },
   {
     "id": "minute-to-win-it",
-    "number": 18,
+    "number": 19,
     "title": "Minute to Win It",
     "tagline": "Sixty seconds. Absurd living-room stunts. Pure glory!",
     "source": "recommended",
@@ -1254,7 +1321,7 @@
   },
   {
     "id": "monsdrawsity",
-    "number": 19,
+    "number": 20,
     "title": "MonsDRAWsity",
     "tagline": "Memorize a silly creature. Sketch it from memory!",
     "source": "recommended",
@@ -1325,7 +1392,7 @@
   },
   {
     "id": "pictionary",
-    "number": 20,
+    "number": 21,
     "title": "Pictionary",
     "tagline": "Fast sketches, wild guesses, zero words allowed!",
     "source": "pdf",
@@ -1396,7 +1463,7 @@
   },
   {
     "id": "qwixx",
-    "number": 21,
+    "number": 22,
     "title": "Qwixx",
     "tagline": "Roll six bright dice—every player acts on EVERY roll!",
     "source": "recommended",
@@ -1462,7 +1529,7 @@
   },
   {
     "id": "railroad-ink",
-    "number": 22,
+    "number": 23,
     "title": "Railroad Ink",
     "tagline": "Roll four route dice—connect highways & rails across 7 rounds!",
     "source": "recommended",
@@ -1528,7 +1595,7 @@
   },
   {
     "id": "say-anything",
-    "number": 23,
+    "number": 24,
     "title": "Say Anything",
     "tagline": "Write anything—then bet on your friend's favorite!",
     "source": "recommended",
@@ -1600,7 +1667,7 @@
   },
   {
     "id": "scattergories",
-    "number": 24,
+    "number": 25,
     "title": "Scattergories",
     "tagline": "Twelve categories, one letter, three frantic minutes!",
     "source": "pdf",
@@ -1673,7 +1740,7 @@
   },
   {
     "id": "taboo",
-    "number": 25,
+    "number": 26,
     "title": "Taboo",
     "tagline": "Describe the word—dodge all five forbidden traps!",
     "source": "recommended",
@@ -1742,7 +1809,7 @@
   },
   {
     "id": "taskmaster",
-    "number": 26,
+    "number": 27,
     "title": "Taskmaster",
     "tagline": "Crack the wax seal—complete absurd tasks for the Taskmaster’s favor!",
     "source": "recommended",
@@ -1812,7 +1879,7 @@
   },
   {
     "id": "telestrations",
-    "number": 27,
+    "number": 28,
     "title": "Telestrations",
     "tagline": "The hilarious game of drawing telephone!",
     "source": "recommended",
@@ -1881,73 +1948,6 @@
       "mood": "Uncontrollably funny, goofy, energetic."
     },
     "hasCoopMode": true
-  },
-  {
-    "id": "the-chameleon",
-    "number": 28,
-    "title": "The Chameleon",
-    "tagline": "Give one clever word—don't get caught blending in!",
-    "source": "recommended",
-    "players": "3–10",
-    "minPlayers": 3,
-    "maxPlayers": 10,
-    "playTime": "15–20 min",
-    "difficulty": "Easy",
-    "mode": "Hidden Role",
-    "categories": [
-      "Social Deduction",
-      "Word",
-      "Bluffing"
-    ],
-    "accentColor": "#047857",
-    "supplies": {
-      "whiteboards": "1 per player (write your 1-word clue & vote simultaneously!)",
-      "markers": "1 marker per player",
-      "extras": []
-    },
-    "cardRules": {
-      "overview": "Everyone knows the secret word on a 4×4 Topic Grid except one sneaky Chameleon—give clues tight enough to look innocent, yet vague enough not to tip them off!",
-      "setup": [
-        "Give every player a whiteboard and marker. Open The Chameleon in the companion app to display a 4×4 Topic Grid (16 words).",
-        "Pass the app around for quick private role checks: Detectives see the secret grid coordinate (e.g., B3), while 1 player sees \"YOU ARE THE CHAMELEON!\""
-      ],
-      "howToPlay": [
-        "Everyone studies the 16-word Topic Grid in the center (e.g., Category: Movies, Foods, or Professions).",
-        "Clue Phase: Going clockwise (starting with a rotating leader), each player says—or writes on their whiteboard—ONE single-word clue relating to the secret word.",
-        "Detectives: Don't be too obvious or the Chameleon will learn the word! Chameleon: Listen closely and bluff a plausible word!",
-        "Debate & Vote: Argue over any suspicious clues, then write your suspect's name on your whiteboard and reveal all votes on 3-2-1!",
-        "Last Chance: If the Chameleon gets the most votes, they stare at the 4×4 grid and get ONE shot to guess the secret word!"
-      ],
-      "scoringAndWin": [
-        "Chameleon escapes (wrong person accused—in a tie, the Dealer's vote breaks it): Chameleon scores 2 points!",
-        "Chameleon caught AND guesses the secret word right: Chameleon steals 1 point!",
-        "Chameleon caught AND guesses wrong: Every Detective scores 2 points! First player to 5 points wins."
-      ],
-      "appCompanionTip": "The companion app displays 40+ crisp 4×4 Topic Grids, secretly deals Detective coordinates and the Chameleon role (replacing dice & code cards), and tracks scores to 5."
-    },
-    "fullRulesMarkdown": "### Objective\nA razor-sharp word-bluffing duel! **Detectives** must unmask the **Chameleon** without giving away the secret word on the 4×4 grid; the **Chameleon** must blend in—or deduce the secret word if cornered! First to **5 points** wins.\n\n### Setup\n- Display a **4×4 Topic Grid** (columns A–D, rows 1–4, 16 related words) on the companion app in view of the whole table.\n- Pass the device quickly so each player taps **Hold to Peek**:\n  - **Detectives** see the secret coordinate (e.g., `C2`) AND the highlighted word.\n  - **1 Chameleon** sees only `YOU ARE THE CHAMELEON!`.\n- Give every player a whiteboard and marker for writing clues (great to keep everyone's clues visible during debate!) and casting simultaneous votes.\n\n### Gameplay\n1. **One-Word Clues:** Starting with the round's rotating Dealer and moving clockwise, every player announces **one single-word clue** and writes it big on their whiteboard so the whole table can compare every clue side by side!\n   - *Optional Spicy Whiteboard Variant:* Everyone writes their clue in secret simultaneously and flips together—eliminating turn-order luck!\n2. **Accusation & Vote:** Discuss who sounds too vague, too panicked, or strangely off-target. Everyone writes a suspect's name on the back of their whiteboard and reveals simultaneously! *(In a tie, the Dealer's vote breaks it—or house-rule a tie as a Chameleon escape.)*\n3. **The Reveal & Escape Guess:**\n   - If an innocent Detective is accused, the Chameleon reveals themselves and **wins 2 points**.\n   - If the Chameleon is caught, they get **1 final guess** at the secret word from the 4×4 grid!\n\n### Official Scoring (First to 5 Points)\n- **Chameleon Escapes:** Chameleon **+2 pts** (Detectives 0).\n- **Chameleon Caught & Guesses Word Right:** Chameleon **+1 pt** (Detectives 0).\n- **Chameleon Caught & Guesses Wrong:** Every Detective **+2 pts** (Chameleon 0).",
-    "appModuleSpec": {
-      "moduleType": "4x4-topic-grid-and-hidden-role-dealer",
-      "widgets": [
-        "40+ curated 4×4 Topic Grids (16 cohesive words per grid with A–D / 1–4 headers)",
-        "Uniform Pass-and-Peek Role Dealer (automatically selects random coordinate A1–D4, reveals secret word to Detectives and 'CHAMELEON' to 1 hidden player)",
-        "Large persistent 4×4 Topic Grid table display during Clue & Debate phase",
-        "First-to-5 Scoreboard with exact 3-outcome buttons (Chameleon Escaped +2 / Caught & Guessed +1 / Detectives Win +2)"
-      ],
-      "datasets": [
-        "40+ rich 4×4 Topic Grids (640+ carefully balanced words across Food, Movies, Countries, Animals, Sports, Mythical Creatures, Jobs, Musical Instruments, etc.)"
-      ],
-      "timers": [],
-      "passAndPlay": true,
-      "scoreHelper": "Tracks scores per player, automatically awards +2 / +1 / +2 outcomes, and celebrates first to 5.",
-      "notes": "Having players write their spoken 1-word clues on their whiteboards keeps all clues visible during the hilarious debate!"
-    },
-    "artDirection": {
-      "visualConcept": "Sleek mid-century graphic wildlife poster showing a charming geometric chameleon cleverly camouflaged across a colorful 4×4 patchwork grid.",
-      "focalSubject": "A stylized emerald-and-teal chameleon perched across a crisp 4×4 mosaic of pastel and jewel-toned geometric tiles, one cheeky curling tail and big expressive swivel eye blending mischievously into the pattern.",
-      "paletteNotes": "Lush emerald green backdrop, vibrant teal, marigold, coral, and cream patchwork squares.",
-      "mood": "Clever, stealthy, playful suspicion."
-    }
   },
   {
     "id": "top-ten",

@@ -107,7 +107,13 @@ function loadCatalog(catalogPath) {
         },
       };
     })
-    .sort((a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }))
+    .sort((a, b) => {
+      const strip = (t) => t.replace(/^(?:a|an|the)\s+/i, '').trim();
+      return (
+        strip(a.title).localeCompare(strip(b.title), 'en', { sensitivity: 'base' }) ||
+        a.title.localeCompare(b.title, 'en', { sensitivity: 'base' })
+      );
+    })
     .map((g, idx) => ({ ...g, number: idx + 1 }));
 }
 

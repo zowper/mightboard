@@ -38,8 +38,11 @@ function readPng(filePath) {
 function main() {
   const catalogPath = path.join(PROJECT_ROOT, 'docs', 'GAME_CATALOG.json');
   const printDir = path.join(PROJECT_ROOT, 'print');
-  const games = JSON.parse(fs.readFileSync(catalogPath, 'utf8')).sort((a, b) =>
-    a.title.localeCompare(b.title, 'en', { sensitivity: 'base' })
+  const stripArticle = (t) => t.replace(/^(?:a|an|the)\s+/i, '').trim();
+  const games = JSON.parse(fs.readFileSync(catalogPath, 'utf8')).sort(
+    (a, b) =>
+      stripArticle(a.title).localeCompare(stripArticle(b.title), 'en', { sensitivity: 'base' }) ||
+      a.title.localeCompare(b.title, 'en', { sensitivity: 'base' })
   );
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mightboard-qr-qa-'));

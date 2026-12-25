@@ -103,9 +103,20 @@ Object.entries(moduleGlob).forEach(([path, mod]) => {
   }
 });
 
+const LEADING_ARTICLE_RE = /^(?:a|an|the)\s+/i;
+
+export function compareGameTitles(a: string, b: string): number {
+  const keyA = a.replace(LEADING_ARTICLE_RE, '').trim();
+  const keyB = b.replace(LEADING_ARTICLE_RE, '').trim();
+  return (
+    keyA.localeCompare(keyB, 'en', { sensitivity: 'base' }) ||
+    a.localeCompare(b, 'en', { sensitivity: 'base' })
+  );
+}
+
 export function getAllGames(): GameRegistryEntry[] {
   return Array.from(definitionMap.values())
-    .sort((a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }))
+    .sort((a, b) => compareGameTitles(a.title, b.title))
     .map((definition) => ({
       definition,
       Component: moduleMap.get(definition.id),

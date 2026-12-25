@@ -8,34 +8,34 @@
 
 | # | Game | Source | Players | Time | Mode | Core Vibe | Accent |
 |---|---|---|---|---|---|---|---|
-| 1 | **A Fake Artist Goes to New York** | Requested | 5–12 | 15–20 min | Hidden Role | Collaborative 1-stroke rainbow-marker drawing bluff | Crimson `#DC2626` |
-| 2 | **Back to Back** *(Back 2 Back)* | Requested | 2–10 | 15–25 min | Cooperative | 5 shuffled slate clues + hidden-clue bonus | Cobalt `#2563EB` |
-| 3 | **Balderdash** | Bonus #4 | 3–10 | 30–40 min | Competitive | Creative fake definitions & spotting absurd truths | Marigold `#B45309` |
-| 4 | **Blank Slate** | PDF | 3–12 | 20–30 min | Competitive + Co-op | Exact-pair fill-in-the-blank word matching | Cobalt `#2563EB` |
-| 5 | **Boggle** | Expansion | 2–12 | 15–20 min | Competitive | Authentic 4×4 & 5×5 letter-cube word hunting | Marigold `#B45309` |
-| 6 | **Cartographers** | Expansion | 1–12 | 25–35 min | Competitive | Cozy 4-season colored-marker kingdom mapping | Emerald `#047857` |
-| 7 | **Catch Phrase** | Expansion | 4–12 | 15–25 min | Teams | Accelerating hot-potato buzzer word frenzy | Coral `#C2410C` |
+| 1 | **Back to Back** *(Back 2 Back)* | Requested | 2–10 | 15–25 min | Cooperative | 5 shuffled slate clues + hidden-clue bonus | Cobalt `#2563EB` |
+| 2 | **Balderdash** | Bonus #4 | 3–10 | 30–40 min | Competitive | Creative fake definitions & spotting absurd truths | Marigold `#B45309` |
+| 3 | **Blank Slate** | PDF | 3–12 | 20–30 min | Competitive + Co-op | Exact-pair fill-in-the-blank word matching | Cobalt `#2563EB` |
+| 4 | **Boggle** | Expansion | 2–12 | 15–20 min | Competitive | Authentic 4×4 & 5×5 letter-cube word hunting | Marigold `#B45309` |
+| 5 | **Cartographers** | Expansion | 1–12 | 25–35 min | Competitive | Cozy 4-season colored-marker kingdom mapping | Emerald `#047857` |
+| 6 | **Catch Phrase** | Expansion | 4–12 | 15–25 min | Teams | Accelerating hot-potato buzzer word frenzy | Coral `#C2410C` |
+| 7 | **The Chameleon** | Bonus #5 | 3–10 | 15–20 min | Hidden Role | 4×4 word grid social deduction & bluffing | Emerald `#047857` |
 | 8 | **Codenames** | Expansion | 4–12 | 15–25 min | Teams + Co-op | 5×5 multi-word Spymaster clues (cozy Trapdoor!) | Berry `#B91C1C` |
 | 9 | **Cranium** *(No Clay!)* | Requested | 4–12 | 30–45 min | Teams | 4-deck variety race (Creative Cat uses whiteboards!) | Violet `#7C3AED` |
 | 10 | **Cross Clues** | PDF | 2–8 | 10–15 min | Cooperative | Real-time 1-word coordinate grid clues | Teal `#0F766E` |
 | 11 | **Decrypto** | Bonus #7 | 4–12 | 30 min | Teams | Retro team code transmission & interception | Cobalt `#1D4ED8` |
 | 12 | **Drawful** | Expansion | 3–12 | 20–30 min | Competitive | Absurd secret whiteboard sketches & fake-title bluffs | Indigo `#4338CA` |
-| 13 | **Fishbowl** | Expansion | 4–12 | 25–35 min | Teams | 3 escalating rounds: Describe → Charades → 1 Word | Cyan `#0E7490` |
-| 14 | **Herd Mentality** | PDF | 4–12 | 15–25 min | Competitive + Co-op | Majority consensus & dodging the Pink Cow | Crimson `#E11D48` |
-| 15 | **Invisible Ink** | PDF *(rethemed)* | 4–12 | 15–20 min | Teams + Co-op | Sun vs. Star letter-by-letter detective clues ("Freeze!") | Indigo `#3730A3` |
-| 16 | **Just One** | PDF | 3–12 | 20 min | Cooperative | 1-word clues where duplicates cancel out | Marigold `#B45309` |
-| 17 | **Master Word** | PDF | 3–8 | 15–20 min | Cooperative | 7-round funnel deduction with a silent Guide | Indigo `#4338CA` |
-| 18 | **Minute to Win It** | Expansion | 2–12 | 20–35 min | Teams + Co-op | 60-second stunt blueprints (Team Showdown + Co-op Ladder) | Teal `#0F766E` |
-| 19 | **MonsDRAWsity** | Bonus #3 | 3–12 | 20–30 min | Competitive + Co-op | 20-second memory cartoon creature sketching in full color | Plum `#7C3AED` |
-| 20 | **Pictionary** | PDF | 3–12 | 30–45 min | Teams + Co-op | Classic 60-second team sketching race | Coral `#C2410C` |
-| 21 | **Qwixx** | Expansion | 2–12 | 15–20 min | Competitive | Zero-downtime 6-dice colored row roll-and-write | Coral `#BE123C` |
-| 22 | **Railroad Ink** | Expansion | 1–12 | 20–25 min | Competitive | 7 rounds of route dice drawing highways & rails | Cobalt `#1D4ED8` |
-| 23 | **Say Anything** | Bonus #6 | 3–12 | 25–30 min | Competitive + Co-op | Personal opinion prompts & betting on the Judge | Coral `#C2410C` |
-| 24 | **Scattergories** | PDF | 2–12 | 25–30 min | Competitive + Co-op | 12 categories, 1 letter, 3 frantic minutes | Emerald `#047857` |
-| 25 | **Taboo** | Expansion | 4–12 | 20–30 min | Teams | Describe target words dodging 5 forbidden words | Plum `#6D28D9` |
-| 26 | **Taskmaster** | Expansion | 3–12 | 25–40 min | Competitive | Wax-sealed 2-minute creative tasks judged 5-4-3-2-1 | Crimson `#991B1B` |
-| 27 | **Telestrations** | Bonus #1 | 4–12 | 20–30 min | Competitive + Co-op | Hilarious drawing-and-guessing telephone | Coral `#C2410C` |
-| 28 | **The Chameleon** | Bonus #5 | 3–10 | 15–20 min | Hidden Role | 4×4 word grid social deduction & bluffing | Emerald `#047857` |
+| 13 | **A Fake Artist Goes to New York** | Requested | 5–12 | 15–20 min | Hidden Role | Collaborative 1-stroke rainbow-marker drawing bluff | Crimson `#DC2626` |
+| 14 | **Fishbowl** | Expansion | 4–12 | 25–35 min | Teams | 3 escalating rounds: Describe → Charades → 1 Word | Cyan `#0E7490` |
+| 15 | **Herd Mentality** | PDF | 4–12 | 15–25 min | Competitive + Co-op | Majority consensus & dodging the Pink Cow | Crimson `#E11D48` |
+| 16 | **Invisible Ink** | PDF *(rethemed)* | 4–12 | 15–20 min | Teams + Co-op | Sun vs. Star letter-by-letter detective clues ("Freeze!") | Indigo `#3730A3` |
+| 17 | **Just One** | PDF | 3–12 | 20 min | Cooperative | 1-word clues where duplicates cancel out | Marigold `#B45309` |
+| 18 | **Master Word** | PDF | 3–8 | 15–20 min | Cooperative | 7-round funnel deduction with a silent Guide | Indigo `#4338CA` |
+| 19 | **Minute to Win It** | Expansion | 2–12 | 20–35 min | Teams + Co-op | 60-second stunt blueprints (Team Showdown + Co-op Ladder) | Teal `#0F766E` |
+| 20 | **MonsDRAWsity** | Bonus #3 | 3–12 | 20–30 min | Competitive + Co-op | 20-second memory cartoon creature sketching in full color | Plum `#7C3AED` |
+| 21 | **Pictionary** | PDF | 3–12 | 30–45 min | Teams + Co-op | Classic 60-second team sketching race | Coral `#C2410C` |
+| 22 | **Qwixx** | Expansion | 2–12 | 15–20 min | Competitive | Zero-downtime 6-dice colored row roll-and-write | Coral `#BE123C` |
+| 23 | **Railroad Ink** | Expansion | 1–12 | 20–25 min | Competitive | 7 rounds of route dice drawing highways & rails | Cobalt `#1D4ED8` |
+| 24 | **Say Anything** | Bonus #6 | 3–12 | 25–30 min | Competitive + Co-op | Personal opinion prompts & betting on the Judge | Coral `#C2410C` |
+| 25 | **Scattergories** | PDF | 2–12 | 25–30 min | Competitive + Co-op | 12 categories, 1 letter, 3 frantic minutes | Emerald `#047857` |
+| 26 | **Taboo** | Expansion | 4–12 | 20–30 min | Teams | Describe target words dodging 5 forbidden words | Plum `#6D28D9` |
+| 27 | **Taskmaster** | Expansion | 3–12 | 25–40 min | Competitive | Wax-sealed 2-minute creative tasks judged 5-4-3-2-1 | Crimson `#991B1B` |
+| 28 | **Telestrations** | Bonus #1 | 4–12 | 20–30 min | Competitive + Co-op | Hilarious drawing-and-guessing telephone | Coral `#C2410C` |
 | 29 | **Top Ten** | PDF | 4–10 | 20–30 min | Cooperative | Acting/ranking answers on a 1–10 intensity scale | Marigold `#B45309` |
 | 30 | **Wanna Bet?** | Expansion | 3–12 | 20–30 min | Competitive | Stupid human trick blind-bid auction & YES/NO bets | Marigold `#B45309` |
 | 31 | **Wavelength** | PDF | 2–12 | 30 min | Teams + Co-op | Hidden dial clues between opposing concepts | Teal `#0F766E` |
@@ -48,12 +48,12 @@
 
 The 11 rulebook PDFs plus the 2 requested games (*Back to Back* and *A Fake Artist Goes to New York*) already create an extraordinary foundation of word-association and cooperative deduction games. To make Melinda's 20-game box feel like a **complete, zero-redundancy party library** that maximizes **12 whiteboards + colored markers + the companion app**, the 7 curated bonus games deliberately fill every remaining party genre:
 
-1. **Telestrations (#27 — Drawing Comedy):** Unbeatable crowd-pleaser for 4–12 players. Unlike *Pictionary* (speed team competition) or *Fake Artist* (hidden role), *Telestrations* delivers pure visual-telephone hilarity using every whiteboard simultaneously—with the companion app logging prompts/chains for the big reveal.
+1. **Telestrations (#28 — Drawing Comedy):** Unbeatable crowd-pleaser for 4–12 players. Unlike *Pictionary* (speed team competition) or *Fake Artist* (hidden role), *Telestrations* delivers pure visual-telephone hilarity using every whiteboard simultaneously—with the companion app logging prompts/chains for the big reveal.
 2. **Wits & Wagers (#32 — Trivia + Push-Your-Luck Betting):** The collection's 13 core games had zero trivia-wagering games. Every player writes a number on their whiteboard and physically lines the whiteboards across the table from smallest to largest to create a live Vegas odds mat powered by the companion app!
-3. **MonsDRAWsity (#19 — Memory Drawing Showcase for Colored Markers):** Specifically rewards Melinda's **colored markers**! One Witness memorizes a goofy, colorful multi-trait SVG cartoon creature in the app for 20 seconds and describes it while up to 11 Sketch Artists draw it in full color.
-4. **Balderdash (#03 — Creative Writing & Bluffing):** Fills the pure creative-bluffing niche with authentic obscure words, acronyms, bizarre laws, and oddball movies. The companion app collects bluffs via Pass-and-Play and shuffles the truth in seamlessly—eliminating handwriting giveaways!
-5. **The Chameleon (#28 — Word-Grid Social Deduction):** The natural twin to *A Fake Artist Goes to New York*—giving groups a fast, tense hidden-role game for nights when they want witty one-word bluffing instead of drawing. The app replaces both the 4×4 Topic Cards and the dice/code-card matrix cleanly.
-6. **Say Anything (#23 — Personal, Warm, Family-Friendly Opinion Betting):** Brings heartfelt laughter and inside jokes to holiday gatherings. Everyone displays their whiteboard answer in the center and tosses 2 betting tokens on whichever answer they think the Judge secretly locked into the app's Select-O-Matic.
+3. **MonsDRAWsity (#20 — Memory Drawing Showcase for Colored Markers):** Specifically rewards Melinda's **colored markers**! One Witness memorizes a goofy, colorful multi-trait SVG cartoon creature in the app for 20 seconds and describes it while up to 11 Sketch Artists draw it in full color.
+4. **Balderdash (#02 — Creative Writing & Bluffing):** Fills the pure creative-bluffing niche with authentic obscure words, acronyms, bizarre laws, and oddball movies. The companion app collects bluffs via Pass-and-Play and shuffles the truth in seamlessly—eliminating handwriting giveaways!
+5. **The Chameleon (#07 — Word-Grid Social Deduction):** The natural twin to *A Fake Artist Goes to New York*—giving groups a fast, tense hidden-role game for nights when they want witty one-word bluffing instead of drawing. The app replaces both the 4×4 Topic Cards and the dice/code-card matrix cleanly.
+6. **Say Anything (#24 — Personal, Warm, Family-Friendly Opinion Betting):** Brings heartfelt laughter and inside jokes to holiday gatherings. Everyone displays their whiteboard answer in the center and tosses 2 betting tokens on whichever answer they think the Judge secretly locked into the app's Select-O-Matic.
 7. **Decrypto (#11 — Brainy Team Code-Breaking):** Adds a deep, replayable team-strategy pillar for game-night enthusiasts. Teams use shared whiteboards as 4-column espionage dossiers to transmit clues while intercepting rival codes.
 
 ---

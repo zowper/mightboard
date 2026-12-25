@@ -9,6 +9,7 @@ import type {
 import { GameCard } from './GameCard';
 import { HolidayBanner } from './HolidayBanner';
 import { LiveTableBanner } from './LiveTableBanner';
+import { compareGameTitles } from '../games/registry';
 
 interface GameLibraryProps {
   entries: GameRegistryEntry[];
@@ -167,19 +168,17 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
       return [...list].sort(
         (a, b) =>
           b.definition.maxPlayers - a.definition.maxPlayers ||
-          a.definition.title.localeCompare(b.definition.title, 'en', { sensitivity: 'base' })
+          compareGameTitles(a.definition.title, b.definition.title)
       );
     }
     if (sortBy === 'quickest') {
       return [...list].sort(
         (a, b) =>
           parseMinMinutes(a.definition.playTime) - parseMinMinutes(b.definition.playTime) ||
-          a.definition.title.localeCompare(b.definition.title, 'en', { sensitivity: 'base' })
+          compareGameTitles(a.definition.title, b.definition.title)
       );
     }
-    return [...list].sort((a, b) =>
-      a.definition.title.localeCompare(b.definition.title, 'en', { sensitivity: 'base' })
-    );
+    return [...list].sort((a, b) => compareGameTitles(a.definition.title, b.definition.title));
   }, [entries, collection, search, playerFilter, modeFilter, categoryFilter, sortBy]);
 
   const clearAll = () => {

@@ -53,7 +53,7 @@ If you prefer running locally from a laptop:
    - Print double-sided **Portrait — Flip on Long Edge** at 100% scale.
 3. **Cover & Game Directory (`print/Melindas_Gift_Cover_and_Printing_Guide.pdf`)**
    - 3-page booklet with the **Mightboard Games** Christmas cover, short welcome note + QR code, Where to Start picks, and the 33-game directory.
-4. **Individual Game Cards (`print/individual/01_fake-artist-goes-to-new-york.pdf` … `33_word-bridges.pdf`)**
+4. **Individual Game Cards (`print/individual/01_back-to-back.pdf` … `33_word-bridges.pdf`)**
    - Standalone 2-page (front + back) 5.5"×8.5" PDFs for reprinting any single card.
 
 ---
@@ -62,34 +62,34 @@ If you prefer running locally from a laptop:
 
 | # | Game | Players | Time | Mode | Highlights |
 | :-: | :--- | :-: | :-: | :--- | :--- |
-| 01 | **A Fake Artist Goes to New York** | 5–12 | 15–20 min | Hidden Role | 1 shared whiteboard, unique colored markers, 1 bluffing Fake |
-| 02 | **Back to Back** *(Back 2 Back)* | 2–10 | 15–25 min | Cooperative | 5 shuffled clue whiteboards + hidden-clue bonus shot |
-| 03 | **Balderdash** | 3–10 | 30–40 min | Competitive | Invent fake definitions & spot absurd real truths |
-| 04 | **Blank Slate** | 3–12 | 20–30 min | Competitive + Co-op | Match exactly 1 player on fill-in-the-blank word cues |
-| 05 | **Boggle** | 2–12 | 15–20 min | Competitive | Official 4×4 & 5×5 letter-cube word hunt (unique words score!) |
-| 06 | **Cartographers** | 1–12 | 25–35 min | Competitive | Cozy colored-marker kingdom mapping across 4 seasons |
-| 07 | **Catch Phrase** | 4–12 | 15–25 min | Teams | Accelerating hot-potato buzzer word-passing frenzy |
+| 01 | **Back to Back** *(Back 2 Back)* | 2–10 | 15–25 min | Cooperative | 5 shuffled clue whiteboards + hidden-clue bonus shot |
+| 02 | **Balderdash** | 3–10 | 30–40 min | Competitive | Invent fake definitions & spot absurd real truths |
+| 03 | **Blank Slate** | 3–12 | 20–30 min | Competitive + Co-op | Match exactly 1 player on fill-in-the-blank word cues |
+| 04 | **Boggle** | 2–12 | 15–20 min | Competitive | Official 4×4 & 5×5 letter-cube word hunt (unique words score!) |
+| 05 | **Cartographers** | 1–12 | 25–35 min | Competitive | Cozy colored-marker kingdom mapping across 4 seasons |
+| 06 | **Catch Phrase** | 4–12 | 15–25 min | Teams | Accelerating hot-potato buzzer word-passing frenzy |
+| 07 | **The Chameleon** | 3–10 | 15–20 min | Hidden Role | 4×4 topic grid bluffing & social deduction |
 | 08 | **Codenames** | 4–12 | 15–25 min | Teams + Co-op | Multi-word 5×5 Spymaster clues — dodge the Trapdoor! |
 | 09 | **Cranium** *(Whiteboard Ed.)* | 4–12 | 30–45 min | Teams | Draw, hum, spell backwards & trivia — 100% clay-free! |
 | 10 | **Cross Clues** | 2–8 | 10–15 min | Cooperative | Real-time 1-word coordinate clues on a shared word grid |
 | 11 | **Decrypto** | 4–12 | 30 min | Teams | Retro team code transmission & rival interception |
 | 12 | **Drawful** | 3–12 | 20–30 min | Competitive | Sketch bizarre secret prompts & bluff hilarious fake titles |
-| 13 | **Fishbowl** | 4–12 | 25–35 min | Teams | 3 escalating rounds: Describe → Charades → One Word |
-| 14 | **Herd Mentality** | 4–12 | 15–25 min | Competitive + Co-op | Think with the herd & dodge the Pink Cow Penalty |
-| 15 | **Invisible Ink** | 4–12 | 15–20 min | Teams + Co-op | Sun vs. Star detective letter-by-letter clues ("Freeze!") |
-| 16 | **Just One** | 3–12 | 20 min | Cooperative | Write unique 1-word clues — identical clues vanish! |
-| 17 | **Master Word** | 3–8 | 15–20 min | Cooperative | 7-round deduction funnel with a silent Guide |
-| 18 | **Minute to Win It** | 2–12 | 20–35 min | Teams + Co-op | 60-second living-room stunts (Zero-Props & Household blueprints) |
-| 19 | **MonsDRAWsity** | 3–12 | 20–30 min | Competitive + Co-op | 20-second silly doodle creature sketching in full color |
-| 20 | **Pictionary** | 3–12 | 30–45 min | Teams + Co-op | Classic 60-second team sketching race |
-| 21 | **Qwixx** | 2–12 | 15–20 min | Competitive | Zero-downtime 6-colored-dice roll-and-write |
-| 22 | **Railroad Ink** | 1–12 | 20–25 min | Competitive | Roll 4 route dice & sketch connected highways and railways |
-| 23 | **Say Anything** | 3–12 | 25–30 min | Competitive + Co-op | Witty opinion prompts & betting on the Judge's favorite |
-| 24 | **Scattergories** | 2–12 | 25–30 min | Competitive + Co-op | 12 categories, 1 letter die, 3 frantic minutes |
-| 25 | **Taboo** | 4–12 | 20–30 min | Teams | Describe target words while dodging 5 forbidden traps |
-| 26 | **Taskmaster** | 3–12 | 25–40 min | Competitive | Wax-sealed absurd 2-minute creative tasks judged 5-4-3-2-1 |
-| 27 | **Telestrations** | 4–12 | 20–30 min | Competitive + Co-op | Laugh-out-loud drawing & guessing telephone |
-| 28 | **The Chameleon** | 3–10 | 15–20 min | Hidden Role | 4×4 topic grid bluffing & social deduction |
+| 13 | **A Fake Artist Goes to New York** | 5–12 | 15–20 min | Hidden Role | 1 shared whiteboard, unique colored markers, 1 bluffing Fake |
+| 14 | **Fishbowl** | 4–12 | 25–35 min | Teams | 3 escalating rounds: Describe → Charades → One Word |
+| 15 | **Herd Mentality** | 4–12 | 15–25 min | Competitive + Co-op | Think with the herd & dodge the Pink Cow Penalty |
+| 16 | **Invisible Ink** | 4–12 | 15–20 min | Teams + Co-op | Sun vs. Star detective letter-by-letter clues ("Freeze!") |
+| 17 | **Just One** | 3–12 | 20 min | Cooperative | Write unique 1-word clues — identical clues vanish! |
+| 18 | **Master Word** | 3–8 | 15–20 min | Cooperative | 7-round deduction funnel with a silent Guide |
+| 19 | **Minute to Win It** | 2–12 | 20–35 min | Teams + Co-op | 60-second living-room stunts (Zero-Props & Household blueprints) |
+| 20 | **MonsDRAWsity** | 3–12 | 20–30 min | Competitive + Co-op | 20-second silly doodle creature sketching in full color |
+| 21 | **Pictionary** | 3–12 | 30–45 min | Teams + Co-op | Classic 60-second team sketching race |
+| 22 | **Qwixx** | 2–12 | 15–20 min | Competitive | Zero-downtime 6-colored-dice roll-and-write |
+| 23 | **Railroad Ink** | 1–12 | 20–25 min | Competitive | Roll 4 route dice & sketch connected highways and railways |
+| 24 | **Say Anything** | 3–12 | 25–30 min | Competitive + Co-op | Witty opinion prompts & betting on the Judge's favorite |
+| 25 | **Scattergories** | 2–12 | 25–30 min | Competitive + Co-op | 12 categories, 1 letter die, 3 frantic minutes |
+| 26 | **Taboo** | 4–12 | 20–30 min | Teams | Describe target words while dodging 5 forbidden traps |
+| 27 | **Taskmaster** | 3–12 | 25–40 min | Competitive | Wax-sealed absurd 2-minute creative tasks judged 5-4-3-2-1 |
+| 28 | **Telestrations** | 4–12 | 20–30 min | Competitive + Co-op | Laugh-out-loud drawing & guessing telephone |
 | 29 | **Top Ten** | 4–10 | 20–30 min | Cooperative | Rank hilarious answers along a secret 1–10 intensity scale |
 | 30 | **Wanna Bet?** | 3–12 | 20–30 min | Competitive | Stupid human trick stunt auction & YES/NO whiteboard betting |
 | 31 | **Wavelength** | 2–12 | 30 min | Teams + Co-op | Tune into the same wavelength on an interactive spectrum dial |
