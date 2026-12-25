@@ -52,7 +52,7 @@ If you prefer running locally from a laptop:
 2. **Full-Page Binder Edition (`print/Melindas_Game_Cards_FullPage_8.5x11.pdf`)** — *Zero cutting required.*
    - Print double-sided **Portrait — Flip on Long Edge** at 100% scale.
 3. **Cover & Game Directory (`print/Melindas_Gift_Cover_and_Printing_Guide.pdf`)**
-   - 3-page booklet with the **Mightboard Games** Christmas cover, short welcome note + QR code, Where to Start picks, and the 33-game directory.
+   - 2-page front-and-back sheet with the **Mightboard Games** Christmas cover on the front and the welcome note, app QR code, and 33-game directory on the back.
 4. **Individual Game Cards (`print/individual/01_back-to-back.pdf` … `33_word-bridges.pdf`)**
    - Standalone 2-page (front + back) 5.5"×8.5" PDFs for reprinting any single card.
 

@@ -929,7 +929,7 @@ html, body {
 }
 
 /* ============================================================
-   GIFT COVER & PRINTING GUIDE (4-Page 8.5in x 11in Booklet)
+   GIFT COVER & GAME DIRECTORY (2-Page 8.5in x 11in Front/Back)
    ============================================================ */
 
 .guide-page {
@@ -1044,529 +1044,193 @@ html, body {
   text-wrap: balance;
 }
 
-.cover-stats-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  padding-top: 16px;
-  border-top: 1px solid var(--hairline);
-}
-
-.cover-stat {
-  background: var(--paper-warm);
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  padding: 9px 8px;
-}
-
-.cover-stat-num {
-  font-family: var(--font-display);
-  font-size: 17pt;
-  font-weight: 700;
-  font-variant-numeric: lining-nums tabular-nums;
-  color: var(--ink);
-  line-height: 1.1;
-}
-
-.cover-stat-lbl {
-  font-size: 7.4pt;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-muted);
-  margin-top: 2px;
-}
-
-/* Interior Guide Pages (Pages 2, 3) */
-.guide-interior {
-  padding: 0.52in 0.58in 0.46in 0.58in;
-  gap: 13px;
-}
-
-.guide-welcome-page {
-  padding: 0.62in 0.64in 0.54in 0.64in;
-  gap: 24px;
-}
-
-.guide-welcome-page .letter-card {
-  padding: 20px 24px;
-  font-size: 11pt;
-  line-height: 1.58;
-}
-
-.guide-welcome-page .letter-sign {
-  font-size: 13.5pt;
-  margin-top: 12px;
-}
-
-.guide-welcome-page .guide-app-card {
-  padding: 18px 20px;
-  gap: 20px;
-}
-
-.guide-welcome-page .guide-app-qr {
-  width: 1.18in;
-  height: 1.18in;
-  flex: 0 0 1.18in;
-}
-
-.guide-welcome-page .guide-app-tip {
-  font-size: 9.5pt;
-  line-height: 1.46;
-}
-
-.guide-welcome-page .quickpick-grid {
-  gap: 14px;
-}
-
-.guide-welcome-page .quickpick-card {
-  padding: 14px 16px;
-}
-
-.guide-welcome-page .quickpick-games {
-  font-size: 9.2pt;
-  line-height: 1.52;
+/* Page 2 (Back): Ultra-Minimalist Welcome, QR & 33-Game Directory */
+.guide-back-page {
+  padding: 0.65in 0.60in 0.60in 0.60in;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  background: #FFFFFF;
 }
 
 .guide-top-bar {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  padding-bottom: 9px;
-  border-bottom: 2px solid var(--ink);
+  padding-bottom: 11px;
+  border-bottom: 1.5px solid var(--ink);
 }
 
 .guide-page-kicker {
-  font-size: 7.8pt;
+  font-size: 7.4pt;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #B91C1C;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 
 .guide-page-title {
   font-family: var(--font-display);
-  font-size: 21.5pt;
+  font-size: 22pt;
   font-weight: 700;
   letter-spacing: -0.015em;
   font-variant-numeric: lining-nums;
   color: var(--ink);
-  line-height: 1.1;
+  line-height: 1.08;
 }
 
-.guide-page-num {
-  font-size: 8.5pt;
-  font-weight: 700;
-  color: var(--ink-muted);
-}
-
-.letter-card {
-  background: #FFFFFF;
-  border: 1px solid var(--hairline);
-  border-left: 4px solid #B91C1C;
-  border-radius: 10px;
-  padding: 14px 18px;
-  font-size: 9.8pt;
-  line-height: 1.50;
-  color: var(--ink);
-}
-
-.letter-card p + p {
-  margin-top: 8px;
-}
-
-.letter-sign {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 12.2pt;
-  color: #B91C1C;
-  margin-top: 9px;
-}
-
-/* Page 2 Prominent "Open & Install the App" QR Card */
-.guide-app-card {
+.guide-intro-band {
   display: flex;
   align-items: center;
-  gap: 16px;
-  background: #FFFFFF;
-  border: 1.5px solid #BFDBFE;
-  border-left: 5px solid #2563EB;
-  border-radius: 12px;
-  padding: 12px 16px;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--hairline);
 }
 
-.guide-app-qr {
-  width: 1.02in;
-  height: 1.02in;
-  flex: 0 0 1.02in;
-  background: #FFFFFF;
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
-  padding: 4px;
-}
-
-.guide-app-qr svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.guide-app-info {
+.guide-note-text {
   flex: 1;
   min-width: 0;
-}
-
-.guide-app-kicker {
-  font-size: 7.4pt;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #1D4ED8;
-  margin-bottom: 2px;
-}
-
-.guide-app-title {
-  font-family: var(--font-display);
-  font-size: 14.5pt;
-  font-weight: 700;
-  font-variant-numeric: lining-nums;
+  font-size: 10.2pt;
+  line-height: 1.58;
   color: var(--ink);
-  line-height: 1.15;
-  margin-bottom: 4px;
+  font-weight: 400;
 }
 
-.guide-app-url-pill {
-  display: inline-block;
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
-  font-size: 9pt;
-  font-weight: 700;
-  color: #1D4ED8;
-  background: #EFF6FF;
-  border: 1px solid #BFDBFE;
-  border-radius: 6px;
-  padding: 2.5px 9px;
-  margin-bottom: 5px;
-}
-
-.guide-app-tip {
-  font-size: 8.6pt;
-  line-height: 1.38;
-  color: var(--ink-secondary);
-}
-
-/* Page 4 Bottom Tip + Compact QR Strip */
-.guide-p4-bottom {
+.guide-qr-lockup {
   display: flex;
   align-items: center;
-  gap: 14px;
-  background: #FFFFFF;
-  border: 1px solid var(--hairline);
-  border-left: 4px solid #D97706;
-  border-radius: 10px;
-  padding: 11px 14px;
-}
-
-.guide-p4-tip-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.guide-p4-qr-side {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding-left: 12px;
+  gap: 12px;
+  padding-left: 18px;
   border-left: 1px solid var(--hairline);
   flex-shrink: 0;
 }
 
-.guide-p4-qr {
-  width: 0.72in;
-  height: 0.72in;
-  flex: 0 0 0.72in;
+.guide-qr-box {
+  width: 0.92in;
+  height: 0.92in;
+  flex: 0 0 0.92in;
   background: #FFFFFF;
-  border: 1px solid rgba(31, 36, 48, 0.15);
-  border-radius: 7px;
-  padding: 3px;
 }
 
-.guide-p4-qr svg {
+.guide-qr-box svg {
   width: 100%;
   height: 100%;
   display: block;
 }
 
-.guide-p4-qr-meta {
+.guide-qr-meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  max-width: 1.95in;
+  gap: 3px;
 }
 
-.guide-p4-qr-lbl {
-  font-size: 7pt;
+.guide-qr-label {
+  font-size: 7.6pt;
   font-weight: 800;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #1D4ED8;
+  color: var(--ink);
 }
 
-.guide-p4-qr-url {
+.guide-qr-url {
   font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
-  font-size: 6.9pt;
-  font-weight: 700;
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.guide-p4-qr-sub {
-  font-size: 6.8pt;
-  line-height: 1.26;
-  color: var(--ink-muted);
-}
-
-.box-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-
-.box-item {
-  background: var(--paper-warm);
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  padding: 12px 14px;
-}
-
-.box-item-title {
-  font-size: 9.8pt;
-  font-weight: 800;
-  color: var(--ink);
-  margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.box-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.box-item-desc {
-  font-size: 8.8pt;
-  line-height: 1.42;
-  color: var(--ink-secondary);
-}
-
-.quickpick-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
-
-.quickpick-card {
-  background: #FFFFFF;
-  border: 1px solid var(--hairline);
-  border-radius: 9px;
-  padding: 10px 13px;
-}
-
-.quickpick-title {
-  font-size: 8.2pt;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ink);
-  margin-bottom: 5px;
-}
-
-.quickpick-games {
-  font-size: 8.6pt;
-  line-height: 1.44;
-  color: var(--ink-secondary);
-}
-
-/* Directory Table (Page 3) */
-.directory-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 8.2pt;
-}
-
-.directory-table th {
-  text-align: left;
-  font-size: 7pt;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ink-muted);
-  padding: 6px 7px;
-  border-bottom: 1.5px solid var(--ink);
-  background: var(--paper-warm);
-}
-
-.directory-table td {
-  padding: 6.2px 7px;
-  border-bottom: 1px solid var(--hairline);
-  vertical-align: middle;
-  color: var(--ink);
-}
-
-.directory-table tr:nth-child(even) td {
-  background: rgba(245, 241, 232, 0.45);
-}
-
-.dir-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 18px;
-  border-radius: 4px;
-  color: #FFFFFF;
-  font-size: 7pt;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.dir-title {
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.dir-tag {
-  font-size: 7.1pt;
-  color: var(--ink-muted);
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 3.15in;
-}
-
-.directory-table.dense {
   font-size: 7.5pt;
-}
-
-.directory-table.dense th {
-  padding: 4.5px 6px;
-}
-
-.directory-table.dense td {
-  padding: 3.8px 6px;
-  line-height: 1.22;
-}
-
-.directory-table.dense .dir-tag {
-  font-size: 6.7pt;
-  max-width: 2.85in;
-}
-
-.directory-table.dense .dir-wb {
-  font-size: 6.9pt;
-  line-height: 1.2;
-  white-space: normal;
-  display: block;
-}
-
-.dir-mode-chip {
-  display: inline-block;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 6.8pt;
-  font-weight: 700;
-  background: var(--paper-warm);
-  border: 1px solid var(--hairline);
-  color: var(--ink-secondary);
+  font-weight: 600;
+  color: var(--ink-muted);
   white-space: nowrap;
 }
 
-/* 2-Column Directory Grid for 23+ Games (fits 33 games + bonus cleanly on Page 3!) */
-.directory-2col {
+.guide-directory-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.guide-section-label {
+  font-size: 7.4pt;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.dir-minimal-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  column-gap: 26px;
   align-items: start;
 }
 
-.directory-col-table {
+.dir-minimal-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 7.1pt;
 }
 
-.directory-col-table th {
-  text-align: left;
-  font-size: 6.3pt;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--ink-muted);
-  padding: 3.5px 4.5px;
-  border-bottom: 1.5px solid var(--ink);
-  background: var(--paper-warm);
-}
-
-.directory-col-table td {
-  padding: 3.3px 4.5px;
-  border-bottom: 1px solid var(--hairline);
-  vertical-align: middle;
-  color: var(--ink);
-  line-height: 1.15;
-}
-
-.directory-col-table tr:nth-child(even) td {
-  background: rgba(245, 241, 232, 0.48);
-}
-
-.directory-col-table .dir-num {
-  width: 20px;
-  height: 16px;
-  font-size: 6.4pt;
-}
-
-.directory-col-table .dir-title {
-  font-size: 7.4pt;
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 1.85in;
-}
-
-.directory-col-table .dir-tag {
-  font-size: 6.0pt;
-  max-width: 1.85in;
-  color: var(--ink-muted);
-}
-
-.directory-col-table .dir-meta-stack {
-  font-size: 6.4pt;
-  line-height: 1.2;
-  white-space: nowrap;
-  text-align: right;
-  color: var(--ink-secondary);
-}
-
-.directory-col-table .dir-meta-stack strong {
-  color: var(--ink);
-  display: block;
-}
-
-.directory-col-table .dir-mode-mini {
-  display: inline-block;
-  padding: 1.5px 5px;
-  border-radius: 999px;
-  font-size: 6.0pt;
+.dir-minimal-table th {
+  font-size: 6.5pt;
   font-weight: 700;
-  background: var(--paper-warm);
-  border: 1px solid var(--hairline);
+  text-transform: uppercase;
+  letter-spacing: 0.10em;
+  color: var(--ink-muted);
+  padding: 0 0 6px 0;
+  border-bottom: 1px solid var(--ink);
+  text-align: left;
+}
+
+.dir-minimal-table td {
+  padding: 9.8px 0;
+  border-bottom: 1px solid #ECEAE4;
+  vertical-align: baseline;
+  line-height: 1.25;
+}
+
+.dir-minimal-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.dir-minimal-table .col-num {
+  width: 24px;
+  font-size: 7.5pt;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+.dir-minimal-table .col-game {
+  font-size: 8.6pt;
+  font-weight: 600;
+  color: var(--ink);
+  padding-right: 8px;
+  white-space: nowrap;
+}
+
+.dir-minimal-table .col-players {
+  width: 38px;
+  text-align: right;
+  font-size: 7.8pt;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-secondary);
   white-space: nowrap;
+  padding-right: 10px;
+}
+
+.dir-minimal-table .col-mode {
+  width: 68px;
+  text-align: right;
+  font-size: 7.3pt;
+  font-weight: 500;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.dir-minimal-table th.col-players,
+.dir-minimal-table th.col-mode {
+  text-align: right;
 }
 
 /* Bonus Card #34 (Party Toolkit & Live Table Sync Quick-Start for odd 2-up decks) */
@@ -1680,92 +1344,6 @@ html, body {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-}
-
-/* Printing & Cutting Guide (Page 4) */
-.spec-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-
-.spec-card {
-  background: #FFFFFF;
-  border: 1px solid var(--hairline);
-  border-top: 3.5px solid var(--spec-accent, #2563EB);
-  border-radius: 8px;
-  padding: 10px 12px;
-}
-
-.spec-card h4 {
-  font-size: 8.6pt;
-  font-weight: 800;
-  color: var(--ink);
-  margin-bottom: 4px;
-}
-
-.spec-card p, .spec-card li {
-  font-size: 8pt;
-  line-height: 1.4;
-  color: var(--ink-secondary);
-}
-
-.spec-card ul {
-  padding-left: 14px;
-}
-
-.diagram-panel {
-  background: #FFFFFF;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  padding: 14px 16px;
-}
-
-.diagram-panel-title {
-  font-size: 8.5pt;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ink);
-  margin-bottom: 8px;
-}
-
-.files-list {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.file-item {
-  background: var(--paper-warm);
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
-  padding: 8px 10px;
-}
-
-.file-name {
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
-  font-size: 7.4pt;
-  font-weight: 700;
-  color: #1D4ED8;
-  margin-bottom: 2px;
-  word-break: break-all;
-}
-
-.file-desc {
-  font-size: 7.7pt;
-  line-height: 1.34;
-  color: var(--ink-secondary);
-}
-
-.guide-footer {
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid var(--hairline);
-  display: flex;
-  justify-content: space-between;
-  font-size: 7.5pt;
-  color: var(--ink-muted);
 }
 `;
 }

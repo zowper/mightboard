@@ -59,8 +59,8 @@ function main() {
     const p2File = fs.readdirSync(tmpDir).find((f) => f.startsWith('guide_p2'));
 
     const p2Png = readPng(path.join(tmpDir, p2File));
-    // Page 2 QR is on the left half, middle band (y: 25%..65%, x: 0..40%)
-    const p2Url = decodeQrFromRegion(p2Png, 0, p2Png.height * 0.22, p2Png.width * 0.40, p2Png.height * 0.45);
+    // Page 2 QR is in the intro band on the right half (y: 10%..34%, x: 45%..95%)
+    const p2Url = decodeQrFromRegion(p2Png, p2Png.width * 0.45, p2Png.height * 0.10, p2Png.width * 0.50, p2Png.height * 0.24);
     if (p2Url === APP_BASE_URL) {
       console.log(`  ✓ Guide Page 2 QR decoded -> ${p2Url}`);
       passed++;

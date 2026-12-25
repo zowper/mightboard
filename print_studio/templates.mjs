@@ -601,7 +601,7 @@ export function renderBackMeasurementDocument(games, densityMap, isFullPage = fa
 }
 
 /* ============================================================
-   3-PAGE GIFT COVER & GAME DIRECTORY (8.5in x 11in)
+   2-PAGE GIFT COVER & GAME DIRECTORY (8.5in x 11in Front/Back)
    ============================================================ */
 
 export function renderGiftGuideDocument(games, coverArtDataUri) {
@@ -610,59 +610,41 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
     ? `<img src="${coverArtDataUri}" alt="Merry Christmas Melinda cover artwork" />`
     : renderGiftCoverFallbackSvg();
 
-  // Compute representative Quick-Pick buckets across the catalog
-  const smallGroup = games.filter((g) => (g.minPlayers ?? 3) <= 2).slice(0, 7);
-  const bigParty = games
-    .filter((g) => (g.maxPlayers ?? 8) >= 12)
-    .slice(0, 8);
-  const drawingStrict = games.filter((g) =>
-    (g.categories || []).some((c) => /draw|sketch/i.test(c))
-  );
-  const bluffAndLaughs = games.filter(
-    (g) =>
-      !drawingStrict.includes(g) &&
-      (g.categories || []).some((c) => /bluff|investing|trivia/i.test(c))
-  );
-  const drawingOrCreative = [...drawingStrict, ...bluffAndLaughs]
-    .slice(0, 7)
-    .sort((a, b) => a.number - b.number);
-  const hiddenRoles = games.filter((g) => /hidden/i.test(g.mode || ''));
-  const coopAndTeams = games.filter(
-    (g) =>
-      !hiddenRoles.includes(g) &&
-      /coop|co-op|team/i.test(g.mode || '')
-  );
-  const coopOrTeams = [...hiddenRoles, ...coopAndTeams]
-    .slice(0, 7)
-    .sort((a, b) => a.number - b.number);
+  const renderDirTable = (list) => `
+    <table class="dir-minimal-table">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          <th class="col-game">Game</th>
+          <th class="col-players">Players</th>
+          <th class="col-mode">Mode</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${list
+          .map(
+            (g) => `
+          <tr>
+            <td class="col-num">${padNum(g.number)}</td>
+            <td class="col-game">${escapeHtml(g.title)}</td>
+            <td class="col-players">${escapeHtml(g.players)}</td>
+            <td class="col-mode">${escapeHtml(g.mode)}</td>
+          </tr>`
+          )
+          .join('')}
+      </tbody>
+    </table>`;
 
-  const shortBoards = (str) => {
-    const s = String(str || '1 per player').trim();
-    const cleaned = s
-      .replace(/\s*\([^)]*\)\s*/g, ' ')
-      .replace(/\s+/g, ' ')
-      .replace(/!$/, '')
-      .replace(/1 central whiteboard for the grid \+ optional scratch boards/i, '1 central grid + scratch boards')
-      .replace(/1 per Seeker \+ 1 central Master Log board for the 7 rows/i, '1/Seeker + 1 Master Log board')
-      .replace(/1 central Case Pad whiteboard \+ optional Detective note boards/i, '1 central Case Pad + notes')
-      .replace(/1 whiteboard to write the spectrum & clue/i, '1 spectrum board (or app dial)')
-      .replace(/5 whiteboards as the Clue-Giver's erasable clue slates/i, '5 Clue-Giver clue slates')
-      .replace(/1 central shared canvas whiteboard/i, '1 central shared canvas')
-      .replace(/2 Clue-History whiteboards \+ 2 Encryptor clue boards/i, '2 Clue-History + 2 Encryptor')
-      .trim();
-    return cleaned || s;
-  };
-
-  const fmtList = (arr) =>
-    arr.length
-      ? arr.map((g) => `<strong>#${padNum(g.number)}</strong> ${escapeHtml(g.title)}`).join(' · ')
-      : 'All games in your stack!';
-
-  // Dynamic compact row sizing if catalog has 12+ games so Page 3 fits cleanly
-  const tableClass = totalGames > 12 ? 'directory-table dense' : 'directory-table';
+  const directoryMarkup =
+    totalGames > 12
+      ? (() => {
+          const splitIdx = Math.ceil(games.length / 2);
+          return `<div class="dir-minimal-grid">${renderDirTable(games.slice(0, splitIdx))}${renderDirTable(games.slice(splitIdx))}</div>`;
+        })()
+      : renderDirTable(games);
 
   const pages = `
-    <!-- PAGE 1: FESTIVE GIFT COVER -->
+    <!-- PAGE 1 (FRONT): FESTIVE GIFT COVER -->
     <section class="guide-page cover-page">
       <div class="cover-art-bg">${coverMarkup}</div>
       <div class="cover-inner-frame"></div>
@@ -687,162 +669,35 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
       </div>
     </section>
 
-    <!-- PAGE 2: NOTE, APP QR CODE & WHERE TO START -->
-    <section class="guide-page guide-interior guide-welcome-page">
+    <!-- PAGE 2 (BACK): NOTE, COMPANION APP QR & GAME DIRECTORY -->
+    <section class="guide-page guide-back-page">
       <header class="guide-top-bar">
         <div>
           <div class="guide-page-kicker">Mightboard Games</div>
           <h2 class="guide-page-title">Merry Christmas, Melinda!</h2>
         </div>
-        <div class="guide-page-num">Page 2 of 3</div>
       </header>
 
-      <div class="letter-card">
-        <p>
-          Made a stack of whiteboard games for you! Pick a card, hand out the markers, and scan the
-          back if a game uses prompts, timers, or secret words on your phone.
+      <div class="guide-intro-band">
+        <p class="guide-note-text">
+          What does “Mightboard” come from? It’s&nbsp;“Melinda’s&nbsp;Whiteboard” — of course! A curated list of games that I think you’ll love to play with family and friends.
         </p>
-        <div class="letter-sign">Can’t wait to play these with you!</div>
-      </div>
 
-      <div class="guide-app-card">
-        <div class="guide-app-qr" data-qr-url="${APP_BASE_URL}">
-          ${renderQrSvg(APP_BASE_URL)}
-        </div>
-        <div class="guide-app-info">
-          <div class="guide-app-title">The Phone App</div>
-          <div class="guide-app-url-pill">${APP_DISPLAY_URL}</div>
-          <p class="guide-app-tip">
-            Scan to open all ${totalGames} games on your phone, or scan the back of any card to jump right in.
-            (Add it to your home screen to use it offline.)
-          </p>
-        </div>
-      </div>
-
-      <div>
-        <div class="guide-page-kicker" style="margin-bottom:8px;">Where to Start</div>
-        <div class="quickpick-grid">
-          <div class="quickpick-card">
-            <div class="quickpick-title" style="color:#2563EB;">Just 2 Players</div>
-            <div class="quickpick-games">${fmtList(smallGroup.length ? smallGroup : games.filter((g) => (g.minPlayers ?? 3) <= 3).slice(0, 6))}</div>
+        <div class="guide-qr-lockup">
+          <div class="guide-qr-box" data-qr-url="${APP_BASE_URL}">
+            ${renderQrSvg(APP_BASE_URL)}
           </div>
-          <div class="quickpick-card">
-            <div class="quickpick-title" style="color:#E11D48;">Big Crowd</div>
-            <div class="quickpick-games">${fmtList(bigParty.length ? bigParty : games.filter((g) => (g.maxPlayers ?? 8) >= 8).slice(0, 6))}</div>
-          </div>
-          <div class="quickpick-card">
-            <div class="quickpick-title" style="color:#D97706;">Drawing &amp; Laughs</div>
-            <div class="quickpick-games">${fmtList(drawingOrCreative)}</div>
-          </div>
-          <div class="quickpick-card">
-            <div class="quickpick-title" style="color:#059669;">Co-op &amp; Teams</div>
-            <div class="quickpick-games">${fmtList(coopOrTeams)}</div>
+          <div class="guide-qr-meta">
+            <div class="guide-qr-label">Companion App</div>
+            <div class="guide-qr-url">${APP_DISPLAY_URL}</div>
           </div>
         </div>
       </div>
 
-      <footer class="guide-footer">
-        <span>Mightboard Games · ${APP_DISPLAY_URL}</span>
-        <span>Page 2 of 3</span>
-      </footer>
-    </section>
-
-    <!-- PAGE 3: COMPLETE GAME DIRECTORY -->
-    <section class="guide-page guide-interior">
-      <header class="guide-top-bar">
-        <div>
-          <div class="guide-page-kicker">Mightboard Games</div>
-          <h2 class="guide-page-title">All ${totalGames} Games</h2>
-        </div>
-        <div class="guide-page-num">Page 3 of 3</div>
-      </header>
-
-      ${
-        totalGames > 22
-          ? (() => {
-              const splitIdx = Math.ceil(games.length / 2);
-              const leftGames = games.slice(0, splitIdx);
-              const rightGames = games.slice(splitIdx);
-              const renderColTable = (list, includeBonusRow = false) => `
-                <table class="directory-col-table">
-                  <thead>
-                    <tr>
-                      <th style="width:26px;">#</th>
-                      <th>Game</th>
-                      <th style="width:52px;text-align:right;">Size</th>
-                      <th style="width:62px;text-align:right;">Mode</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${list
-                      .map(
-                        (g) => `
-                      <tr>
-                        <td><span class="dir-num" style="background:${escapeHtml(g.accentColor || '#2563EB')}">${padNum(g.number)}</span></td>
-                        <td>
-                          <span class="dir-title">${escapeHtml(g.title)}</span>
-                          <span class="dir-tag">${escapeHtml(g.tagline)}</span>
-                        </td>
-                        <td class="dir-meta-stack"><strong>${escapeHtml(g.players)}</strong>${escapeHtml(g.playTime.replace(' min', 'm'))}</td>
-                        <td style="text-align:right;"><span class="dir-mode-mini">${escapeHtml(g.hasCoopMode && g.mode !== 'Cooperative' ? `${g.mode}+` : g.mode)}</span></td>
-                      </tr>`
-                      )
-                      .join('')}
-                    ${
-                      includeBonusRow
-                        ? `
-                      <tr>
-                        <td><span class="dir-num" style="background:#047857">★</span></td>
-                        <td>
-                          <span class="dir-title">Phone App &amp; Tools</span>
-                          <span class="dir-tag">Bonus card — QR link, dice, timer &amp; live table</span>
-                        </td>
-                        <td class="dir-meta-stack"><strong>1–12+</strong>Any</td>
-                        <td style="text-align:right;"><span class="dir-mode-mini">Bonus</span></td>
-                      </tr>`
-                        : ''
-                    }
-                  </tbody>
-                </table>`;
-              return `<div class="directory-2col">${renderColTable(leftGames, false)}${renderColTable(rightGames, games.length % 2 === 1)}</div>`;
-            })()
-          : `
-      <table class="${tableClass}">
-        <thead>
-          <tr>
-            <th style="width:34px;">#</th>
-            <th>Game</th>
-            <th style="width:58px;">Players</th>
-            <th style="width:68px;">Time</th>
-            <th style="width:84px;">Mode</th>
-            <th style="width:162px;">Whiteboards</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${games
-            .map(
-              (g) => `
-            <tr>
-              <td><span class="dir-num" style="background:${escapeHtml(g.accentColor || '#2563EB')}">${padNum(g.number)}</span></td>
-              <td>
-                <span class="dir-title">${escapeHtml(g.title)}</span>
-                <span class="dir-tag">${escapeHtml(g.tagline)}</span>
-              </td>
-              <td><strong>${escapeHtml(g.players)}</strong></td>
-              <td>${escapeHtml(g.playTime)}</td>
-              <td><span class="dir-mode-chip">${escapeHtml(g.mode)}</span></td>
-              <td><span class="dir-wb">${escapeHtml(shortBoards(g.supplies?.whiteboards))}</span></td>
-            </tr>`
-            )
-            .join('')}
-        </tbody>
-      </table>`
-      }
-
-      <footer class="guide-footer">
-        <span>Mightboard Games · ${APP_DISPLAY_URL}</span>
-        <span>${totalGames} Games</span>
-      </footer>
+      <div class="guide-directory-section">
+        <div class="guide-section-label">All ${totalGames} Games</div>
+        ${directoryMarkup}
+      </div>
     </section>
   `;
 
