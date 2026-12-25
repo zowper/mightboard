@@ -38,7 +38,9 @@ function readPng(filePath) {
 function main() {
   const catalogPath = path.join(PROJECT_ROOT, 'docs', 'GAME_CATALOG.json');
   const printDir = path.join(PROJECT_ROOT, 'print');
-  const games = JSON.parse(fs.readFileSync(catalogPath, 'utf8')).sort((a, b) => a.number - b.number);
+  const games = JSON.parse(fs.readFileSync(catalogPath, 'utf8')).sort((a, b) =>
+    a.title.localeCompare(b.title, 'en', { sensitivity: 'base' })
+  );
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mightboard-qr-qa-'));
   let passed = 0;

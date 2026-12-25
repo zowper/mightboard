@@ -107,7 +107,8 @@ function loadCatalog(catalogPath) {
         },
       };
     })
-    .sort((a, b) => a.number - b.number);
+    .sort((a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }))
+    .map((g, idx) => ({ ...g, number: idx + 1 }));
 }
 
 /* ============================================================
@@ -442,6 +443,11 @@ async function main() {
 
     // 4. Individual 2-Page Half-Letter PDFs (5.5in x 8.5in = 396 x 612 pts)
     if (opts.only === 'all' || opts.only === 'individual') {
+      for (const existing of fs.readdirSync(indivDir)) {
+        if (existing.endsWith('.pdf')) {
+          fs.unlinkSync(path.join(indivDir, existing));
+        }
+      }
       for (const game of games) {
         const fname = `${padNum(game.number)}_${game.id}.pdf`;
         const outIndiv = path.join(indivDir, fname);

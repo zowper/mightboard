@@ -25,7 +25,7 @@ type CuratedCollection =
   | 'stunts'
   | 'coop';
 
-type SortOption = 'number' | 'title' | 'players' | 'quickest';
+type SortOption = 'title' | 'players' | 'quickest';
 
 const CURATED_COLLECTIONS: { id: CuratedCollection; label: string }[] = [
   { id: 'all', label: 'All Games' },
@@ -106,7 +106,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
   const [playerFilter, setPlayerFilter] = useState<PlayerCountFilter>('all');
   const [modeFilter, setModeFilter] = useState<'all' | GameMode>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | GameCategory>('all');
-  const [sortBy, setSortBy] = useState<SortOption>('number');
+  const [sortBy, setSortBy] = useState<SortOption>('title');
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
 
   const collectionCounts = useMemo(() => {
@@ -163,24 +163,23 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
       return true;
     });
 
-    if (sortBy === 'title') {
-      return [...list].sort((a, b) => a.definition.title.localeCompare(b.definition.title));
-    }
     if (sortBy === 'players') {
       return [...list].sort(
         (a, b) =>
           b.definition.maxPlayers - a.definition.maxPlayers ||
-          a.definition.number - b.definition.number
+          a.definition.title.localeCompare(b.definition.title, 'en', { sensitivity: 'base' })
       );
     }
     if (sortBy === 'quickest') {
       return [...list].sort(
         (a, b) =>
           parseMinMinutes(a.definition.playTime) - parseMinMinutes(b.definition.playTime) ||
-          a.definition.number - b.definition.number
+          a.definition.title.localeCompare(b.definition.title, 'en', { sensitivity: 'base' })
       );
     }
-    return list;
+    return [...list].sort((a, b) =>
+      a.definition.title.localeCompare(b.definition.title, 'en', { sensitivity: 'base' })
+    );
   }, [entries, collection, search, playerFilter, modeFilter, categoryFilter, sortBy]);
 
   const clearAll = () => {
@@ -412,8 +411,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
             onChange={(e) => setSortBy(e.target.value as SortOption)}
             className="px-3 py-1.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
           >
-            <option value="number">Number (#01–#{entries.length})</option>
-            <option value="title">Title (A–Z)</option>
+            <option value="title">Alphabetical (A–Z)</option>
             <option value="players">Most Players</option>
             <option value="quickest">Quickest Play Time</option>
           </select>

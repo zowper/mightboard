@@ -622,19 +622,16 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
       !drawingStrict.includes(g) &&
       (g.categories || []).some((c) => /bluff|betting|trivia/i.test(c))
   );
-  const drawingOrCreative = [...drawingStrict, ...bluffAndLaughs].slice(0, 7);
+  const drawingOrCreative = [...drawingStrict, ...bluffAndLaughs]
+    .slice(0, 7)
+    .sort((a, b) => a.number - b.number);
   const hiddenRoles = games.filter((g) => /hidden/i.test(g.mode || ''));
   const coopAndTeams = games.filter(
     (g) =>
       !hiddenRoles.includes(g) &&
       /coop|co-op|team/i.test(g.mode || '')
   );
-  // Mix Hidden Role + Co-op + Teams across early & late catalog numbers
-  const coopOrTeams = [
-    ...hiddenRoles,
-    ...coopAndTeams.filter((g) => g.number >= 10),
-    ...coopAndTeams.filter((g) => g.number < 10),
-  ]
+  const coopOrTeams = [...hiddenRoles, ...coopAndTeams]
     .slice(0, 7)
     .sort((a, b) => a.number - b.number);
 

@@ -105,7 +105,7 @@ Object.entries(moduleGlob).forEach(([path, mod]) => {
 
 export function getAllGames(): GameRegistryEntry[] {
   return Array.from(definitionMap.values())
-    .sort((a, b) => a.number - b.number)
+    .sort((a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }))
     .map((definition) => ({
       definition,
       Component: moduleMap.get(definition.id),
