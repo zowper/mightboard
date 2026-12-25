@@ -610,6 +610,14 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
     ? `<img src="${coverArtDataUri}" alt="Merry Christmas Melinda cover artwork" />`
     : renderGiftCoverFallbackSvg();
 
+  const formatMode = (g) => {
+    if (g.hasCoopMode && g.mode !== 'Cooperative') {
+      const base = g.mode === 'Competitive' ? 'Comp.' : g.mode;
+      return `${base}/Co-Op`;
+    }
+    return g.mode;
+  };
+
   const renderDirTable = (list) => `
     <table class="dir-minimal-table">
       <thead>
@@ -628,7 +636,7 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
             <td class="col-num">${padNum(g.number)}</td>
             <td class="col-game">${escapeHtml(g.title)}</td>
             <td class="col-players">${escapeHtml(g.players)}</td>
-            <td class="col-mode">${escapeHtml(g.mode)}</td>
+            <td class="col-mode">${escapeHtml(formatMode(g))}</td>
           </tr>`
           )
           .join('')}
