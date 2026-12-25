@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PartyProvider, useParty } from './context/PartyContext';
+import { PartyProvider } from './context/PartyContext';
 import { LeaderboardProvider, useLeaderboard } from './context/LeaderboardContext';
 import { RoomProvider, useRoom } from './context/RoomContext';
 import { TopNav } from './components/TopNav';
@@ -8,7 +8,6 @@ import { GameWorkspace, type WorkspaceTab } from './components/GameWorkspace';
 import { ScorekeeperDrawer } from './components/ScorekeeperDrawer';
 import { TimerDrawer } from './components/TimerWidget';
 import { PartyToolkit } from './components/PartyToolkit';
-import { GiftBoxModal } from './components/GiftBoxModal';
 import { HallOfFameModal } from './components/HallOfFameModal';
 import { RoomModal } from './components/RoomModal';
 import { getAllGames, getGameBySlug } from './games/registry';
@@ -58,7 +57,6 @@ function parseRouteFromLocation(): ParsedRoute {
 }
 
 function AppShell() {
-  const { setGiftGuideOpen } = useParty();
   const { setHallOfFameOpen } = useLeaderboard();
   const {
     setPendingJoinCode,
@@ -108,7 +106,7 @@ function AppShell() {
   useEffect(() => {
     document.title = activeEntry
       ? `${activeEntry.definition.title} — Mightboard Games`
-      : "Mightboard Games — Melinda's Whiteboard Party Box";
+      : 'Mightboard Games';
   }, [activeEntry]);
 
   const navigateHome = useCallback(() => {
@@ -194,10 +192,9 @@ function AppShell() {
       <footer className="mt-12 border-t border-[#E5DFD3] bg-white/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#525B6E]">
           <span className="font-semibold text-[#1F2430]">
-            Mightboard Games • Melinda&apos;s Whiteboard Party Box
+            Mightboard Games • Made for Melinda
           </span>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <span>100% Offline-Ready PWA • Live Multi-Phone Sync</span>
             <button
               type="button"
               onClick={() => setRoomModalOpen(true)}
@@ -212,13 +209,6 @@ function AppShell() {
             >
               Hall of Fame
             </button>
-            <button
-              type="button"
-              onClick={() => setGiftGuideOpen(true)}
-              className="font-bold text-[#047857] hover:underline"
-            >
-              Gift Box &amp; Install Guide
-            </button>
           </div>
         </div>
       </footer>
@@ -227,7 +217,6 @@ function AppShell() {
       <ScorekeeperDrawer />
       <TimerDrawer />
       <PartyToolkit />
-      <GiftBoxModal onSelectGame={(slug) => navigateToGame(slug, 'play')} />
       <HallOfFameModal
         onOpenGameLeaderboard={(slug) => navigateToGame(slug, 'leaderboard')}
       />

@@ -1,8 +1,8 @@
-import { Gift, Sparkles, X } from 'lucide-react';
+import { Gift, X } from 'lucide-react';
 import { useParty } from '../context/PartyContext';
 
 export function HolidayBanner() {
-  const { holidayBannerVisible, dismissHolidayBanner, setGiftGuideOpen } = useParty();
+  const { holidayBannerVisible, dismissHolidayBanner } = useParty();
 
   if (!holidayBannerVisible) return null;
 
@@ -23,24 +23,11 @@ export function HolidayBanner() {
             <Gift className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-display font-bold text-base sm:text-lg text-[#1F2430]">
-                Merry Christmas, Melinda!
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
-                <Sparkles className="w-3 h-3" />
-                Mightboard Games
-              </span>
+            <div className="font-display font-bold text-base sm:text-lg text-[#1F2430]">
+              Merry Christmas, Melinda!
             </div>
             <p className="text-xs sm:text-sm text-[#525B6E] mt-0.5">
-              Welcome to <strong className="text-[#1F2430]">Mightboard Games</strong> — 12 whiteboards, vibrant markers, and your offline companion app for 33 tabletop party games.{' '}
-              <button
-                type="button"
-                onClick={() => setGiftGuideOpen(true)}
-                className="font-bold text-[#047857] hover:underline ml-0.5"
-              >
-                Gift Box &amp; Phone Install Guide →
-              </button>
+              33 whiteboard games, ready whenever you are. Grab a marker and pick one!
             </p>
           </div>
         </div>

@@ -997,16 +997,7 @@ html, body {
 }
 
 .cover-hero-body {
-  padding: 28px 34px 26px 34px;
-}
-
-.cover-eyebrow {
-  font-size: 9pt;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #059669;
-  margin-bottom: 8px;
+  padding: 24px 34px 24px 34px;
 }
 
 .cover-title {
@@ -1016,15 +1007,15 @@ html, body {
   line-height: 1.06;
   letter-spacing: -0.02em;
   color: var(--ink);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .cover-subtitle {
-  font-size: 11.5pt;
-  line-height: 1.48;
+  font-size: 12pt;
+  line-height: 1.45;
   color: var(--ink-secondary);
-  max-width: 5.5in;
-  margin: 0 auto 18px auto;
+  max-width: 5.2in;
+  margin: 0 auto;
   text-wrap: balance;
 }
 
@@ -1060,10 +1051,55 @@ html, body {
   margin-top: 2px;
 }
 
-/* Interior Guide Pages (Pages 2, 3, 4) */
+/* Interior Guide Pages (Pages 2, 3) */
 .guide-interior {
   padding: 0.52in 0.58in 0.46in 0.58in;
   gap: 13px;
+}
+
+.guide-welcome-page {
+  padding: 0.62in 0.64in 0.54in 0.64in;
+  gap: 24px;
+}
+
+.guide-welcome-page .letter-card {
+  padding: 20px 24px;
+  font-size: 11pt;
+  line-height: 1.58;
+}
+
+.guide-welcome-page .letter-sign {
+  font-size: 13.5pt;
+  margin-top: 12px;
+}
+
+.guide-welcome-page .guide-app-card {
+  padding: 18px 20px;
+  gap: 20px;
+}
+
+.guide-welcome-page .guide-app-qr {
+  width: 1.18in;
+  height: 1.18in;
+  flex: 0 0 1.18in;
+}
+
+.guide-welcome-page .guide-app-tip {
+  font-size: 9.5pt;
+  line-height: 1.46;
+}
+
+.guide-welcome-page .quickpick-grid {
+  gap: 14px;
+}
+
+.guide-welcome-page .quickpick-card {
+  padding: 14px 16px;
+}
+
+.guide-welcome-page .quickpick-games {
+  font-size: 9.2pt;
+  line-height: 1.52;
 }
 
 .guide-top-bar {

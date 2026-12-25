@@ -47,33 +47,20 @@ function main() {
   try {
     console.log('=== Programmatic PDF Pixel QR Scan Verification (200 DPI) ===');
 
-    // 1. Gift Guide Pages 2 & 4
+    // 1. Gift Booklet Page 2 QR
     const guidePdf = path.join(printDir, 'Melindas_Gift_Cover_and_Printing_Guide.pdf');
     execFileSync('pdftoppm', ['-png', '-r', '200', '-f', '2', '-l', '2', guidePdf, path.join(tmpDir, 'guide_p2')]);
-    execFileSync('pdftoppm', ['-png', '-r', '200', '-f', '4', '-l', '4', guidePdf, path.join(tmpDir, 'guide_p4')]);
 
     const p2File = fs.readdirSync(tmpDir).find((f) => f.startsWith('guide_p2'));
-    const p4File = fs.readdirSync(tmpDir).find((f) => f.startsWith('guide_p4'));
 
     const p2Png = readPng(path.join(tmpDir, p2File));
-    // Page 2 QR is on the left half, middle band (y: 25%..65%, x: 0..35%)
+    // Page 2 QR is on the left half, middle band (y: 25%..65%, x: 0..40%)
     const p2Url = decodeQrFromRegion(p2Png, 0, p2Png.height * 0.22, p2Png.width * 0.40, p2Png.height * 0.45);
     if (p2Url === APP_BASE_URL) {
       console.log(`  ✓ Guide Page 2 QR decoded -> ${p2Url}`);
       passed++;
     } else {
       console.error(`  ✗ Guide Page 2 QR FAILED: got ${p2Url}, expected ${APP_BASE_URL}`);
-      failed++;
-    }
-
-    const p4Png = readPng(path.join(tmpDir, p4File));
-    // Page 4 QR is in the lower-right callout band (y: 65%..95%, x: 45%..98%)
-    const p4Url = decodeQrFromRegion(p4Png, p4Png.width * 0.45, p4Png.height * 0.65, p4Png.width * 0.53, p4Png.height * 0.30);
-    if (p4Url === APP_BASE_URL) {
-      console.log(`  ✓ Guide Page 4 QR decoded -> ${p4Url}`);
-      passed++;
-    } else {
-      console.error(`  ✗ Guide Page 4 QR FAILED: got ${p4Url}, expected ${APP_BASE_URL}`);
       failed++;
     }
 

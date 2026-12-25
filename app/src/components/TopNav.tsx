@@ -1,4 +1,4 @@
-import { Trophy, Timer, Sparkles, Volume2, VolumeX, Gift, Award, Radio } from 'lucide-react';
+import { Trophy, Timer, Sparkles, Volume2, VolumeX, Award, Radio } from 'lucide-react';
 import { useParty } from '../context/PartyContext';
 import { useLeaderboard } from '../context/LeaderboardContext';
 import { useRoom } from '../context/RoomContext';
@@ -15,7 +15,6 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
     setScorekeeperOpen,
     setTimerOpen,
     openToolkit,
-    setGiftGuideOpen,
     timerRunning,
     timerRemaining,
     timerDuration,
@@ -58,7 +57,7 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
             </div>
             <div className="text-[10px] sm:text-[11px] font-semibold text-[#525B6E] tracking-wide flex items-center gap-1.5 truncate">
               <span className="sm:hidden">Games</span>
-              <span className="hidden sm:inline">Melinda&apos;s Whiteboard Box</span>
+              <span className="hidden sm:inline">For Melinda</span>
               {activeGameTitle && (
                 <>
                   <span className="hidden sm:inline text-[#C7BCA9]">•</span>
@@ -186,18 +185,6 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
           >
             <Sparkles className="w-4 h-4 text-[#6D28D9]" />
             <span className="hidden xl:inline">Toolkit</span>
-          </button>
-
-          {/* Gift Box & Print Guide Button (on mobile, also in Holiday Banner & Footer) */}
-          <button
-            type="button"
-            onClick={() => setGiftGuideOpen(true)}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] hover:bg-[#D1FAE5] shadow-2xs transition"
-            title="Open Gift Box & Print Guide"
-            aria-label="Open Gift Box & Print Guide"
-          >
-            <Gift className="w-4 h-4 text-[#047857]" />
-            <span className="hidden xl:inline">Gift Guide</span>
           </button>
 
           {/* Sound Toggle */}

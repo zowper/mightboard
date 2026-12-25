@@ -430,13 +430,13 @@ async function main() {
       if (opts.previewDir) renderPdfPreviews(outFull, opts.previewDir, 'fullpage');
     }
 
-    // 3. Festive Gift Cover & Printing Guide (4 pages, 8.5x11 Portrait = 612 x 792 pts)
+    // 3. Festive Cover & Game Directory (3 pages, 8.5x11 Portrait = 612 x 792 pts)
     if (needGuide) {
       const outGuide = path.join(opts.out, 'Melindas_Gift_Cover_and_Printing_Guide.pdf');
       const html = renderGiftGuideDocument(games, coverDataUri);
       await verifyGuidePages(browser, html);
       await renderHtmlToPdf(browser, html, outGuide, { width: '8.5in', height: '11in' });
-      verifyPdfInfo(outGuide, 4, 612, 792);
+      verifyPdfInfo(outGuide, 3, 612, 792);
       if (opts.previewDir) renderPdfPreviews(outGuide, opts.previewDir, 'guide');
     }
 

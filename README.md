@@ -51,8 +51,8 @@ If you prefer running locally from a laptop:
    - **Cut:** Make one straight vertical cut down the center trim ticks to create **two crisp 5.5" × 8.5" portrait cards** per sheet!
 2. **Full-Page Binder Edition (`print/Melindas_Game_Cards_FullPage_8.5x11.pdf`)** — *Zero cutting required.*
    - Print double-sided **Portrait — Flip on Long Edge** at 100% scale.
-3. **Gift Cover & Printing Guide (`print/Melindas_Gift_Cover_and_Printing_Guide.pdf`)**
-   - Includes the festive **Mightboard Games** Christmas cover page, QR install card, Quick-Pick guide by group size/vibe, full 33-game directory, and visual printing/cutting diagram.
+3. **Cover & Game Directory (`print/Melindas_Gift_Cover_and_Printing_Guide.pdf`)**
+   - 3-page booklet with the **Mightboard Games** Christmas cover, short welcome note + QR code, Where to Start picks, and the 33-game directory.
 4. **Individual Game Cards (`print/individual/01_blank-slate.pdf` … `33_cranium.pdf`)**
    - Standalone 2-page (front + back) 5.5"×8.5" PDFs for reprinting any single card.
 

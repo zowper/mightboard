@@ -210,7 +210,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
             Game Shelf
           </h1>
           <p className="text-sm sm:text-base text-[#525B6E] mt-1">
-            Grab your dry-erase boards, pick a game below, and let the companion app deal prompts, dials &amp; timers.
+            Grab a whiteboard and pick a game.
           </p>
         </div>
 
@@ -412,7 +412,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
             onChange={(e) => setSortBy(e.target.value as SortOption)}
             className="px-3 py-1.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
           >
-            <option value="number">Box Order (#01–#20)</option>
+            <option value="number">Number (#01–#{entries.length})</option>
             <option value="title">Title (A–Z)</option>
             <option value="players">Most Players</option>
             <option value="quickest">Quickest Play Time</option>

@@ -46,8 +46,6 @@ interface PartyContextValue {
   toolkitTab: ToolkitTab;
   openToolkit: (tab?: ToolkitTab) => void;
   setToolkitOpen: (open: boolean) => void;
-  giftGuideOpen: boolean;
-  setGiftGuideOpen: (open: boolean) => void;
 
   // Global Timer
   timerDuration: number;
@@ -102,7 +100,6 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
   const [timerOpen, setTimerOpen] = useState(false);
   const [toolkitOpen, setToolkitOpen] = useState(false);
   const [toolkitTab, setToolkitTab] = useState<ToolkitTab>('dice');
-  const [giftGuideOpen, setGiftGuideOpen] = useState(false);
 
   // Global Timer State (with wall-clock endAtMs for cross-phone lockstep sync)
   const [timerDuration, setTimerDuration] = useState<number>(60);
@@ -517,8 +514,6 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
       toolkitTab,
       openToolkit,
       setToolkitOpen,
-      giftGuideOpen,
-      setGiftGuideOpen,
       timerDuration,
       timerRemaining,
       timerRunning,
@@ -558,7 +553,6 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
       toolkitOpen,
       toolkitTab,
       openToolkit,
-      giftGuideOpen,
       timerDuration,
       timerRemaining,
       timerRunning,
