@@ -30,7 +30,91 @@ import {
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 
 type TeamSide = 'sun' | 'star';
+type PlayMode = 'teams' | 'coop';
+type CoopDifficultyId = 'standard' | 'classic' | 'tight';
 type InvisibleInkSeat = 'sun-scribe' | 'sun-detective' | 'star-scribe' | 'star-detective';
+
+interface CoopDifficultyConfig {
+  id: CoopDifficultyId;
+  label: string;
+  shortLabel: string;
+  rows: number;
+  budget: number;
+  bonusRows: number[];
+}
+
+const COOP_DIFFICULTIES: Record<CoopDifficultyId, CoopDifficultyConfig> = {
+  standard: {
+    id: 'standard',
+    label: 'Standard (8 Rows · 28 Letters)',
+    shortLabel: 'Standard · 8R / 28L',
+    rows: 8,
+    budget: 28,
+    bonusRows: [4, 6, 7],
+  },
+  classic: {
+    id: 'classic',
+    label: 'Classic (8 Rows · 24 Letters)',
+    shortLabel: 'Classic · 8R / 24L',
+    rows: 8,
+    budget: 24,
+    bonusRows: [4, 6, 7],
+  },
+  tight: {
+    id: 'tight',
+    label: 'Tight (6 Rows · 20 Letters)',
+    shortLabel: 'Tight · 6R / 20L',
+    rows: 6,
+    budget: 20,
+    bonusRows: [3, 5],
+  },
+};
+
+function countBudgetLetters(str: string): number {
+  return str.replace(/[^A-Za-z]/g, '').length;
+}
+
+function getCoopCaseRank(
+  solved: boolean,
+  rowsUsed: number,
+  maxRows: number,
+  lettersSaved: number,
+  maxBudget: number
+): { title: string; subtitle: string; badge: string } {
+  if (!solved) {
+    return {
+      title: 'Cold Case — Unsolved',
+      badge: 'COLD CASE',
+      subtitle: `Filled all ${maxRows} rows with ${lettersSaved} letter${lettersSaved === 1 ? '' : 's'} left in the inkwell. Regroup and crack the next mystery!`,
+    };
+  }
+  if (rowsUsed <= Math.max(3, Math.floor(maxRows / 2) - 1) && lettersSaved >= Math.ceil(maxBudget * 0.45)) {
+    return {
+      title: 'Master Sleuths! 🔍✨',
+      badge: 'S-RANK DETECTIVES',
+      subtitle: `Solved in just ${rowsUsed} of ${maxRows} rows with ${lettersSaved} letters saved! Legendary Freeze discipline!`,
+    };
+  }
+  if (rowsUsed <= maxRows - 2 && lettersSaved >= Math.ceil(maxBudget * 0.25)) {
+    return {
+      title: 'Ace Detective Club! 🕵️',
+      badge: 'A-RANK DETECTIVES',
+      subtitle: `Cracked in ${rowsUsed} rows with ${lettersSaved} letters left in the budget — sharp deductions!`,
+    };
+  }
+  if (lettersSaved >= 4) {
+    return {
+      title: 'Sharp Investigators! 🖋️',
+      badge: 'B-RANK DETECTIVES',
+      subtitle: `Solved in ${rowsUsed} rows while preserving ${lettersSaved} letters of invisible ink!`,
+    };
+  }
+  return {
+    title: 'Case Closed Just in Time! 🔎',
+    badge: 'CASE SOLVED',
+    subtitle: `Solved in ${rowsUsed} of ${maxRows} rows with ${lettersSaved} letter${lettersSaved === 1 ? '' : 's'} to spare — down to the last drop of ink!`,
+  };
+}
 
 interface ClueEntry {
   row: number;
@@ -38,6 +122,7 @@ interface ClueEntry {
   question: string;
   letters: string;
   wrongLetter?: string;
+  freeBonusLetters?: number;
   status: 'writing' | 'freeze' | 'complete' | 'guess-miss' | 'guess-win';
 }
 
@@ -46,6 +131,7 @@ interface PublicClueEntry {
   team: TeamSide;
   letters: string;
   wrongLetter?: string;
+  freeBonusLetters?: number;
   status: 'writing' | 'freeze' | 'complete' | 'guess-miss' | 'guess-win';
 }
 
@@ -56,6 +142,12 @@ interface TeamAnsweredQuestion {
 }
 
 interface InvisibleInkPublicState {
+  playMode: PlayMode;
+  coopDifficulty: CoopDifficultyId;
+  coopMaxRows: number;
+  coopLetterBudget: number;
+  coopLettersUsed: number;
+  coopWins: { solved: number; unsolved: number };
   activeTurnTeam: TeamSide;
   sunTurnCount: number;
   starTurnCount: number;
@@ -146,6 +238,14 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
 
+  // Play Mode & Co-op Letter-Budget State
+  const [playMode, setPlayMode] = useState<PlayMode>('teams');
+  const [coopDifficulty, setCoopDifficulty] = useState<CoopDifficultyId>('standard');
+  const [coopWins, setCoopWins] = useState<{ solved: number; unsolved: number }>({
+    solved: 0,
+    unsolved: 0,
+  });
+
   // Secret Object Vault
   const [objectCards] = useState<InvisibleInkObjectCard[]>(() =>
     shuffle(INVISIBLE_INK_OBJECT_CARDS)
@@ -218,6 +318,23 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   const [winnerBanner, setWinnerBanner] = useState<TeamSide | 'unsolved' | null>(null);
 
   const currentObjectCard = objectCards[objectCardIdx % objectCards.length];
+  const coopConfig = COOP_DIFFICULTIES[coopDifficulty];
+
+  // Live Letter-Budget accounting for Co-op mode (Bonus Letter rows are FREE!)
+  const coopCommittedLetters = useMemo(
+    () =>
+      clues
+        .filter((c) => c.status === 'freeze' || c.status === 'complete')
+        .reduce(
+          (sum, c) =>
+            sum + Math.max(0, countBudgetLetters(c.letters) - (c.freeBonusLetters ?? 0)),
+          0
+        ),
+    [clues]
+  );
+  const coopLiveLettersCost = isWritingClue ? countBudgetLetters(liveLetters) : 0;
+  const coopLettersUsed = coopCommittedLetters + coopLiveLettersCost;
+  const coopLettersRemaining = Math.max(0, coopConfig.budget - coopLettersUsed);
 
   const drawQuestions = useCallback(
     (count: number, excludeCards: string[] = []): string[] => {
@@ -298,16 +415,50 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     [selectedOffers, drawQuestions]
   );
 
-  const appendLetterToLiveClue = useCallback((char: string) => {
-    const cleaned = char.toUpperCase().replace(/[^A-Z ]/g, '');
-    if (!cleaned) return;
-    setLiveLetters((prev) => prev + cleaned);
-    setNextCharInput('');
-    playTick(false, soundRef.current);
-  }, []);
+  const appendLetterToLiveClue = useCallback(
+    (char: string) => {
+      const cleaned = char.toUpperCase().replace(/[^A-Z ]/g, '');
+      if (!cleaned) return;
+      if (playMode === 'coop') {
+        const letterCost = countBudgetLetters(cleaned);
+        if (letterCost > 0 && coopCommittedLetters + countBudgetLetters(liveLetters) >= coopConfig.budget) {
+          playBuzzer(soundRef.current);
+          setNextCharInput('');
+          return;
+        }
+        setLiveLetters((prev) => {
+          if (letterCost > 0 && coopCommittedLetters + countBudgetLetters(prev) >= coopConfig.budget) {
+            return prev;
+          }
+          return prev + cleaned;
+        });
+        setNextCharInput('');
+        playTick(false, soundRef.current);
+        return;
+      }
+      setLiveLetters((prev) => prev + cleaned);
+      setNextCharInput('');
+      playTick(false, soundRef.current);
+    },
+    [playMode, coopCommittedLetters, liveLetters, coopConfig.budget]
+  );
 
   const advanceTurnAfterRow = useCallback(
     (team: TeamSide) => {
+      if (playMode === 'coop') {
+        const nextRow = sunTurnCount + 1;
+        setSunTurnCount(nextRow);
+        if (nextRow > coopConfig.rows) {
+          setWinnerBanner('unsolved');
+          setCoopWins((w) => ({ ...w, unsolved: w.unsolved + 1 }));
+          playBuzzer(soundRef.current);
+          return;
+        }
+        setActiveTurnTeam('sun');
+        setActiveTeamTab('sun');
+        return;
+      }
+
       const nextSun = team === 'sun' ? sunTurnCount + 1 : sunTurnCount;
       const nextStar = team === 'star' ? starTurnCount + 1 : starTurnCount;
 
@@ -325,7 +476,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       setActiveTurnTeam(other);
       setActiveTeamTab(other);
     },
-    [sunTurnCount, starTurnCount]
+    [playMode, sunTurnCount, starTurnCount, coopConfig.rows]
   );
 
   const finishLiveClue = useCallback(
@@ -385,7 +536,11 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           setLiveGuessPrefix('');
           setGuessFeedback(null);
           setWinnerBanner(activeTurnTeam);
-          setWins((w) => ({ ...w, [activeTurnTeam]: w[activeTurnTeam] + 1 }));
+          if (playMode === 'coop') {
+            setCoopWins((w) => ({ ...w, solved: w.solved + 1 }));
+          } else {
+            setWins((w) => ({ ...w, [activeTurnTeam]: w[activeTurnTeam] + 1 }));
+          }
           playChime(soundRef.current);
         } else {
           setGuessFeedback(`👏 Scribe taps the table! "${ch}" is right — spell the next letter!`);
@@ -408,15 +563,18 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         setLiveGuessPrefix('');
         setGuessCharInput('');
         setGuessFeedback(
-          `✋ Scribe raises a stop hand! "${ch}" was crossed out — turn passes to ${
-            activeTurnTeam === 'sun' ? 'Star' : 'Sun'
-          }.`
+          playMode === 'coop'
+            ? `✋ Scribe raises a stop hand! "${ch}" was crossed out — confirmed letters stay on your pad for the next row!`
+            : `✋ Scribe raises a stop hand! "${ch}" was crossed out — turn passes to ${
+                activeTurnTeam === 'sun' ? 'Star' : 'Sun'
+              }.`
         );
         playBuzzer(soundRef.current);
         advanceTurnAfterRow(activeTurnTeam);
       }
     },
     [
+      playMode,
       secretObject,
       winnerBanner,
       liveGuessPrefix,
@@ -445,10 +603,14 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           },
         ]);
         setWinnerBanner(activeTurnTeam);
-        setWins((w) => ({
-          ...w,
-          [activeTurnTeam]: w[activeTurnTeam] + 1,
-        }));
+        if (playMode === 'coop') {
+          setCoopWins((w) => ({ ...w, solved: w.solved + 1 }));
+        } else {
+          setWins((w) => ({
+            ...w,
+            [activeTurnTeam]: w[activeTurnTeam] + 1,
+          }));
+        }
         playChime(soundRef.current);
       } else {
         setClues((prev) => [
@@ -466,7 +628,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         advanceTurnAfterRow(activeTurnTeam);
       }
     },
-    [activeTurnTeam, sunTurnCount, starTurnCount, secretObject, advanceTurnAfterRow]
+    [playMode, activeTurnTeam, sunTurnCount, starTurnCount, secretObject, advanceTurnAfterRow]
   );
 
   const applyBonusLetter = useCallback(
@@ -479,7 +641,11 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         prev.map((c) => {
           const id = `${c.team}-${c.row}`;
           if (id === targetId) {
-            return { ...c, letters: `${c.letters}${ch}` };
+            return {
+              ...c,
+              letters: `${c.letters}${ch}`,
+              freeBonusLetters: (c.freeBonusLetters ?? 0) + 1,
+            };
           }
           return c;
         })
@@ -533,7 +699,15 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
       if (type === 'toggle-offer') {
         const team: TeamSide | null =
-          senderSeat === 'sun-detective' ? 'sun' : senderSeat === 'star-detective' ? 'star' : null;
+          playMode === 'coop'
+            ? senderSeat === 'sun-detective' || senderSeat === 'star-detective'
+              ? 'sun'
+              : null
+            : senderSeat === 'sun-detective'
+              ? 'sun'
+              : senderSeat === 'star-detective'
+                ? 'star'
+                : null;
         const question = String(data.question ?? '');
         if (team && question) {
           toggleOfferQuestion(team, question);
@@ -543,13 +717,22 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
       if (type === 'send-offer') {
         const team: TeamSide | null =
-          senderSeat === 'sun-detective' ? 'sun' : senderSeat === 'star-detective' ? 'star' : null;
+          playMode === 'coop'
+            ? senderSeat === 'sun-detective' || senderSeat === 'star-detective'
+              ? 'sun'
+              : null
+            : senderSeat === 'sun-detective'
+              ? 'sun'
+              : senderSeat === 'star-detective'
+                ? 'star'
+                : null;
         if (
           team &&
           team === activeTurnTeam &&
           selectedOffers[team].length === 2 &&
           !isWritingClue &&
-          !winnerBanner
+          !winnerBanner &&
+          (playMode !== 'coop' || coopLettersRemaining > 0)
         ) {
           setScribeChoicePhase(team);
           playClick(soundRef.current);
@@ -559,7 +742,15 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
       if (type === 'mulligan') {
         const team: TeamSide | null =
-          senderSeat === 'sun-detective' ? 'sun' : senderSeat === 'star-detective' ? 'star' : null;
+          playMode === 'coop'
+            ? senderSeat === 'sun-detective' || senderSeat === 'star-detective'
+              ? 'sun'
+              : null
+            : senderSeat === 'sun-detective'
+              ? 'sun'
+              : senderSeat === 'star-detective'
+                ? 'star'
+                : null;
         if (team === 'sun' && !sunMulliganUsed) handleMulligan('sun');
         else if (team === 'star' && !starMulliganUsed) handleMulligan('star');
         return;
@@ -567,7 +758,15 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
       if (type === 'scribe-pick') {
         const team: TeamSide | null =
-          senderSeat === 'sun-scribe' ? 'sun' : senderSeat === 'star-scribe' ? 'star' : null;
+          playMode === 'coop'
+            ? senderSeat === 'sun-scribe' || senderSeat === 'star-scribe'
+              ? 'sun'
+              : null
+            : senderSeat === 'sun-scribe'
+              ? 'sun'
+              : senderSeat === 'star-scribe'
+                ? 'star'
+                : null;
         const chosen = String(data.question ?? '');
         if (team && chosen && selectedOffers[team].includes(chosen)) {
           handleScribePickQuestion(team, chosen);
@@ -577,8 +776,10 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
       if (type === 'append-letter') {
         const isActiveScribe =
-          (activeTurnTeam === 'sun' && senderSeat === 'sun-scribe') ||
-          (activeTurnTeam === 'star' && senderSeat === 'star-scribe');
+          playMode === 'coop'
+            ? senderSeat === 'sun-scribe' || senderSeat === 'star-scribe'
+            : (activeTurnTeam === 'sun' && senderSeat === 'sun-scribe') ||
+              (activeTurnTeam === 'star' && senderSeat === 'star-scribe');
         if (isActiveScribe && isWritingClue) {
           appendLetterToLiveClue(String(data.char ?? ''));
         }
@@ -587,8 +788,10 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
       if (type === 'undo-letter') {
         const isActiveScribe =
-          (activeTurnTeam === 'sun' && senderSeat === 'sun-scribe') ||
-          (activeTurnTeam === 'star' && senderSeat === 'star-scribe');
+          playMode === 'coop'
+            ? senderSeat === 'sun-scribe' || senderSeat === 'star-scribe'
+            : (activeTurnTeam === 'sun' && senderSeat === 'sun-scribe') ||
+              (activeTurnTeam === 'star' && senderSeat === 'star-scribe');
         if (isActiveScribe && isWritingClue) {
           setLiveLetters((prev) => prev.slice(0, -1));
         }
@@ -598,10 +801,12 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       if (type === 'finish-clue') {
         const mode = data.mode === 'complete' ? 'complete' : 'freeze';
         const isOnActiveTeam =
-          (activeTurnTeam === 'sun' &&
-            (senderSeat === 'sun-scribe' || senderSeat === 'sun-detective')) ||
-          (activeTurnTeam === 'star' &&
-            (senderSeat === 'star-scribe' || senderSeat === 'star-detective'));
+          playMode === 'coop'
+            ? Boolean(senderSeat)
+            : (activeTurnTeam === 'sun' &&
+                (senderSeat === 'sun-scribe' || senderSeat === 'sun-detective')) ||
+              (activeTurnTeam === 'star' &&
+                (senderSeat === 'star-scribe' || senderSeat === 'star-detective'));
         if (isOnActiveTeam && isWritingClue) {
           finishLiveClue(mode);
         }
@@ -610,8 +815,10 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
       if (type === 'start-guess') {
         const isActiveDetective =
-          (activeTurnTeam === 'sun' && senderSeat === 'sun-detective') ||
-          (activeTurnTeam === 'star' && senderSeat === 'star-detective');
+          playMode === 'coop'
+            ? senderSeat === 'sun-detective' || senderSeat === 'star-detective'
+            : (activeTurnTeam === 'sun' && senderSeat === 'sun-detective') ||
+              (activeTurnTeam === 'star' && senderSeat === 'star-detective');
         if (isActiveDetective && !isWritingClue && !winnerBanner && secretObject) {
           setIsGuessingObject(true);
           setLiveGuessPrefix('');
@@ -623,8 +830,10 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
       if (type === 'guess-letter') {
         const isActiveDetective =
-          (activeTurnTeam === 'sun' && senderSeat === 'sun-detective') ||
-          (activeTurnTeam === 'star' && senderSeat === 'star-detective');
+          playMode === 'coop'
+            ? senderSeat === 'sun-detective' || senderSeat === 'star-detective'
+            : (activeTurnTeam === 'sun' && senderSeat === 'sun-detective') ||
+              (activeTurnTeam === 'star' && senderSeat === 'star-detective');
         if (isActiveDetective && isGuessingObject && !winnerBanner) {
           submitGuessLetter(String(data.char ?? ''));
         }
@@ -639,6 +848,8 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     });
   }, [
     sync,
+    playMode,
+    coopLettersRemaining,
     seatsByMemberId,
     objectCards.length,
     selectedOffers,
@@ -667,10 +878,17 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       team: c.team,
       letters: c.letters,
       wrongLetter: c.wrongLetter,
+      freeBonusLetters: c.freeBonusLetters,
       status: c.status,
     }));
 
     const publicPayload: InvisibleInkPublicState = {
+      playMode,
+      coopDifficulty,
+      coopMaxRows: coopConfig.rows,
+      coopLetterBudget: coopConfig.budget,
+      coopLettersUsed,
+      coopWins,
       activeTurnTeam,
       sunTurnCount,
       starTurnCount,
@@ -703,7 +921,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         return;
       }
       if (seat === 'sun-scribe' || seat === 'star-scribe') {
-        const team: TeamSide = seat === 'sun-scribe' ? 'sun' : 'star';
+        const team: TeamSide = playMode === 'coop' ? 'sun' : seat === 'sun-scribe' ? 'sun' : 'star';
         privateMap[m.id] = {
           role: 'scribe',
           team,
@@ -715,7 +933,8 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           answeredQuestions: getTeamAnswered(team),
         };
       } else {
-        const team: TeamSide = seat === 'sun-detective' ? 'sun' : 'star';
+        const team: TeamSide =
+          playMode === 'coop' ? 'sun' : seat === 'sun-detective' ? 'sun' : 'star';
         privateMap[m.id] = {
           role: 'detective',
           team,
@@ -734,6 +953,12 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     sync.isHost,
     sync.members,
     sync.publishState,
+    playMode,
+    coopDifficulty,
+    coopConfig.rows,
+    coopConfig.budget,
+    coopLettersUsed,
+    coopWins,
     activeTurnTeam,
     sunTurnCount,
     starTurnCount,
@@ -759,7 +984,26 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     starMulliganUsed,
   ]);
 
-  const startFreshCase = () => {
+  const startFreshCase = (nextMode?: PlayMode, nextDifficulty?: CoopDifficultyId) => {
+    const resolvedMode = nextMode ?? playMode;
+    if (nextMode) {
+      setPlayMode(nextMode);
+      if (nextMode === 'coop') {
+        // Map any Star seats cleanly into the single Co-op Detective Club
+        setSeatsByMemberId((prev) => {
+          const updated: Record<string, InvisibleInkSeat> = {};
+          for (const [id, seat] of Object.entries(prev)) {
+            if (seat === 'star-scribe') updated[id] = 'sun-scribe';
+            else if (seat === 'star-detective') updated[id] = 'sun-detective';
+            else updated[id] = seat;
+          }
+          return updated;
+        });
+      }
+    }
+    if (nextDifficulty) {
+      setCoopDifficulty(nextDifficulty);
+    }
     const freshQ = shuffle(INVISIBLE_INK_QUESTIONS);
     setSunHand(freshQ.slice(0, 7));
     setStarHand(freshQ.slice(7, 14));
@@ -788,7 +1032,22 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     setSecretObject('');
     setObjectCardIdx((i) => (i + 1) % objectCards.length);
     setVaultResetKey((k) => k + 1);
-    playChime(soundEnabled);
+    if (resolvedMode === 'coop') {
+      playClick(soundEnabled);
+    } else {
+      playChime(soundEnabled);
+    }
+  };
+
+  const closeCoopAsColdCase = () => {
+    if (winnerBanner) return;
+    setIsWritingClue(false);
+    setIsGuessingObject(false);
+    setLiveLetters('');
+    setLiveGuessPrefix('');
+    setWinnerBanner('unsolved');
+    setCoopWins((w) => ({ ...w, unsolved: w.unsolved + 1 }));
+    playBuzzer(soundEnabled);
   };
 
   const unfinishedClues = useMemo(() => clues.filter((c) => c.status === 'freeze'), [clues]);
@@ -800,6 +1059,12 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     const pub = sync.isGuest
       ? sync.publicState
       : ({
+          playMode,
+          coopDifficulty,
+          coopMaxRows: coopConfig.rows,
+          coopLetterBudget: coopConfig.budget,
+          coopLettersUsed,
+          coopWins,
           activeTurnTeam,
           sunTurnCount,
           starTurnCount,
@@ -808,6 +1073,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             team: c.team,
             letters: c.letters,
             wrongLetter: c.wrongLetter,
+            freeBonusLetters: c.freeBonusLetters,
             status: c.status,
           })),
           liveLetters,
@@ -837,17 +1103,32 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       );
     }
 
+    const isLiveCoop = pub.playMode === 'coop';
+    const liveCoopConfig = COOP_DIFFICULTIES[pub.coopDifficulty] ?? COOP_DIFFICULTIES.standard;
+    const liveMaxRows = isLiveCoop ? pub.coopMaxRows : MAX_ROUNDS;
+    const liveBudget = pub.coopLetterBudget;
+    const liveUsed = pub.coopLettersUsed;
+    const liveRemaining = Math.max(0, liveBudget - liveUsed);
+    const liveBudgetPct = liveBudget > 0 ? Math.max(0, Math.min(100, (liveRemaining / liveBudget) * 100)) : 0;
+    const liveClueCost = pub.isWritingClue ? countBudgetLetters(pub.liveLetters) : 0;
+
     const myMemberId = sync.me?.id ?? '';
     const mySeat = pub.seatsByMemberId[myMemberId];
     const myPriv = sync.myPrivate;
-    const activeRow = pub.activeTurnTeam === 'sun' ? pub.sunTurnCount : pub.starTurnCount;
-    const bonusKey = `${pub.activeTurnTeam}-${activeRow}`;
+    const activeRow = isLiveCoop
+      ? pub.sunTurnCount
+      : pub.activeTurnTeam === 'sun'
+        ? pub.sunTurnCount
+        : pub.starTurnCount;
+    const bonusKey = `${isLiveCoop ? 'sun' : pub.activeTurnTeam}-${activeRow}`;
+    const activeBonusList = isLiveCoop
+      ? liveCoopConfig.bonusRows
+      : BONUS_LETTER_ROWS[pub.activeTurnTeam];
     const liveBonusAvailable =
-      BONUS_LETTER_ROWS[pub.activeTurnTeam].includes(activeRow) &&
-      !pub.claimedBonusRows[bonusKey] &&
-      !pub.winnerBanner;
+      activeBonusList.includes(activeRow) && !pub.claimedBonusRows[bonusKey] && !pub.winnerBanner;
     const liveUnfinishedClues = pub.clues.filter((c) => c.status === 'freeze');
     const amScribe = mySeat === 'sun-scribe' || mySeat === 'star-scribe';
+    const amDetective = mySeat === 'sun-detective' || mySeat === 'star-detective';
 
     const chooseMySeat = (seat: InvisibleInkSeat) => {
       if (sync.isHost && myMemberId) {
@@ -942,70 +1223,204 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
     const canIWriteLetters =
       pub.isWritingClue &&
-      ((pub.activeTurnTeam === 'sun' && mySeat === 'sun-scribe') ||
-        (pub.activeTurnTeam === 'star' && mySeat === 'star-scribe'));
+      (isLiveCoop
+        ? amScribe
+        : (pub.activeTurnTeam === 'sun' && mySeat === 'sun-scribe') ||
+          (pub.activeTurnTeam === 'star' && mySeat === 'star-scribe'));
 
     const canICallFreeze =
       pub.isWritingClue &&
-      ((pub.activeTurnTeam === 'sun' && (mySeat === 'sun-detective' || mySeat === 'sun-scribe')) ||
-        (pub.activeTurnTeam === 'star' &&
-          (mySeat === 'star-detective' || mySeat === 'star-scribe')));
+      (isLiveCoop
+        ? Boolean(mySeat)
+        : (pub.activeTurnTeam === 'sun' && (mySeat === 'sun-detective' || mySeat === 'sun-scribe')) ||
+          (pub.activeTurnTeam === 'star' &&
+            (mySeat === 'star-detective' || mySeat === 'star-scribe')));
 
     const canIGuessObject =
       !pub.isWritingClue &&
       !pub.winnerBanner &&
       pub.secretLocked &&
-      ((pub.activeTurnTeam === 'sun' && mySeat === 'sun-detective') ||
-        (pub.activeTurnTeam === 'star' && mySeat === 'star-detective'));
+      (isLiveCoop
+        ? amDetective
+        : (pub.activeTurnTeam === 'sun' && mySeat === 'sun-detective') ||
+          (pub.activeTurnTeam === 'star' && mySeat === 'star-detective'));
+
+    const liveRowsUsed = pub.winnerBanner
+      ? Math.min(liveMaxRows, pub.clues.length || activeRow)
+      : Math.min(liveMaxRows, activeRow);
+    const liveCoopRank = isLiveCoop && pub.winnerBanner
+      ? getCoopCaseRank(
+          pub.winnerBanner !== 'unsolved',
+          liveRowsUsed,
+          liveMaxRows,
+          liveRemaining,
+          liveBudget
+        )
+      : null;
 
     return (
       <div className="space-y-5">
-        {/* Top Case Status & Host Controls */}
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border ${
-                pub.activeTurnTeam === 'sun'
-                  ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
-                  : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]'
-              }`}
-            >
-              {pub.activeTurnTeam === 'sun' ? (
-                <Sun className="w-3.5 h-3.5 text-[#B45309]" />
-              ) : (
-                <Star className="w-3.5 h-3.5 text-[#4F46E5]" />
-              )}
-              {pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Turn • Row{' '}
-              {Math.min(MAX_ROUNDS, activeRow)}/{MAX_ROUNDS}
-            </span>
+        {/* Top Case Status, Mode Toggle & Host Controls */}
+        <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {sync.isHost ? (
+              <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
+                <button
+                  type="button"
+                  onClick={() => startFreshCase('teams')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                    !isLiveCoop
+                      ? 'bg-[#3730A3] text-white shadow-sm'
+                      : 'text-[#525B6E] hover:text-[#1F2430]'
+                  }`}
+                >
+                  Sun vs. Star (Teams)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startFreshCase('coop')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                    isLiveCoop
+                      ? 'bg-[#3730A3] text-white shadow-sm'
+                      : 'text-[#525B6E] hover:text-[#1F2430]'
+                  }`}
+                >
+                  Co-op: Letter-Budget
+                </button>
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
+                {isLiveCoop ? '🕵️ Co-op: Letter-Budget' : '☀️ Sun vs. Star (Teams)'}
+              </span>
+            )}
 
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
-              <span className="text-[#B45309]">☀️ Sun: {pub.wins.sun}</span>
-              <span className="text-[#D3C9B8]">|</span>
-              <span className="text-[#3730A3]">⭐ Star: {pub.wins.star}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={openScorekeeper}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+              >
+                <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
+                Scores
+              </button>
+              {sync.isHost && (
+                <button
+                  type="button"
+                  onClick={() => startFreshCase()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81]"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  New Case
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-            >
-              <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
-              Scores
-            </button>
-            {sync.isHost && (
-              <button
-                type="button"
-                onClick={startFreshCase}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81]"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                New Case
-              </button>
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {isLiveCoop ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
+                    <Search className="w-3.5 h-3.5" />
+                    Detective Club • Row {Math.min(liveMaxRows, activeRow)}/{liveMaxRows}
+                  </span>
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
+                    <span className="text-[#047857]">✓ Solved: {pub.coopWins.solved}</span>
+                    <span className="text-[#D3C9B8]">|</span>
+                    <span className="text-[#525B6E]">Cold: {pub.coopWins.unsolved}</span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border ${
+                      pub.activeTurnTeam === 'sun'
+                        ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
+                        : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]'
+                    }`}
+                  >
+                    {pub.activeTurnTeam === 'sun' ? (
+                      <Sun className="w-3.5 h-3.5 text-[#B45309]" />
+                    ) : (
+                      <Star className="w-3.5 h-3.5 text-[#4F46E5]" />
+                    )}
+                    {pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Turn • Row{' '}
+                    {Math.min(MAX_ROUNDS, activeRow)}/{MAX_ROUNDS}
+                  </span>
+
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
+                    <span className="text-[#B45309]">☀️ Sun: {pub.wins.sun}</span>
+                    <span className="text-[#D3C9B8]">|</span>
+                    <span className="text-[#3730A3]">⭐ Star: {pub.wins.star}</span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {isLiveCoop && sync.isHost && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(Object.keys(COOP_DIFFICULTIES) as CoopDifficultyId[]).map((diffId) => {
+                  const cfg = COOP_DIFFICULTIES[diffId];
+                  const active = pub.coopDifficulty === diffId;
+                  return (
+                    <button
+                      key={diffId}
+                      type="button"
+                      onClick={() => startFreshCase('coop', diffId)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                        active
+                          ? 'bg-[#1F2430] text-white border-[#1F2430]'
+                          : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                      }`}
+                    >
+                      {cfg.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
+
+          {/* Shared Letter Budget Bar (Co-op Mode Only) */}
+          {isLiveCoop && (
+            <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#3730A3]">
+                    Shared Inkwell Letter Budget
+                  </span>
+                  <p className="text-xs text-[#525B6E]">
+                    Every Scribe letter costs <strong>1</strong> — shout <strong>FREEZE!</strong> early to save letters! Bonus rows are <strong>FREE</strong>.
+                  </p>
+                </div>
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-extrabold tabular-nums border ${
+                    liveRemaining <= 5
+                      ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF]'
+                      : liveBudgetPct <= 35
+                        ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
+                        : 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                  }`}
+                >
+                  {liveRemaining} / {liveBudget} Letters Left
+                </span>
+              </div>
+              <div className="h-2.5 rounded-full bg-white border border-[#E5DFD3] overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${liveBudgetPct}%`,
+                    backgroundColor:
+                      liveRemaining <= 5
+                        ? '#BE123C'
+                        : liveBudgetPct <= 35
+                          ? '#D97706'
+                          : '#3730A3',
+                  }}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Live Multi-Phone Seat Selector (Zero-Leak Role Assignment!) */}
@@ -1014,51 +1429,115 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             <div className="flex items-center gap-2">
               <Users className="w-4 h-4 text-[#3730A3]" />
               <h3 className="font-display text-base font-bold text-[#1F2430]">
-                Choose Your Detective Club Seat (Private to Your Phone)
+                {isLiveCoop
+                  ? 'Choose Your Co-op Detective Club Role (Private to Your Phone)'
+                  : 'Choose Your Detective Club Seat (Private to Your Phone)'}
               </h3>
             </div>
             <span className="text-xs font-semibold text-[#525B6E]">
-              {pub.secretLocked ? '🔒 Secret Object Locked' : '⏳ Waiting for Scribes to pick Object'}
+              {pub.secretLocked
+                ? '🔒 Secret Object Locked'
+                : isLiveCoop
+                  ? '⏳ Waiting for Club Scribe to pick Object'
+                  : '⏳ Waiting for Scribes to pick Object'}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {SEAT_OPTIONS.map((seat) => {
-              const isMine = mySeat === seat.id;
-              const occupants = sync.members
-                .filter((m) => pub.seatsByMemberId[m.id] === seat.id)
-                .map((m) => m.name);
-              const isSun = seat.team === 'sun';
-              return (
-                <button
-                  key={seat.id}
-                  type="button"
-                  onClick={() => chooseMySeat(seat.id)}
-                  className={`p-3 rounded-xl border-2 text-left transition ${
-                    isMine
-                      ? isSun
-                        ? 'bg-[#B45309] text-white border-[#92400E]'
-                        : 'bg-[#3730A3] text-white border-[#312E81]'
-                      : isSun
-                        ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A] hover:bg-[#FEF3C7]'
-                        : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE] hover:bg-[#E0E7FF]'
-                  }`}
-                >
-                  <div className="text-xs font-extrabold">{seat.label}</div>
-                  <div
-                    className={`text-[11px] mt-1 truncate ${
-                      isMine ? 'text-white/95' : 'text-[#525B6E]'
+          {isLiveCoop ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {(
+                [
+                  {
+                    id: 'sun-scribe' as InvisibleInkSeat,
+                    label: '🖋️ Club Scribe (1 Player)',
+                    desc: 'Privately sees the Secret Object & writes clues letter-by-letter',
+                  },
+                  {
+                    id: 'sun-detective' as InvisibleInkSeat,
+                    label: '🔎 Club Detectives (Everyone Else)',
+                    desc: 'Shares the 7 Question Cards, shouts FREEZE! & guesses the Object',
+                  },
+                ] as const
+              ).map((seat) => {
+                const isMine =
+                  seat.id === 'sun-scribe' ? amScribe : amDetective;
+                const occupants = sync.members
+                  .filter((m) => {
+                    const s = pub.seatsByMemberId[m.id];
+                    return seat.id === 'sun-scribe'
+                      ? s === 'sun-scribe' || s === 'star-scribe'
+                      : s === 'sun-detective' || s === 'star-detective';
+                  })
+                  .map((m) => m.name);
+                return (
+                  <button
+                    key={seat.id}
+                    type="button"
+                    onClick={() => chooseMySeat(seat.id)}
+                    className={`p-3.5 rounded-xl border-2 text-left transition ${
+                      isMine
+                        ? 'bg-[#3730A3] text-white border-[#312E81] shadow-xs'
+                        : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8] hover:bg-[#EEF2FF] hover:border-[#4F46E5]'
                     }`}
                   >
-                    {occupants.length > 0 ? occupants.join(', ') : 'Tap to sit here'}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                    <div className="text-sm font-extrabold">{seat.label}</div>
+                    <div
+                      className={`text-[11px] mt-0.5 ${
+                        isMine ? 'text-white/90' : 'text-[#525B6E]'
+                      }`}
+                    >
+                      {seat.desc}
+                    </div>
+                    <div
+                      className={`text-[11px] font-bold mt-1.5 truncate ${
+                        isMine ? 'text-[#E0E7FF]' : 'text-[#3730A3]'
+                      }`}
+                    >
+                      {occupants.length > 0 ? occupants.join(', ') : 'Tap to take this role'}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {SEAT_OPTIONS.map((seat) => {
+                const isMine = mySeat === seat.id;
+                const occupants = sync.members
+                  .filter((m) => pub.seatsByMemberId[m.id] === seat.id)
+                  .map((m) => m.name);
+                const isSun = seat.team === 'sun';
+                return (
+                  <button
+                    key={seat.id}
+                    type="button"
+                    onClick={() => chooseMySeat(seat.id)}
+                    className={`p-3 rounded-xl border-2 text-left transition ${
+                      isMine
+                        ? isSun
+                          ? 'bg-[#B45309] text-white border-[#92400E]'
+                          : 'bg-[#3730A3] text-white border-[#312E81]'
+                        : isSun
+                          ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A] hover:bg-[#FEF3C7]'
+                          : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE] hover:bg-[#E0E7FF]'
+                    }`}
+                  >
+                    <div className="text-xs font-extrabold">{seat.label}</div>
+                    <div
+                      className={`text-[11px] mt-1 truncate ${
+                        isMine ? 'text-white/95' : 'text-[#525B6E]'
+                      }`}
+                    >
+                      {occupants.length > 0 ? occupants.join(', ') : 'Tap to sit here'}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Asymmetric Bonus Letter Row Alert (Sun: 4/6/7 · Star: 3/5/6) */}
+        {/* Asymmetric Bonus Letter Row Alert */}
         {liveBonusAvailable && (
           <div className="rounded-2xl border-2 border-[#B45309] bg-[#FFFBEB] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -1067,12 +1546,14 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               </div>
               <div>
                 <p className="font-display font-bold text-sm sm:text-base text-[#92400E]">
-                  Row {activeRow} Bonus Letter Active for{' '}
-                  {pub.activeTurnTeam === 'sun' ? 'Sun Team' : 'Star Team'}!
+                  {isLiveCoop
+                    ? `Row ${activeRow} FREE Bonus Letter Active (+0 Budget Cost)!`
+                    : `Row ${activeRow} Bonus Letter Active for ${pub.activeTurnTeam === 'sun' ? 'Sun Team' : 'Star Team'}!`}
                 </p>
                 <p className="text-xs text-[#78350F]">
-                  Request <strong>+1 extra letter</strong> on ANY unfinished clue on the board
-                  (yours or rivals&apos;) before taking your normal turn!
+                  {isLiveCoop
+                    ? 'Request +1 FREE extra letter on ANY frozen clue on your pad before taking this row!'
+                    : 'Request +1 extra letter on ANY unfinished clue on the board (yours or rivals\') before taking your normal turn!'}
                 </p>
               </div>
             </div>
@@ -1086,7 +1567,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 }}
                 className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#B45309] hover:bg-[#92400E]"
               >
-                Reveal Bonus Letter (+1)
+                {isLiveCoop ? 'Reveal Free Bonus Letter (+1)' : 'Reveal Bonus Letter (+1)'}
               </button>
             )}
           </div>
@@ -1147,48 +1628,81 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           </div>
         )}
 
-        {/* Victory Banner */}
+        {/* Victory / Co-op Case Rank Banner */}
         {pub.winnerBanner && (
-          <div className="rounded-2xl border-2 border-[#047857] bg-[#ECFDF5] p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="font-display text-2xl font-extrabold text-[#065F46]">
-                  {pub.winnerBanner === 'sun'
-                    ? '☀️ Sun Team Cracked the Case!'
-                    : pub.winnerBanner === 'star'
-                      ? '⭐ Star Team Cracked the Case!'
-                      : '🔎 All 8 Rows Filled — Case Closes Unsolved!'}
-                </h3>
-                {pub.revealedSecretObject && (
-                  <p className="text-sm font-semibold text-[#047857] mt-0.5">
-                    The Secret Object was:{' '}
-                    <strong className="uppercase">{pub.revealedSecretObject}</strong>
+          isLiveCoop && liveCoopRank ? (
+            <div
+              className={`rounded-2xl border-2 p-5 space-y-3 ${
+                pub.winnerBanner !== 'unsolved'
+                  ? 'border-[#047857] bg-[#ECFDF5]'
+                  : 'border-[#475569] bg-[#FAF7F2]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${
+                      pub.winnerBanner !== 'unsolved'
+                        ? 'bg-[#047857] text-white'
+                        : 'bg-[#475569] text-white'
+                    }`}
+                  >
+                    <Trophy className="w-3.5 h-3.5" />
+                    {liveCoopRank.badge}
+                  </span>
+                  <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+                    {liveCoopRank.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm font-semibold text-[#525B6E]">
+                    {liveCoopRank.subtitle}
                   </p>
+                  {pub.revealedSecretObject && (
+                    <p className="text-sm font-bold text-[#047857]">
+                      Secret Object:{' '}
+                      <strong className="uppercase">{pub.revealedSecretObject}</strong>
+                    </p>
+                  )}
+                </div>
+                {sync.isHost && (
+                  <button
+                    type="button"
+                    onClick={() => startFreshCase('coop')}
+                    className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81]"
+                  >
+                    Start Next Co-op Case
+                  </button>
                 )}
               </div>
-              {sync.isHost && (
-                <button
-                  type="button"
-                  onClick={startFreshCase}
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
-                >
-                  Start Another Case
-                </button>
-              )}
-            </div>
 
-            {sync.isHost && pub.winnerBanner !== 'unsolved' && players.length > 0 && (
-              <div className="pt-3 border-t border-[#A7F3D0]">
-                <p className="text-xs font-bold text-[#065F46] mb-2">
-                  Tap winning team members to award +1 victory point in Scorekeeper:
-                </p>
-                <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
+                <span className="px-3 py-1 rounded-lg bg-white border border-[#E5DFD3] text-xs font-extrabold text-[#1F2430]">
+                  Rows Used: {liveRowsUsed} / {liveMaxRows}
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-white border border-[#E5DFD3] text-xs font-extrabold text-[#3730A3]">
+                  Letters Saved: {liveRemaining} / {liveBudget}
+                </span>
+              </div>
+
+              {sync.isHost && pub.winnerBanner !== 'unsolved' && players.length > 0 && (
+                <div className="pt-3 border-t border-[#A7F3D0] flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      players.forEach((p) =>
+                        awardPoints(p.id, 1, `Invisible Ink Co-op Solved (${liveCoopRank.badge})`)
+                      );
+                      playChime(soundEnabled);
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#047857] text-white hover:bg-[#065F46] transition"
+                  >
+                    +1 All Players
+                  </button>
                   {players.map((p) => (
                     <button
                       key={p.id}
                       type="button"
                       onClick={() => {
-                        awardPoints(p.id, 1, `Invisible Ink Win (${pub.winnerBanner?.toUpperCase()})`);
+                        awardPoints(p.id, 1, `Invisible Ink Co-op Solved`);
                         playChime(soundEnabled);
                       }}
                       className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition"
@@ -1197,9 +1711,61 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                     </button>
                   ))}
                 </div>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-2xl border-2 border-[#047857] bg-[#ECFDF5] p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-2xl font-extrabold text-[#065F46]">
+                    {pub.winnerBanner === 'sun'
+                      ? '☀️ Sun Team Cracked the Case!'
+                      : pub.winnerBanner === 'star'
+                        ? '⭐ Star Team Cracked the Case!'
+                        : '🔎 All 8 Rows Filled — Case Closes Unsolved!'}
+                  </h3>
+                  {pub.revealedSecretObject && (
+                    <p className="text-sm font-semibold text-[#047857] mt-0.5">
+                      The Secret Object was:{' '}
+                      <strong className="uppercase">{pub.revealedSecretObject}</strong>
+                    </p>
+                  )}
+                </div>
+                {sync.isHost && (
+                  <button
+                    type="button"
+                    onClick={() => startFreshCase()}
+                    className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
+                  >
+                    Start Another Case
+                  </button>
+                )}
               </div>
-            )}
-          </div>
+
+              {sync.isHost && pub.winnerBanner !== 'unsolved' && players.length > 0 && (
+                <div className="pt-3 border-t border-[#A7F3D0]">
+                  <p className="text-xs font-bold text-[#065F46] mb-2">
+                    Tap winning team members to award +1 victory point in Scorekeeper:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {players.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          awardPoints(p.id, 1, `Invisible Ink Win (${pub.winnerBanner?.toUpperCase()})`);
+                          playChime(soundEnabled);
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition"
+                      >
+                        +1 {p.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )
         )}
 
         {/* Main Split: Left = STRICTLY MY PRIVATE ROLE PANEL | Right = Shared Live Clue Board */}
@@ -1221,14 +1787,20 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               <div className="cardstock-card rounded-2xl p-5 space-y-4 border-2 border-[#3730A3]">
                 <div className="flex items-center justify-between">
                   <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
-                    {myPriv.team === 'sun' ? '☀️ Sun Scribe' : '⭐ Star Scribe'} — Eyes Only
+                    {isLiveCoop
+                      ? '🖋️ Club Scribe — Eyes Only'
+                      : myPriv.team === 'sun'
+                        ? '☀️ Sun Scribe — Eyes Only'
+                        : '⭐ Star Scribe — Eyes Only'}
                   </span>
                 </div>
 
                 {myPriv.secretObject ? (
                   <div className="whiteboard-frame rounded-2xl p-5 text-center">
                     <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#3730A3] mb-1">
-                      Secret Object (Shared by Both Scribes)
+                      {isLiveCoop
+                        ? 'Secret Object (Scribe Eyes Only)'
+                        : 'Secret Object (Shared by Both Scribes)'}
                     </p>
                     <div className="font-display text-4xl font-extrabold text-[#1F2430]">
                       {myPriv.secretObject}
@@ -1319,14 +1891,18 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
                     className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border ${
-                      myPriv.team === 'sun'
-                        ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
-                        : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]'
+                      isLiveCoop
+                        ? 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]'
+                        : myPriv.team === 'sun'
+                          ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
+                          : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]'
                     }`}
                   >
-                    {myPriv.team === 'sun'
-                      ? '☀️ Sun Detective Hand (7)'
-                      : '⭐ Star Detective Hand (7)'}
+                    {isLiveCoop
+                      ? '🔎 Co-op Detective Hand (7)'
+                      : myPriv.team === 'sun'
+                        ? '☀️ Sun Detective Hand (7)'
+                        : '⭐ Star Detective Hand (7)'}
                   </span>
                   <button
                     type="button"
@@ -1386,22 +1962,29 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                     pub.scribeChoosingTeam === myPriv.team ||
                     pub.activeTurnTeam !== myPriv.team ||
                     pub.isWritingClue ||
-                    !!pub.winnerBanner
+                    !!pub.winnerBanner ||
+                    (isLiveCoop && liveRemaining <= 0)
                   }
                   onClick={() => doSendOffer(myPriv.team)}
                   className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white shadow-xs transition disabled:opacity-40 ${
-                    myPriv.team === 'sun'
-                      ? 'bg-[#B45309] hover:bg-[#92400E]'
-                      : 'bg-[#3730A3] hover:bg-[#312E81]'
+                    isLiveCoop
+                      ? 'bg-[#3730A3] hover:bg-[#312E81]'
+                      : myPriv.team === 'sun'
+                        ? 'bg-[#B45309] hover:bg-[#92400E]'
+                        : 'bg-[#3730A3] hover:bg-[#312E81]'
                   }`}
                 >
                   <span className="inline-flex items-center justify-center gap-2">
                     <Send className="w-4 h-4" />
-                    {pub.scribeChoosingTeam === myPriv.team
-                      ? 'Sent! Waiting for Scribe to pick 1…'
-                      : pub.activeTurnTeam !== myPriv.team
-                        ? `Wait for ${myPriv.team === 'sun' ? 'Sun' : 'Star'} Team's Turn`
-                        : `Offer 2 Questions to ${myPriv.team === 'sun' ? 'Sun' : 'Star'} Scribe`}
+                    {isLiveCoop && liveRemaining <= 0
+                      ? '0 Letters Left — Use Remaining Rows to Guess!'
+                      : pub.scribeChoosingTeam === myPriv.team
+                        ? 'Sent! Waiting for Scribe to pick 1…'
+                        : !isLiveCoop && pub.activeTurnTeam !== myPriv.team
+                          ? `Wait for ${myPriv.team === 'sun' ? 'Sun' : 'Star'} Team's Turn`
+                          : isLiveCoop
+                            ? 'Offer 2 Questions to Club Scribe'
+                            : `Offer 2 Questions to ${myPriv.team === 'sun' ? 'Sun' : 'Star'} Scribe`}
                   </span>
                 </button>
 
@@ -1477,12 +2060,25 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
               {pub.isWritingClue ? (
                 <div className="space-y-4">
+                  {isLiveCoop && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] text-xs font-bold text-[#3730A3]">
+                      <span>This clue: −{liveClueCost} letter{liveClueCost === 1 ? '' : 's'}</span>
+                      <span className={liveRemaining <= 3 ? 'text-[#9F1239] font-extrabold' : ''}>
+                        {liveRemaining === 0
+                          ? 'Inkwell Empty (0 left) — FREEZE or Finish now!'
+                          : `${liveRemaining} letter${liveRemaining === 1 ? '' : 's'} left in budget`}
+                      </span>
+                    </div>
+                  )}
+
                   <div className="whiteboard-frame rounded-2xl p-5 min-h-[88px] flex flex-wrap items-center justify-center gap-1.5">
                     {pub.liveLetters.length === 0 ? (
                       <span className="text-sm font-semibold text-[#525B6E]">
                         {canIWriteLetters
                           ? 'Type 1 letter at a time below…'
-                          : `Waiting for ${pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Scribe to write…`}
+                          : isLiveCoop
+                            ? 'Waiting for Club Scribe to write…'
+                            : `Waiting for ${pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Scribe to write…`}
                       </span>
                     ) : (
                       pub.liveLetters.split('').map((ch, idx) => (
@@ -1500,13 +2096,18 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
+                        disabled={isLiveCoop && liveRemaining <= 0}
                         value={nextCharInput}
                         onChange={(e) => {
                           const val = e.target.value;
                           if (val.length > 0) doAppendLetter(val.slice(-1));
                         }}
-                        placeholder="Type next letter…"
-                        className="flex-1 px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                        placeholder={
+                          isLiveCoop && liveRemaining <= 0
+                            ? '0 letters left — tap FREEZE or Finish!'
+                            : 'Type next letter…'
+                        }
+                        className="flex-1 px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#4F46E5] disabled:bg-[#F5EFE6] disabled:text-[#525B6E]"
                       />
                       <button
                         type="button"
@@ -1533,7 +2134,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                         className="inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl font-display font-extrabold text-base text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
                       >
                         <Hand className="w-5 h-5" />
-                        FREEZE! (Stop)
+                        {isLiveCoop ? 'FREEZE! (Save Letters)' : 'FREEZE! (Stop)'}
                       </button>
                       {canIWriteLetters && (
                         <button
@@ -1551,8 +2152,13 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               ) : pub.isGuessingObject ? (
                 <div className="space-y-3 rounded-2xl bg-[#ECFDF5] border-2 border-[#047857] p-4">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
-                    🔎 {pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team Is Spelling the Secret
-                    Object Letter-by-Letter!
+                    🔎{' '}
+                    {isLiveCoop
+                      ? 'Detective Club'
+                      : pub.activeTurnTeam === 'sun'
+                        ? 'Sun Team'
+                        : 'Star Team'}{' '}
+                    Is Spelling the Secret Object Letter-by-Letter!
                   </p>
                   <div className="whiteboard-frame rounded-xl p-4 min-h-[64px] flex flex-wrap items-center justify-center gap-1.5">
                     {pub.liveGuessPrefix.length === 0 ? (
@@ -1630,6 +2236,15 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                           >
                             Wrong Guess
                           </button>
+                          {isLiveCoop && liveRemaining <= 0 && (
+                            <button
+                              type="button"
+                              onClick={closeCoopAsColdCase}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+                            >
+                              Cold Case
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}
@@ -1638,129 +2253,221 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               )}
             </div>
 
-            {/* 8-Row Sun vs. Star Case Pad (Asymmetric Bonus Letter Rows: Sun 4/6/7, Star 3/5/6) */}
-            <div className="cardstock-card rounded-2xl p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h3 className="font-display text-base font-bold text-[#1F2430]">
-                  8-Row Case Pad (Sun vs. Star)
-                </h3>
-                <span className="text-[11px] font-bold text-[#525B6E]">
-                  ⭐ Bonus Letter: Sun #4,6,7 · Star #3,5,6
-                </span>
-              </div>
-
-              <div className="grid grid-cols-[28px_1fr_1fr] gap-2 text-xs font-extrabold uppercase tracking-wider mb-2 px-1">
-                <span />
-                <div className="text-[#92400E] flex items-center gap-1">
-                  <Sun className="w-3.5 h-3.5" /> Sun Clues
+            {/* Case Pad (Single Shared Co-op Pad OR 8-Row Sun vs. Star Pad) */}
+            {isLiveCoop ? (
+              <div className="cardstock-card rounded-2xl p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h3 className="font-display text-base font-bold text-[#1F2430]">
+                    {liveMaxRows}-Row Co-op Detective Pad
+                  </h3>
+                  <span className="text-[11px] font-bold text-[#525B6E]">
+                    ⭐ Free Bonus Rows: #{liveCoopConfig.bonusRows.join(', #')}
+                  </span>
                 </div>
-                <div className="text-[#3730A3] flex items-center gap-1">
-                  <Star className="w-3.5 h-3.5" /> Star Clues
-                </div>
-              </div>
 
-              <div className="space-y-1.5">
-                {Array.from({ length: MAX_ROUNDS }, (_, i) => i + 1).map((rowNum) => {
-                  const sunClue = pub.clues.find((c) => c.team === 'sun' && c.row === rowNum);
-                  const starClue = pub.clues.find((c) => c.team === 'star' && c.row === rowNum);
-                  const sunBonus = BONUS_LETTER_ROWS.sun.includes(rowNum);
-                  const starBonus = BONUS_LETTER_ROWS.star.includes(rowNum);
+                <div className="space-y-1.5">
+                  {Array.from({ length: liveMaxRows }, (_, i) => i + 1).map((rowNum) => {
+                    const rowClue = pub.clues.find((c) => c.row === rowNum);
+                    const isBonus = liveCoopConfig.bonusRows.includes(rowNum);
+                    const isClueRow =
+                      rowClue && (rowClue.status === 'freeze' || rowClue.status === 'complete');
+                    const rowCost = isClueRow
+                      ? Math.max(
+                          0,
+                          countBudgetLetters(rowClue.letters) - (rowClue.freeBonusLetters ?? 0)
+                        )
+                      : 0;
 
-                  return (
-                    <div
-                      key={rowNum}
-                      className="grid grid-cols-[28px_1fr_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
-                    >
-                      <div className="text-center">
-                        <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
-                      </div>
-
+                    return (
                       <div
-                        className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
-                          sunBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
-                        }`}
+                        key={rowNum}
+                        className="grid grid-cols-[28px_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
                       >
-                        {sunClue ? (
-                          <span className="font-mono text-xs font-extrabold tracking-widest">
-                            {sunClue.status === 'guess-miss' ? (
-                              <>
-                                <span className="text-[#047857]">{sunClue.letters}</span>
-                                <span className="text-[#BE123C] line-through ml-0.5">
-                                  {sunClue.wrongLetter || '✗'}
+                        <div className="text-center">
+                          <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
+                        </div>
+
+                        <div
+                          className={`px-3 py-1.5 rounded-lg border min-h-[36px] flex items-center justify-between gap-2 ${
+                            isBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
+                          }`}
+                        >
+                          {rowClue ? (
+                            <span className="font-mono text-xs font-extrabold tracking-widest">
+                              {rowClue.status === 'guess-miss' ? (
+                                <>
+                                  <span className="text-[#047857]">{rowClue.letters}</span>
+                                  <span className="text-[#BE123C] line-through ml-0.5">
+                                    {rowClue.wrongLetter || '✗'}
+                                  </span>
+                                </>
+                              ) : (
+                                <span
+                                  className={
+                                    rowClue.status === 'guess-win'
+                                      ? 'text-[#047857]'
+                                      : 'text-[#1F2430]'
+                                  }
+                                >
+                                  {rowClue.letters}
+                                  {rowClue.status === 'freeze'
+                                    ? '…'
+                                    : rowClue.status === 'complete'
+                                      ? '.'
+                                      : ''}
                                 </span>
-                              </>
-                            ) : (
-                              <span
-                                className={
-                                  sunClue.status === 'guess-win'
-                                    ? 'text-[#047857]'
-                                    : 'text-[#1F2430]'
-                                }
-                              >
-                                {sunClue.letters}
-                                {sunClue.status === 'freeze'
-                                  ? '…'
-                                  : sunClue.status === 'complete'
-                                    ? '.'
-                                    : ''}
+                              )}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-[#525B6E]">—</span>
+                          )}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {isClueRow && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#EEF2FF] text-[#3730A3] text-[10px] font-extrabold tabular-nums">
+                                −{rowCost}L
                               </span>
                             )}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-[#525B6E]">—</span>
-                        )}
-                        {sunBonus && (
-                          <span className="text-[10px] shrink-0" title="Sun Bonus Letter Row (+1 letter)">
-                            ⭐
-                          </span>
-                        )}
-                      </div>
-
-                      <div
-                        className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
-                          starBonus ? 'bg-[#EEF2FF] border-[#C7D2FE]' : 'bg-white border-[#E5DFD3]'
-                        }`}
-                      >
-                        {starClue ? (
-                          <span className="font-mono text-xs font-extrabold tracking-widest">
-                            {starClue.status === 'guess-miss' ? (
-                              <>
-                                <span className="text-[#047857]">{starClue.letters}</span>
-                                <span className="text-[#BE123C] line-through ml-0.5">
-                                  {starClue.wrongLetter || '✗'}
-                                </span>
-                              </>
-                            ) : (
-                              <span
-                                className={
-                                  starClue.status === 'guess-win'
-                                    ? 'text-[#047857]'
-                                    : 'text-[#1F2430]'
-                                }
-                              >
-                                {starClue.letters}
-                                {starClue.status === 'freeze'
-                                  ? '…'
-                                  : starClue.status === 'complete'
-                                    ? '.'
-                                    : ''}
+                            {rowClue?.freeBonusLetters ? (
+                              <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] text-[10px] font-extrabold">
+                                +{rowClue.freeBonusLetters}⭐ free
+                              </span>
+                            ) : null}
+                            {isBonus && (
+                              <span className="text-[10px]" title="Free Bonus Letter Row (+0 budget)">
+                                ⭐
                               </span>
                             )}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-[#525B6E]">—</span>
-                        )}
-                        {starBonus && (
-                          <span className="text-[10px] shrink-0" title="Star Bonus Letter Row (+1 letter)">
-                            ⭐
-                          </span>
-                        )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="cardstock-card rounded-2xl p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h3 className="font-display text-base font-bold text-[#1F2430]">
+                    8-Row Case Pad (Sun vs. Star)
+                  </h3>
+                  <span className="text-[11px] font-bold text-[#525B6E]">
+                    ⭐ Bonus Letter: Sun #4,6,7 · Star #3,5,6
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-[28px_1fr_1fr] gap-2 text-xs font-extrabold uppercase tracking-wider mb-2 px-1">
+                  <span />
+                  <div className="text-[#92400E] flex items-center gap-1">
+                    <Sun className="w-3.5 h-3.5" /> Sun Clues
+                  </div>
+                  <div className="text-[#3730A3] flex items-center gap-1">
+                    <Star className="w-3.5 h-3.5" /> Star Clues
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  {Array.from({ length: MAX_ROUNDS }, (_, i) => i + 1).map((rowNum) => {
+                    const sunClue = pub.clues.find((c) => c.team === 'sun' && c.row === rowNum);
+                    const starClue = pub.clues.find((c) => c.team === 'star' && c.row === rowNum);
+                    const sunBonus = BONUS_LETTER_ROWS.sun.includes(rowNum);
+                    const starBonus = BONUS_LETTER_ROWS.star.includes(rowNum);
+
+                    return (
+                      <div
+                        key={rowNum}
+                        className="grid grid-cols-[28px_1fr_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
+                      >
+                        <div className="text-center">
+                          <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
+                        </div>
+
+                        <div
+                          className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
+                            sunBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
+                          }`}
+                        >
+                          {sunClue ? (
+                            <span className="font-mono text-xs font-extrabold tracking-widest">
+                              {sunClue.status === 'guess-miss' ? (
+                                <>
+                                  <span className="text-[#047857]">{sunClue.letters}</span>
+                                  <span className="text-[#BE123C] line-through ml-0.5">
+                                    {sunClue.wrongLetter || '✗'}
+                                  </span>
+                                </>
+                              ) : (
+                                <span
+                                  className={
+                                    sunClue.status === 'guess-win'
+                                      ? 'text-[#047857]'
+                                      : 'text-[#1F2430]'
+                                  }
+                                >
+                                  {sunClue.letters}
+                                  {sunClue.status === 'freeze'
+                                    ? '…'
+                                    : sunClue.status === 'complete'
+                                      ? '.'
+                                      : ''}
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-[#525B6E]">—</span>
+                          )}
+                          {sunBonus && (
+                            <span className="text-[10px] shrink-0" title="Sun Bonus Letter Row (+1 letter)">
+                              ⭐
+                            </span>
+                          )}
+                        </div>
+
+                        <div
+                          className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
+                            starBonus ? 'bg-[#EEF2FF] border-[#C7D2FE]' : 'bg-white border-[#E5DFD3]'
+                          }`}
+                        >
+                          {starClue ? (
+                            <span className="font-mono text-xs font-extrabold tracking-widest">
+                              {starClue.status === 'guess-miss' ? (
+                                <>
+                                  <span className="text-[#047857]">{starClue.letters}</span>
+                                  <span className="text-[#BE123C] line-through ml-0.5">
+                                    {starClue.wrongLetter || '✗'}
+                                  </span>
+                                </>
+                              ) : (
+                                <span
+                                  className={
+                                    starClue.status === 'guess-win'
+                                      ? 'text-[#047857]'
+                                      : 'text-[#1F2430]'
+                                  }
+                                >
+                                  {starClue.letters}
+                                  {starClue.status === 'freeze'
+                                    ? '…'
+                                    : starClue.status === 'complete'
+                                      ? '.'
+                                      : ''}
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-[#525B6E]">—</span>
+                          )}
+                          {starBonus && (
+                            <span className="text-[10px] shrink-0" title="Star Bonus Letter Row (+1 letter)">
+                              ⭐
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1770,69 +2477,206 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   // ============================================================================
   // SOLO MODE (Single-device pass-and-play detective experience)
   // ============================================================================
-  const currentRowForActiveTeam = activeTurnTeam === 'sun' ? sunTurnCount : starTurnCount;
-  const bonusKey = `${activeTurnTeam}-${currentRowForActiveTeam}`;
+  const isCoop = playMode === 'coop';
+  const soloMaxRows = isCoop ? coopConfig.rows : MAX_ROUNDS;
+  const currentRowForActiveTeam = isCoop
+    ? sunTurnCount
+    : activeTurnTeam === 'sun'
+      ? sunTurnCount
+      : starTurnCount;
+  const bonusKey = `${isCoop ? 'sun' : activeTurnTeam}-${currentRowForActiveTeam}`;
+  const soloBonusRows = isCoop ? coopConfig.bonusRows : BONUS_LETTER_ROWS[activeTurnTeam];
   const isBonusRowAvailable =
-    BONUS_LETTER_ROWS[activeTurnTeam].includes(currentRowForActiveTeam) &&
+    soloBonusRows.includes(currentRowForActiveTeam) &&
     !claimedBonusRows[bonusKey] &&
     !winnerBanner;
 
-  const activeHand = activeTeamTab === 'sun' ? sunHand : starHand;
-  const activeOfferList = selectedOffers[activeTeamTab];
-  const mulliganUsed = activeTeamTab === 'sun' ? sunMulliganUsed : starMulliganUsed;
+  const effectiveTab: TeamSide = isCoop ? 'sun' : activeTeamTab;
+  const activeHand = effectiveTab === 'sun' ? sunHand : starHand;
+  const activeOfferList = selectedOffers[effectiveTab];
+  const mulliganUsed = effectiveTab === 'sun' ? sunMulliganUsed : starMulliganUsed;
   const activeTabAnswered = clues.filter(
-    (c) => c.team === activeTeamTab && (c.status === 'freeze' || c.status === 'complete')
+    (c) => c.team === effectiveTab && (c.status === 'freeze' || c.status === 'complete')
   );
+
+  const soloBudgetPct =
+    coopConfig.budget > 0
+      ? Math.max(0, Math.min(100, (coopLettersRemaining / coopConfig.budget) * 100))
+      : 0;
+  const soloRowsUsed = winnerBanner
+    ? Math.min(soloMaxRows, clues.length || currentRowForActiveTeam)
+    : Math.min(soloMaxRows, currentRowForActiveTeam);
+  const soloCoopRank =
+    isCoop && winnerBanner
+      ? getCoopCaseRank(
+          winnerBanner !== 'unsolved',
+          soloRowsUsed,
+          soloMaxRows,
+          coopLettersRemaining,
+          coopConfig.budget
+        )
+      : null;
 
   return (
     <div className="space-y-5">
-      {/* Top Case Score & Status Strip */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border ${
-              activeTurnTeam === 'sun'
-                ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
-                : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]'
-            }`}
-          >
-            {activeTurnTeam === 'sun' ? (
-              <Sun className="w-3.5 h-3.5 text-[#B45309]" />
-            ) : (
-              <Star className="w-3.5 h-3.5 text-[#4F46E5]" />
-            )}
-            {activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Turn • Row{' '}
-            {Math.min(MAX_ROUNDS, currentRowForActiveTeam)} / {MAX_ROUNDS}
-          </span>
+      {/* Top Case Score, Mode Toggle & Status Strip */}
+      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
+            <button
+              type="button"
+              onClick={() => startFreshCase('teams')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                !isCoop
+                  ? 'bg-[#3730A3] text-white shadow-sm'
+                  : 'text-[#525B6E] hover:text-[#1F2430]'
+              }`}
+            >
+              Sun vs. Star (Teams)
+            </button>
+            <button
+              type="button"
+              onClick={() => startFreshCase('coop')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                isCoop
+                  ? 'bg-[#3730A3] text-white shadow-sm'
+                  : 'text-[#525B6E] hover:text-[#1F2430]'
+              }`}
+            >
+              Co-op: Letter-Budget
+            </button>
+          </div>
 
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
-            <span className="text-[#B45309]">☀️ Sun: {wins.sun}</span>
-            <span className="text-[#D3C9B8]">|</span>
-            <span className="text-[#3730A3]">⭐ Star: {wins.star}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openScorekeeper}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+            >
+              <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
+              Scores
+            </button>
+            <button
+              type="button"
+              onClick={() => startFreshCase()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81] transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              New Case
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={openScorekeeper}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-          >
-            <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
-            Scores
-          </button>
-          <button
-            type="button"
-            onClick={startFreshCase}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81] transition"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            New Case
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isCoop ? (
+              <>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
+                  <Search className="w-3.5 h-3.5" />
+                  Detective Club • Row {Math.min(soloMaxRows, currentRowForActiveTeam)} / {soloMaxRows}
+                </span>
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
+                  <span className="text-[#047857]">✓ Solved: {coopWins.solved}</span>
+                  <span className="text-[#D3C9B8]">|</span>
+                  <span className="text-[#525B6E]">Cold: {coopWins.unsolved}</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border ${
+                    activeTurnTeam === 'sun'
+                      ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
+                      : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]'
+                  }`}
+                >
+                  {activeTurnTeam === 'sun' ? (
+                    <Sun className="w-3.5 h-3.5 text-[#B45309]" />
+                  ) : (
+                    <Star className="w-3.5 h-3.5 text-[#4F46E5]" />
+                  )}
+                  {activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Turn • Row{' '}
+                  {Math.min(MAX_ROUNDS, currentRowForActiveTeam)} / {MAX_ROUNDS}
+                </span>
+
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
+                  <span className="text-[#B45309]">☀️ Sun: {wins.sun}</span>
+                  <span className="text-[#D3C9B8]">|</span>
+                  <span className="text-[#3730A3]">⭐ Star: {wins.star}</span>
+                </div>
+              </>
+            )}
+          </div>
+
+          {isCoop && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(Object.keys(COOP_DIFFICULTIES) as CoopDifficultyId[]).map((diffId) => {
+                const cfg = COOP_DIFFICULTIES[diffId];
+                const active = coopDifficulty === diffId;
+                return (
+                  <button
+                    key={diffId}
+                    type="button"
+                    onClick={() => startFreshCase('coop', diffId)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                      active
+                        ? 'bg-[#1F2430] text-white border-[#1F2430]'
+                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                    }`}
+                  >
+                    {cfg.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
+
+        {/* Shared Letter Budget Bar (Co-op Mode Only) */}
+        {isCoop && (
+          <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#3730A3]">
+                  Shared Inkwell Letter Budget
+                </span>
+                <p className="text-xs text-[#525B6E]">
+                  Every letter the Scribe writes deducts <strong>1</strong> — shout{' '}
+                  <strong>FREEZE!</strong> early to save letters for future rows! Bonus Letter rows are{' '}
+                  <strong>FREE</strong>.
+                </p>
+              </div>
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-extrabold tabular-nums border ${
+                  coopLettersRemaining <= 5
+                    ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF]'
+                    : soloBudgetPct <= 35
+                      ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
+                      : 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                }`}
+              >
+                {coopLettersRemaining} / {coopConfig.budget} Letters Left
+              </span>
+            </div>
+            <div className="h-2.5 rounded-full bg-white border border-[#E5DFD3] overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${soloBudgetPct}%`,
+                  backgroundColor:
+                    coopLettersRemaining <= 5
+                      ? '#BE123C'
+                      : soloBudgetPct <= 35
+                        ? '#D97706'
+                        : '#3730A3',
+                }}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Bonus Letter Row Reminder Banner (Sun: 4/6/7 · Star: 3/5/6) */}
+      {/* Bonus Letter Row Reminder Banner */}
       {isBonusRowAvailable && (
         <div className="rounded-2xl border-2 border-[#B45309] bg-[#FFFBEB] p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -1841,12 +2685,14 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             </div>
             <div>
               <p className="font-display font-bold text-sm sm:text-base text-[#92400E]">
-                Row {currentRowForActiveTeam} Bonus Letter Active for{' '}
-                {activeTurnTeam === 'sun' ? 'Sun Team' : 'Star Team'}!
+                {isCoop
+                  ? `Row ${currentRowForActiveTeam} FREE Bonus Letter Active (+0 Budget Cost)!`
+                  : `Row ${currentRowForActiveTeam} Bonus Letter Active for ${activeTurnTeam === 'sun' ? 'Sun Team' : 'Star Team'}!`}
               </p>
               <p className="text-xs text-[#78350F]">
-                Before taking your normal turn, request <strong>+1 extra letter</strong> on ANY
-                unfinished clue on the board (yours or the rival team&apos;s!).
+                {isCoop
+                  ? 'Before taking this row, request +1 FREE extra letter on ANY frozen clue on your pad!'
+                  : 'Before taking your normal turn, request +1 extra letter on ANY unfinished clue on the board (yours or the rival team\'s!).'}
               </p>
             </div>
           </div>
@@ -1860,7 +2706,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               }}
               className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#B45309] hover:bg-[#92400E] transition"
             >
-              Use Bonus Letter (+1)
+              {isCoop ? 'Use Free Bonus Letter (+1)' : 'Use Bonus Letter (+1)'}
             </button>
           ) : (
             <button
@@ -1919,45 +2765,78 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         </div>
       )}
 
-      {/* Victory Banner + Award Points */}
+      {/* Victory / Co-op Rank Banner + Award Points */}
       {winnerBanner && (
-        <div className="rounded-2xl border-2 border-[#047857] bg-[#ECFDF5] p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-display text-2xl font-extrabold text-[#065F46]">
-                {winnerBanner === 'sun'
-                  ? '☀️ Sun Team Cracked the Case!'
-                  : winnerBanner === 'star'
-                    ? '⭐ Star Team Cracked the Case!'
-                    : '🔎 All 8 Rows Filled — Case Closes Unsolved!'}
-              </h3>
-              {secretObject && (
-                <p className="text-sm font-semibold text-[#047857] mt-0.5">
-                  The Secret Object was: <strong className="uppercase">{secretObject}</strong>
+        isCoop && soloCoopRank ? (
+          <div
+            className={`rounded-2xl border-2 p-5 space-y-3 ${
+              winnerBanner !== 'unsolved'
+                ? 'border-[#047857] bg-[#ECFDF5]'
+                : 'border-[#475569] bg-[#FAF7F2]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${
+                    winnerBanner !== 'unsolved'
+                      ? 'bg-[#047857] text-white'
+                      : 'bg-[#475569] text-white'
+                  }`}
+                >
+                  <Trophy className="w-3.5 h-3.5" />
+                  {soloCoopRank.badge}
+                </span>
+                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+                  {soloCoopRank.title}
+                </h3>
+                <p className="text-xs sm:text-sm font-semibold text-[#525B6E]">
+                  {soloCoopRank.subtitle}
                 </p>
-              )}
+                {secretObject && (
+                  <p className="text-sm font-bold text-[#047857]">
+                    The Secret Object was: <strong className="uppercase">{secretObject}</strong>
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => startFreshCase('coop')}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81]"
+              >
+                Start Next Co-op Case
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={startFreshCase}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
-            >
-              Start Another Case
-            </button>
-          </div>
 
-          {winnerBanner !== 'unsolved' && players.length > 0 && (
-            <div className="pt-3 border-t border-[#A7F3D0]">
-              <p className="text-xs font-bold text-[#065F46] mb-2">
-                Tap winning team members to award +1 victory point in Scorekeeper:
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
+              <span className="px-3 py-1 rounded-lg bg-white border border-[#E5DFD3] text-xs font-extrabold text-[#1F2430]">
+                Rows Used: {soloRowsUsed} / {soloMaxRows}
+              </span>
+              <span className="px-3 py-1 rounded-lg bg-white border border-[#E5DFD3] text-xs font-extrabold text-[#3730A3]">
+                Letters Saved: {coopLettersRemaining} / {coopConfig.budget}
+              </span>
+            </div>
+
+            {winnerBanner !== 'unsolved' && players.length > 0 && (
+              <div className="pt-3 border-t border-[#A7F3D0] flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    players.forEach((p) =>
+                      awardPoints(p.id, 1, `Invisible Ink Co-op Solved (${soloCoopRank.badge})`)
+                    );
+                    playChime(soundEnabled);
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#047857] text-white hover:bg-[#065F46] transition"
+                >
+                  +1 All Players
+                </button>
                 {players.map((p) => (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => {
-                      awardPoints(p.id, 1, `Invisible Ink Win (${winnerBanner.toUpperCase()})`);
+                      awardPoints(p.id, 1, `Invisible Ink Co-op Solved`);
                       playChime(soundEnabled);
                     }}
                     className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition"
@@ -1966,23 +2845,90 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                   </button>
                 ))}
               </div>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-2xl border-2 border-[#047857] bg-[#ECFDF5] p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-2xl font-extrabold text-[#065F46]">
+                  {winnerBanner === 'sun'
+                    ? '☀️ Sun Team Cracked the Case!'
+                    : winnerBanner === 'star'
+                      ? '⭐ Star Team Cracked the Case!'
+                      : '🔎 All 8 Rows Filled — Case Closes Unsolved!'}
+                </h3>
+                {secretObject && (
+                  <p className="text-sm font-semibold text-[#047857] mt-0.5">
+                    The Secret Object was: <strong className="uppercase">{secretObject}</strong>
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => startFreshCase()}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
+              >
+                Start Another Case
+              </button>
             </div>
-          )}
-        </div>
+
+            {winnerBanner !== 'unsolved' && players.length > 0 && (
+              <div className="pt-3 border-t border-[#A7F3D0]">
+                <p className="text-xs font-bold text-[#065F46] mb-2">
+                  Tap winning team members to award +1 victory point in Scorekeeper:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {players.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        awardPoints(p.id, 1, `Invisible Ink Win (${winnerBanner.toUpperCase()})`);
+                        playChime(soundEnabled);
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition"
+                    >
+                      +1 {p.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )
       )}
 
-      {/* Scribe Vault: PrivacyCurtain for Both Scribes */}
+      {/* Scribe Vault: PrivacyCurtain */}
       <PrivacyCurtain
         mode="tap"
         markerColorId="indigo"
-        title={secretObject ? 'Secret Object Locked (Scribes Only)' : 'Scribes: Pick Your Secret Object'}
+        title={
+          secretObject
+            ? isCoop
+              ? 'Secret Object Locked (Club Scribe Only)'
+              : 'Secret Object Locked (Scribes Only)'
+            : isCoop
+              ? 'Club Scribe: Pick the Secret Object'
+              : 'Scribes: Pick Your Secret Object'
+        }
         subtitle={
           secretObject
-            ? 'Tap below ONLY if both Scribes need to re-verify the Secret Object.'
-            : `Both Scribes (Sun & Star) peek together at a 6-word Object Card (${ALL_INVISIBLE_INK_OBJECTS.length} objects) and lock in 1 Secret Object.`
+            ? isCoop
+              ? 'Tap below ONLY if the Club Scribe needs to re-verify the Secret Object.'
+              : 'Tap below ONLY if both Scribes need to re-verify the Secret Object.'
+            : isCoop
+              ? `The 1 Club Scribe peeks privately at a 6-word Object Card (${ALL_INVISIBLE_INK_OBJECTS.length} objects) and locks in 1 Secret Object while Detectives look away.`
+              : `Both Scribes (Sun & Star) peek together at a 6-word Object Card (${ALL_INVISIBLE_INK_OBJECTS.length} objects) and lock in 1 Secret Object.`
         }
         revealLabel={
-          secretObject ? 'Scribes Only: Peek at Secret Object' : 'Scribes Only: Choose Secret Object'
+          secretObject
+            ? isCoop
+              ? 'Club Scribe Only: Peek at Secret Object'
+              : 'Scribes Only: Peek at Secret Object'
+            : isCoop
+              ? 'Club Scribe Only: Choose Secret Object'
+              : 'Scribes Only: Choose Secret Object'
         }
         doneLabel="Hide Secret Object"
         resetKey={vaultResetKey}
@@ -2085,47 +3031,61 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       {/* Main Split: Left = Sun & Star 7-Card Question Hands | Right = Live Clue Pad + FREEZE! */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-6 cardstock-card rounded-2xl p-5 flex flex-col">
-          <div className="grid grid-cols-2 gap-2 mb-4">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTeamTab('sun');
-                setShowAnsweredLog(false);
-                playClick(soundEnabled);
-              }}
-              className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${
-                activeTeamTab === 'sun'
-                  ? 'bg-[#B45309] text-white border-[#92400E] shadow-xs'
-                  : 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A] hover:bg-[#FEF3C7]'
-              }`}
-            >
-              <Sun className="w-4 h-4" />
-              Sun Hand (7)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTeamTab('star');
-                setShowAnsweredLog(false);
-                playClick(soundEnabled);
-              }}
-              className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${
-                activeTeamTab === 'star'
-                  ? 'bg-[#3730A3] text-white border-[#312E81] shadow-xs'
-                  : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE] hover:bg-[#E0E7FF]'
-              }`}
-            >
-              <Star className="w-4 h-4" />
-              Star Hand (7)
-            </button>
-          </div>
+          {isCoop ? (
+            <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-[#E5DFD3]">
+              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
+                <Search className="w-3.5 h-3.5" />
+                Detective Club Hand (7 Cards)
+              </span>
+              <span className="text-xs font-bold text-[#525B6E]">1 Shared Team</span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 mb-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTeamTab('sun');
+                  setShowAnsweredLog(false);
+                  playClick(soundEnabled);
+                }}
+                className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${
+                  activeTeamTab === 'sun'
+                    ? 'bg-[#B45309] text-white border-[#92400E] shadow-xs'
+                    : 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A] hover:bg-[#FEF3C7]'
+                }`}
+              >
+                <Sun className="w-4 h-4" />
+                Sun Hand (7)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTeamTab('star');
+                  setShowAnsweredLog(false);
+                  playClick(soundEnabled);
+                }}
+                className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${
+                  activeTeamTab === 'star'
+                    ? 'bg-[#3730A3] text-white border-[#312E81] shadow-xs'
+                    : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE] hover:bg-[#E0E7FF]'
+                }`}
+              >
+                <Star className="w-4 h-4" />
+                Star Hand (7)
+              </button>
+            </div>
+          )}
 
-          {scribeChoicePhase === activeTeamTab ? (
+          {scribeChoicePhase === effectiveTab ? (
             <div className="rounded-2xl border-2 border-[#4F46E5] bg-[#FAF7F2] p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#3730A3]">
-                  {activeTeamTab === 'sun' ? '☀️ Sun Scribe' : '⭐ Star Scribe'}: Tap the 1
-                  Question You Will Answer
+                  {isCoop
+                    ? '🖋️ Club Scribe'
+                    : effectiveTab === 'sun'
+                      ? '☀️ Sun Scribe'
+                      : '⭐ Star Scribe'}
+                  : Tap the 1 Question You Will Answer
                 </p>
                 <button
                   type="button"
@@ -2136,15 +3096,14 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 </button>
               </div>
               <p className="text-xs text-[#525B6E]">
-                The unselected question is automatically discarded publicly and your team&apos;s
-                hand refills to 7!
+                The unselected question is automatically discarded publicly and your hand refills to 7!
               </p>
               <div className="space-y-2.5">
                 {activeOfferList.map((q) => (
                   <button
                     key={q}
                     type="button"
-                    onClick={() => handleScribePickQuestion(activeTeamTab, q)}
+                    onClick={() => handleScribePickQuestion(effectiveTab, q)}
                     className="w-full text-left p-4 rounded-xl bg-white border-2 border-[#D3C9B8] hover:border-[#4F46E5] hover:bg-[#EEF2FF] transition"
                   >
                     <p className="font-display font-bold text-base text-[#1F2430]">{q}</p>
@@ -2165,7 +3124,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 <button
                   type="button"
                   disabled={mulliganUsed}
-                  onClick={() => handleMulligan(activeTeamTab)}
+                  onClick={() => handleMulligan(effectiveTab)}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] disabled:opacity-45"
                 >
                   <RefreshCw className="w-3 h-3" />
@@ -2180,12 +3139,14 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                     <button
                       key={q}
                       type="button"
-                      onClick={() => toggleOfferQuestion(activeTeamTab, q)}
+                      onClick={() => toggleOfferQuestion(effectiveTab, q)}
                       className={`w-full text-left px-3.5 py-2.5 rounded-xl border-2 text-sm font-semibold flex items-center justify-between gap-2 transition ${
                         selected
-                          ? activeTeamTab === 'sun'
-                            ? 'bg-[#FFFBEB] border-[#B45309] text-[#92400E]'
-                            : 'bg-[#EEF2FF] border-[#4F46E5] text-[#3730A3]'
+                          ? isCoop
+                            ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#3730A3]'
+                            : effectiveTab === 'sun'
+                              ? 'bg-[#FFFBEB] border-[#B45309] text-[#92400E]'
+                              : 'bg-[#EEF2FF] border-[#4F46E5] text-[#3730A3]'
                           : 'bg-white border-[#E5DFD3] text-[#1F2430] hover:bg-[#FAF7F2]'
                       }`}
                     >
@@ -2199,20 +3160,30 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               <div className="mt-4 pt-3 border-t border-[#E5DFD3]">
                 <button
                   type="button"
-                  disabled={activeOfferList.length !== 2 || !!winnerBanner}
+                  disabled={
+                    activeOfferList.length !== 2 ||
+                    !!winnerBanner ||
+                    (isCoop && coopLettersRemaining <= 0)
+                  }
                   onClick={() => {
-                    setScribeChoicePhase(activeTeamTab);
+                    setScribeChoicePhase(effectiveTab);
                     playClick(soundEnabled);
                   }}
                   className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white shadow-xs transition disabled:opacity-40 ${
-                    activeTeamTab === 'sun'
-                      ? 'bg-[#B45309] hover:bg-[#92400E]'
-                      : 'bg-[#3730A3] hover:bg-[#312E81]'
+                    isCoop
+                      ? 'bg-[#3730A3] hover:bg-[#312E81]'
+                      : effectiveTab === 'sun'
+                        ? 'bg-[#B45309] hover:bg-[#92400E]'
+                        : 'bg-[#3730A3] hover:bg-[#312E81]'
                   }`}
                 >
                   <span className="inline-flex items-center justify-center gap-2">
                     <Send className="w-4 h-4" />
-                    Offer 2 Questions to {activeTeamTab === 'sun' ? 'Sun' : 'Star'} Scribe
+                    {isCoop && coopLettersRemaining <= 0
+                      ? '0 Letters Left — Use Remaining Rows to Guess!'
+                      : isCoop
+                        ? 'Offer 2 Questions to Club Scribe'
+                        : `Offer 2 Questions to ${effectiveTab === 'sun' ? 'Sun' : 'Star'} Scribe`}
                   </span>
                 </button>
               </div>
@@ -2229,8 +3200,9 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               >
                 <span className="inline-flex items-center gap-1">
                   <BookOpen className="w-3.5 h-3.5" />
-                  Peek {activeTeamTab === 'sun' ? 'Sun' : 'Star'} Team&apos;s Answered Questions (
-                  {activeTabAnswered.length})
+                  {isCoop
+                    ? `Peek Club's Answered Questions (${activeTabAnswered.length})`
+                    : `Peek ${activeTeamTab === 'sun' ? 'Sun' : 'Star'} Team's Answered Questions (${activeTabAnswered.length})`}
                 </span>
                 {showAnsweredLog ? (
                   <ChevronUp className="w-3.5 h-3.5" />
@@ -2294,19 +3266,22 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                   stop early!
                 </p>
               </div>
-              {!isWritingClue && !isGuessingObject && !winnerBanner && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsWritingClue(true);
-                    setLiveLetters('');
-                    playClick(soundEnabled);
-                  }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                >
-                  Open Quick Pad
-                </button>
-              )}
+              {!isWritingClue &&
+                !isGuessingObject &&
+                !winnerBanner &&
+                (!isCoop || coopLettersRemaining > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsWritingClue(true);
+                      setLiveLetters('');
+                      playClick(soundEnabled);
+                    }}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+                  >
+                    Open Quick Pad
+                  </button>
+                )}
             </div>
 
             {guessFeedback && !isWritingClue && (
@@ -2317,9 +3292,22 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
             {isWritingClue ? (
               <div className="space-y-4">
+                {isCoop && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] text-xs font-bold text-[#3730A3]">
+                    <span>
+                      This clue: −{coopLiveLettersCost} letter{coopLiveLettersCost === 1 ? '' : 's'}
+                    </span>
+                    <span className={coopLettersRemaining <= 3 ? 'text-[#9F1239] font-extrabold' : ''}>
+                      {coopLettersRemaining === 0
+                        ? 'Inkwell Empty (0 left) — FREEZE or Finish now!'
+                        : `${coopLettersRemaining} letter${coopLettersRemaining === 1 ? '' : 's'} left in budget`}
+                    </span>
+                  </div>
+                )}
+
                 {activeQuestion && (
                   <div className="px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-semibold text-[#525B6E]">
-                    Secret Question Chosen (active team only):{' '}
+                    Secret Question Chosen{isCoop ? '' : ' (active team only)'}:{' '}
                     <span className="font-bold text-[#1F2430]">{activeQuestion}</span>
                   </div>
                 )}
@@ -2344,6 +3332,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
+                    disabled={isCoop && coopLettersRemaining <= 0}
                     value={nextCharInput}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -2351,8 +3340,12 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                         appendLetterToLiveClue(val.slice(-1));
                       }
                     }}
-                    placeholder="Type next letter here…"
-                    className="flex-1 px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                    placeholder={
+                      isCoop && coopLettersRemaining <= 0
+                        ? '0 letters left — tap FREEZE or Finish!'
+                        : 'Type next letter here…'
+                    }
+                    className="flex-1 px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#4F46E5] disabled:bg-[#F5EFE6] disabled:text-[#525B6E]"
                   />
                   <button
                     type="button"
@@ -2377,7 +3370,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                     className="inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl font-display font-extrabold text-base text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
                   >
                     <Hand className="w-5 h-5" />
-                    FREEZE! (Stop)
+                    {isCoop ? 'FREEZE! (Save Letters)' : 'FREEZE! (Stop)'}
                   </button>
                   <button
                     type="button"
@@ -2393,8 +3386,8 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               <div className="space-y-3 rounded-2xl bg-[#ECFDF5] border-2 border-[#047857] p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
-                    🔎 {activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team: Spell Secret Object
-                    Letter-by-Letter
+                    🔎 {isCoop ? 'Detective Club' : activeTurnTeam === 'sun' ? 'Sun Team' : 'Star Team'}:
+                    Spell Secret Object Letter-by-Letter
                   </p>
                   <button
                     type="button"
@@ -2442,8 +3435,13 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                       Ready to Guess the Secret Object?
                     </p>
                     <p className="text-xs text-[#525B6E]">
-                      {activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team can spell the Secret Object
-                      letter-by-letter (right = table tap · wrong = stop hand)!
+                      {isCoop
+                        ? 'Your Detective Club'
+                        : activeTurnTeam === 'sun'
+                          ? 'Sun Team'
+                          : 'Star Team'}{' '}
+                      can spell the Secret Object letter-by-letter (right = table tap · wrong = stop
+                      hand)!
                     </p>
                   </div>
                   {secretObject && !winnerBanner && (
@@ -2484,135 +3482,236 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                     >
                       Wrong Guess
                     </button>
+                    {isCoop && coopLettersRemaining <= 0 && !winnerBanner && (
+                      <button
+                        type="button"
+                        onClick={closeCoopAsColdCase}
+                        className="px-3 py-2 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+                      >
+                        Cold Case
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* 8-Row Sun vs. Star Case Pad (Asymmetric Bonus Letter Rows: Sun 4/6/7, Star 3/5/6) */}
-          <div className="cardstock-card rounded-2xl p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h3 className="font-display text-base font-bold text-[#1F2430]">
-                8-Row Case Pad (Sun vs. Star)
-              </h3>
-              <span className="text-[11px] font-bold text-[#525B6E]">
-                ⭐ Bonus Letter: Sun #4,6,7 · Star #3,5,6
-              </span>
-            </div>
-
-            <div className="grid grid-cols-[28px_1fr_1fr] gap-2 text-xs font-extrabold uppercase tracking-wider mb-2 px-1">
-              <span />
-              <div className="text-[#92400E] flex items-center gap-1">
-                <Sun className="w-3.5 h-3.5" /> Sun Clues
+          {/* Case Pad (Single Shared Co-op Pad OR 8-Row Sun vs. Star Pad) */}
+          {isCoop ? (
+            <div className="cardstock-card rounded-2xl p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 className="font-display text-base font-bold text-[#1F2430]">
+                  {soloMaxRows}-Row Co-op Detective Pad
+                </h3>
+                <span className="text-[11px] font-bold text-[#525B6E]">
+                  ⭐ Free Bonus Rows: #{coopConfig.bonusRows.join(', #')}
+                </span>
               </div>
-              <div className="text-[#3730A3] flex items-center gap-1">
-                <Star className="w-3.5 h-3.5" /> Star Clues
-              </div>
-            </div>
 
-            <div className="space-y-1.5">
-              {Array.from({ length: MAX_ROUNDS }, (_, i) => i + 1).map((rowNum) => {
-                const sunClue = clues.find((c) => c.team === 'sun' && c.row === rowNum);
-                const starClue = clues.find((c) => c.team === 'star' && c.row === rowNum);
-                const sunBonus = BONUS_LETTER_ROWS.sun.includes(rowNum);
-                const starBonus = BONUS_LETTER_ROWS.star.includes(rowNum);
+              <div className="space-y-1.5">
+                {Array.from({ length: soloMaxRows }, (_, i) => i + 1).map((rowNum) => {
+                  const rowClue = clues.find((c) => c.row === rowNum);
+                  const isBonus = coopConfig.bonusRows.includes(rowNum);
+                  const isClueRow =
+                    rowClue && (rowClue.status === 'freeze' || rowClue.status === 'complete');
+                  const rowCost = isClueRow
+                    ? Math.max(
+                        0,
+                        countBudgetLetters(rowClue.letters) - (rowClue.freeBonusLetters ?? 0)
+                      )
+                    : 0;
 
-                return (
-                  <div
-                    key={rowNum}
-                    className="grid grid-cols-[28px_1fr_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
-                  >
-                    <div className="text-center">
-                      <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
-                    </div>
-
+                  return (
                     <div
-                      className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
-                        sunBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
-                      }`}
+                      key={rowNum}
+                      className="grid grid-cols-[28px_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
                     >
-                      {sunClue ? (
-                        <span className="font-mono text-xs font-extrabold tracking-widest">
-                          {sunClue.status === 'guess-miss' ? (
-                            <>
-                              <span className="text-[#047857]">{sunClue.letters}</span>
-                              <span className="text-[#BE123C] line-through ml-0.5">
-                                {sunClue.wrongLetter || '✗'}
+                      <div className="text-center">
+                        <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
+                      </div>
+
+                      <div
+                        className={`px-3 py-1.5 rounded-lg border min-h-[36px] flex items-center justify-between gap-2 ${
+                          isBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
+                        }`}
+                      >
+                        {rowClue ? (
+                          <span className="font-mono text-xs font-extrabold tracking-widest">
+                            {rowClue.status === 'guess-miss' ? (
+                              <>
+                                <span className="text-[#047857]">{rowClue.letters}</span>
+                                <span className="text-[#BE123C] line-through ml-0.5">
+                                  {rowClue.wrongLetter || '✗'}
+                                </span>
+                              </>
+                            ) : (
+                              <span
+                                className={
+                                  rowClue.status === 'guess-win'
+                                    ? 'text-[#047857]'
+                                    : 'text-[#1F2430]'
+                                }
+                              >
+                                {rowClue.letters}
+                                {rowClue.status === 'freeze'
+                                  ? '…'
+                                  : rowClue.status === 'complete'
+                                    ? '.'
+                                    : ''}
                               </span>
-                            </>
-                          ) : (
-                            <span
-                              className={
-                                sunClue.status === 'guess-win'
-                                  ? 'text-[#047857]'
-                                  : 'text-[#1F2430]'
-                              }
-                            >
-                              {sunClue.letters}
-                              {sunClue.status === 'freeze'
-                                ? '…'
-                                : sunClue.status === 'complete'
-                                  ? '.'
-                                  : ''}
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-[#525B6E]">—</span>
+                        )}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isClueRow && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#EEF2FF] text-[#3730A3] text-[10px] font-extrabold tabular-nums">
+                              −{rowCost}L
                             </span>
                           )}
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-[#525B6E]">—</span>
-                      )}
-                      {sunBonus && (
-                        <span className="text-[10px] shrink-0" title="Sun Bonus Letter Row (+1 letter)">
-                          ⭐
-                        </span>
-                      )}
-                    </div>
-
-                    <div
-                      className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
-                        starBonus ? 'bg-[#EEF2FF] border-[#C7D2FE]' : 'bg-white border-[#E5DFD3]'
-                      }`}
-                    >
-                      {starClue ? (
-                        <span className="font-mono text-xs font-extrabold tracking-widest">
-                          {starClue.status === 'guess-miss' ? (
-                            <>
-                              <span className="text-[#047857]">{starClue.letters}</span>
-                              <span className="text-[#BE123C] line-through ml-0.5">
-                                {starClue.wrongLetter || '✗'}
-                              </span>
-                            </>
-                          ) : (
-                            <span
-                              className={
-                                starClue.status === 'guess-win'
-                                  ? 'text-[#047857]'
-                                  : 'text-[#1F2430]'
-                              }
-                            >
-                              {starClue.letters}
-                              {starClue.status === 'freeze'
-                                ? '…'
-                                : starClue.status === 'complete'
-                                  ? '.'
-                                  : ''}
+                          {rowClue?.freeBonusLetters ? (
+                            <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] text-[10px] font-extrabold">
+                              +{rowClue.freeBonusLetters}⭐ free
+                            </span>
+                          ) : null}
+                          {isBonus && (
+                            <span className="text-[10px]" title="Free Bonus Letter Row (+0 budget)">
+                              ⭐
                             </span>
                           )}
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-[#525B6E]">—</span>
-                      )}
-                      {starBonus && (
-                        <span className="text-[10px] shrink-0" title="Star Bonus Letter Row (+1 letter)">
-                          ⭐
-                        </span>
-                      )}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="cardstock-card rounded-2xl p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 className="font-display text-base font-bold text-[#1F2430]">
+                  8-Row Case Pad (Sun vs. Star)
+                </h3>
+                <span className="text-[11px] font-bold text-[#525B6E]">
+                  ⭐ Bonus Letter: Sun #4,6,7 · Star #3,5,6
+                </span>
+              </div>
+
+              <div className="grid grid-cols-[28px_1fr_1fr] gap-2 text-xs font-extrabold uppercase tracking-wider mb-2 px-1">
+                <span />
+                <div className="text-[#92400E] flex items-center gap-1">
+                  <Sun className="w-3.5 h-3.5" /> Sun Clues
+                </div>
+                <div className="text-[#3730A3] flex items-center gap-1">
+                  <Star className="w-3.5 h-3.5" /> Star Clues
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                {Array.from({ length: MAX_ROUNDS }, (_, i) => i + 1).map((rowNum) => {
+                  const sunClue = clues.find((c) => c.team === 'sun' && c.row === rowNum);
+                  const starClue = clues.find((c) => c.team === 'star' && c.row === rowNum);
+                  const sunBonus = BONUS_LETTER_ROWS.sun.includes(rowNum);
+                  const starBonus = BONUS_LETTER_ROWS.star.includes(rowNum);
+
+                  return (
+                    <div
+                      key={rowNum}
+                      className="grid grid-cols-[28px_1fr_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
+                    >
+                      <div className="text-center">
+                        <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
+                      </div>
+
+                      <div
+                        className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
+                          sunBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
+                        }`}
+                      >
+                        {sunClue ? (
+                          <span className="font-mono text-xs font-extrabold tracking-widest">
+                            {sunClue.status === 'guess-miss' ? (
+                              <>
+                                <span className="text-[#047857]">{sunClue.letters}</span>
+                                <span className="text-[#BE123C] line-through ml-0.5">
+                                  {sunClue.wrongLetter || '✗'}
+                                </span>
+                              </>
+                            ) : (
+                              <span
+                                className={
+                                  sunClue.status === 'guess-win'
+                                    ? 'text-[#047857]'
+                                    : 'text-[#1F2430]'
+                                }
+                              >
+                                {sunClue.letters}
+                                {sunClue.status === 'freeze'
+                                  ? '…'
+                                  : sunClue.status === 'complete'
+                                    ? '.'
+                                    : ''}
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-[#525B6E]">—</span>
+                        )}
+                        {sunBonus && (
+                          <span className="text-[10px] shrink-0" title="Sun Bonus Letter Row (+1 letter)">
+                            ⭐
+                          </span>
+                        )}
+                      </div>
+
+                      <div
+                        className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
+                          starBonus ? 'bg-[#EEF2FF] border-[#C7D2FE]' : 'bg-white border-[#E5DFD3]'
+                        }`}
+                      >
+                        {starClue ? (
+                          <span className="font-mono text-xs font-extrabold tracking-widest">
+                            {starClue.status === 'guess-miss' ? (
+                              <>
+                                <span className="text-[#047857]">{starClue.letters}</span>
+                                <span className="text-[#BE123C] line-through ml-0.5">
+                                  {starClue.wrongLetter || '✗'}
+                                </span>
+                              </>
+                            ) : (
+                              <span
+                                className={
+                                  starClue.status === 'guess-win'
+                                    ? 'text-[#047857]'
+                                    : 'text-[#1F2430]'
+                                }
+                              >
+                                {starClue.letters}
+                                {starClue.status === 'freeze'
+                                  ? '…'
+                                  : starClue.status === 'complete'
+                                    ? '.'
+                                    : ''}
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-[#525B6E]">—</span>
+                        )}
+                        {starBonus && (
+                          <span className="text-[10px] shrink-0" title="Star Bonus Letter Row (+1 letter)">
+                            ⭐
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

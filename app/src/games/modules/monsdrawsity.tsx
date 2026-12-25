@@ -17,14 +17,19 @@ import {
   Lock,
   Palette,
   Radio,
+  ClipboardCheck,
+  BookmarkCheck,
+  Flag,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useLeaderboard } from '../../context/LeaderboardContext';
 import { getMarkerColor } from '../../utils/colors';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 import {
   CURATED_MONSTERS,
+  MONSTER_COLOR_NAMES,
   describeMonsterTraits,
   generateRandomMonster,
   type MonsterDifficulty,
@@ -1329,6 +1334,125 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
 }
 
 type Phase = 'briefing' | 'studying' | 'sketching' | 'reveal';
+type MonsPlayMode = 'classic' | 'coop';
+
+const COOP_TARGET_MONSTERS = 5;
+
+interface CoopTraitItem {
+  key: string;
+  label: string;
+  value: string;
+}
+
+interface CoopMonsterRecord {
+  monsterName: string;
+  species: string;
+  matched: number;
+  total: number;
+}
+
+interface MonsCoopState {
+  targetMonsters: number;
+  checkedTraitKeys: string[];
+  history: CoopMonsterRecord[];
+  finished: boolean;
+}
+
+function buildCoopTraitChecklist(m: MonsterSpec): CoopTraitItem[] {
+  const fmt = (s: string) =>
+    s
+      .split('-')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+  const colorName = MONSTER_COLOR_NAMES[m.bodyColor] ?? m.bodyColor;
+
+  const items: CoopTraitItem[] = [
+    {
+      key: 'body',
+      label: 'Body Shape & Color',
+      value: `${colorName} ${fmt(m.bodyShape)}${m.pattern !== 'none' ? ` (${fmt(m.pattern)})` : ''}`,
+    },
+    {
+      key: 'eyes',
+      label: 'Eyes',
+      value: `${m.eyeCount} ${m.eyeCount === 1 ? 'Eye' : 'Eyes'} · ${fmt(m.eyeStyle)}`,
+    },
+    {
+      key: 'mouth',
+      label: 'Mouth & Expression',
+      value: fmt(m.mouth),
+    },
+    {
+      key: 'arms',
+      label: 'Arms / Wings',
+      value: fmt(m.arms),
+    },
+    {
+      key: 'legs',
+      label: 'Legs / Feet',
+      value: fmt(m.legs),
+    },
+  ];
+
+  const extras: string[] = [];
+  if (m.headgear !== 'none') extras.push(fmt(m.headgear));
+  if (m.earsOrHorns !== 'none') extras.push(fmt(m.earsOrHorns));
+  if (m.accessory !== 'none') extras.push(fmt(m.accessory));
+  if (m.heldItem !== 'none') extras.push(`Holding ${fmt(m.heldItem)}`);
+
+  if (extras.length > 0) {
+    items.push({
+      key: 'extras',
+      label: 'Accessories & Props',
+      value: extras.join(' · '),
+    });
+  }
+
+  return items;
+}
+
+function getMonsCoopRank(accuracyPct: number): {
+  title: string;
+  subtitle: string;
+  bg: string;
+  border: string;
+  text: string;
+} {
+  if (accuracyPct >= 85) {
+    return {
+      title: 'Master Naturalists',
+      subtitle: 'Museum-grade composite sketches! Every eye, claw, hat, and goofy prop captured!',
+      bg: '#ECFDF5',
+      border: '#059669',
+      text: '#065F46',
+    };
+  }
+  if (accuracyPct >= 65) {
+    return {
+      title: 'Forensic Illustrators',
+      subtitle: 'Sharp witness calls and crisp teamwork — these critters are positively ID’d!',
+      bg: '#F5F3FF',
+      border: '#7C3AED',
+      text: '#5B21B6',
+    };
+  }
+  if (accuracyPct >= 40) {
+    return {
+      title: 'Field Sketchers',
+      subtitle: 'You nailed the core vibe, even if a few horns, wings, or snacks went missing!',
+      bg: '#FFFBEB',
+      border: '#D97706',
+      text: '#92400E',
+    };
+  }
+  return {
+    title: 'Cryptid Blurry',
+    subtitle: 'Like a shaky Bigfoot photo — hilariously unrecognizable but unforgettable!',
+    bg: '#FFF1F2',
+    border: '#E11D48',
+    text: '#9F1239',
+  };
+}
 
 interface SyncedClock {
   running: boolean;
@@ -1338,6 +1462,8 @@ interface SyncedClock {
 }
 
 interface MonsPublicState {
+  playMode: MonsPlayMode;
+  coop: MonsCoopState;
   round: number;
   phase: Phase;
   witnessId: string | null;
@@ -1407,6 +1533,13 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
   soundEnabled,
 }) => {
   const sync = useGameSync<MonsPublicState, MonsPrivateState>(game.id);
+  const { addEntry } = useLeaderboard();
+
+  const [playMode, setPlayMode] = useState<MonsPlayMode>('classic');
+  const [coopCheckedTraitKeys, setCoopCheckedTraitKeys] = useState<string[]>([]);
+  const [coopHistory, setCoopHistory] = useState<CoopMonsterRecord[]>([]);
+  const [coopFinished, setCoopFinished] = useState(false);
+  const [savedCoopLeaderboard, setSavedCoopLeaderboard] = useState(false);
 
   const [difficultyFilter, setDifficultyFilter] = useState<'All' | MonsterDifficulty>('All');
   const [deck, setDeck] = useState<MonsterSpec[]>(() => shuffleMonsters(CURATED_MONSTERS));
@@ -1564,6 +1697,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     setMaskWitnessPick(false);
     setGroupWinnerIds([]);
     setRoundAwarded(false);
+    setCoopCheckedTraitKeys([]);
     setSketchRunning(false);
     setSketchEndAtMs(null);
     setPeekEndAtMs(null);
@@ -1581,10 +1715,44 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     setMaskWitnessPick(false);
     setGroupWinnerIds([]);
     setRoundAwarded(false);
+    setCoopCheckedTraitKeys([]);
     setSketchRunning(false);
     setSketchEndAtMs(null);
     setPeekEndAtMs(null);
     playChime(soundEnabled);
+  };
+
+  const resetCoopChallenge = () => {
+    setCoopCheckedTraitKeys([]);
+    setCoopHistory([]);
+    setCoopFinished(false);
+    setSavedCoopLeaderboard(false);
+    setRound(1);
+    drawNextCurated();
+  };
+
+  const handlePlayModeSwitch = (nextMode: MonsPlayMode) => {
+    if (nextMode === playMode) return;
+    setPlayMode(nextMode);
+    if (nextMode === 'coop') {
+      setCoopCheckedTraitKeys([]);
+      setCoopHistory([]);
+      setCoopFinished(false);
+      setSavedCoopLeaderboard(false);
+    }
+    playClick(soundEnabled);
+  };
+
+  const toggleCoopTrait = (traitKey: string) => {
+    setCoopCheckedTraitKeys((prev) => {
+      const exists = prev.includes(traitKey);
+      if (exists) {
+        playClick(soundEnabled);
+        return prev.filter((k) => k !== traitKey);
+      }
+      playChime(soundEnabled);
+      return [...prev, traitKey];
+    });
   };
 
   const reshuffleDeck = () => {
@@ -1628,6 +1796,13 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
       witnessPickId ? activeRoster.find((p) => p.id === witnessPickId)?.name ?? null : null;
 
     const publicState: MonsPublicState = {
+      playMode,
+      coop: {
+        targetMonsters: COOP_TARGET_MONSTERS,
+        checkedTraitKeys: phase === 'reveal' ? coopCheckedTraitKeys : [],
+        history: coopHistory,
+        finished: coopFinished,
+      },
       round,
       phase,
       witnessId: witnessPlayer?.id ?? null,
@@ -1670,6 +1845,10 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     sync.isHost,
     sync.members,
     sync.publishState,
+    playMode,
+    coopCheckedTraitKeys,
+    coopHistory,
+    coopFinished,
     round,
     phase,
     witnessPlayer?.id,
@@ -1690,6 +1869,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
   const guestPeekSecs = useLiveSeconds(sync.publicState?.peekTimer);
   const guestSketchSecs = useLiveSeconds(sync.publicState?.sketchTimer);
   const traits = useMemo(() => describeMonsterTraits(currentMonster), [currentMonster]);
+  const coopChecklist = useMemo(() => buildCoopTraitChecklist(currentMonster), [currentMonster]);
 
   // ==================== GUEST LIVE TABLE VIEW ====================
   if (sync.isGuest) {
@@ -1715,13 +1895,41 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
 
     const amWitness = Boolean(priv?.isWitness || (sync.me && pub.witnessId === sync.me.id));
     const guestTraits = pub.revealedMonster ? describeMonsterTraits(pub.revealedMonster) : [];
+    const guestCoopChecklist = pub.revealedMonster
+      ? buildCoopTraitChecklist(pub.revealedMonster)
+      : [];
     const guestArtists = sync.members.filter((m) => m.id !== pub.witnessId);
+    const isGuestCoop = pub.playMode === 'coop';
+    const guestCoop = pub.coop ?? {
+      targetMonsters: COOP_TARGET_MONSTERS,
+      checkedTraitKeys: [],
+      history: [],
+      finished: false,
+    };
+
+    const guestLiveMatched =
+      guestCoop.history.reduce((s, r) => s + r.matched, 0) +
+      (!guestCoop.finished && pub.phase === 'reveal' ? guestCoop.checkedTraitKeys.length : 0);
+    const guestLiveTotal =
+      guestCoop.history.reduce((s, r) => s + r.total, 0) +
+      (!guestCoop.finished && pub.phase === 'reveal' ? guestCoopChecklist.length : 0);
+    const guestAccuracyPct =
+      guestLiveTotal > 0 ? Math.round((guestLiveMatched / guestLiveTotal) * 100) : 0;
+    const guestCoopRank = getMonsCoopRank(guestAccuracyPct);
 
     return (
       <div className="space-y-5">
         {/* Guest Live Status Bar */}
         <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
+            {isGuestCoop && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                Co-op Composite · Monster{' '}
+                {Math.min(guestCoop.history.length + (guestCoop.finished ? 0 : 1), guestCoop.targetMonsters)}{' '}
+                / {guestCoop.targetMonsters}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
               <Radio className="w-3.5 h-3.5" />
               Live Table · Round {pub.round}
@@ -1741,6 +1949,59 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             Scoreboard
           </button>
         </div>
+
+        {/* Guest Co-op HUD & Finish Banner */}
+        {isGuestCoop && (
+          <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="grid grid-cols-3 gap-2.5 text-center">
+              <div className="rounded-xl bg-[#F5F3FF] border border-[#DDD6FE] p-3">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                  Monsters
+                </div>
+                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                  {guestCoop.history.length} / {guestCoop.targetMonsters}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
+                  Traits Matched
+                </div>
+                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                  {guestLiveMatched}
+                  <span className="text-sm font-bold text-[#525B6E]"> / {guestLiveTotal}</span>
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#92400E]">
+                  Accuracy
+                </div>
+                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                  {guestLiveTotal > 0 ? `${guestAccuracyPct}%` : '—'}
+                </div>
+              </div>
+            </div>
+
+            {guestCoop.finished && (
+              <div
+                className="rounded-2xl border-2 p-5 text-center space-y-1.5"
+                style={{ backgroundColor: guestCoopRank.bg, borderColor: guestCoopRank.border }}
+              >
+                <div
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider"
+                  style={{ color: guestCoopRank.text }}
+                >
+                  <Trophy className="w-4 h-4" />
+                  5-Monster Composite Complete • {guestAccuracyPct}% Accuracy ({guestLiveMatched}/
+                  {guestLiveTotal} traits)
+                </div>
+                <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                  {guestCoopRank.title}
+                </h3>
+                <p className="text-sm text-[#525B6E]">{guestCoopRank.subtitle}</p>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* GUEST PHASE: BRIEFING */}
         {pub.phase === 'briefing' && (
@@ -1880,7 +2141,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
               </p>
             </div>
 
-            {amWitness && guestArtists.length > 0 && (
+            {!isGuestCoop && amWitness && guestArtists.length > 0 && (
               <div className="text-left rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-2.5">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#5B21B6]">
                   Tap Your Secret Witness Pick (before reveal!)
@@ -1935,7 +2196,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   {pub.revealedMonster.species}
                 </p>
               </div>
-              {pub.witnessPickName && (
+              {!isGuestCoop && pub.witnessPickName && (
                 <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
                   Witness Pick: {pub.witnessPickName}
                 </span>
@@ -1953,17 +2214,59 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 </p>
               </div>
 
-              <div className="flex flex-wrap justify-center gap-1.5">
-                {guestTraits.map((t) => (
-                  <span
-                    key={t.label}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-white border border-[#E5DFD3] text-[#1F2430]"
-                  >
-                    <span className="font-bold text-[#525B6E]">{t.label}:</span>
-                    <span className="font-extrabold">{t.value}</span>
-                  </span>
-                ))}
-              </div>
+              {isGuestCoop ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                      Live Co-op Trait Checklist ({guestCoop.checkedTraitKeys.length}/
+                      {guestCoopChecklist.length} Matched)
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {guestCoopChecklist.map((item) => {
+                      const checked = guestCoop.checkedTraitKeys.includes(item.key);
+                      return (
+                        <div
+                          key={item.key}
+                          className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border-2 text-xs ${
+                            checked
+                              ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+                              : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#1F2430]'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
+                              {item.label}
+                            </div>
+                            <div className="font-bold truncate">{item.value}</div>
+                          </div>
+                          <span
+                            className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 font-extrabold ${
+                              checked
+                                ? 'bg-[#047857] text-white'
+                                : 'bg-white border border-[#D3C9B8] text-[#6B7280]'
+                            }`}
+                          >
+                            {checked ? <Check className="w-3.5 h-3.5" /> : '·'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {guestTraits.map((t) => (
+                    <span
+                      key={t.label}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-white border border-[#E5DFD3] text-[#1F2430]"
+                    >
+                      <span className="font-bold text-[#525B6E]">{t.label}:</span>
+                      <span className="font-extrabold">{t.value}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -2005,6 +2308,69 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     drawNextCurated();
   };
 
+  const commitCoopMonsterAndContinue = (finishNow: boolean, useRandomNext = false) => {
+    const rec: CoopMonsterRecord = {
+      monsterName: currentMonster.name,
+      species: currentMonster.species,
+      matched: coopCheckedTraitKeys.length,
+      total: coopChecklist.length,
+    };
+    const nextHistory = [...coopHistory, rec];
+    setCoopHistory(nextHistory);
+
+    if (finishNow || nextHistory.length >= COOP_TARGET_MONSTERS) {
+      setCoopFinished(true);
+      playChime(soundEnabled);
+      window.setTimeout(() => playChime(soundEnabled), 220);
+      return;
+    }
+
+    setRound((r) => r + 1);
+    if (activeRoster.length > 0) {
+      setWitnessIndex((w) => (w + 1) % activeRoster.length);
+    }
+    if (useRandomNext) {
+      spawnInfiniteMonster();
+    } else {
+      drawNextCurated();
+    }
+  };
+
+  const coopLiveMatched =
+    coopHistory.reduce((sum, r) => sum + r.matched, 0) +
+    (!coopFinished && phase === 'reveal' ? coopCheckedTraitKeys.length : 0);
+  const coopLiveTotal =
+    coopHistory.reduce((sum, r) => sum + r.total, 0) +
+    (!coopFinished && phase === 'reveal' ? coopChecklist.length : 0);
+  const coopAccuracyPct =
+    coopLiveTotal > 0 ? Math.round((coopLiveMatched / coopLiveTotal) * 100) : 0;
+  const coopRank = getMonsCoopRank(coopAccuracyPct);
+
+  const handleSaveCoopLeaderboard = () => {
+    if (savedCoopLeaderboard) return;
+    const roster =
+      activeRoster.length > 0 ? activeRoster.map((p) => p.name) : ['Composite Sketch Team'];
+    addEntry({
+      gameId: game.id,
+      date: new Date().toISOString().slice(0, 10),
+      players: roster.map((name) => ({
+        name,
+        score: coopLiveMatched,
+        isWinner: coopAccuracyPct >= 65,
+      })),
+      teamOrGroupScore: coopLiveMatched,
+      denominator: coopLiveTotal || undefined,
+      details: {
+        mode: 'Co-op: Composite Sketch',
+        monstersCompleted: coopHistory.length,
+        accuracyPct: coopAccuracyPct,
+      },
+      comment: `5-Monster Composite: ${coopAccuracyPct}% accuracy (${coopLiveMatched}/${coopLiveTotal} traits) — ${coopRank.title}`,
+    });
+    setSavedCoopLeaderboard(true);
+    playChime(soundEnabled);
+  };
+
   // In Live Table mode, Host plays fairly: if a Guest is the Witness, Host NEVER sees the monster before Reveal!
   const hostIsWitness =
     !sync.isLiveRoom || Boolean(sync.me && witnessPlayer && witnessPlayer.id === sync.me.id);
@@ -2013,59 +2379,223 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Top Control & Round Strip */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-            Round {round}
-          </span>
-          {sync.isLiveRoom && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3 h-3" />
-              Live · {sync.members.length}
+      {/* Top Control, Play Mode Toggle & Round Strip */}
+      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
+            <button
+              type="button"
+              onClick={() => handlePlayModeSwitch('classic')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                playMode === 'classic'
+                  ? 'bg-[#6D28D9] text-white shadow-sm'
+                  : 'text-[#525B6E] hover:text-[#1F2430]'
+              }`}
+            >
+              Classic Competitive
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePlayModeSwitch('coop')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                playMode === 'coop'
+                  ? 'bg-[#6D28D9] text-white shadow-sm'
+                  : 'text-[#525B6E] hover:text-[#1F2430]'
+              }`}
+            >
+              Co-op: Composite Sketch
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={spawnInfiniteMonster}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition"
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              Infinite Goofy Creature
+            </button>
+            <button
+              type="button"
+              onClick={drawNextCurated}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#7C3AED]" />
+              Skip Creature
+            </button>
+            <button
+              type="button"
+              onClick={reshuffleDeck}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+              title="Reshuffle all 64 curated doodle creatures"
+            >
+              <Shuffle className="w-3.5 h-3.5" />
+              Shuffle
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E5DFD3]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+              {playMode === 'coop'
+                ? `Monster ${Math.min(coopHistory.length + (coopFinished ? 0 : 1), COOP_TARGET_MONSTERS)} of ${COOP_TARGET_MONSTERS}`
+                : `Round ${round}`}
             </span>
-          )}
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-            {customMonster
-              ? 'Infinite Goofy Creature'
-              : `Doodle Creature #${(deckIdx % filteredDeck.length) + 1} of ${filteredDeck.length}`}
-          </span>
-          {witnessPlayer && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-              <Eye className="w-3.5 h-3.5" />
-              Witness: {witnessPlayer.name}
+            {sync.isLiveRoom && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                <Radio className="w-3 h-3" />
+                Live · {sync.members.length}
+              </span>
+            )}
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
+              {customMonster
+                ? 'Infinite Goofy Creature'
+                : `Doodle Creature #${(deckIdx % filteredDeck.length) + 1} of ${filteredDeck.length}`}
             </span>
+            {witnessPlayer && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+                <Eye className="w-3.5 h-3.5" />
+                Witness: {witnessPlayer.name}
+              </span>
+            )}
+          </div>
+          {playMode === 'coop' && (
+            <button
+              type="button"
+              onClick={resetCoopChallenge}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset 5-Monster Run
+            </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={spawnInfiniteMonster}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition"
-          >
-            <Wand2 className="w-3.5 h-3.5" />
-            Infinite Goofy Creature
-          </button>
-          <button
-            type="button"
-            onClick={drawNextCurated}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#7C3AED]" />
-            Skip Creature
-          </button>
-          <button
-            type="button"
-            onClick={reshuffleDeck}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            title="Reshuffle all 64 curated doodle creatures"
-          >
-            <Shuffle className="w-3.5 h-3.5" />
-            Shuffle
-          </button>
-        </div>
+        {/* Co-op 5-Monster Composite Team HUD */}
+        {playMode === 'coop' && (
+          <div className="space-y-3 pt-1">
+            <div className="grid grid-cols-3 gap-2.5 text-center">
+              <div className="rounded-xl bg-[#F5F3FF] border border-[#DDD6FE] p-3">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                  Monsters Logged
+                </div>
+                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                  {coopHistory.length} / {COOP_TARGET_MONSTERS}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
+                  Traits Matched
+                </div>
+                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                  {coopLiveMatched}
+                  <span className="text-sm font-bold text-[#525B6E]"> / {coopLiveTotal}</span>
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#92400E]">
+                  Monster Accuracy
+                </div>
+                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                  {coopLiveTotal > 0 ? `${coopAccuracyPct}%` : '—'}
+                </div>
+              </div>
+            </div>
+
+            {/* 5-Monster Progress Slots */}
+            <div className="grid grid-cols-5 gap-1.5">
+              {Array.from({ length: COOP_TARGET_MONSTERS }).map((_, idx) => {
+                const rec = coopHistory[idx];
+                const isCurrent = !coopFinished && idx === coopHistory.length;
+                const pct = rec && rec.total > 0 ? Math.round((rec.matched / rec.total) * 100) : null;
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded-xl px-2 py-2 text-center border text-[11px] font-extrabold ${
+                      rec
+                        ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                        : isCurrent
+                          ? 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]'
+                          : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#6B7280]'
+                    }`}
+                  >
+                    <div>#{idx + 1}</div>
+                    <div className="text-[10px] font-bold truncate">
+                      {rec ? `${rec.matched}/${rec.total} (${pct}%)` : isCurrent ? 'Active' : 'Next'}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Co-op 5-Monster Finish / Rank Banner */}
+      {playMode === 'coop' && coopFinished && (
+        <div
+          className="rounded-2xl border-2 p-5 sm:p-6 text-center space-y-3 shadow-sm"
+          style={{ backgroundColor: coopRank.bg, borderColor: coopRank.border }}
+        >
+          <div
+            className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider"
+            style={{ color: coopRank.text }}
+          >
+            <Trophy className="w-4 h-4" />
+            Composite Sketch Challenge Complete • {coopAccuracyPct}% Accuracy ({coopLiveMatched}/
+            {coopLiveTotal} Traits)
+          </div>
+          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+            {coopRank.title}
+          </h3>
+          <p className="text-sm text-[#525B6E] max-w-lg mx-auto">{coopRank.subtitle}</p>
+
+          {coopHistory.length > 0 && (
+            <div className="max-w-lg mx-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-left pt-1">
+              {coopHistory.map((rec, idx) => (
+                <div
+                  key={`${rec.monsterName}-${idx}`}
+                  className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white/90 border border-[#E5DFD3] text-xs"
+                >
+                  <span className="font-bold text-[#1F2430] truncate">
+                    {idx + 1}. {rec.monsterName}
+                  </span>
+                  <span className="font-extrabold text-[#047857] shrink-0 tabular-nums">
+                    {rec.matched}/{rec.total} ({Math.round((rec.matched / Math.max(1, rec.total)) * 100)}
+                    %)
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleSaveCoopLeaderboard}
+              disabled={savedCoopLeaderboard}
+              className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs transition ${
+                savedCoopLeaderboard
+                  ? 'bg-white text-[#065F46] border border-[#A7F3D0] cursor-default'
+                  : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-sm'
+              }`}
+            >
+              <BookmarkCheck className="w-4 h-4" />
+              {savedCoopLeaderboard ? 'Saved to Leaderboard' : 'Save to Leaderboard'}
+            </button>
+            <button
+              type="button"
+              onClick={resetCoopChallenge}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Start New 5-Monster Challenge
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 4-Step Round Phase Indicator */}
       <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider">
@@ -2073,8 +2603,14 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
           [
             { id: 'briefing', label: '1. Witness Briefing' },
             { id: 'studying', label: '2. 20s Sighting' },
-            { id: 'sketching', label: '3. 2m Sketch & Pick' },
-            { id: 'reveal', label: '4. Reveal & Vote' },
+            {
+              id: 'sketching',
+              label: playMode === 'coop' ? '3. 2m Team Sketch' : '3. 2m Sketch & Pick',
+            },
+            {
+              id: 'reveal',
+              label: playMode === 'coop' ? '4. Reveal & Trait Checklist' : '4. Reveal & Vote',
+            },
           ] as const
         ).map((step) => {
           const active = phase === step.id;
@@ -2464,7 +3000,45 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             </button>
           </div>
 
-          {/* Secret Witness Pick Card */}
+          {/* Right Sidebar: Co-op Composite Guide OR Classic Secret Witness Pick */}
+          {playMode === 'coop' ? (
+            <div className="lg:col-span-5 cardstock-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+              <div className="space-y-3">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+                  <ClipboardCheck className="w-3.5 h-3.5" />
+                  Co-op Composite Briefing
+                </div>
+                <h3 className="font-display text-lg font-bold text-[#1F2430]">
+                  Work Together to Nail Every Trait!
+                </h3>
+                <p className="text-xs text-[#525B6E]">
+                  No voting against each other! All Sketch Artists draw at once — ask the Witness
+                  targeted questions to make sure your combined sketches capture all 6 details:
+                </p>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {[
+                    '1. Body Shape, Color & Pattern',
+                    '2. Eye Count & Style',
+                    '3. Mouth & Expression',
+                    '4. Arms or Wings',
+                    '5. Legs, Feet or Wheels',
+                    '6. Hats, Horns, Outfits & Held Props',
+                  ].map((cue) => (
+                    <div
+                      key={cue}
+                      className="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]"
+                    >
+                      {cue}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="pt-3 border-t border-[#E5DFD3] text-xs text-[#525B6E]">
+                When time is up, reveal the creature and check off every trait your team accurately
+                captured for <strong>+1 pt each</strong>!
+              </div>
+            </div>
+          ) : (
           <div className="lg:col-span-5 cardstock-card rounded-2xl p-5 flex flex-col justify-between">
             <div>
               <h3 className="font-display text-lg font-bold text-[#1F2430] mb-1">
@@ -2561,6 +3135,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
               vote winner after the reveal, the Witness earns <strong>+1 pt</strong> too!
             </div>
           </div>
+          )}
         </div>
       )}
 
@@ -2617,7 +3192,147 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             </div>
           </div>
 
-          {/* Vote & Award Points Sidebar */}
+          {/* Right Sidebar: Co-op Trait Checklist OR Classic Vote & Award Points */}
+          {playMode === 'coop' ? (
+            <div className="lg:col-span-5 cardstock-card rounded-2xl p-5 flex flex-col justify-between space-y-5">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                      <ClipboardCheck className="w-3.5 h-3.5" />
+                      Creature Trait Checklist (+1 pt each)
+                    </span>
+                    <h3 className="font-display text-lg font-bold text-[#1F2430]">
+                      Check Every Trait Your Team Nailed!
+                    </h3>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] tabular-nums">
+                    {coopCheckedTraitKeys.length} / {coopChecklist.length} (
+                    {coopChecklist.length > 0
+                      ? Math.round((coopCheckedTraitKeys.length / coopChecklist.length) * 100)
+                      : 0}
+                    %)
+                  </span>
+                </div>
+
+                <p className="text-xs text-[#525B6E]">
+                  Compare everyone&apos;s whiteboards to <strong>{currentMonster.name}</strong> and
+                  check off each trait captured across your combined sketches!
+                </p>
+
+                <div className="space-y-2">
+                  {coopChecklist.map((item) => {
+                    const checked = coopCheckedTraitKeys.includes(item.key);
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        disabled={coopFinished}
+                        onClick={() => toggleCoopTrait(item.key)}
+                        className={`w-full flex items-center justify-between gap-3 p-3 rounded-xl border-2 text-left transition disabled:opacity-60 ${
+                          checked
+                            ? 'bg-[#ECFDF5] border-[#059669] shadow-xs'
+                            : 'bg-white border-[#E5DFD3] hover:bg-[#FAF7F2]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div
+                            className={`text-[10px] font-extrabold uppercase tracking-wider ${
+                              checked ? 'text-[#065F46]' : 'text-[#525B6E]'
+                            }`}
+                          >
+                            {item.label}
+                          </div>
+                          <div className="font-bold text-sm text-[#1F2430] leading-snug">
+                            {item.value}
+                          </div>
+                        </div>
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border-2 transition ${
+                            checked
+                              ? 'bg-[#047857] border-[#047857] text-white'
+                              : 'bg-[#FAF7F2] border-[#D3C9B8] text-transparent'
+                          }`}
+                        >
+                          <Check className="w-4 h-4" />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {!coopFinished && (
+                  <div className="flex items-center justify-between text-xs pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCoopCheckedTraitKeys(coopChecklist.map((c) => c.key));
+                        playChime(soundEnabled);
+                      }}
+                      className="font-bold text-[#047857] hover:underline"
+                    >
+                      Check All ({coopChecklist.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCoopCheckedTraitKeys([]);
+                        playClick(soundEnabled);
+                      }}
+                      className="font-bold text-[#525B6E] hover:text-[#1F2430] hover:underline"
+                    >
+                      Clear Checks
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {!coopFinished && (
+                <div className="pt-4 border-t border-[#E5DFD3] space-y-2">
+                  {coopHistory.length + 1 >= COOP_TARGET_MONSTERS ? (
+                    <button
+                      type="button"
+                      onClick={() => commitCoopMonsterAndContinue(true)}
+                      className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
+                    >
+                      <Trophy className="w-4 h-4" />
+                      Lock Monster #5 &amp; Reveal Team Rank!
+                    </button>
+                  ) : (
+                    <>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <button
+                          type="button"
+                          onClick={() => commitCoopMonsterAndContinue(false, false)}
+                          className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition"
+                        >
+                          Lock &amp; Monster #{coopHistory.length + 2}
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => commitCoopMonsterAndContinue(false, true)}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl font-bold text-xs text-white bg-[#1D4ED8] hover:bg-[#1E40AF] transition"
+                          title="Lock this monster and spawn a random goofy creature next!"
+                        >
+                          <Wand2 className="w-4 h-4" />
+                          Random!
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => commitCoopMonsterAndContinue(true)}
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs text-[#525B6E] bg-[#FAF7F2] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                      >
+                        <Flag className="w-3.5 h-3.5" />
+                        Finish Challenge Early &amp; See Rank
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
           <div className="lg:col-span-5 cardstock-card rounded-2xl p-5 flex flex-col justify-between space-y-5">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -2791,6 +3506,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
               </button>
             </div>
           </div>
+          )}
         </div>
       )}
     </div>

@@ -13,8 +13,10 @@ import {
   RotateCcw,
   Radio,
   Award,
+  BookmarkCheck,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
+import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
 import {
   ALL_WORD_BRIDGE_CARDS,
@@ -36,6 +38,41 @@ function shuffleArray<T>(items: T[]): T[] {
 
 type DealMode = 'pair' | 'hands';
 type AttemptNumber = 1 | 2 | 3;
+type WordBridgesPlayMode = 'teams' | 'coop';
+
+function getWordBridgesCoopRank(
+  avgPtsPerTurn: number,
+  turnsPlayed: number
+): { title: string; subtitle: string } {
+  if (turnsPlayed === 0) {
+    return {
+      title: 'Building Momentum',
+      subtitle: 'Record your final bridge turns to calculate your engineering rank!',
+    };
+  }
+  if (avgPtsPerTurn >= 4.5) {
+    return {
+      title: 'Master Engineers',
+      subtitle: '4.5+ pts/turn average! Effortless telepathic spans on the first try!',
+    };
+  }
+  if (avgPtsPerTurn >= 3.5) {
+    return {
+      title: 'Golden Architects',
+      subtitle: '3.5–4.4 pts/turn average! Graceful, sturdy bridges across every pair!',
+    };
+  }
+  if (avgPtsPerTurn >= 2.5) {
+    return {
+      title: 'Solid Span',
+      subtitle: '2.5–3.4 pts/turn average! Reliable connections and clutch recoveries!',
+    };
+  }
+  return {
+    title: 'Building Momentum',
+    subtitle: 'Great blueprint practice — sharpen those first-attempt instincts next run!',
+  };
+}
 
 type DeckEntry =
   | { kind: 'word'; card: WordBridgeCard }
@@ -58,6 +95,7 @@ interface BridgeRoundOutcome {
 }
 
 interface WordBridgesPublicState {
+  playMode: WordBridgesPlayMode;
   round: number;
   wordA: WordBridgeCard | null;
   wordB: WordBridgeCard | null;
@@ -72,6 +110,10 @@ interface WordBridgesPublicState {
   countdownEndAtMs: number | null;
   countdownSyncedAtMs: number | null;
   history: RoundHistoryItem[];
+  coopScore: number;
+  coopTurns: number;
+  coopFirstAttemptMatches: number;
+  coopMisses: number;
 }
 
 const ATTEMPT_RANGE_LABEL: Record<AttemptNumber, string> = {
@@ -167,6 +209,15 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
 }) => {
   const gameSlug = game.id || 'word-bridges';
   const sync = useGameSync<WordBridgesPublicState>(gameSlug);
+  const { addEntry } = useLeaderboard();
+
+  // Play Mode: Pairs / Teams (competitive) vs Co-op: Shared Bridge
+  const [playMode, setPlayMode] = useState<WordBridgesPlayMode>('teams');
+  const [coopScore, setCoopScore] = useState<number>(0);
+  const [coopTurns, setCoopTurns] = useState<number>(0);
+  const [coopFirstAttemptMatches, setCoopFirstAttemptMatches] = useState<number>(0);
+  const [coopMisses, setCoopMisses] = useState<number>(0);
+  const [coopSavedToLeaderboard, setCoopSavedToLeaderboard] = useState<boolean>(false);
 
   // Deck & Thematic Set Selection
   const [selectedSetIds, setSelectedSetIds] = useState<string[]>(() =>
@@ -325,6 +376,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.publishState({
+      playMode,
       round,
       wordA,
       wordB,
@@ -339,11 +391,16 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
       countdownEndAtMs,
       countdownSyncedAtMs: countdownEndAtMs ? Date.now() : null,
       history,
+      coopScore,
+      coopTurns,
+      coopFirstAttemptMatches,
+      coopMisses,
     });
   }, [
     sync.isLiveRoom,
     sync.isHost,
     sync.publishState,
+    playMode,
     round,
     wordA,
     wordB,
@@ -357,6 +414,10 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
     countdownStep,
     countdownEndAtMs,
     history,
+    coopScore,
+    coopTurns,
+    coopFirstAttemptMatches,
+    coopMisses,
   ]);
 
   const drawFromDeck = (count: number): WordBridgeCard[] => {
@@ -491,22 +552,37 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
 
   const handleBridgeMatchSuccess = () => {
     const pts = drawBridgeMatchToken(attempt);
-    const pA = players.find((p) => p.id === partnerAId);
-    const pB = players.find((p) => p.id === partnerBId);
-
-    if (pA) awardPoints(pA.id, pts, `Word Bridges R${round} (Attempt ${attempt})`);
-    if (pB && pB.id !== pA?.id)
-      awardPoints(pB.id, pts, `Word Bridges R${round} (Attempt ${attempt})`);
-
     const partnerLabel = getActivePartnerNames();
-    setRoundOutcome({
-      status: 'match',
-      points: pts,
-      attempt,
-      message: `BRIDGE MATCH on Attempt ${attempt}! Drew a +${pts}-pt token${
-        pA || pB ? ` for ${partnerLabel}` : ''
-      }.`,
-    });
+
+    if (playMode === 'coop') {
+      setCoopScore((s) => s + pts);
+      setCoopTurns((t) => t + 1);
+      if (attempt === 1) {
+        setCoopFirstAttemptMatches((c) => c + 1);
+      }
+      setRoundOutcome({
+        status: 'match',
+        points: pts,
+        attempt,
+        message: `BRIDGE MATCH on Attempt ${attempt}! Added +${pts} pts to the Shared Group Bridge Score (${partnerLabel}).`,
+      });
+    } else {
+      const pA = players.find((p) => p.id === partnerAId);
+      const pB = players.find((p) => p.id === partnerBId);
+
+      if (pA) awardPoints(pA.id, pts, `Word Bridges R${round} (Attempt ${attempt})`);
+      if (pB && pB.id !== pA?.id)
+        awardPoints(pB.id, pts, `Word Bridges R${round} (Attempt ${attempt})`);
+
+      setRoundOutcome({
+        status: 'match',
+        points: pts,
+        attempt,
+        message: `BRIDGE MATCH on Attempt ${attempt}! Drew a +${pts}-pt token${
+          pA || pB ? ` for ${partnerLabel}` : ''
+        }.`,
+      });
+    }
 
     setHistory((prev) => [
       {
@@ -529,11 +605,18 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
       playClick(soundEnabled);
     } else {
       const partnerLabel = getActivePartnerNames();
+      if (playMode === 'coop') {
+        setCoopTurns((t) => t + 1);
+        setCoopMisses((m) => m + 1);
+      }
       setRoundOutcome({
         status: 'miss',
         points: 0,
         attempt: 'miss',
-        message: 'Missed the bridge! 0 pts this round — rotate clockwise for the next pair.',
+        message:
+          playMode === 'coop'
+            ? 'Missed the bridge! 0 pts added — rotate clockwise for the next pair.'
+            : 'Missed the bridge! 0 pts this round — rotate clockwise for the next pair.',
       });
       setHistory((prev) => [
         {
@@ -550,6 +633,48 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
     }
   };
 
+  const resetCoopBridge = () => {
+    setCoopScore(0);
+    setCoopTurns(0);
+    setCoopFirstAttemptMatches(0);
+    setCoopMisses(0);
+    setCoopSavedToLeaderboard(false);
+    setRound(1);
+    setHistory([]);
+    reshuffleFilteredDeck();
+  };
+
+  const handleSaveCoopToLeaderboard = () => {
+    if (coopSavedToLeaderboard) return;
+    const avg = coopTurns > 0 ? coopScore / coopTurns : 0;
+    const rank = getWordBridgesCoopRank(avg, coopTurns);
+    const roster =
+      players.length > 0
+        ? players.map((p) => ({
+            name: p.name,
+            score: coopScore,
+            isWinner: true,
+          }))
+        : [{ name: 'Shared Bridge Team', score: coopScore, isWinner: true }];
+    addEntry({
+      gameId: gameSlug,
+      date: new Date().toISOString().slice(0, 10),
+      players: roster,
+      teamOrGroupScore: coopScore,
+      details: {
+        mode: 'Co-op: Shared Bridge',
+        turns: coopTurns,
+        avgPerTurn: Number(avg.toFixed(2)),
+        firstAttemptMatches: coopFirstAttemptMatches,
+        misses: coopMisses,
+        rank: rank.title,
+      },
+      comment: `Co-op Shared Bridge: ${coopScore} pts across ${coopTurns} turns (${avg.toFixed(1)} avg/turn) — ${rank.title}!`,
+    });
+    setCoopSavedToLeaderboard(true);
+    playChime(soundEnabled);
+  };
+
   const rotateActivePair = () => {
     if (players.length < 2) return;
     const idxA = players.findIndex((p) => p.id === partnerAId);
@@ -564,6 +689,14 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
   const awardUnusedBoostBonus = () => {
     const bonusPts = unusedBoostCount * 2;
     if (bonusPts <= 0) return;
+    if (playMode === 'coop') {
+      setCoopScore((s) => s + bonusPts);
+      setBoostAwardNotice(
+        `Added +${bonusPts} pts unused Blueprint Boost bonus to the Shared Group Bridge Score!`
+      );
+      playChime(soundEnabled);
+      return;
+    }
     const pA = players.find((p) => p.id === partnerAId);
     const pB = players.find((p) => p.id === partnerBId);
     if (pA) awardPoints(pA.id, bonusPts, `Word Bridges Unused Blueprint Boosts (+${bonusPts})`);
@@ -595,36 +728,101 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
       );
     }
 
+    const pubPlayMode: WordBridgesPlayMode = pub.playMode ?? 'teams';
+    const pubCoopScore = pub.coopScore ?? 0;
+    const pubCoopTurns = pub.coopTurns ?? 0;
+    const pubCoopFirst = pub.coopFirstAttemptMatches ?? 0;
+    const pubCoopMisses = pub.coopMisses ?? 0;
+    const pubCoopAvg = pubCoopTurns > 0 ? pubCoopScore / pubCoopTurns : 0;
+    const pubCoopRank = getWordBridgesCoopRank(pubCoopAvg, pubCoopTurns);
+
     return (
       <div className="space-y-5">
         {/* Live Header */}
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-              <Radio className="w-3.5 h-3.5" />
-              Live Table • Round {pub.round}
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-              <Users className="w-3.5 h-3.5 text-[#6D28D9]" />
-              Active Pair: {pub.partnerAName} &amp; {pub.partnerBName}
-            </span>
+        <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+                <Radio className="w-3.5 h-3.5" />
+                Live Table • Round {pub.round}
+              </span>
+              {pubPlayMode === 'coop' && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#6D28D9] text-white">
+                  Co-op: Shared Bridge
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
+                <Users className="w-3.5 h-3.5 text-[#6D28D9]" />
+                Active Pair: {pub.partnerAName} &amp; {pub.partnerBName}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={openScorekeeper}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+            >
+              <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
+              Scoreboard
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={openScorekeeper}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-          >
-            <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
-            Scoreboard
-          </button>
+
+          {pubPlayMode === 'coop' && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center pt-2 border-t border-[#E5DFD3]">
+              <div className="rounded-xl bg-[#F5F3FF] border border-[#DDD6FE] p-2.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                  Group Bridge Score
+                </div>
+                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                  {pubCoopScore}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-2.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                  Avg Pts / Turn
+                </div>
+                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#6D28D9] tabular-nums">
+                  {pubCoopAvg.toFixed(1)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-2.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
+                  1st-Try Matches
+                </div>
+                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                  {pubCoopFirst}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-2.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                  Turns / Misses
+                </div>
+                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                  {pubCoopTurns} <span className="text-sm font-bold text-[#9F1239]">({pubCoopMisses}×)</span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* 3rd Golden Keystone Banner */}
-        {pub.keystonesDrawn >= 3 && (
-          <div className="rounded-2xl border-2 border-[#B45309] bg-[#FFFBEB] px-5 py-3.5 text-[#92400E] font-display font-bold text-sm sm:text-base flex items-center gap-2.5">
-            <span className="text-xl">🏛️</span>
-            <span>All 3 Golden Keystones Placed! Finish this round so every pair gets equal turns.</span>
+        {/* 3rd Golden Keystone Banner (Co-op Rank Banner OR Teams Final Round Banner) */}
+        {pub.keystonesDrawn >= 3 && pubPlayMode === 'coop' ? (
+          <div className="rounded-2xl border-2 border-[#6D28D9] bg-[#F5F3FF] p-5 text-center shadow-sm">
+            <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#5B21B6] mb-1">
+              <Trophy className="w-4 h-4" />
+              Co-op Bridge Complete • {pubCoopScore} Group Pts ({pubCoopAvg.toFixed(1)} pts/turn)
+            </div>
+            <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+              {pubCoopRank.title}
+            </h3>
+            <p className="text-sm text-[#525B6E] mt-1">{pubCoopRank.subtitle}</p>
           </div>
+        ) : (
+          pub.keystonesDrawn >= 3 && (
+            <div className="rounded-2xl border-2 border-[#B45309] bg-[#FFFBEB] px-5 py-3.5 text-[#92400E] font-display font-bold text-sm sm:text-base flex items-center gap-2.5">
+              <span className="text-xl">🏛️</span>
+              <span>All 3 Golden Keystones Placed! Finish this round so every pair gets equal turns.</span>
+            </div>
+          )
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -864,77 +1062,150 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
     WORD_BRIDGE_SETS.length,
     Math.max(3, players.length >= 5 ? players.length - 1 : 3)
   );
+  const coopAvgPerTurn = coopTurns > 0 ? coopScore / coopTurns : 0;
+  const coopRank = getWordBridgesCoopRank(coopAvgPerTurn, coopTurns);
 
   return (
     <div className="space-y-5">
       {/* Top Status & Mode Strip */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-            <Sparkles className="w-3.5 h-3.5" />
-            Round {round}
-          </span>
-          {sync.isLiveRoom && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3 h-3" />
-              Syncing {sync.members.length} phones
-            </span>
-          )}
-          <span className="text-xs font-semibold text-[#525B6E]">
-            {remainingCards} / {deck.length} cards left ({selectedSetIds.length} sets)
-          </span>
-        </div>
+      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayMode('teams');
+                  playClick(soundEnabled);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  playMode === 'teams'
+                    ? 'bg-[#6D28D9] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                Pairs / Teams
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayMode('coop');
+                  playClick(soundEnabled);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  playMode === 'coop'
+                    ? 'bg-[#6D28D9] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                Co-op: Shared Bridge
+              </button>
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[#D3C9B8] bg-[#FAF7F2] p-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                setDealMode('pair');
-                playClick(soundEnabled);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                dealMode === 'pair'
-                  ? 'bg-[#6D28D9] text-white shadow-xs'
-                  : 'text-[#1F2430] hover:bg-white'
-              }`}
-            >
-              Quick 2-Word Deal
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDealMode('hands');
-                playClick(soundEnabled);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                dealMode === 'hands'
-                  ? 'bg-[#6D28D9] text-white shadow-xs'
-                  : 'text-[#1F2430] hover:bg-white'
-              }`}
-            >
-              6-Card Hands
-            </button>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+              <Sparkles className="w-3.5 h-3.5" />
+              Round {round}
+            </span>
+            {sync.isLiveRoom && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                <Radio className="w-3 h-3" />
+                Syncing {sync.members.length} phones
+              </span>
+            )}
+            <span className="text-xs font-semibold text-[#525B6E]">
+              {remainingCards} / {deck.length} cards left ({selectedSetIds.length} sets)
+            </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowSetFilter((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-          >
-            <Layers className="w-3.5 h-3.5 text-[#6D28D9]" />
-            Sets ({selectedSetIds.length}/15)
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-[#D3C9B8] bg-[#FAF7F2] p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setDealMode('pair');
+                  playClick(soundEnabled);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  dealMode === 'pair'
+                    ? 'bg-[#6D28D9] text-white shadow-xs'
+                    : 'text-[#1F2430] hover:bg-white'
+                }`}
+              >
+                Quick 2-Word Deal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDealMode('hands');
+                  playClick(soundEnabled);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  dealMode === 'hands'
+                    ? 'bg-[#6D28D9] text-white shadow-xs'
+                    : 'text-[#1F2430] hover:bg-white'
+                }`}
+              >
+                6-Card Hands
+              </button>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => reshuffleFilteredDeck()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-          >
-            <Shuffle className="w-3.5 h-3.5 text-[#6D28D9]" />
-            New Deck
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowSetFilter((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+            >
+              <Layers className="w-3.5 h-3.5 text-[#6D28D9]" />
+              Sets ({selectedSetIds.length}/15)
+            </button>
+
+            <button
+              type="button"
+              onClick={() => (playMode === 'coop' ? resetCoopBridge() : reshuffleFilteredDeck())}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+            >
+              <Shuffle className="w-3.5 h-3.5 text-[#6D28D9]" />
+              {playMode === 'coop' ? 'New Co-op Run' : 'New Deck'}
+            </button>
+          </div>
         </div>
+
+        {/* Live Shared Group Bridge Scoreboard in Co-op Mode */}
+        {playMode === 'coop' && (
+          <div className="pt-3 border-t border-[#E5DFD3] grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+            <div className="rounded-xl bg-[#F5F3FF] border border-[#DDD6FE] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                Group Bridge Score
+              </div>
+              <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                {coopScore}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                Avg Pts / Turn
+              </div>
+              <div className="font-display text-3xl font-extrabold text-[#6D28D9] tabular-nums">
+                {coopAvgPerTurn.toFixed(1)}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
+                1st-Try Matches
+              </div>
+              <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                {coopFirstAttemptMatches}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                Turns / Misses
+              </div>
+              <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                {coopTurns} <span className="text-sm font-bold text-[#9F1239]">({coopMisses} miss)</span>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Collapsible Thematic Set Picker */}
@@ -1000,8 +1271,56 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
         </div>
       )}
 
-      {/* Golden Keystone Alert */}
-      {(keystonesDrawn >= 3 || keystoneAlert) && (
+      {/* Co-op Bridge Complete Rank Banner (when 3rd Golden Keystone is drawn) */}
+      {playMode === 'coop' && keystonesDrawn >= 3 && (
+        <div className="rounded-2xl border-2 border-[#6D28D9] bg-[#F5F3FF] p-5 text-center shadow-sm">
+          <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#5B21B6] mb-1">
+            <Trophy className="w-4 h-4" />
+            Co-op Bridge Complete • 3rd Golden Keystone Drawn • {coopScore} Group Pts
+          </div>
+          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+            {coopRank.title}
+          </h3>
+          <p className="text-sm text-[#525B6E] mt-1">{coopRank.subtitle}</p>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
+            <span className="px-3 py-1 rounded-full bg-white text-[#5B21B6] border border-[#DDD6FE]">
+              {coopAvgPerTurn.toFixed(2)} pts / turn ({coopTurns} turns)
+            </span>
+            <span className="px-3 py-1 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              {coopFirstAttemptMatches} First-Attempt Matches
+            </span>
+            <span className="px-3 py-1 rounded-full bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
+              {coopMisses} Misses
+            </span>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={handleSaveCoopToLeaderboard}
+              disabled={coopSavedToLeaderboard}
+              className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
+                coopSavedToLeaderboard
+                  ? 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] cursor-default'
+                  : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-xs'
+              }`}
+            >
+              <BookmarkCheck className="w-3.5 h-3.5" />
+              {coopSavedToLeaderboard ? 'Saved to Leaderboard' : 'Save Co-op Run to Leaderboard'}
+            </button>
+            <button
+              type="button"
+              onClick={resetCoopBridge}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              New Co-op Bridge
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Golden Keystone Alert (Teams mode or 1st/2nd keystone) */}
+      {((playMode === 'teams' && keystonesDrawn >= 3) || (keystoneAlert && keystonesDrawn < 3)) && (
         <div
           className={`rounded-2xl border-2 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 ${
             keystonesDrawn >= 3
@@ -1371,7 +1690,9 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
               </button>
             </div>
             <p className="text-xs text-[#525B6E] mb-3">
-              Points from a Bridge Match automatically award to both selected partners.
+              {playMode === 'coop'
+                ? 'Rotating partners build one shared Group Bridge Score together — points add automatically to the team pool!'
+                : 'Points from a Bridge Match automatically award to both selected partners.'}
             </p>
 
             {players.length > 0 ? (
@@ -1523,6 +1844,11 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
             <div className="space-y-2">
               {WORD_BRIDGE_BOOSTS.map((card) => {
                 const used = !!boostUsed[card.id];
+                const isCoopAssist = playMode === 'coop' && card.id === 'double-span';
+                const cardTitle = isCoopAssist ? 'Double Span — Cooperative Assist' : card.name;
+                const cardDesc = isCoopAssist
+                  ? "Cooperative Assist: A 3rd player jumps into the active pair's 1st Attempt! If they match either partner, lock in a 1st-Attempt Bridge Match for the shared Group Bridge Score!"
+                  : card.description;
                 return (
                   <div
                     key={card.id}
@@ -1533,8 +1859,8 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                     }`}
                   >
                     <div>
-                      <p className="text-xs font-extrabold text-[#1F2430]">{card.name}</p>
-                      <p className="text-[11px] text-[#525B6E] mt-0.5">{card.description}</p>
+                      <p className="text-xs font-extrabold text-[#1F2430]">{cardTitle}</p>
+                      <p className="text-[11px] text-[#525B6E] mt-0.5">{cardDesc}</p>
                     </div>
                     <button
                       type="button"
@@ -1560,14 +1886,16 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
               })}
             </div>
 
-            {players.length > 0 && unusedBoostCount > 0 && (
+            {(playMode === 'coop' || players.length > 0) && unusedBoostCount > 0 && (
               <button
                 type="button"
                 onClick={awardUnusedBoostBonus}
                 className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] hover:bg-[#FEF3C7] transition"
               >
                 <Award className="w-3.5 h-3.5" />
-                End-Game: Award +{unusedBoostCount * 2} Unused Boost Pts
+                {playMode === 'coop'
+                  ? `End-Game: Add +${unusedBoostCount * 2} Unused Boost Pts to Group`
+                  : `End-Game: Award +${unusedBoostCount * 2} Unused Boost Pts`}
               </button>
             )}
             {boostAwardNotice && (

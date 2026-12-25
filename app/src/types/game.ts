@@ -69,6 +69,8 @@ export interface GameDefinition {
   playTime: string; // e.g. "15–30 min"
   difficulty: GameDifficulty;
   mode: GameMode;
+  /** True when a Competitive or Teams game also includes a built-in Co-op Mode variant */
+  hasCoopMode?: boolean;
   categories: GameCategory[];
   accentColor: string; // Vibrant dry-erase marker hex
   supplies: GameSupplies;

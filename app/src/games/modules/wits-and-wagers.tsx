@@ -23,6 +23,66 @@ import {
 } from '../data/wits-and-wagers';
 
 type RoundPhase = 'guesses' | 'betting' | 'revealed';
+type WitsPlayMode = 'competitive' | 'coop';
+
+const COOP_STARTING_BANKROLL = 10;
+
+interface CoopTeamBet {
+  slotId: string;
+  wager: number;
+  isHouseBailout?: boolean;
+}
+
+interface CoopRoundHistoryEntry {
+  round: number;
+  question: string;
+  answer: number;
+  chosenSlotLabel: string;
+  odds: number;
+  wager: number;
+  hit: boolean;
+  netDelta: number;
+  bankrollAfter: number;
+}
+
+function getCoopBankrollRank(
+  bankroll: number,
+  roundsHit: number
+): { title: string; badge: string; subtitle: string } {
+  if (bankroll >= 150) {
+    return {
+      title: 'House Breakers! 💎',
+      badge: 'LEGENDARY TABLE',
+      subtitle: `Turned 10 chips into ${bankroll} with ${roundsHit}/7 hits — the Vegas pit boss just locked the vault!`,
+    };
+  }
+  if (bankroll >= 75) {
+    return {
+      title: 'Trivia Sharks! 🦈',
+      badge: 'MASTER ODDS READERS',
+      subtitle: `Stacked ${bankroll} chips across ${roundsHit}/7 hits — razor-sharp instincts and bold wagers!`,
+    };
+  }
+  if (bankroll >= 35) {
+    return {
+      title: 'High Rollers! 🎰',
+      badge: 'BIG WINNERS',
+      subtitle: `Finished strong at ${bankroll} chips (${roundsHit}/7 hits) — you owned the emerald baize tonight!`,
+    };
+  }
+  if (bankroll >= 15) {
+    return {
+      title: 'Vegas Regulars! 🎲',
+      badge: 'PROFITABLE NIGHT',
+      subtitle: `Walked away up at ${bankroll} chips (${roundsHit}/7 hits) — steady hands and smart calls!`,
+    };
+  }
+  return {
+    title: 'Penny Slot Rookies! 🪙',
+    badge: 'HOUSE WINS THIS ONE',
+    subtitle: `Ended at ${bankroll} chips (${roundsHit}/7 hits) — tough bounces! Shuffle up and run it back!`,
+  };
+}
 
 interface BettorPlayer {
   id: string;
@@ -56,6 +116,7 @@ interface PayoutEntry {
 }
 
 interface WitsPublicState {
+  playMode: WitsPlayMode;
   roundNumber: number;
   phase: RoundPhase;
   question: string;
@@ -74,6 +135,10 @@ interface WitsPublicState {
   /** Populated in 'betting' & 'revealed' phases (keeps guesses secret during 'guesses' phase!) */
   slots: BettingSlot[];
   bets: PlayerBet[];
+  coopBankroll: number;
+  coopRoundsHit: number;
+  coopBet: CoopTeamBet | null;
+  coopHistory: CoopRoundHistoryEntry[];
   winningSlotId: string | null;
   payoutsBanked: boolean;
   payoutSummary: Record<string, PayoutEntry> | null;
@@ -201,19 +266,28 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
   const [questionIdx, setQuestionIdx] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
 
+  const [playMode, setPlayMode] = useState<WitsPlayMode>('competitive');
   const [roundNumber, setRoundNumber] = useState(1);
   const [phase, setPhase] = useState<RoundPhase>('guesses');
 
   const [bettors, setBettors] = useState<BettorPlayer[]>(() => buildInitialBettors(players));
   const [newBettorName, setNewBettorName] = useState('');
 
-  // Betting mat state
+  // Betting mat state (Competitive)
   const [selectedBettorId, setSelectedBettorId] = useState<string>(() =>
     players[0]?.id ?? 'ww-p1'
   );
   const [bets, setBets] = useState<PlayerBet[]>([]);
   const [extraStakeInput, setExtraStakeInput] = useState<number>(0);
   const [payoutsBanked, setPayoutsBanked] = useState<boolean>(false);
+
+  // Co-op Group Bankroll state
+  const [coopBankroll, setCoopBankroll] = useState<number>(COOP_STARTING_BANKROLL);
+  const [coopRoundsHit, setCoopRoundsHit] = useState<number>(0);
+  const [coopWagerDraft, setCoopWagerDraft] = useState<number>(2);
+  const [coopBet, setCoopBet] = useState<CoopTeamBet | null>(null);
+  const [coopHistory, setCoopHistory] = useState<CoopRoundHistoryEntry[]>([]);
+  const [coopScoreSynced, setCoopScoreSynced] = useState<boolean>(false);
 
   // Guest local guess submission & bet stake controls
   const [guestGuessDraft, setGuestGuessDraft] = useState<string>('');
@@ -299,6 +373,20 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
 
   const gameFinished = roundNumber >= 7 && phase === 'revealed' && payoutsBanked;
 
+  const coopRoundOutcome = useMemo(() => {
+    if (!coopBet) {
+      return { hit: false, netDelta: 0, chosenSlot: null as BettingSlot | null };
+    }
+    const chosenSlot = slots.find((s) => s.slotId === coopBet.slotId) ?? null;
+    const hit = Boolean(chosenSlot && coopBet.slotId === winningSlotId);
+    const netDelta = hit
+      ? coopBet.wager * (chosenSlot?.odds ?? 2)
+      : coopBet.isHouseBailout
+        ? 0
+        : -coopBet.wager;
+    return { hit, netDelta, chosenSlot };
+  }, [coopBet, slots, winningSlotId]);
+
   // Host publishes live public table state (strictly hiding answer/fact until 'revealed'!)
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
@@ -308,6 +396,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
       : null;
 
     const publicPayload: WitsPublicState = {
+      playMode,
       roundNumber,
       phase,
       question: currentQuestion.question,
@@ -324,6 +413,10 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
       })),
       slots: phase === 'guesses' ? [] : slots,
       bets,
+      coopBankroll,
+      coopRoundsHit,
+      coopBet,
+      coopHistory,
       winningSlotId: isRevealed ? winningSlotId : null,
       payoutsBanked,
       payoutSummary: payoutObj,
@@ -335,6 +428,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
     sync.isLiveRoom,
     sync.isHost,
     sync.publishState,
+    playMode,
     roundNumber,
     phase,
     currentQuestion.question,
@@ -345,13 +439,17 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
     bettors,
     slots,
     bets,
+    coopBankroll,
+    coopRoundsHit,
+    coopBet,
+    coopHistory,
     winningSlotId,
     payoutsBanked,
     roundPayouts,
     gameFinished,
   ]);
 
-  // Host handles Guest actions: submit-guess, toggle-bet, clear-bets!
+  // Host handles Guest actions: submit-guess, toggle-bet, clear-bets, set-coop-bet!
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.onAction((from, type, payload) => {
@@ -364,7 +462,19 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           );
           playClick(soundEnabled);
         }
-      } else if (type === 'toggle-bet' && phase === 'betting') {
+      } else if (type === 'set-coop-bet' && playMode === 'coop' && phase === 'betting') {
+        const slotId = typeof data.slotId === 'string' ? data.slotId : '';
+        if (!slotId) return;
+        const isBailout = coopBankroll <= 0;
+        const reqWager = Math.max(1, Math.floor(Number(data.wager) || 1));
+        const clampedWager = isBailout ? 1 : Math.min(coopBankroll, reqWager);
+        setCoopWagerDraft(clampedWager);
+        setCoopBet({ slotId, wager: clampedWager, isHouseBailout: isBailout });
+        playClick(soundEnabled);
+      } else if (type === 'clear-coop-bet' && playMode === 'coop' && phase === 'betting') {
+        setCoopBet(null);
+        playClick(soundEnabled);
+      } else if (type === 'toggle-bet' && playMode === 'competitive' && phase === 'betting') {
         const slotId = typeof data.slotId === 'string' ? data.slotId : '';
         const reqExtra = Math.max(0, Math.floor(Number(data.extraChips) || 0));
         if (!slotId) return;
@@ -402,7 +512,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
         playClick(soundEnabled);
       }
     });
-  }, [sync, phase, bettors, roundNumber, soundEnabled]);
+  }, [sync, playMode, coopBankroll, phase, bettors, roundNumber, soundEnabled]);
 
   // Reset Guest local guess draft when round changes
   const viewRoundNumber = sync.isGuest ? (sync.publicState?.roundNumber ?? 1) : roundNumber;
@@ -470,6 +580,8 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
   const lockGuessesAndBuildMat = () => {
     if (numericGuessCount === 0) return;
     setBets([]);
+    setCoopBet(null);
+    setCoopWagerDraft(coopBankroll <= 0 ? 1 : Math.min(coopBankroll, Math.max(1, Math.min(2, coopBankroll))));
     setExtraStakeInput(0);
     setSelectedBettorId(bettors[0]?.id ?? '');
     setPhase('betting');
@@ -481,7 +593,39 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
   const getPlayerStakedExtra = (playerId: string, betList: PlayerBet[]) =>
     getPlayerBets(playerId, betList).reduce((sum, b) => sum + b.extraChips, 0);
 
+  const selectCoopWagerAmount = (nextWager: number) => {
+    const activeBankroll = sync.isGuest ? (sync.publicState?.coopBankroll ?? COOP_STARTING_BANKROLL) : coopBankroll;
+    const isBailout = activeBankroll <= 0;
+    const clamped = isBailout ? 1 : Math.max(1, Math.min(activeBankroll, Math.floor(nextWager)));
+    setCoopWagerDraft(clamped);
+    const activeBet = sync.isGuest ? (sync.publicState?.coopBet ?? null) : coopBet;
+    if (activeBet) {
+      if (sync.isGuest) {
+        sync.sendAction('set-coop-bet', { slotId: activeBet.slotId, wager: clamped });
+      } else {
+        setCoopBet({ slotId: activeBet.slotId, wager: clamped, isHouseBailout: isBailout });
+      }
+    }
+    playClick(soundEnabled);
+  };
+
   const toggleTokenOnSlot = (slotId: string) => {
+    const activeMode: WitsPlayMode = sync.isGuest ? (sync.publicState?.playMode ?? 'competitive') : playMode;
+
+    if (activeMode === 'coop') {
+      if (viewPhase !== 'betting') return;
+      const activeBankroll = sync.isGuest ? (sync.publicState?.coopBankroll ?? COOP_STARTING_BANKROLL) : coopBankroll;
+      const isBailout = activeBankroll <= 0;
+      const wager = isBailout ? 1 : Math.max(1, Math.min(activeBankroll, coopWagerDraft));
+      if (sync.isGuest) {
+        sync.sendAction('set-coop-bet', { slotId, wager });
+      } else {
+        setCoopBet({ slotId, wager, isHouseBailout: isBailout });
+      }
+      playClick(soundEnabled);
+      return;
+    }
+
     if (sync.isGuest) {
       if (viewPhase !== 'betting') return;
       sync.sendAction('toggle-bet', { slotId, extraChips: guestExtraStake });
@@ -552,6 +696,40 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
 
   const bankChipsAndSync = () => {
     if (payoutsBanked) return;
+
+    if (playMode === 'coop') {
+      const nextBankroll = Math.max(0, coopBankroll + coopRoundOutcome.netDelta);
+      const chosenSlot = coopRoundOutcome.chosenSlot;
+      const chosenLabel = !chosenSlot
+        ? 'No Bet'
+        : chosenSlot.isAllTooHigh
+          ? 'ALL TOO HIGH'
+          : `${formatNumber(chosenSlot.value!, currentQuestion.unit === 'year')} (${chosenSlot.authorNames.join(' & ')})`;
+
+      setCoopBankroll(nextBankroll);
+      if (coopRoundOutcome.hit) {
+        setCoopRoundsHit((h) => h + 1);
+      }
+      setCoopHistory((prev) => [
+        ...prev,
+        {
+          round: roundNumber,
+          question: currentQuestion.question,
+          answer: currentQuestion.answer,
+          chosenSlotLabel: chosenLabel,
+          odds: chosenSlot?.odds ?? 0,
+          wager: coopBet?.wager ?? 0,
+          hit: coopRoundOutcome.hit,
+          netDelta: coopRoundOutcome.netDelta,
+          bankrollAfter: nextBankroll,
+        },
+      ]);
+      setPayoutsBanked(true);
+      if (coopRoundOutcome.hit) playChime(soundEnabled);
+      else playBuzzer(soundEnabled);
+      return;
+    }
+
     const awardsToSync: { playerId: string; delta: number }[] = [];
     const nextBettors = bettors.map((b) => {
       const pay = roundPayouts.get(b.id);
@@ -578,15 +756,23 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
     skipQuestion();
     setBettors((prev) => prev.map((b) => ({ ...b, guessInput: '' })));
     setBets([]);
+    setCoopBet(null);
     setExtraStakeInput(0);
     setPayoutsBanked(false);
     setPhase('guesses');
   };
 
-  const resetFullGame = () => {
+  const resetFullGame = (nextMode: WitsPlayMode = playMode) => {
+    setPlayMode(nextMode);
     setRoundNumber(1);
     setBettors((prev) => prev.map((b) => ({ ...b, chips: 0, guessInput: '' })));
     setBets([]);
+    setCoopBankroll(COOP_STARTING_BANKROLL);
+    setCoopRoundsHit(0);
+    setCoopWagerDraft(2);
+    setCoopBet(null);
+    setCoopHistory([]);
+    setCoopScoreSynced(false);
     setExtraStakeInput(0);
     setPayoutsBanked(false);
     setPhase('guesses');
@@ -604,6 +790,8 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
 
   // === Unified View Model ===
   const ps = sync.isGuest ? sync.publicState : null;
+  const viewPlayMode: WitsPlayMode = sync.isGuest ? (ps?.playMode ?? 'competitive') : playMode;
+  const isCoop = viewPlayMode === 'coop';
   const viewPhase: RoundPhase = sync.isGuest ? (ps?.phase ?? 'guesses') : phase;
   const viewQuestion = sync.isGuest ? (ps?.question ?? '') : currentQuestion.question;
   const viewCategory = sync.isGuest ? (ps?.category ?? 'Trivia') : currentQuestion.category;
@@ -613,10 +801,31 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
   const viewBettors = sync.isGuest ? (ps?.bettors ?? []) : bettors;
   const viewSlots = sync.isGuest ? (ps?.slots ?? []) : slots;
   const viewBets = sync.isGuest ? (ps?.bets ?? []) : bets;
+  const viewCoopBankroll = sync.isGuest ? (ps?.coopBankroll ?? COOP_STARTING_BANKROLL) : coopBankroll;
+  const viewCoopRoundsHit = sync.isGuest ? (ps?.coopRoundsHit ?? 0) : coopRoundsHit;
+  const viewCoopBet = sync.isGuest ? (ps?.coopBet ?? null) : coopBet;
+  const viewCoopHistory = sync.isGuest ? (ps?.coopHistory ?? []) : coopHistory;
   const viewWinningSlotId = sync.isGuest ? (ps?.winningSlotId ?? null) : winningSlotId;
   const viewWinningSlot = viewSlots.find((s) => s.slotId === viewWinningSlotId);
   const viewPayoutsBanked = sync.isGuest ? Boolean(ps?.payoutsBanked) : payoutsBanked;
   const viewGameFinished = sync.isGuest ? Boolean(ps?.gameFinished) : gameFinished;
+
+  const viewCoopChosenSlot = viewCoopBet
+    ? viewSlots.find((s) => s.slotId === viewCoopBet.slotId) ?? null
+    : null;
+  const viewCoopHit = Boolean(
+    viewPhase === 'revealed' && viewCoopBet && viewCoopBet.slotId === viewWinningSlotId
+  );
+  const viewCoopDelta = !viewCoopBet
+    ? 0
+    : viewCoopHit
+      ? viewCoopBet.wager * (viewCoopChosenSlot?.odds ?? 2)
+      : viewCoopBet.isHouseBailout
+        ? 0
+        : -viewCoopBet.wager;
+  const viewCoopRank = isCoop && viewGameFinished
+    ? getCoopBankrollRank(viewCoopBankroll, viewCoopRoundsHit)
+    : null;
 
   const sortedLeaderboard = useMemo(
     () => [...viewBettors].sort((a, b) => b.chips - a.chips),
@@ -642,24 +851,39 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Casino Header & 7-Round Progress + Chip Leaderboard */}
+      {/* Casino Header & 7-Round Progress + Mode Toggle + Chip Leaderboard / Group Bankroll */}
       <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              Round {Math.min(viewRoundNumber, 7)} of 7
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {sync.isHost ? (
+            <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
+              <button
+                type="button"
+                onClick={() => resetFullGame('competitive')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  !isCoop
+                    ? 'bg-[#047857] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                Classic Competitive
+              </button>
+              <button
+                type="button"
+                onClick={() => resetFullGame('coop')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  isCoop
+                    ? 'bg-[#047857] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                Co-op: Group Bankroll
+              </button>
+            </div>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              {isCoop ? '🎰 Co-op: Group Bankroll' : '🎲 Classic Competitive'}
             </span>
-            {sync.isLiveRoom && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]">
-                <Radio className="w-3.5 h-3.5" /> Live Table {sync.roomCode}
-              </span>
-            )}
-            {viewRoundNumber === 7 && (
-              <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]">
-                FINAL ROUND — GO ALL-IN!
-              </span>
-            )}
-          </div>
+          )}
 
           <div className="flex items-center gap-2">
             {sync.isHost && (
@@ -682,7 +906,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
             {sync.isHost && (
               <button
                 type="button"
-                onClick={resetFullGame}
+                onClick={() => resetFullGame()}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6]"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -690,6 +914,22 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               </button>
             )}
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+            Round {Math.min(viewRoundNumber, 7)} of 7
+          </span>
+          {sync.isLiveRoom && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]">
+              <Radio className="w-3.5 h-3.5" /> Live Table {sync.roomCode}
+            </span>
+          )}
+          {viewRoundNumber === 7 && (
+            <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]">
+              FINAL ROUND — GO ALL-IN!
+            </span>
+          )}
         </div>
 
         {/* Category Filter Pills (Host only) */}
@@ -712,30 +952,120 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           </div>
         )}
 
-        {/* Live Chip Stacks Strip */}
-        <div className="flex flex-wrap gap-2 pt-1">
-          {sortedLeaderboard.map((b, rank) => {
-            const col = getMarkerColor(b.colorId);
-            return (
-              <div
-                key={b.id}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF7F2] border text-xs font-bold text-[#1F2430]"
-                style={{ borderColor: rank === 0 && b.chips > 0 ? '#D97706' : col.borderHex }}
-              >
-                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: col.hex }} />
-                <span>{b.name}</span>
-                <span className="inline-flex items-center gap-0.5 font-display text-sm font-extrabold text-[#047857] tabular-nums">
-                  <Coins className="w-3.5 h-3.5 text-[#D97706]" />
-                  {b.chips}
-                </span>
+        {/* Live Chip Stacks Strip (Competitive) OR Group Bankroll Dashboard (Co-op) */}
+        {isCoop ? (
+          <div className="grid grid-cols-3 gap-2.5 text-center pt-1">
+            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
+                Group Bankroll
               </div>
-            );
-          })}
-        </div>
+              <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums inline-flex items-center justify-center gap-1.5 mt-0.5">
+                <Coins className="w-5 h-5 text-[#D97706]" />
+                {viewCoopBankroll}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#92400E]">
+                Rounds Hit
+              </div>
+              <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums mt-0.5">
+                {viewCoopRoundsHit} / 7
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                Net Profit
+              </div>
+              <div
+                className={`font-display text-2xl sm:text-3xl font-extrabold tabular-nums mt-0.5 ${
+                  viewCoopBankroll - COOP_STARTING_BANKROLL >= 0
+                    ? 'text-[#047857]'
+                    : 'text-[#BE123C]'
+                }`}
+              >
+                {viewCoopBankroll - COOP_STARTING_BANKROLL >= 0
+                  ? `+${viewCoopBankroll - COOP_STARTING_BANKROLL}`
+                  : viewCoopBankroll - COOP_STARTING_BANKROLL}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {sortedLeaderboard.map((b, rank) => {
+              const col = getMarkerColor(b.colorId);
+              return (
+                <div
+                  key={b.id}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF7F2] border text-xs font-bold text-[#1F2430]"
+                  style={{ borderColor: rank === 0 && b.chips > 0 ? '#D97706' : col.borderHex }}
+                >
+                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: col.hex }} />
+                  <span>{b.name}</span>
+                  <span className="inline-flex items-center gap-0.5 font-display text-sm font-extrabold text-[#047857] tabular-nums">
+                    <Coins className="w-3.5 h-3.5 text-[#D97706]" />
+                    {b.chips}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* 7-Round Final Champion Banner */}
-      {viewGameFinished && sortedLeaderboard[0] && (
+      {/* 7-Round Final Champion Banner (Competitive OR Co-op Bankroll Rank!) */}
+      {viewGameFinished && isCoop && viewCoopRank && (
+        <div className="rounded-3xl bg-[#ECFDF5] border-2 border-[#059669] p-6 text-center shadow-sm space-y-3">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-[#047857] text-white">
+            <Trophy className="w-3.5 h-3.5" />
+            {viewCoopRank.badge} • 7 Rounds Complete
+          </div>
+          <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
+            {viewCoopRank.title}
+          </h3>
+          <p className="text-sm font-semibold text-[#525B6E] max-w-lg mx-auto">
+            {viewCoopRank.subtitle}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            <span className="px-3.5 py-1.5 rounded-xl bg-white border border-[#A7F3D0] text-xs font-extrabold text-[#065F46]">
+              Final Bankroll: {viewCoopBankroll} Chips
+            </span>
+            <span className="px-3.5 py-1.5 rounded-xl bg-white border border-[#FDE68A] text-xs font-extrabold text-[#92400E]">
+              Accuracy: {viewCoopRoundsHit} / 7 Hits
+            </span>
+          </div>
+          {sync.isHost && (
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+              {players.length > 0 && !coopScoreSynced && viewCoopBankroll > COOP_STARTING_BANKROLL && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const bonus = Math.max(1, Math.min(5, viewCoopRoundsHit));
+                    players.forEach((p) =>
+                      awardPoints(p.id, bonus, `Wits & Wagers Co-op (${viewCoopRank.title})`)
+                    );
+                    setCoopScoreSynced(true);
+                    playChime(soundEnabled);
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-[#065F46] bg-white border-2 border-[#059669] hover:bg-[#D1FAE5] transition"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Award +{Math.max(1, Math.min(5, viewCoopRoundsHit))} to All Players
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => resetFullGame('coop')}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] transition"
+              >
+                <RefreshCw className="w-4 h-4" />
+                Deal Another 7-Round Co-op
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {viewGameFinished && !isCoop && sortedLeaderboard[0] && (
         <div className="rounded-3xl bg-[#ECFDF5] border-2 border-[#059669] p-6 text-center shadow-sm">
           <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-[#065F46] mb-1">
             <Trophy className="w-4 h-4" />
@@ -747,7 +1077,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           {sync.isHost && (
             <button
               type="button"
-              onClick={resetFullGame}
+              onClick={() => resetFullGame('competitive')}
               className="mt-4 inline-flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] transition"
             >
               <RefreshCw className="w-4 h-4" />
@@ -991,10 +1321,13 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                   Vegas Betting Mat
                 </h3>
                 <p className="text-[11px] font-semibold text-[#A7F3D0] mt-0.5">
-                  {(viewSlots.length - 1) % 2 === 0 && viewSlots.length > 1
-                    ? 'Even unique guesses: middle guesses start at 3:1 (official Wits & Wagers rule!).'
-                    : 'Odd unique guesses: middle guess pays 2:1, stepping out to 3:1–5:1.'}{' '}
-                  Tap a slot to add a token (you can stack both tokens on the same slot!).
+                  {isCoop
+                    ? 'Debate as a group! Choose your shared wager below and tap ONE slot (or ALL TOO HIGH) to back together!'
+                    : `${
+                        (viewSlots.length - 1) % 2 === 0 && viewSlots.length > 1
+                          ? 'Even unique guesses: middle guesses start at 3:1 (official Wits & Wagers rule!).'
+                          : 'Odd unique guesses: middle guess pays 2:1, stepping out to 3:1–5:1.'
+                      } Tap a slot to add a token (you can stack both tokens on the same slot!).`}
                 </p>
               </div>
               {sync.isHost && viewPhase === 'betting' && (
@@ -1015,6 +1348,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {viewSlots.map((slot) => {
                 const isWinner = viewPhase === 'revealed' && slot.slotId === viewWinningSlotId;
+                const isCoopSelected = isCoop && viewCoopBet?.slotId === slot.slotId;
                 const slotBets = viewBets.filter((b) => b.slotId === slot.slotId);
                 const oddsBadgeBg =
                   slot.odds === 6
@@ -1036,9 +1370,11 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                     className={`relative rounded-2xl p-4 text-left border-2 transition flex flex-col justify-between min-h-[144px] ${
                       isWinner
                         ? 'bg-[#FEF3C7] border-[#F59E0B] ring-4 ring-[#FDE68A]/70 scale-[1.02] shadow-xl'
-                        : viewPhase === 'betting'
-                          ? 'bg-white border-[#D3C9B8] hover:border-[#F59E0B] hover:-translate-y-0.5 cursor-pointer'
-                          : 'bg-white/95 border-[#D3C9B8] opacity-80'
+                        : isCoopSelected
+                          ? 'bg-[#ECFDF5] border-[#059669] ring-4 ring-[#6EE7B7]/80 shadow-lg'
+                          : viewPhase === 'betting'
+                            ? 'bg-white border-[#D3C9B8] hover:border-[#F59E0B] hover:-translate-y-0.5 cursor-pointer'
+                            : 'bg-white/95 border-[#D3C9B8] opacity-80'
                     }`}
                   >
                     <div>
@@ -1077,9 +1413,20 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       )}
                     </div>
 
-                    {/* Placed Betting Tokens */}
+                    {/* Placed Betting Tokens (Competitive) OR Shared Team Bet Badge (Co-op) */}
                     <div className="mt-3 pt-2 border-t border-[#E5DFD3] flex flex-wrap gap-1 min-h-[26px]">
-                      {slotBets.length === 0 ? (
+                      {isCoop ? (
+                        isCoopSelected && viewCoopBet ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#047857] text-white">
+                            <Coins className="w-3 h-3 text-[#FDE047]" />
+                            TEAM BET: {viewCoopBet.wager} → +{viewCoopBet.wager * slot.odds}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-semibold text-[#525B6E]">
+                            {viewPhase === 'betting' ? 'Tap to back as Team Bet' : 'Not backed'}
+                          </span>
+                        )
+                      ) : slotBets.length === 0 ? (
                         <span className="text-[10px] font-semibold text-[#525B6E]">
                           {viewPhase === 'betting' ? 'Tap to place token' : 'No bets'}
                         </span>
@@ -1127,8 +1474,116 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               })}
             </div>
 
-            {/* Interactive Player Wager Selector Bar (Host picks any player; Guest bets for themselves!) */}
-            {viewPhase === 'betting' && sync.isHost && selectedBettor && (
+            {/* CO-OP SHARED TEAM WAGER BAR (Host & Guests collaborate!) */}
+            {viewPhase === 'betting' && isCoop && (
+              <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
+                      Shared Group Wager • Bankroll: {viewCoopBankroll} Chips
+                    </span>
+                    <p className="text-[11px] font-semibold text-[#525B6E]">
+                      {viewCoopBankroll <= 0
+                        ? 'Bankroll is 0 — you get a FREE 1-Chip House Bailout bet to stay in the game!'
+                        : 'Pick a wager size below, then tap the single board slot (or ALL TOO HIGH) to back together.'}
+                    </p>
+                  </div>
+                  {viewCoopBet && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (sync.isGuest) sync.sendAction('clear-coop-bet');
+                        else setCoopBet(null);
+                        playClick(soundEnabled);
+                      }}
+                      className="text-xs font-bold text-[#BE123C] hover:underline"
+                    >
+                      Clear Team Bet
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[1, 2, 3, 4, 5].map((amt) => {
+                    const isBailoutOne = viewCoopBankroll <= 0 && amt === 1;
+                    const disabled = !isBailoutOne && amt > viewCoopBankroll;
+                    const activeWager = viewCoopBet?.wager ?? coopWagerDraft;
+                    const active = activeWager === amt && !disabled;
+                    return (
+                      <button
+                        key={amt}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => selectCoopWagerAmount(amt)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition disabled:opacity-40 ${
+                          active
+                            ? 'bg-[#047857] text-white border-[#047857] shadow-xs'
+                            : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#ECFDF5]'
+                        }`}
+                      >
+                        {isBailoutOne ? '1 Free Chip' : `${amt} Chip${amt > 1 ? 's' : ''}`}
+                      </button>
+                    );
+                  })}
+
+                  {viewCoopBankroll > 0 && (
+                    <>
+                      <span className="text-[#D3C9B8] mx-0.5">|</span>
+                      <button
+                        type="button"
+                        onClick={() => selectCoopWagerAmount(Math.max(1, Math.round(viewCoopBankroll * 0.25)))}
+                        className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition"
+                      >
+                        Safe ({Math.max(1, Math.round(viewCoopBankroll * 0.25))})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectCoopWagerAmount(Math.max(1, Math.round(viewCoopBankroll * 0.5)))}
+                        className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] hover:bg-[#FEF3C7] transition"
+                      >
+                        Bold ({Math.max(1, Math.round(viewCoopBankroll * 0.5))})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectCoopWagerAmount(viewCoopBankroll)}
+                        className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B] hover:bg-[#FDE68A] transition"
+                      >
+                        ALL-IN! ({viewCoopBankroll})
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {viewCoopBet && viewCoopChosenSlot ? (
+                  <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-[#065F46]">
+                      Backing{' '}
+                      <strong>
+                        {viewCoopChosenSlot.isAllTooHigh
+                          ? 'ALL TOO HIGH'
+                          : formatNumber(viewCoopChosenSlot.value!, viewUnit === 'year')}
+                      </strong>{' '}
+                      at <strong>{viewCoopChosenSlot.odds}:1</strong> with{' '}
+                      <strong>
+                        {viewCoopBet.wager} {viewCoopBet.isHouseBailout ? 'free ' : ''}chip
+                        {viewCoopBet.wager === 1 ? '' : 's'}
+                      </strong>
+                    </span>
+                    <span className="font-extrabold text-[#047857]">
+                      Hit: +{viewCoopBet.wager * viewCoopChosenSlot.odds} · Miss:{' '}
+                      {viewCoopBet.isHouseBailout ? '0' : `−${viewCoopBet.wager}`}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-xs font-bold text-[#92400E]">
+                    👆 Tap any odds card on the green mat above to lock in the table&apos;s single Team Bet!
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Interactive Player Wager Selector Bar (Competitive Only) */}
+            {viewPhase === 'betting' && !isCoop && sync.isHost && selectedBettor && (
               <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
@@ -1229,8 +1684,8 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               </div>
             )}
 
-            {/* Guest Personal Betting Controls during Betting Phase */}
-            {viewPhase === 'betting' && sync.isGuest && guestSelfBettor && (
+            {/* Guest Personal Betting Controls during Betting Phase (Competitive Only) */}
+            {viewPhase === 'betting' && !isCoop && sync.isGuest && guestSelfBettor && (
               <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
@@ -1315,13 +1770,15 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="font-display text-xl font-extrabold text-[#1F2430]">
-                    Round {viewRoundNumber} Payout Summary
+                    Round {viewRoundNumber} {isCoop ? 'Group Bankroll Result' : 'Payout Summary'}
                   </h4>
                   <p className="text-xs text-[#525B6E]">
                     {viewWinningSlot?.isAllTooHigh
                       ? 'Every guess went over! The 6:1 ALL TOO HIGH spot wins!'
                       : viewWinningSlot
-                        ? `Winning Guess: ${formatNumber(viewWinningSlot.value!, viewUnit === 'year')} by ${viewWinningSlot.authorNames.join(' & ')} (+3 Author Bonus + ${viewWinningSlot.odds}:1 bets!)`
+                        ? isCoop
+                          ? `Winning Slot: ${formatNumber(viewWinningSlot.value!, viewUnit === 'year')} by ${viewWinningSlot.authorNames.join(' & ')} (${viewWinningSlot.odds}:1 odds)`
+                          : `Winning Guess: ${formatNumber(viewWinningSlot.value!, viewUnit === 'year')} by ${viewWinningSlot.authorNames.join(' & ')} (+3 Author Bonus + ${viewWinningSlot.odds}:1 bets!)`
                         : 'Answer revealed!'}
                   </p>
                 </div>
@@ -1334,61 +1791,109 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
                     >
                       <Coins className="w-4 h-4" />
-                      Bank Chips &amp; Sync Scores
+                      {isCoop ? 'Bank Group Result' : 'Bank Chips & Sync Scores'}
                     </button>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                      <CheckCircle2 className="w-4 h-4" /> Chips Banked!
+                      <CheckCircle2 className="w-4 h-4" /> {isCoop ? 'Bankroll Updated!' : 'Chips Banked!'}
                     </span>
                   )
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {viewBettors.map((b) => {
-                  const pay = sync.isGuest
-                    ? ps?.payoutSummary?.[b.id]
-                    : roundPayouts.get(b.id);
-                  const col = getMarkerColor(b.colorId);
-                  if (!pay) return null;
-                  return (
+              {isCoop ? (
+                <div
+                  className={`rounded-2xl p-4 border-2 flex flex-wrap items-center justify-between gap-3 ${
+                    viewCoopHit
+                      ? 'bg-[#ECFDF5] border-[#059669]'
+                      : 'bg-[#FFF1F2] border-[#FDA4AF]'
+                  }`}
+                >
+                  <div>
                     <div
-                      key={b.id}
-                      className="rounded-xl p-3 bg-[#FAF7F2] border border-[#E5DFD3] flex items-center justify-between gap-2"
+                      className={`font-display text-xl font-extrabold ${
+                        viewCoopHit ? 'text-[#065F46]' : 'text-[#9F1239]'
+                      }`}
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 font-extrabold text-sm text-[#1F2430]">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: col.hex }}
-                          />
-                          <span className="truncate">{b.name}</span>
-                        </div>
-                        <div className="text-[11px] font-semibold text-[#525B6E]">
-                          {pay.authorBonus > 0 && `+${pay.authorBonus} author `}
-                          {pay.betWinnings > 0 && `+${pay.betWinnings} bets `}
-                          {pay.lostChips > 0 && `−${pay.lostChips} risked`}
-                          {pay.authorBonus === 0 &&
-                            pay.betWinnings === 0 &&
-                            pay.lostChips === 0 &&
-                            'No change'}
-                        </div>
-                      </div>
-                      <span
-                        className={`font-display text-xl font-extrabold tabular-nums ${
-                          pay.netDelta > 0
-                            ? 'text-[#047857]'
-                            : pay.netDelta < 0
-                              ? 'text-[#BE123C]'
-                              : 'text-[#525B6E]'
-                        }`}
-                      >
-                        {pay.netDelta > 0 ? `+${pay.netDelta}` : pay.netDelta}
-                      </span>
+                      {!viewCoopBet
+                        ? 'No Group Bet Placed This Round'
+                        : viewCoopHit
+                          ? `🎯 HIT! Backed ${
+                              viewCoopChosenSlot?.isAllTooHigh
+                                ? 'ALL TOO HIGH'
+                                : formatNumber(viewCoopChosenSlot?.value ?? 0, viewUnit === 'year')
+                            } at ${viewCoopChosenSlot?.odds ?? 2}:1!`
+                          : `💥 MISSED! Backed ${
+                              viewCoopChosenSlot?.isAllTooHigh
+                                ? 'ALL TOO HIGH'
+                                : formatNumber(viewCoopChosenSlot?.value ?? 0, viewUnit === 'year')
+                            } (${viewCoopBet.wager} chip${viewCoopBet.wager === 1 ? '' : 's'})`}
                     </div>
-                  );
-                })}
-              </div>
+                    <p className="text-xs font-semibold text-[#525B6E] mt-0.5">
+                      {viewPayoutsBanked
+                        ? `Group Bankroll is now ${viewCoopBankroll} chips (${viewCoopRoundsHit}/${Math.min(viewRoundNumber, 7)} hits).`
+                        : `Projected Bankroll: ${Math.max(0, viewCoopBankroll + viewCoopDelta)} chips`}
+                    </p>
+                  </div>
+                  <span
+                    className={`font-display text-3xl font-extrabold tabular-nums ${
+                      viewCoopDelta > 0
+                        ? 'text-[#047857]'
+                        : viewCoopDelta < 0
+                          ? 'text-[#BE123C]'
+                          : 'text-[#525B6E]'
+                    }`}
+                  >
+                    {viewCoopDelta > 0 ? `+${viewCoopDelta}` : viewCoopDelta}
+                  </span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {viewBettors.map((b) => {
+                    const pay = sync.isGuest
+                      ? ps?.payoutSummary?.[b.id]
+                      : roundPayouts.get(b.id);
+                    const col = getMarkerColor(b.colorId);
+                    if (!pay) return null;
+                    return (
+                      <div
+                        key={b.id}
+                        className="rounded-xl p-3 bg-[#FAF7F2] border border-[#E5DFD3] flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 font-extrabold text-sm text-[#1F2430]">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: col.hex }}
+                            />
+                            <span className="truncate">{b.name}</span>
+                          </div>
+                          <div className="text-[11px] font-semibold text-[#525B6E]">
+                            {pay.authorBonus > 0 && `+${pay.authorBonus} author `}
+                            {pay.betWinnings > 0 && `+${pay.betWinnings} bets `}
+                            {pay.lostChips > 0 && `−${pay.lostChips} risked`}
+                            {pay.authorBonus === 0 &&
+                              pay.betWinnings === 0 &&
+                              pay.lostChips === 0 &&
+                              'No change'}
+                          </div>
+                        </div>
+                        <span
+                          className={`font-display text-xl font-extrabold tabular-nums ${
+                            pay.netDelta > 0
+                              ? 'text-[#047857]'
+                              : pay.netDelta < 0
+                                ? 'text-[#BE123C]'
+                                : 'text-[#525B6E]'
+                          }`}
+                        >
+                          {pay.netDelta > 0 ? `+${pay.netDelta}` : pay.netDelta}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {sync.isHost && !viewGameFinished && (
                 <div className="text-center pt-1">
@@ -1399,7 +1904,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-md transition"
                     >
                       <Trophy className="w-4 h-4" />
-                      Bank Final Chips &amp; Crown Champion!
+                      {isCoop ? 'Bank Final Bet & See Team Rank!' : 'Bank Final Chips & Crown Champion!'}
                     </button>
                   ) : (
                     <button
@@ -1417,6 +1922,57 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               )}
             </div>
           )}
+
+          {/* CO-OP ROUND-BY-ROUND HISTORY LEDGER */}
+        </div>
+      )}
+
+      {isCoop && viewCoopHistory.length > 0 && (
+        <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h4 className="font-display text-base font-extrabold text-[#1F2430]">
+              Group Bankroll History ({viewCoopHistory.length} / 7 Rounds)
+            </h4>
+            <span className="text-xs font-extrabold text-[#047857]">
+              {viewCoopRoundsHit} Hit{viewCoopRoundsHit === 1 ? '' : 's'}
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            {viewCoopHistory.map((h) => (
+              <div
+                key={h.round}
+                className={`px-3 py-2 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                  h.hit
+                    ? 'bg-[#ECFDF5] border-[#A7F3D0]'
+                    : 'bg-[#FAF7F2] border-[#E5DFD3]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <span className="font-extrabold text-[#1F2430]">Rd {h.round}:</span>{' '}
+                  <span className="font-semibold text-[#525B6E]">
+                    Backed <strong>{h.chosenSlotLabel}</strong>
+                    {h.odds > 0 ? ` (${h.odds}:1)` : ''} · Wagered {h.wager}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    className={`font-extrabold tabular-nums ${
+                      h.netDelta > 0
+                        ? 'text-[#047857]'
+                        : h.netDelta < 0
+                          ? 'text-[#BE123C]'
+                          : 'text-[#525B6E]'
+                    }`}
+                  >
+                    {h.netDelta > 0 ? `+${h.netDelta}` : h.netDelta}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-white border border-[#E5DFD3] font-extrabold text-[#1F2430] tabular-nums">
+                    {h.bankrollAfter} chips
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

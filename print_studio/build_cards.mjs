@@ -86,6 +86,7 @@ function loadCatalog(catalogPath) {
         playTime: String(g.playTime || '15–30 min'),
         difficulty: String(g.difficulty || 'Easy'),
         mode: String(g.mode || 'Party'),
+        hasCoopMode: Boolean(g.hasCoopMode),
         categories: Array.isArray(g.categories) ? g.categories : [],
         accentColor: String(g.accentColor || '#2563EB'),
         supplies: {

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   BookmarkCheck,
   Check,
   ChevronLeft,
@@ -8,6 +9,7 @@ import {
   Plus,
   Radio,
   RotateCcw,
+  ShieldCheck,
   Shuffle,
   Sparkles,
   Trophy,
@@ -20,7 +22,7 @@ import type { GameCompanionProps } from '../../types/game';
 import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
-import { playChime, playClick } from '../../utils/audio';
+import { playBuzzer, playChime, playClick } from '../../utils/audio';
 import {
   HERD_CATEGORIES,
   HERD_MENTALITY_QUESTIONS,
@@ -29,8 +31,62 @@ import {
 } from '../data/herd-mentality';
 
 const BASE_WIN_TARGET = 8;
+const COOP_TOTAL_ROUNDS = 10;
+const COOP_MAX_STRIKES = 3;
+
+type HerdPlayMode = 'classic' | 'coop';
+type HerdCoopOutcome = 'unanimous' | 'majority' | 'straggler';
+
+interface HerdCoopRoundEntry {
+  round: number;
+  prompt: string;
+  outcome: HerdCoopOutcome;
+  points: number;
+  strikeAdded: boolean;
+}
+
+function getHerdCoopRank(
+  score: number,
+  strikes: number,
+  roundsCompleted: number
+): { title: string; subtitle: string; victory: boolean } {
+  if (strikes >= COOP_MAX_STRIKES) {
+    return {
+      title: 'Herd Scattered!',
+      subtitle: `3 Pink Cows broke the herd on Round ${roundsCompleted}. Regroup and think like one cow!`,
+      victory: false,
+    };
+  }
+  if (score >= 17 && strikes === 0) {
+    return {
+      title: 'Telepathic Hive Mind!',
+      subtitle: 'Zero Pink Cows and near-unanimous consensus — unstoppable pasture legends!',
+      victory: true,
+    };
+  }
+  if (score >= 14) {
+    return {
+      title: 'True Herd Legends!',
+      subtitle: 'Sharp instincts and strong hive-mind harmony across all 10 rounds!',
+      victory: true,
+    };
+  }
+  if (score >= 11) {
+    return {
+      title: 'Synchronized Pasture!',
+      subtitle: 'You protected the herd and survived all 10 rounds together!',
+      victory: true,
+    };
+  }
+  return {
+    title: 'Herd Survived!',
+    subtitle: 'Close calls with the Pink Cow, but you kept the herd standing!',
+    victory: true,
+  };
+}
 
 interface HerdMentalityPublicState {
+  playMode: HerdPlayMode;
   question: HerdQuestion;
   round: number;
   cardIndex: number;
@@ -41,6 +97,9 @@ interface HerdMentalityPublicState {
   awardedThisRound: string[];
   mooPulseId: number;
   wranglerName: string | null;
+  coopScore: number;
+  coopStrikes: number;
+  coopHistory: HerdCoopRoundEntry[];
 }
 
 function shuffleArray<T>(items: T[]): T[] {
@@ -115,6 +174,23 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
   const [round, setRound] = useState(1);
   const [wranglerIndex, setWranglerIndex] = useState(0);
   const [savedToLeaderboard, setSavedToLeaderboard] = useState(false);
+
+  // Play Mode: Classic (to 8 Cows) vs Co-op: Protect the Herd (10 rounds, <3 Pink Cows)
+  const [playMode, setPlayMode] = useState<HerdPlayMode>('classic');
+  const [coopHistory, setCoopHistory] = useState<HerdCoopRoundEntry[]>([]);
+  const [coopSavedToLeaderboard, setCoopSavedToLeaderboard] = useState(false);
+
+  const coopScore = useMemo(
+    () => coopHistory.reduce((sum, item) => sum + item.points, 0),
+    [coopHistory]
+  );
+  const coopStrikes = useMemo(
+    () => coopHistory.filter((item) => item.strikeAdded).length,
+    [coopHistory]
+  );
+  const coopLost = coopStrikes >= COOP_MAX_STRIKES;
+  const coopWon = !coopLost && coopHistory.length >= COOP_TOTAL_ROUNDS;
+  const coopFinished = coopLost || coopWon;
 
   // Pink Cow ownership state
   const [pinkCowHolderId, setPinkCowHolderId] = useState<string | null>(null);
@@ -196,6 +272,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
     const holderName =
       players.find((p) => p.id === pinkCowHolderId)?.name ?? null;
     sync.publishState({
+      playMode,
       question: hostQuestion,
       round,
       cardIndex: index,
@@ -206,12 +283,16 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
       awardedThisRound,
       mooPulseId,
       wranglerName: activeWrangler?.name ?? null,
+      coopScore,
+      coopStrikes,
+      coopHistory,
     });
   }, [
     sync.isLiveRoom,
     sync.isHost,
     sync.publishState,
     sync.members.length,
+    playMode,
     hostQuestion,
     round,
     index,
@@ -222,6 +303,9 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
     awardedThisRound,
     mooPulseId,
     activeWrangler?.name,
+    coopScore,
+    coopStrikes,
+    coopHistory,
   ]);
 
   // Host: Listen for Guest MOO! nudge button
@@ -346,12 +430,99 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
+  const resetCoopGame = () => {
+    setCoopHistory([]);
+    setCoopSavedToLeaderboard(false);
+    setRound(1);
+    reshuffle();
+  };
+
+  const handleResolveCoopRound = (outcome: HerdCoopOutcome) => {
+    if (coopFinished) return;
+    const points = outcome === 'unanimous' ? 2 : outcome === 'majority' ? 1 : 0;
+    const strikeAdded = outcome === 'straggler';
+    const nextRoundNum = coopHistory.length + 1;
+    const nextStrikes = coopStrikes + (strikeAdded ? 1 : 0);
+    const willFinish = nextStrikes >= COOP_MAX_STRIKES || nextRoundNum >= COOP_TOTAL_ROUNDS;
+
+    const entry: HerdCoopRoundEntry = {
+      round: nextRoundNum,
+      prompt: hostQuestion?.prompt ?? `Round ${nextRoundNum}`,
+      outcome,
+      points,
+      strikeAdded,
+    };
+    setCoopHistory((prev) => [...prev, entry]);
+
+    if (strikeAdded) {
+      playBuzzer(soundEnabled);
+    } else {
+      playChime(soundEnabled);
+    }
+
+    if (!willFinish) {
+      if (index + 1 >= deck.length) {
+        const pool =
+          selectedCategory === 'All'
+            ? HERD_MENTALITY_QUESTIONS
+            : HERD_MENTALITY_QUESTIONS.filter((q) => q.category === selectedCategory);
+        setDeck(shuffleArray(pool));
+        setIndex(0);
+      } else {
+        setIndex((i) => i + 1);
+      }
+      setRound(nextRoundNum + 1);
+    }
+  };
+
+  const handleUndoCoopRound = () => {
+    if (coopHistory.length === 0) return;
+    const last = coopHistory[coopHistory.length - 1];
+    setCoopHistory((prev) => prev.slice(0, -1));
+    setCoopSavedToLeaderboard(false);
+    setRound(last.round);
+    playClick(soundEnabled);
+  };
+
+  const handleSaveCoopToLeaderboard = () => {
+    if (coopSavedToLeaderboard || !coopFinished) return;
+    const rank = getHerdCoopRank(coopScore, coopStrikes, coopHistory.length);
+    const roster =
+      players.length > 0
+        ? players.map((p) => ({
+            name: p.name,
+            score: coopScore,
+            isWinner: rank.victory,
+          }))
+        : [{ name: 'The Herd', score: coopScore, isWinner: rank.victory }];
+    addEntry({
+      gameId: game.id,
+      date: new Date().toISOString().slice(0, 10),
+      players: roster,
+      teamOrGroupScore: coopScore,
+      details: {
+        mode: 'Co-op: Protect the Herd',
+        rounds: coopHistory.length,
+        pinkCowStrikes: coopStrikes,
+        rank: rank.title,
+      },
+      comment: rank.victory
+        ? `Co-op Protect the Herd Victory: ${coopScore} pts in ${COOP_TOTAL_ROUNDS} rds (${coopStrikes} Pink Cow strikes) — ${rank.title}!`
+        : `Co-op Protect the Herd: Herd Scattered on Rd ${coopHistory.length} with ${coopScore} pts (3 Pink Cows).`,
+    });
+    setCoopSavedToLeaderboard(true);
+    playChime(soundEnabled);
+  };
+
   const sortedPlayers = useMemo(
     () => [...players].sort((a, b) => b.score - a.score),
     [players]
   );
 
   // Display fields (Guest uses synced publicState)
+  const displayPlayMode: HerdPlayMode = sync.isGuest
+    ? sync.publicState?.playMode ?? 'classic'
+    : playMode;
   const displayQuestion = sync.isGuest ? sync.publicState?.question ?? null : hostQuestion;
   const displayRound = sync.isGuest ? sync.publicState?.round ?? 1 : round;
   const displayIndex = sync.isGuest ? sync.publicState?.cardIndex ?? 0 : index;
@@ -368,11 +539,177 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
   const displayWranglerName = sync.isGuest
     ? sync.publicState?.wranglerName ?? null
     : activeWrangler?.name ?? null;
+  const displayCoopScore = sync.isGuest ? sync.publicState?.coopScore ?? 0 : coopScore;
+  const displayCoopStrikes = sync.isGuest ? sync.publicState?.coopStrikes ?? 0 : coopStrikes;
+  const displayCoopHistory = sync.isGuest ? sync.publicState?.coopHistory ?? [] : coopHistory;
+  const displayCoopLost = displayCoopStrikes >= COOP_MAX_STRIKES;
+  const displayCoopWon = !displayCoopLost && displayCoopHistory.length >= COOP_TOTAL_ROUNDS;
+  const displayCoopFinished = displayCoopLost || displayCoopWon;
+  const displayCoopRank = getHerdCoopRank(
+    displayCoopScore,
+    displayCoopStrikes,
+    displayCoopHistory.length
+  );
+  const displayCoopRoundNum = Math.min(COOP_TOTAL_ROUNDS, displayCoopHistory.length + 1);
 
   return (
     <div className="space-y-5">
-      {/* Winner Banner */}
-      {winner && (
+      {/* Top Play Mode Strip (Host/Solo toggle + Live Co-op status) */}
+      <div className="cardstock-card rounded-2xl p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {!sync.isGuest ? (
+            <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayMode('classic');
+                  playClick(soundEnabled);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  playMode === 'classic'
+                    ? 'bg-[#BE123C] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                Classic (to {BASE_WIN_TARGET} Cows)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayMode('coop');
+                  playClick(soundEnabled);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  playMode === 'coop'
+                    ? 'bg-[#BE123C] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                Co-op: Protect the Herd
+              </button>
+            </div>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#BE123C] text-white">
+              {displayPlayMode === 'coop' ? 'Co-op: Protect the Herd' : `Classic (to ${displayWinTarget} Cows)`}
+            </span>
+          )}
+
+          {displayPlayMode === 'coop' ? (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-[#525B6E]">
+                Survive {COOP_TOTAL_ROUNDS} rounds before collecting {COOP_MAX_STRIKES} Pink Cows!
+              </span>
+              {!sync.isGuest && (
+                <button
+                  type="button"
+                  onClick={resetCoopGame}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  New Run
+                </button>
+              )}
+            </div>
+          ) : (
+            <span className="text-xs font-semibold text-[#525B6E]">
+              Think like the herd • Dodge the Pink Cow
+            </span>
+          )}
+        </div>
+
+        {displayPlayMode === 'coop' && (
+          <div className="mt-4 grid grid-cols-3 gap-2.5 text-center">
+            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
+                Herd Score
+              </div>
+              <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                {displayCoopScore}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                Round Progress
+              </div>
+              <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                {displayCoopHistory.length} / {COOP_TOTAL_ROUNDS}
+              </div>
+            </div>
+            <div
+              className={`rounded-xl border p-3 ${
+                displayCoopStrikes >= 2
+                  ? 'bg-[#FFF1F2] border-[#FDA4AF]'
+                  : 'bg-[#FDF2F8] border-[#FBCFE8]'
+              }`}
+            >
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#9D174D]">
+                Pink Cows
+              </div>
+              <div className="font-display text-3xl font-extrabold text-[#BE123C] tabular-nums">
+                {displayCoopStrikes} / {COOP_MAX_STRIKES}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Co-op End-of-Game Victory / Defeat Rank Banner */}
+      {displayPlayMode === 'coop' && displayCoopFinished && (
+        <div
+          className={`rounded-2xl border-2 p-5 text-center shadow-sm ${
+            displayCoopRank.victory
+              ? 'bg-[#ECFDF5] border-[#047857]'
+              : 'bg-[#FFF1F2] border-[#BE123C]'
+          }`}
+        >
+          <div
+            className={`inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider mb-1 ${
+              displayCoopRank.victory ? 'text-[#065F46]' : 'text-[#9F1239]'
+            }`}
+          >
+            {displayCoopRank.victory ? (
+              <Trophy className="w-4 h-4" />
+            ) : (
+              <AlertTriangle className="w-4 h-4" />
+            )}
+            {displayCoopRank.victory
+              ? `10-Round Survival Complete • Final Score: ${displayCoopScore} pts`
+              : `Game Over • 3 Pink Cows Collected • Final Score: ${displayCoopScore} pts`}
+          </div>
+          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+            {displayCoopRank.title}
+          </h3>
+          <p className="text-sm text-[#525B6E] mt-1">{displayCoopRank.subtitle}</p>
+          {!sync.isGuest && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={handleSaveCoopToLeaderboard}
+                disabled={coopSavedToLeaderboard}
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
+                  coopSavedToLeaderboard
+                    ? 'bg-white text-[#065F46] border border-[#A7F3D0] cursor-default'
+                    : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-xs'
+                }`}
+              >
+                <BookmarkCheck className="w-3.5 h-3.5" />
+                {coopSavedToLeaderboard ? 'Saved to Leaderboard' : 'Save Co-op Run to Leaderboard'}
+              </button>
+              <button
+                type="button"
+                onClick={resetCoopGame}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Play Again (10 Rounds)
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Classic Winner Banner */}
+      {displayPlayMode === 'classic' && winner && (
         <div className="rounded-2xl border-2 border-[#A7F3D0] bg-[#ECFDF5] p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-[#047857] text-white flex items-center justify-center shrink-0">
@@ -432,8 +769,8 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
         </div>
       )}
 
-      {/* Tiebreaker Alert */}
-      {!winner && tiedEligibleLeaders.length > 1 && (
+      {/* Tiebreaker Alert (Classic mode only) */}
+      {displayPlayMode === 'classic' && !winner && tiedEligibleLeaders.length > 1 && (
         <div className="rounded-2xl border-2 border-[#FDE68A] bg-[#FFFBEB] px-5 py-3.5 flex items-center gap-3">
           <Sparkles className="w-5 h-5 text-[#B45309] shrink-0" />
           <p className="text-sm font-bold text-[#92400E]">
@@ -476,7 +813,9 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2">
                   <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
-                    Round {displayRound}
+                    {displayPlayMode === 'coop'
+                      ? `Round ${displayCoopRoundNum} of ${COOP_TOTAL_ROUNDS}`
+                      : `Round ${displayRound}`}
                     {displayQuestion ? ` • ${displayQuestion.category}` : ''}
                   </span>
                   <span className="text-xs font-semibold text-[#525B6E] tabular-nums">
@@ -525,16 +864,26 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                   </div>
                 )}
                 <p className="text-xs font-bold uppercase tracking-widest text-[#525B6E] mb-3">
-                  Write what the majority will say
+                  {displayPlayMode === 'coop'
+                    ? 'Think as ONE herd — leave nobody stranded alone!'
+                    : 'Write what the majority will say'}
                 </p>
                 <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] leading-tight">
                   {displayQuestion ? displayQuestion.prompt : 'Waiting for Host question…'}
                 </h2>
-                <p className="mt-5 text-xs text-[#525B6E]">
-                  Single clearest majority wins <strong className="text-[#1F2430]">+1 Cow</strong> • Tied majority ={' '}
-                  <strong className="text-[#1F2430]">0 Cows</strong> • Sole odd-one-out takes the{' '}
-                  <strong className="text-[#BE185D]">Pink Cow!</strong>
-                </p>
+                {displayPlayMode === 'coop' ? (
+                  <p className="mt-5 text-xs text-[#525B6E]">
+                    <strong className="text-[#065F46]">Unanimous = +2 pts</strong> •{' '}
+                    <strong className="text-[#1E40AF]">Clean Majority (0 lone stragglers) = +1 pt</strong> •{' '}
+                    <strong className="text-[#BE185D]">Lone Straggler = +1 Pink Cow Strike!</strong>
+                  </p>
+                ) : (
+                  <p className="mt-5 text-xs text-[#525B6E]">
+                    Single clearest majority wins <strong className="text-[#1F2430]">+1 Cow</strong> • Tied majority ={' '}
+                    <strong className="text-[#1F2430]">0 Cows</strong> • Sole odd-one-out takes the{' '}
+                    <strong className="text-[#BE185D]">Pink Cow!</strong>
+                  </p>
+                )}
 
                 {displayWranglerName && (
                   <div className="mt-4 pt-3 border-t border-[#EDE7DC] flex items-center justify-center">
@@ -585,7 +934,53 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
             </div>
           </div>
 
-          {/* Pink Cow Penalty Status Card */}
+          {/* Classic Pink Cow Penalty Card OR Co-op 3-Slot Pink Cow Danger Meter */}
+          {displayPlayMode === 'coop' ? (
+            <div className="cardstock-card rounded-2xl p-5 border-2 border-[#FBCFE8] bg-[#FDF2F8]/70">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#9D174D]">
+                    Pink Cow Danger Meter
+                  </span>
+                  <h3 className="font-display text-lg font-extrabold text-[#1F2430]">
+                    {displayCoopStrikes === 0
+                      ? 'Safe Pasture — 0 Pink Cows Collected!'
+                      : displayCoopStrikes === 1
+                        ? '1 Pink Cow Strike — 2 Strikes Remaining'
+                        : displayCoopStrikes === 2
+                          ? 'DANGER! 2 Pink Cows — 1 More Scatters the Herd!'
+                          : '3 Pink Cows Collected — Herd Scattered!'}
+                  </h3>
+                </div>
+                <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-white text-[#9D174D] border border-[#FBCFE8] tabular-nums">
+                  {displayCoopStrikes} / {COOP_MAX_STRIKES} Strikes
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                {[1, 2, 3].map((slot) => {
+                  const triggered = displayCoopStrikes >= slot;
+                  return (
+                    <div
+                      key={slot}
+                      className={`rounded-xl py-3 px-2 border-2 text-center transition ${
+                        triggered
+                          ? 'bg-[#DB2777] border-[#9D174D] text-white shadow-xs'
+                          : 'bg-white border-dashed border-[#F472B6] text-[#9D174D]'
+                      }`}
+                    >
+                      <div className="text-2xl leading-none mb-1" aria-hidden="true">
+                        {triggered ? '🐄' : '🛡️'}
+                      </div>
+                      <div className="text-[11px] font-extrabold uppercase tracking-wider">
+                        {triggered ? `Pink Cow #${slot}` : `Safe Slot ${slot}`}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
           <div className="cardstock-card rounded-2xl p-5 border-2 border-[#FBCFE8] bg-[#FDF2F8]/60">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3.5">
@@ -624,9 +1019,141 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
               )}
             </div>
           </div>
+          )}
         </div>
 
-        {/* Right: Quick Majority Scorer (Host/Solo) or Live Herd Scoreboard (Guest) */}
+        {/* Right: Co-op Hive Mind Resolution Panel OR Classic Herd Scoreboard */}
+        {displayPlayMode === 'coop' ? (
+          <div className="lg:col-span-5 cardstock-card rounded-2xl p-5 flex flex-col space-y-4">
+            <div>
+              <h3 className="font-display text-lg font-bold text-[#1F2430] flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-[#047857]" />
+                {displayCoopFinished
+                  ? 'Protect the Herd Summary'
+                  : `Resolve Round ${displayCoopRoundNum} of ${COOP_TOTAL_ROUNDS}`}
+              </h3>
+              <p className="text-xs text-[#525B6E] mt-0.5">
+                {sync.isGuest
+                  ? 'Live Co-op Hive Mind results synced from Host.'
+                  : 'Flip all whiteboards, check for any lone straggler, and tap the round outcome!'}
+              </p>
+            </div>
+
+            {!sync.isGuest && !displayCoopFinished && (
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleResolveCoopRound('unanimous')}
+                  className="w-full rounded-xl p-4 text-left bg-[#047857] hover:bg-[#065F46] text-white shadow-sm transition flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="font-display text-base font-extrabold">
+                      Unanimous Match!
+                    </div>
+                    <div className="text-xs text-emerald-50">
+                      Every single player wrote the exact same answer
+                    </div>
+                  </div>
+                  <span className="shrink-0 px-3 py-1 rounded-full bg-white text-[#065F46] text-xs font-extrabold">
+                    +2 pts
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleResolveCoopRound('majority')}
+                  className="w-full rounded-xl p-4 text-left bg-[#1D4ED8] hover:bg-[#1E40AF] text-white shadow-sm transition flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="font-display text-base font-extrabold">
+                      Clean Majority
+                    </div>
+                    <div className="text-xs text-blue-50">
+                      Clear majority matched &amp; ZERO lone stragglers
+                    </div>
+                  </div>
+                  <span className="shrink-0 px-3 py-1 rounded-full bg-white text-[#1E40AF] text-xs font-extrabold">
+                    +1 pt
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleResolveCoopRound('straggler')}
+                  className="w-full rounded-xl p-4 text-left bg-[#BE123C] hover:bg-[#9F1239] text-white shadow-sm transition flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="font-display text-base font-extrabold">
+                      Pink Cow Straggler!
+                    </div>
+                    <div className="text-xs text-rose-50">
+                      Someone got stranded alone — take a Pink Cow Strike
+                    </div>
+                  </div>
+                  <span className="shrink-0 px-3 py-1 rounded-full bg-white text-[#9F1239] text-xs font-extrabold">
+                    0 pts • +1 🐄
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {/* Co-op Round History Log */}
+            <div className="pt-3 border-t border-[#E5DFD3] flex-1 flex flex-col">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                  Round History ({displayCoopHistory.length} / {COOP_TOTAL_ROUNDS})
+                </span>
+                {!sync.isGuest && displayCoopHistory.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleUndoCoopRound}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#BE123C] hover:underline"
+                  >
+                    <Undo2 className="w-3 h-3" />
+                    Undo Last
+                  </button>
+                )}
+              </div>
+
+              {displayCoopHistory.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#D3C9B8] bg-[#FAF7F2] p-4 text-center text-xs text-[#525B6E]">
+                  No rounds resolved yet. Read Round 1 aloud and sync your herd!
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                  {displayCoopHistory.map((item) => (
+                    <div
+                      key={item.round}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-extrabold text-[#BE123C] mr-1.5">R{item.round}</span>
+                        <span className="font-semibold text-[#1F2430] truncate inline-block max-w-[180px] align-bottom">
+                          {item.prompt}
+                        </span>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded-full font-extrabold ${
+                          item.outcome === 'unanimous'
+                            ? 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]'
+                            : item.outcome === 'majority'
+                              ? 'bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]'
+                              : 'bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]'
+                        }`}
+                      >
+                        {item.outcome === 'unanimous'
+                          ? 'Unanimous +2'
+                          : item.outcome === 'majority'
+                            ? 'Majority +1'
+                            : 'Pink Cow 🐄'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
         <div className="lg:col-span-5 cardstock-card rounded-2xl p-5 flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-1">
             <div>
@@ -774,6 +1301,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

@@ -275,7 +275,7 @@ export function renderCardFront(game, artDataUri) {
             <span class="meta-item">${ICONS.players}<span>${escapeHtml(game.players)} Players</span></span>
             <span class="meta-item">${ICONS.clock}<span>${escapeHtml(game.playTime)}</span></span>
           </div>
-          <span class="meta-mode-pill">${escapeHtml(game.mode)}</span>
+          <span class="meta-mode-pill">${escapeHtml(game.hasCoopMode && game.mode !== 'Cooperative' ? `${game.mode} + Co-op` : game.mode)}</span>
         </div>
       </div>
     </div>
@@ -320,7 +320,11 @@ export function renderCardBack(game, density = 'normal') {
       </div>
       <div class="glance-cell">
         <span class="glance-k">${ICONS.mode} Mode</span>
-        <span class="glance-v">${escapeHtml(game.mode)}</span>
+        <span class="glance-v">${
+          game.hasCoopMode && game.mode !== 'Cooperative'
+            ? `${escapeHtml(game.mode)} <span style="white-space:nowrap">+ Co&#8209;op</span>`
+            : escapeHtml(game.mode)
+        }</span>
       </div>
       <div class="glance-cell">
         <span class="glance-k">${ICONS.board} Boards</span>

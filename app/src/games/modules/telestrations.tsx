@@ -17,10 +17,14 @@ import {
   Trash2,
   Trophy,
   Users,
+  Signal,
+  BookmarkCheck,
+  Flag,
 } from 'lucide-react';
 import type { GameCompanionProps, MarkerColorId } from '../../types/game';
 import { PrivacyCurtain } from '../../components/PrivacyCurtain';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useLeaderboard } from '../../context/LeaderboardContext';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 import { getMarkerColor, MARKER_COLORS } from '../../utils/colors';
 import {
@@ -33,6 +37,74 @@ import {
 type PlayStyle = 'die-card' | 'circle-dealer';
 type CirclePhase = 'setup' | 'dealing' | 'relay' | 'reveal';
 type TelestrationsScoringMode = 'casual' | 'friendly' | 'competitive';
+type TelestrationsPlayMode = 'classic' | 'coop';
+type SignalGrade = 'exact' | 'close' | 'lost';
+
+const COOP_DEFAULT_ROUNDS = 3;
+
+interface CoopRoundRecord {
+  round: number;
+  points: number;
+  maxPoints: number;
+  exactCount: number;
+  closeCount: number;
+  lostCount: number;
+}
+
+interface CoopQuickTally {
+  exact: number;
+  close: number;
+  lost: number;
+}
+
+function gradePoints(grade: SignalGrade | null | undefined): number {
+  if (grade === 'exact') return 2;
+  if (grade === 'close') return 1;
+  return 0;
+}
+
+function getTelestrationsCoopRank(integrityPct: number): {
+  title: string;
+  subtitle: string;
+  tierBg: string;
+  tierBorder: string;
+  tierText: string;
+} {
+  if (integrityPct >= 80) {
+    return {
+      title: 'Crystal-Clear Telepathy',
+      subtitle: 'Remarkable! Your drawings and guesses stayed razor-sharp all the way around the circle!',
+      tierBg: '#ECFDF5',
+      tierBorder: '#059669',
+      tierText: '#065F46',
+    };
+  }
+  if (integrityPct >= 55) {
+    return {
+      title: 'Strong Reception',
+      subtitle: 'Loud and clear across most of the table with only a few hilarious detours!',
+      tierBg: '#EFF6FF',
+      tierBorder: '#2563EB',
+      tierText: '#1E40AF',
+    };
+  }
+  if (integrityPct >= 30) {
+    return {
+      title: 'Static Clarity',
+      subtitle: 'Half-telepathy, half-chaos — some signals survived while others drifted into orbit!',
+      tierBg: '#FFFBEB',
+      tierBorder: '#D97706',
+      tierText: '#92400E',
+    };
+  }
+  return {
+    title: 'Broken Telephone',
+    subtitle: 'Pure comedy gold! Every whiteboard mutated into something wildly unrecognizable!',
+    tierBg: '#FFF1F2',
+    tierBorder: '#E11D48',
+    tierText: '#9F1239',
+  };
+}
 
 interface CirclePlayer {
   id: string;
@@ -43,6 +115,7 @@ interface CirclePlayer {
   secretPrompt: string;
   finalGuess: string;
   revealed: boolean;
+  signalGrade: SignalGrade | null;
 }
 
 interface RelayStep {
@@ -54,12 +127,17 @@ interface RelayStep {
 }
 
 interface TelestrationsPublicState {
+  playMode: TelestrationsPlayMode;
   playStyle: PlayStyle;
   scoringMode: TelestrationsScoringMode;
   roundNumber: number;
   circlePhase: CirclePhase;
   playerCount: number;
   relayStepIdx: number;
+  coopFinished: boolean;
+  coopRoundHistory: CoopRoundRecord[];
+  coopQuickTally: CoopQuickTally;
+  coopUseQuickTally: boolean;
   timer: {
     running: boolean;
     endAtMs: number | null;
@@ -79,6 +157,7 @@ interface TelestrationsPublicState {
         revealed: boolean;
         secretPrompt: string | null;
         finalGuess: string;
+        signalGrade: SignalGrade | null;
       }[]
     | null;
 }
@@ -153,6 +232,7 @@ function buildInitialCircle(players: GameCompanionProps['players']): CirclePlaye
       secretPrompt: '',
       finalGuess: '',
       revealed: false,
+      signalGrade: null,
     }));
   }
   const base: CirclePlayer[] = players.map((p) => ({
@@ -164,6 +244,7 @@ function buildInitialCircle(players: GameCompanionProps['players']): CirclePlaye
     secretPrompt: '',
     finalGuess: '',
     revealed: false,
+    signalGrade: null,
   }));
   const used = new Set(base.map((b) => b.colorId));
   let idx = base.length;
@@ -180,6 +261,7 @@ function buildInitialCircle(players: GameCompanionProps['players']): CirclePlaye
       secretPrompt: '',
       finalGuess: '',
       revealed: false,
+      signalGrade: null,
     });
     idx++;
   }
@@ -194,6 +276,18 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
   soundEnabled,
 }) => {
   const sync = useGameSync<TelestrationsPublicState, TelestrationsPrivateState>(game.id);
+  const { addEntry } = useLeaderboard();
+
+  const [playMode, setPlayMode] = useState<TelestrationsPlayMode>('classic');
+  const [coopRoundHistory, setCoopRoundHistory] = useState<CoopRoundRecord[]>([]);
+  const [coopFinished, setCoopFinished] = useState(false);
+  const [coopUseQuickTally, setCoopUseQuickTally] = useState(false);
+  const [coopQuickTally, setCoopQuickTally] = useState<CoopQuickTally>({
+    exact: 0,
+    close: 0,
+    lost: 0,
+  });
+  const [savedCoopLeaderboard, setSavedCoopLeaderboard] = useState(false);
 
   const [selectedDecks, setSelectedDecks] = useState<TelestrationsDeckId[]>([
     'classic',
@@ -259,6 +353,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
           secretPrompt: old?.secretPrompt ?? '',
           finalGuess: old?.finalGuess ?? '',
           revealed: old?.revealed ?? false,
+          signalGrade: old?.signalGrade ?? null,
         };
       });
     });
@@ -316,12 +411,17 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
     const isEvenGroup = circlePlayers.length % 2 === 0;
 
     const publicPayload: TelestrationsPublicState = {
+      playMode,
       playStyle,
       scoringMode,
       roundNumber,
       circlePhase,
       playerCount: circlePlayers.length,
       relayStepIdx,
+      coopFinished,
+      coopRoundHistory,
+      coopQuickTally,
+      coopUseQuickTally,
       timer: {
         running: timerRunning,
         endAtMs: timerEndAtMs,
@@ -340,6 +440,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
             revealed: p.revealed,
             secretPrompt: p.revealed ? p.secretPrompt : null,
             finalGuess: p.finalGuess,
+            signalGrade: p.signalGrade,
           }))
         : null,
     };
@@ -363,12 +464,17 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
     sync.isHost,
     sync.members,
     sync.publishState,
+    playMode,
     playStyle,
     scoringMode,
     roundNumber,
     circlePhase,
     circlePlayers,
     relayStepIdx,
+    coopFinished,
+    coopRoundHistory,
+    coopQuickTally,
+    coopUseQuickTally,
     timerRunning,
     timerEndAtMs,
     drawSec,
@@ -479,6 +585,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
         secretPrompt: '',
         finalGuess: '',
         revealed: false,
+        signalGrade: null,
       },
     ]);
     setNewName('');
@@ -499,8 +606,11 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
         secretPrompt: dealt[idx]?.text ?? 'Banana Split',
         finalGuess: '',
         revealed: false,
+        signalGrade: null,
       }))
     );
+    setCoopQuickTally({ exact: 0, close: 0, lost: 0 });
+    setCoopFinished(false);
     setDealIdx(0);
     setRelayStepIdx(0);
     setMyPromptVisible(true);
@@ -552,8 +662,124 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
+  const setChainSignalGrade = (playerId: string, grade: SignalGrade) => {
+    setCirclePlayers((prev) =>
+      prev.map((p) =>
+        p.id === playerId
+          ? { ...p, signalGrade: p.signalGrade === grade ? null : grade }
+          : p
+      )
+    );
+    if (grade === 'exact') playChime(soundEnabled);
+    else playClick(soundEnabled);
+  };
+
+  const buildCurrentRoundCoopRecord = (): CoopRoundRecord | null => {
+    if (playStyle === 'die-card' || coopUseQuickTally) {
+      const totalChains = coopQuickTally.exact + coopQuickTally.close + coopQuickTally.lost;
+      if (totalChains === 0) return null;
+      return {
+        round: roundNumber,
+        points: coopQuickTally.exact * 2 + coopQuickTally.close,
+        maxPoints: totalChains * 2,
+        exactCount: coopQuickTally.exact,
+        closeCount: coopQuickTally.close,
+        lostCount: coopQuickTally.lost,
+      };
+    }
+    const graded = circlePlayers.filter((p) => p.signalGrade !== null);
+    if (graded.length === 0) return null;
+    const exactCount = graded.filter((p) => p.signalGrade === 'exact').length;
+    const closeCount = graded.filter((p) => p.signalGrade === 'close').length;
+    const lostCount = graded.filter((p) => p.signalGrade === 'lost').length;
+    return {
+      round: roundNumber,
+      points: exactCount * 2 + closeCount,
+      maxPoints: graded.length * 2,
+      exactCount,
+      closeCount,
+      lostCount,
+    };
+  };
+
+  const commitCoopRoundAndAdvance = (finishAfter: boolean) => {
+    const rec = buildCurrentRoundCoopRecord();
+    if (rec) {
+      setCoopRoundHistory((prev) => [
+        ...prev.filter((r) => r.round !== rec.round),
+        rec,
+      ]);
+    }
+    if (finishAfter) {
+      setCoopFinished(true);
+      playChime(soundEnabled);
+      return;
+    }
+    setRoundNumber((r) => r + 1);
+    setCirclePlayers((prev) => prev.map((p) => ({ ...p, signalGrade: null })));
+    setCoopQuickTally({ exact: 0, close: 0, lost: 0 });
+    setCoopFinished(false);
+    if (playStyle === 'circle-dealer') {
+      setCirclePhase('setup');
+    } else {
+      dealNewSixWordCard();
+    }
+    resetDrawTimer(false);
+    playChime(soundEnabled);
+  };
+
+  const resetCoopSession = () => {
+    setCoopRoundHistory([]);
+    setCoopFinished(false);
+    setCoopQuickTally({ exact: 0, close: 0, lost: 0 });
+    setSavedCoopLeaderboard(false);
+    setCirclePlayers((prev) => prev.map((p) => ({ ...p, signalGrade: null })));
+    setRoundNumber(1);
+    if (playStyle === 'circle-dealer') {
+      setCirclePhase('setup');
+    }
+    resetDrawTimer(false);
+    playClick(soundEnabled);
+  };
+
+  const handleSaveCoopLeaderboard = (
+    totalScore: number,
+    totalMax: number,
+    integrityPct: number,
+    rankTitle: string
+  ) => {
+    if (savedCoopLeaderboard) return;
+    const roster =
+      sync.isLiveRoom && sync.members.length > 0
+        ? sync.members.map((m) => m.name)
+        : circlePlayers.map((p) => p.name);
+    addEntry({
+      gameId: game.id,
+      date: new Date().toISOString().slice(0, 10),
+      players: roster.map((name) => ({
+        name,
+        score: totalScore,
+        isWinner: integrityPct >= 55,
+      })),
+      teamOrGroupScore: totalScore,
+      denominator: totalMax || undefined,
+      details: {
+        mode: 'Co-op: Keep the Signal Alive',
+        signalIntegrityPct: integrityPct,
+        roundsPlayed: coopRoundHistory.length || roundNumber,
+      },
+      comment: `Signal Integrity ${integrityPct}% (${totalScore}/${totalMax} pts) — ${rankTitle}`,
+    });
+    setSavedCoopLeaderboard(true);
+    playChime(soundEnabled);
+  };
+
   const resetTelestrationsMatch = () => {
-    setCirclePlayers((prev) => prev.map((p) => ({ ...p, points: 0 })));
+    setCirclePlayers((prev) => prev.map((p) => ({ ...p, points: 0, signalGrade: null })));
+    setCoopRoundHistory([]);
+    setCoopFinished(false);
+    setCoopQuickTally({ exact: 0, close: 0, lost: 0 });
+    setSavedCoopLeaderboard(false);
     setRoundNumber(1);
     setCirclePhase('setup');
     resetDrawTimer(false);
@@ -561,6 +787,10 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const startNewRound = () => {
+    if (playMode === 'coop') {
+      commitCoopRoundAndAdvance(false);
+      return;
+    }
     setRoundNumber((r) => r + 1);
     setCirclePhase('setup');
     resetDrawTimer(false);
@@ -569,6 +799,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
 
   // === Unified View Model ===
   const ps = sync.isGuest ? sync.publicState : null;
+  const viewPlayMode: TelestrationsPlayMode = sync.isGuest ? (ps?.playMode ?? 'classic') : playMode;
   const viewPlayStyle: PlayStyle = sync.isGuest ? (ps?.playStyle ?? 'circle-dealer') : playStyle;
   const viewScoringMode: TelestrationsScoringMode = sync.isGuest
     ? (ps?.scoringMode ?? 'friendly')
@@ -579,6 +810,87 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
   const viewRelayStepIdx = sync.isGuest ? (ps?.relayStepIdx ?? 0) : relayStepIdx;
   const viewDieValue = sync.isGuest ? (ps?.dieValue ?? null) : dieValue;
   const viewCardWords = sync.isGuest ? (ps?.cardWords ?? cardWords) : cardWords;
+  const viewCoopFinished = sync.isGuest ? Boolean(ps?.coopFinished) : coopFinished;
+  const viewCoopHistory = sync.isGuest ? (ps?.coopRoundHistory ?? []) : coopRoundHistory;
+  const viewCoopQuickTally = sync.isGuest
+    ? (ps?.coopQuickTally ?? { exact: 0, close: 0, lost: 0 })
+    : coopQuickTally;
+  const viewCoopUseQuickTally = sync.isGuest
+    ? Boolean(ps?.coopUseQuickTally)
+    : coopUseQuickTally;
+
+  const coopLiveStats = useMemo(() => {
+    const committedExcludingCurrent = viewCoopHistory.filter(
+      (r) => r.round !== viewRoundNumber || viewCoopFinished
+    );
+    let points = 0;
+    let maxPoints = 0;
+    let exactCount = 0;
+    let closeCount = 0;
+    let lostCount = 0;
+
+    committedExcludingCurrent.forEach((r) => {
+      points += r.points;
+      maxPoints += r.maxPoints;
+      exactCount += r.exactCount;
+      closeCount += r.closeCount;
+      lostCount += r.lostCount;
+    });
+
+    const alreadyCommittedCurrent =
+      viewCoopFinished && viewCoopHistory.some((r) => r.round === viewRoundNumber);
+
+    if (!alreadyCommittedCurrent) {
+      if (viewPlayStyle === 'die-card' || viewCoopUseQuickTally) {
+        const curChains =
+          viewCoopQuickTally.exact + viewCoopQuickTally.close + viewCoopQuickTally.lost;
+        points += viewCoopQuickTally.exact * 2 + viewCoopQuickTally.close;
+        maxPoints += curChains * 2;
+        exactCount += viewCoopQuickTally.exact;
+        closeCount += viewCoopQuickTally.close;
+        lostCount += viewCoopQuickTally.lost;
+      } else if (viewCirclePhase === 'reveal') {
+        const entries = sync.isGuest ? (ps?.revealEntries ?? []) : circlePlayers;
+        entries.forEach((e) => {
+          if (e.signalGrade) {
+            points += gradePoints(e.signalGrade);
+            maxPoints += 2;
+            if (e.signalGrade === 'exact') exactCount += 1;
+            else if (e.signalGrade === 'close') closeCount += 1;
+            else lostCount += 1;
+          }
+        });
+      }
+    }
+
+    const totalGraded = exactCount + closeCount + lostCount;
+    const survived = exactCount + closeCount;
+    const integrityPct = maxPoints > 0 ? Math.round((points / maxPoints) * 100) : 0;
+
+    return {
+      points,
+      maxPoints,
+      exactCount,
+      closeCount,
+      lostCount,
+      totalGraded,
+      survived,
+      integrityPct,
+    };
+  }, [
+    viewCoopHistory,
+    viewRoundNumber,
+    viewCoopFinished,
+    viewPlayStyle,
+    viewCoopUseQuickTally,
+    viewCoopQuickTally,
+    viewCirclePhase,
+    sync.isGuest,
+    ps?.revealEntries,
+    circlePlayers,
+  ]);
+
+  const coopRank = getTelestrationsCoopRank(coopLiveStats.integrityPct);
 
   const viewDrawSec = useMemo(() => {
     if (!sync.isGuest) return drawSec;
@@ -677,7 +989,39 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
       {/* Top Deck & Mode Bar (Host controls) */}
       {sync.isHost && (
         <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-4">
+          {/* Primary Play Mode Toggle: Classic Party vs Co-op Keep the Signal Alive */}
           <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayMode('classic');
+                  playClick(soundEnabled);
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  playMode === 'classic'
+                    ? 'bg-[#C2410C] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                Classic Party
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayMode('coop');
+                  playClick(soundEnabled);
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  playMode === 'coop'
+                    ? 'bg-[#C2410C] text-white shadow-sm'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                Co-op: Keep the Signal Alive
+              </button>
+            </div>
+
             <div className="flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
               <button
                 type="button"
@@ -687,11 +1031,11 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
                   playStyle === 'circle-dealer'
-                    ? 'bg-[#C2410C] text-white shadow-sm'
+                    ? 'bg-[#1F2430] text-white shadow-sm'
                     : 'text-[#525B6E] hover:text-[#1F2430]'
                 }`}
               >
-                {sync.isLiveRoom ? 'Live Multi-Phone Circle' : 'Pass-the-Phone Circle (4–12)'}
+                {sync.isLiveRoom ? 'Live Multi-Phone Circle' : 'Pass-the-Phone Circle'}
               </button>
               <button
                 type="button"
@@ -701,14 +1045,19 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
                   playStyle === 'die-card'
-                    ? 'bg-[#C2410C] text-white shadow-sm'
+                    ? 'bg-[#1F2430] text-white shadow-sm'
                     : 'text-[#525B6E] hover:text-[#1F2430]'
                 }`}
               >
-                1–6 Die &amp; 6-Word Card
+                1–6 Die &amp; Card
               </button>
             </div>
+          </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+              Active Prompt Decks (Mix &amp; Match!)
+            </p>
             <span className="text-xs font-extrabold text-[#525B6E]">
               {activePool.length} Prompts Active
             </span>
@@ -716,9 +1065,6 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
 
           {/* 4 Selectable Prompt Decks */}
           <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-2">
-              Active Prompt Decks (Mix &amp; Match!)
-            </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(Object.keys(TELESTRATIONS_DECK_META) as TelestrationsDeckId[]).map((deckId) => {
                 const meta = TELESTRATIONS_DECK_META[deckId];
@@ -751,6 +1097,149 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
               })}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Co-op Keep-the-Signal-Alive HUD & Rank Banner (Visible to Host & Guests!) */}
+      {viewPlayMode === 'coop' && (
+        <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF7ED] text-[#9A3412] border border-[#FDBA74]">
+              <Signal className="w-3.5 h-3.5" />
+              Co-op: Keep the Signal Alive · Round {viewRoundNumber} of {COOP_DEFAULT_ROUNDS}
+            </span>
+            {sync.isHost && (
+              <div className="flex items-center gap-2">
+                {!viewCoopFinished && coopLiveStats.totalGraded > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => commitCoopRoundAndAdvance(true)}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold bg-[#FFF7ED] text-[#9A3412] border border-[#FDBA74] hover:bg-[#FFEDD5]"
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    Finish Run
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={resetCoopSession}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Reset 3-Rd Co-op
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
+                Signal Integrity
+              </div>
+              <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                {coopLiveStats.totalGraded > 0 ? `${coopLiveStats.integrityPct}%` : '—'}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
+                Chains Survived
+              </div>
+              <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                {coopLiveStats.survived}
+                <span className="text-base font-bold text-[#525B6E]">
+                  {' '}
+                  / {coopLiveStats.totalGraded}
+                </span>
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#92400E]">
+                Co-op Score
+              </div>
+              <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                {coopLiveStats.points}
+                <span className="text-base font-bold text-[#525B6E]">
+                  {' '}
+                  / {coopLiveStats.maxPoints}
+                </span>
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                Breakdown
+              </div>
+              <div className="text-xs font-extrabold text-[#1F2430] mt-2 space-x-1.5 tabular-nums">
+                <span className="text-[#047857]">{coopLiveStats.exactCount} Exact</span>
+                <span>·</span>
+                <span className="text-[#B45309]">{coopLiveStats.closeCount} Close</span>
+                <span>·</span>
+                <span className="text-[#BE123C]">{coopLiveStats.lostCount} Lost</span>
+              </div>
+            </div>
+          </div>
+
+          {viewCoopFinished && (
+            <div
+              className="rounded-2xl border-2 p-5 text-center space-y-2"
+              style={{
+                backgroundColor: coopRank.tierBg,
+                borderColor: coopRank.tierBorder,
+              }}
+            >
+              <div
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider"
+                style={{ color: coopRank.tierText }}
+              >
+                <Trophy className="w-4 h-4" />
+                Co-op Signal Complete • {coopLiveStats.integrityPct}% Integrity ({coopLiveStats.points}
+                /{coopLiveStats.maxPoints} pts)
+              </div>
+              <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                {coopRank.title}
+              </h3>
+              <p className="text-sm text-[#525B6E] max-w-lg mx-auto">{coopRank.subtitle}</p>
+              {sync.isHost && (
+                <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSaveCoopLeaderboard(
+                        coopLiveStats.points,
+                        coopLiveStats.maxPoints,
+                        coopLiveStats.integrityPct,
+                        coopRank.title
+                      )
+                    }
+                    disabled={savedCoopLeaderboard}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs transition ${
+                      savedCoopLeaderboard
+                        ? 'bg-white text-[#065F46] border border-[#A7F3D0] cursor-default'
+                        : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-sm'
+                    }`}
+                  >
+                    <BookmarkCheck className="w-4 h-4" />
+                    {savedCoopLeaderboard ? 'Saved to Leaderboard' : 'Save to Leaderboard'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => commitCoopRoundAndAdvance(false)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+                  >
+                    Play Bonus Round {roundNumber + 1}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetCoopSession}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-[#C2410C] hover:bg-[#9A3412] shadow-sm"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    Fresh 3-Round Run
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -897,6 +1386,127 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
               );
             })}
           </div>
+
+          {/* Co-op Quick Tally Card when playing 1-6 Die & Card mode */}
+          {viewPlayMode === 'coop' && (
+            <div className="rounded-2xl bg-[#FAF7F2] border-2 border-[#E5DFD3] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#9A3412]">
+                    Round {viewRoundNumber} Co-op Signal Tally
+                  </span>
+                  <h4 className="font-display text-lg font-extrabold text-[#1F2430]">
+                    Grade How Many Chains Survived Around the Circle!
+                  </h4>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {(
+                  [
+                    {
+                      key: 'exact' as const,
+                      label: 'Full-Circle Match',
+                      pts: '+2 pts',
+                      bg: '#ECFDF5',
+                      border: '#A7F3D0',
+                      text: '#065F46',
+                      btn: '#047857',
+                    },
+                    {
+                      key: 'close' as const,
+                      label: 'Close Signal',
+                      pts: '+1 pt',
+                      bg: '#FFFBEB',
+                      border: '#FDE68A',
+                      text: '#92400E',
+                      btn: '#B45309',
+                    },
+                    {
+                      key: 'lost' as const,
+                      label: 'Hilariously Lost',
+                      pts: '0 pts',
+                      bg: '#FFF1F2',
+                      border: '#FECDD3',
+                      text: '#9F1239',
+                      btn: '#BE123C',
+                    },
+                  ] as const
+                ).map((tier) => (
+                  <div
+                    key={tier.key}
+                    className="rounded-xl p-3.5 border-2 flex flex-col items-center justify-between gap-2"
+                    style={{ backgroundColor: tier.bg, borderColor: tier.border }}
+                  >
+                    <div className="text-center">
+                      <div className="text-xs font-extrabold" style={{ color: tier.text }}>
+                        {tier.label}
+                      </div>
+                      <div className="text-[11px] font-bold text-[#525B6E]">{tier.pts}</div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {sync.isHost && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoopQuickTally((prev) => ({
+                              ...prev,
+                              [tier.key]: Math.max(0, prev[tier.key] - 1),
+                            }));
+                            playClick(soundEnabled);
+                          }}
+                          className="w-8 h-8 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] font-extrabold text-sm hover:bg-[#F5EFE6]"
+                        >
+                          −
+                        </button>
+                      )}
+                      <span className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums w-8 text-center">
+                        {viewCoopQuickTally[tier.key]}
+                      </span>
+                      {sync.isHost && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoopQuickTally((prev) => ({
+                              ...prev,
+                              [tier.key]: prev[tier.key] + 1,
+                            }));
+                            if (tier.key === 'exact') playChime(soundEnabled);
+                            else playClick(soundEnabled);
+                          }}
+                          className="w-8 h-8 rounded-lg text-white font-extrabold text-sm shadow-xs"
+                          style={{ backgroundColor: tier.btn }}
+                        >
+                          +
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {sync.isHost && (
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  {roundNumber < COOP_DEFAULT_ROUNDS ? (
+                    <button
+                      type="button"
+                      onClick={() => commitCoopRoundAndAdvance(false)}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-xs text-white bg-[#C2410C] hover:bg-[#9A3412] shadow-sm"
+                    >
+                      Lock Round {roundNumber} &amp; Start Round {roundNumber + 1} →
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => commitCoopRoundAndAdvance(true)}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-xs text-white bg-[#047857] hover:bg-[#065F46] shadow-sm"
+                    >
+                      <Trophy className="w-4 h-4" />
+                      Complete 3-Round Co-op &amp; View Rank!
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -1216,7 +1826,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {sync.isHost && (
+                  {sync.isHost && viewPlayMode === 'classic' && (
                     <div className="flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
                       {(
                         [
@@ -1243,6 +1853,38 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                       ))}
                     </div>
                   )}
+                  {sync.isHost && viewPlayMode === 'coop' && (
+                    <div className="flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCoopUseQuickTally(false);
+                          playClick(soundEnabled);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${
+                          !coopUseQuickTally
+                            ? 'bg-[#C2410C] text-white'
+                            : 'text-[#525B6E] hover:text-[#1F2430]'
+                        }`}
+                      >
+                        Per-Player Cards
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCoopUseQuickTally(true);
+                          playClick(soundEnabled);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${
+                          coopUseQuickTally
+                            ? 'bg-[#C2410C] text-white'
+                            : 'text-[#525B6E] hover:text-[#1F2430]'
+                        }`}
+                      >
+                        Quick Tally
+                      </button>
+                    </div>
+                  )}
                   {sync.isHost && (
                     <button
                       type="button"
@@ -1253,17 +1895,19 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                       Reveal All Words
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={openScorekeeper}
-                    className="px-3.5 py-2 rounded-xl font-bold text-xs text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                  >
-                    Scorekeeper
-                  </button>
+                  {viewPlayMode === 'classic' && (
+                    <button
+                      type="button"
+                      onClick={openScorekeeper}
+                      className="px-3.5 py-2 rounded-xl font-bold text-xs text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+                    >
+                      Scorekeeper
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {viewScoringMode !== 'casual' && (
+              {viewPlayMode === 'classic' && viewScoringMode !== 'casual' && (
                 <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mr-1">
@@ -1300,6 +1944,92 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                       Reset 3-Rd Match
                     </button>
                   )}
+                </div>
+              )}
+
+              {/* Co-op Quick Tally Panel in Circle Reveal (when Quick Tally toggle is active) */}
+              {viewPlayMode === 'coop' && viewCoopUseQuickTally && (
+                <div className="rounded-2xl bg-[#FAF7F2] border-2 border-[#E5DFD3] p-4 space-y-3">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#9A3412]">
+                    Quick Round Tally — Count Every Chain Around the Circle
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {(
+                      [
+                        {
+                          key: 'exact' as const,
+                          label: 'Full-Circle Match (+2)',
+                          bg: '#ECFDF5',
+                          border: '#A7F3D0',
+                          text: '#065F46',
+                          btn: '#047857',
+                        },
+                        {
+                          key: 'close' as const,
+                          label: 'Close Signal (+1)',
+                          bg: '#FFFBEB',
+                          border: '#FDE68A',
+                          text: '#92400E',
+                          btn: '#B45309',
+                        },
+                        {
+                          key: 'lost' as const,
+                          label: 'Hilariously Lost (0)',
+                          bg: '#FFF1F2',
+                          border: '#FECDD3',
+                          text: '#9F1239',
+                          btn: '#BE123C',
+                        },
+                      ] as const
+                    ).map((tier) => (
+                      <div
+                        key={tier.key}
+                        className="rounded-xl p-3 border-2 flex items-center justify-between gap-2"
+                        style={{ backgroundColor: tier.bg, borderColor: tier.border }}
+                      >
+                        <span className="text-xs font-extrabold" style={{ color: tier.text }}>
+                          {tier.label}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {sync.isHost && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCoopQuickTally((prev) => ({
+                                  ...prev,
+                                  [tier.key]: Math.max(0, prev[tier.key] - 1),
+                                }));
+                                playClick(soundEnabled);
+                              }}
+                              className="w-7 h-7 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] font-extrabold text-xs"
+                            >
+                              −
+                            </button>
+                          )}
+                          <span className="font-display text-2xl font-extrabold text-[#1F2430] tabular-nums w-6 text-center">
+                            {viewCoopQuickTally[tier.key]}
+                          </span>
+                          {sync.isHost && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCoopQuickTally((prev) => ({
+                                  ...prev,
+                                  [tier.key]: prev[tier.key] + 1,
+                                }));
+                                if (tier.key === 'exact') playChime(soundEnabled);
+                                else playClick(soundEnabled);
+                              }}
+                              className="w-7 h-7 rounded-lg text-white font-extrabold text-xs"
+                              style={{ backgroundColor: tier.btn }}
+                            >
+                              +
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -1360,6 +2090,70 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                         </div>
                       </div>
 
+                      {/* Co-op Per-Player Signal Grading (visible in Co-op when not in Quick Tally) */}
+                      {viewPlayMode === 'coop' && !viewCoopUseQuickTally && (
+                        sync.isHost && fullPlayer ? (
+                          <div className="grid grid-cols-3 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setChainSignalGrade(fullPlayer.id, 'exact')}
+                              className={`px-2 py-2 rounded-xl text-[11px] font-extrabold border-2 transition text-center leading-tight ${
+                                fullPlayer.signalGrade === 'exact'
+                                  ? 'bg-[#047857] text-white border-[#047857] shadow-xs'
+                                  : 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0] hover:bg-[#D1FAE5]'
+                              }`}
+                            >
+                              Full Match
+                              <div className="text-[10px] opacity-90">+2 pts</div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setChainSignalGrade(fullPlayer.id, 'close')}
+                              className={`px-2 py-2 rounded-xl text-[11px] font-extrabold border-2 transition text-center leading-tight ${
+                                fullPlayer.signalGrade === 'close'
+                                  ? 'bg-[#B45309] text-white border-[#B45309] shadow-xs'
+                                  : 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A] hover:bg-[#FEF3C7]'
+                              }`}
+                            >
+                              Close Signal
+                              <div className="text-[10px] opacity-90">+1 pt</div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setChainSignalGrade(fullPlayer.id, 'lost')}
+                              className={`px-2 py-2 rounded-xl text-[11px] font-extrabold border-2 transition text-center leading-tight ${
+                                fullPlayer.signalGrade === 'lost'
+                                  ? 'bg-[#BE123C] text-white border-[#BE123C] shadow-xs'
+                                  : 'bg-[#FFF1F2] text-[#9F1239] border-[#FECDD3] hover:bg-[#FFE4E6]'
+                              }`}
+                            >
+                              Lost!
+                              <div className="text-[10px] opacity-90">0 pts</div>
+                            </button>
+                          </div>
+                        ) : (
+                          entry.signalGrade && (
+                            <div className="text-center">
+                              <span
+                                className={`inline-block px-3 py-1 rounded-full text-xs font-extrabold border ${
+                                  entry.signalGrade === 'exact'
+                                    ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                                    : entry.signalGrade === 'close'
+                                      ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
+                                      : 'bg-[#FFF1F2] text-[#9F1239] border-[#FECDD3]'
+                                }`}
+                              >
+                                {entry.signalGrade === 'exact'
+                                  ? '✓ Full-Circle Match (+2 pts)'
+                                  : entry.signalGrade === 'close'
+                                    ? '≈ Close Signal (+1 pt)'
+                                    : '✗ Hilariously Lost (0 pts)'}
+                              </span>
+                            </div>
+                          )
+                        )
+                      )}
+
                       {entry.revealed && sync.isHost && fullPlayer && (
                         <div className="space-y-2">
                           <input
@@ -1376,7 +2170,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                             placeholder="Optional: log what it mutated into…"
                             className="w-full px-3 py-1.5 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
                           />
-                          {viewScoringMode !== 'casual' && (
+                          {viewPlayMode === 'classic' && viewScoringMode !== 'casual' && (
                             <div className="flex flex-wrap gap-1.5">
                               {viewScoringMode === 'friendly' ? (
                                 <>
@@ -1442,14 +2236,26 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
               </div>
 
               {sync.isHost && (
-                <div className="text-center pt-2">
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  {viewPlayMode === 'coop' && roundNumber >= COOP_DEFAULT_ROUNDS && !coopFinished && (
+                    <button
+                      type="button"
+                      onClick={() => commitCoopRoundAndAdvance(true)}
+                      className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
+                    >
+                      <Trophy className="w-4 h-4" />
+                      Finish {roundNumber}-Round Co-op &amp; View Signal Rank!
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={startNewRound}
                     className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
                   >
                     <Users className="w-4 h-4" />
-                    Play Round {roundNumber + 1} (Fresh Prompts!)
+                    {viewPlayMode === 'coop'
+                      ? `Lock Round ${roundNumber} & Play Round ${roundNumber + 1}`
+                      : `Play Round ${roundNumber + 1} (Fresh Prompts!)`}
                   </button>
                 </div>
               )}

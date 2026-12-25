@@ -96,6 +96,7 @@ export function GameCard({ game, hasInteractiveModule = true, onSelect }: GameCa
         </span>
         <span className="absolute top-3.5 right-3 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/95 text-[#1F2430] border border-[#E5DFD3] shadow-xs">
           {game.mode}
+          {game.hasCoopMode && game.mode !== 'Cooperative' ? ' · +Co-op' : ''}
         </span>
       </div>
 

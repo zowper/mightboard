@@ -8,25 +8,25 @@
 
 | # | Game | Source | Players | Time | Mode | Core Vibe | Accent |
 |---|---|---|---|---|---|---|---|
-| 1 | **Blank Slate** | PDF | 3–12 | 20–30 min | Competitive | Exact-pair fill-in-the-blank word matching | Cobalt `#2563EB` |
+| 1 | **Blank Slate** | PDF | 3–12 | 20–30 min | Competitive + Co-op | Exact-pair fill-in-the-blank word matching | Cobalt `#2563EB` |
 | 2 | **Cross Clues** | PDF | 2–8 | 10–15 min | Cooperative | Real-time 1-word coordinate grid clues | Teal `#0F766E` |
-| 3 | **Herd Mentality** | PDF | 4–12 | 15–25 min | Competitive | Majority consensus & dodging the Pink Cow | Crimson `#E11D48` |
+| 3 | **Herd Mentality** | PDF | 4–12 | 15–25 min | Competitive + Co-op | Majority consensus & dodging the Pink Cow | Crimson `#E11D48` |
 | 4 | **Just One** | PDF | 3–12 | 20 min | Cooperative | 1-word clues where duplicates cancel out | Marigold `#B45309` |
 | 5 | **Master Word** | PDF | 3–8 | 15–20 min | Cooperative | 7-round funnel deduction with a silent Guide | Indigo `#4338CA` |
-| 6 | **Word Bridges** | PDF *(rethemed)* | 2–12 | 20–30 min | Teams | 3-2-1 connecting word bridge building | Plum `#7C3AED` |
-| 7 | **Invisible Ink** | PDF *(rethemed)* | 4–12 | 15–20 min | Teams | Sun vs. Star letter-by-letter detective clues ("Freeze!") | Indigo `#3730A3` |
-| 8 | **Pictionary** | PDF | 3–12 | 30–45 min | Teams | Classic 60-second team sketching race | Coral `#C2410C` |
-| 9 | **Scattergories** | PDF | 2–12 | 25–30 min | Competitive | 12 categories, 1 letter, 3 frantic minutes | Emerald `#047857` |
+| 6 | **Word Bridges** | PDF *(rethemed)* | 2–12 | 20–30 min | Teams + Co-op | 3-2-1 connecting word bridge building | Plum `#7C3AED` |
+| 7 | **Invisible Ink** | PDF *(rethemed)* | 4–12 | 15–20 min | Teams + Co-op | Sun vs. Star letter-by-letter detective clues ("Freeze!") | Indigo `#3730A3` |
+| 8 | **Pictionary** | PDF | 3–12 | 30–45 min | Teams + Co-op | Classic 60-second team sketching race | Coral `#C2410C` |
+| 9 | **Scattergories** | PDF | 2–12 | 25–30 min | Competitive + Co-op | 12 categories, 1 letter, 3 frantic minutes | Emerald `#047857` |
 | 10 | **Top Ten** | PDF | 4–10 | 20–30 min | Cooperative | Acting/ranking answers on a 1–10 intensity scale | Marigold `#B45309` |
-| 11 | **Wavelength** | PDF | 2–12 | 30 min | Teams | Hidden dial clues between opposing concepts | Teal `#0F766E` |
+| 11 | **Wavelength** | PDF | 2–12 | 30 min | Teams + Co-op | Hidden dial clues between opposing concepts | Teal `#0F766E` |
 | 12 | **Back to Back** *(Back 2 Back)* | Requested | 2–10 | 15–25 min | Cooperative | 5 shuffled slate clues + hidden-clue bonus | Cobalt `#2563EB` |
 | 13 | **A Fake Artist Goes to New York** | Requested | 5–12 | 15–20 min | Hidden Role | Collaborative 1-stroke rainbow-marker drawing bluff | Crimson `#DC2626` |
-| 14 | **Telestrations** | Bonus #1 | 4–12 | 20–30 min | Competitive | Hilarious drawing-and-guessing telephone | Coral `#C2410C` |
-| 15 | **Wits & Wagers** | Bonus #2 | 4–12 | 25–30 min | Competitive | Numerical trivia & live Vegas whiteboard betting | Emerald `#047857` |
-| 16 | **MonsDRAWsity** | Bonus #3 | 3–12 | 20–30 min | Competitive | 20-second memory cartoon creature sketching in full color | Plum `#7C3AED` |
+| 14 | **Telestrations** | Bonus #1 | 4–12 | 20–30 min | Competitive + Co-op | Hilarious drawing-and-guessing telephone | Coral `#C2410C` |
+| 15 | **Wits & Wagers** | Bonus #2 | 4–12 | 25–30 min | Competitive + Co-op | Numerical trivia & live Vegas whiteboard betting | Emerald `#047857` |
+| 16 | **MonsDRAWsity** | Bonus #3 | 3–12 | 20–30 min | Competitive + Co-op | 20-second memory cartoon creature sketching in full color | Plum `#7C3AED` |
 | 17 | **Balderdash** | Bonus #4 | 3–10 | 30–40 min | Competitive | Creative fake definitions & spotting absurd truths | Marigold `#B45309` |
 | 18 | **The Chameleon** | Bonus #5 | 3–10 | 15–20 min | Hidden Role | 4×4 word grid social deduction & bluffing | Emerald `#047857` |
-| 19 | **Say Anything** | Bonus #6 | 3–12 | 25–30 min | Competitive | Personal opinion prompts & betting on the Judge | Coral `#C2410C` |
+| 19 | **Say Anything** | Bonus #6 | 3–12 | 25–30 min | Competitive + Co-op | Personal opinion prompts & betting on the Judge | Coral `#C2410C` |
 | 20 | **Decrypto** | Bonus #7 | 4–12 | 30 min | Teams | Retro team code transmission & interception | Cobalt `#1D4ED8` |
 
 ---
@@ -65,7 +65,20 @@ Every scoring number, timer, hand size, grid tier, and special token in `GAME_CA
 - **Back to Back** *(commonly requested as "Back 2 Back")*: Official 2026 PlayPunk cooperative party game designed by **Antonin Boccara** (artwork by Ben Renaut). Uses **5 erasable slates** per Clue-Giver—an astonishingly natural fit for Melinda's 12 whiteboards! Write 5 single-word clues on 5 whiteboards, shuffle face-down, flip 1 by 1 for 1 team guess per reveal; guess the Mystery Word = **1 pt**, then take **1 bonus shot** to name an unrevealed clue for a **2-pt Back to Back**!
 - **A Fake Artist Goes to New York**: Official Oink Games hidden-role drawing game. Uses **1 shared central whiteboard** and **1 unique colored marker per Artist**. 2 rounds of 1 continuous stroke each, simultaneous point vote, 1 redemption guess if caught; **+2 pts** each to Fake & QM if Fake escapes OR guesses the word, **+1 pt** each to Real Artists if caught & wrong; first to **5 pts** wins.
 
-### 3. Practical Whiteboard Tips for Game Night
+### 3. Built-In Cooperative Variants (16 of 20 Games Playable Co-op!)
+In addition to the 5 native cooperative games (*Cross Clues*, *Just One*, *Master Word*, *Top Ten*, *Back to Back*) and *Wavelength*'s official 7-card Co-op Mode, 10 Competitive/Team games include live-synced **Co-op Mode toggles** right inside the companion app and printed rule cards:
+- **Blank Slate — Perfect Pairs:** 8 rounds (or 6/10); score +1 per exact pair + 2 bonus pts for spotless rounds with 0 solo players and 0 pileups.
+- **Herd Mentality — Protect the Herd:** Survive 10 rounds with fewer than 3 Pink Cows (Unanimous +2, Clean Majority +1, Lone Straggler +1 Pink Cow).
+- **Word Bridges — Shared Bridge:** Pool every pair's Bridge Match tokens into one shared group score before the 3rd Golden Keystone; *Double Span* becomes a 3rd-player Co-op Assist.
+- **Invisible Ink — Letter-Budget Mystery:** Unite as one Detective Club on a single pad with a shared 28/24/20-letter budget so calling *"Freeze!"* early preserves precious ink.
+- **Pictionary — Beat the Clock:** Rotate Sketchers on one team in a 10-Round Relay (60s turns, goal 8+) or 5/10-Min Speed Blitz (goal 15+).
+- **Scattergories — Zero-Duplicate Sweep:** Think differently—duplicates cancel! Track Clean Unique categories (aiming for 12/12 sweeps) and Unique Team Answers across 3 rounds.
+- **Telestrations — Keep the Signal Alive:** Grade each revealed chain (Full-Circle Match +2, Close Signal +1, Lost 0) and chase 100% Signal Integrity across 3 rounds.
+- **Wits & Wagers — Group Bankroll:** Line up independent guesses as usual, then place one shared Team Bet from a 10-chip bankroll across 7 rounds.
+- **MonsDRAWsity — Composite Sketch Team:** Check off accurately drawn creature traits from an interactive 5–6 trait checklist across 5 monsters for team accuracy %.
+- **Say Anything — Know Your Friend:** Rotate the Judge; non-Judges discuss and pick a 1st (+2) and 2nd (+1) consensus guess at the Judge's secret favorite.
+
+### 4. Practical Whiteboard Tips for Game Night
 - **Keep a microfiber cloth or paper towels handy:** As *Master Word*'s rulebook wisely notes, paper towels/microfiber leave whiteboards spotless with less smudging than small felt marker caps.
 - **Numbering shortcuts:** For *Scattergories*, number `1–12` down the left edge once before Round 1 and only erase your answers between rounds!
 - **Large groups (9–12 players):** *Blank Slate*, *Herd Mentality*, *Just One*, *Word Bridges*, *Invisible Ink*, *Pictionary*, *Scattergories*, *Wavelength*, *Fake Artist*, *Telestrations*, *Wits & Wagers*, *MonsDRAWsity*, *Say Anything*, and *Decrypto* all shine smoothly right up to 12 players!

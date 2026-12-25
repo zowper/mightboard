@@ -11,7 +11,10 @@
     "playTime": "20–30 min",
     "difficulty": "Easy",
     "mode": "Competitive",
-    "categories": ["Word", "Party"],
+    "categories": [
+      "Word",
+      "Party"
+    ],
     "accentColor": "#2563EB",
     "supplies": {
       "whiteboards": "1 per player (up to 12)",
@@ -35,11 +38,12 @@
       "scoringAndWin": [
         "Exact Pair (exactly 2 players match): 3 points each.",
         "Crowd Match (3 or more players match): 1 point each. Unmatched word: 0 points.",
-        "First player to reach 25 points wins! (If tied at 25+, highest score wins.)"
+        "First player to reach 25 points wins! (If tied at 25+, highest score wins.)",
+        "**Co-op (Perfect Pairs):** Play 8 rounds together—score +1 pt per exact pair and +2 bonus for a spotless round (0 solo, 0 pileups)!"
       ],
-      "appCompanionTip": "The companion app deals 150+ Word Cue prompts (before/after blanks) and auto-calculates 3-pt pairs, 1-pt groups, and the race to 25."
+      "appCompanionTip": "The companion app deals 150+ Word Cue prompts (before/after blanks) and auto-calculates 3-pt pairs, 1-pt groups, and the race to 25. Includes **Co-op: Perfect Pairs** mode."
     },
-    "fullRulesMarkdown": "### Objective\nPredict the exact word that **exactly one other player** will write to complete a Word Cue phrase. First player to reach **25 points** wins!\n\n### Whiteboard Setup\n- Give each player 1 whiteboard and 1 marker (scales smoothly from 3 up to all 12 whiteboards!).\n- Choose the first **Selector** (rotates clockwise after each cue) and launch **Blank Slate** in the companion app for Word Cues and score tracking.\n\n### How to Play\n1. **Read the Cue:** The Selector taps for a Word Cue card (e.g., `_____ LIGHT` or `BACK _____`) and reads it aloud.\n2. **Write in Secret:** Every player—including the Selector—secretly writes one word on their whiteboard to fill in the blank.\n3. **Reveal One-by-One:** Starting to the Selector's left, players flip their whiteboards around the table so everyone can see the matches.\n4. **Score the Round:**\n   - **3 points each** if **exact pair** (exactly 2 players wrote the same word).\n   - **1 point each** if **3 or more players** wrote the same word.\n   - **0 points** if nobody matched your word.\n5. **Next Round:** Erase boards and rotate the Selector clockwise.\n\n### Valid Word Guidelines\n- **No single-letter additions:** `SEAWEED` is valid for `SEA_____`, but `SEAT` is not.\n- **Added syllables are OK** if you can still hear the root word (e.g., `TRESPASS` for `_____ PASS`).\n- **Compound words & two-word phrases** both count (`DAYLIGHT` and `DAY TRIP`).\n- **Proper nouns** are allowed if written as a single word (`SUPERMAN`, not `MICKEY MOUSE`).\n\n### Fun House Rules\n- **Tagging:** Call out one player's name before revealing; if you form an exact pair with them, score +1 bonus point!\n- **Large Groups (9–12 players):** Keep the 3-point exact-pair rule—it gets even wilder and more tactical with more minds at the table!",
+    "fullRulesMarkdown": "### Objective\nPredict the exact word that **exactly one other player** will write to complete a Word Cue phrase. First player to reach **25 points** wins!\n\n### Whiteboard Setup\n- Give each player 1 whiteboard and 1 marker (scales smoothly from 3 up to all 12 whiteboards!).\n- Choose the first **Selector** (rotates clockwise after each cue) and launch **Blank Slate** in the companion app for Word Cues and score tracking.\n\n### How to Play\n1. **Read the Cue:** The Selector taps for a Word Cue card (e.g., `_____ LIGHT` or `BACK _____`) and reads it aloud.\n2. **Write in Secret:** Every player—including the Selector—secretly writes one word on their whiteboard to fill in the blank.\n3. **Reveal One-by-One:** Starting to the Selector's left, players flip their whiteboards around the table so everyone can see the matches.\n4. **Score the Round:**\n   - **3 points each** if **exact pair** (exactly 2 players wrote the same word).\n   - **1 point each** if **3 or more players** wrote the same word.\n   - **0 points** if nobody matched your word.\n5. **Next Round:** Erase boards and rotate the Selector clockwise.\n\n### Valid Word Guidelines\n- **No single-letter additions:** `SEAWEED` is valid for `SEA_____`, but `SEAT` is not.\n- **Added syllables are OK** if you can still hear the root word (e.g., `TRESPASS` for `_____ PASS`).\n- **Compound words & two-word phrases** both count (`DAYLIGHT` and `DAY TRIP`).\n- **Proper nouns** are allowed if written as a single word (`SUPERMAN`, not `MICKEY MOUSE`).\n\n### Fun House Rules\n- **Tagging:** Call out one player's name before revealing; if you form an exact pair with them, score +1 bonus point!\n- **Large Groups (9–12 players):** Keep the 3-point exact-pair rule—it gets even wilder and more tactical with more minds at the table!\n\n### Co-op Mode: Perfect Pairs\n- Toggle **Co-op: Perfect Pairs** in the companion app (6, 8, or 10 rounds; default 8).\n- Instead of racing individually to 25, the whole table tries to split cleanly into **exact pairs** on every Word Cue with **zero solo players** and **zero 3+ pileups**.\n- **Scoring:** **+1 pt** for every exact pair formed, plus a **+2 pt Spotless Round bonus** whenever every player at the table pairs off cleanly!\n- Chase team ranks (*Syncing Up* → *Mind Meld* → *Telepathic Pairs* → *Psychic Legends*) and log your group run to the leaderboard.",
     "appModuleSpec": {
       "moduleType": "prompt-deck-and-scorer",
       "widgets": [
@@ -51,7 +55,9 @@
       "datasets": [
         "120+ classic Blank Slate-style Word Cue prompts (balanced mix of prefix blanks and suffix blanks)"
       ],
-      "timers": ["Optional 30s thinking timer"],
+      "timers": [
+        "Optional 30s thinking timer"
+      ],
       "passAndPlay": false,
       "scoreHelper": "Auto-awards 3 pts when 2 players are grouped, 1 pt when 3+ are grouped, tracks first to 25.",
       "notes": "Keep text huge so the whole living room can read the cue from across the table."
@@ -61,7 +67,8 @@
       "focalSubject": "Two stylized mid-century silhouette profiles facing each other across a crisp cobalt geometric slate, connected by a glowing golden lightbulb spark and floating blank speech bubbles.",
       "paletteNotes": "Vibrant cobalt blue background, warm ivory paper accents, marigold gold spark highlights, crisp charcoal linework.",
       "mood": "Clever, electric, playful mind-sync."
-    }
+    },
+    "hasCoopMode": true
   },
   {
     "id": "cross-clues",
@@ -75,7 +82,11 @@
     "playTime": "10–15 min",
     "difficulty": "Easy",
     "mode": "Cooperative",
-    "categories": ["Word", "Co-op", "Speed"],
+    "categories": [
+      "Word",
+      "Co-op",
+      "Speed"
+    ],
     "accentColor": "#0F766E",
     "supplies": {
       "whiteboards": "1 central whiteboard for the grid + optional scratch boards",
@@ -116,7 +127,10 @@
       "datasets": [
         "120+ rich, concrete, association-friendly Code Words"
       ],
-      "timers": ["5:00 timer (Express/Classic)", "10:00 timer (Expert)"],
+      "timers": [
+        "5:00 timer (Express/Classic)",
+        "10:00 timer (Expert)"
+      ],
       "passAndPlay": true,
       "scoreHelper": "Counts solved grid cells and displays official rank (Failed / Average / Good / Awesome).",
       "notes": "Allow tapping any cell on the displayed grid to mark it Solved and optionally enter the clue word that solved it."
@@ -140,12 +154,17 @@
     "playTime": "15–25 min",
     "difficulty": "Easy",
     "mode": "Competitive",
-    "categories": ["Party", "Trivia"],
+    "categories": [
+      "Party",
+      "Trivia"
+    ],
     "accentColor": "#E11D48",
     "supplies": {
       "whiteboards": "1 per player (up to 12)",
       "markers": "1 marker per player (use pink marker for the Pink Cow badge!)",
-      "extras": ["Optional small household object or pink marker cap to pass as the Pink Cow"]
+      "extras": [
+        "Optional small household object or pink marker cap to pass as the Pink Cow"
+      ]
     },
     "cardRules": {
       "overview": "Answer quirky everyday questions by writing whatever you think most people will say—match the majority to collect cows, and never be the lone oddball!",
@@ -164,11 +183,12 @@
       "scoringAndWin": [
         "Collect 1 Cow per round when your answer is part of the clear majority.",
         "While holding the Pink Cow you can still collect cows, but you CANNOT win until another sole odd-one-out takes it from you!",
-        "First player to reach 8 Cows (without the Pink Cow) wins! If multiple hit 8 together, play to 9, and so on until someone leads by 1."
+        "First player to reach 8 Cows (without the Pink Cow) wins! If multiple hit 8 together, play to 9, and so on until someone leads by 1.",
+        "**Co-op (Protect the Herd):** Survive 10 rounds with < 3 Pink Cows! Unanimous = +2 pts · Clean Majority = +1 pt · Lone straggler = +1 Pink Cow."
       ],
-      "appCompanionTip": "The companion app provides 150+ hilarious Herd prompts, a one-tap Moo sound button, Cow scoreboard, and animated Pink Cow tracker."
+      "appCompanionTip": "The companion app provides 150+ hilarious Herd prompts, a one-tap Moo sound button, Cow scoreboard, and animated Pink Cow tracker. Includes **Co-op: Protect the Herd** mode."
     },
-    "fullRulesMarkdown": "### Objective\nBe the first player to collect **8 Cows** by writing the same answer as the majority of the group—while avoiding the dreaded **Pink Cow**!\n\n### Setup\n- Give each player a whiteboard and marker.\n- Designate a silly token (a pink marker, plushie, or sticky note drawn with a grumpy pink cow) as the **Pink Cow**.\n- Pick a **Question Wrangler** (they still participate and write answers!).\n\n### How to Play\n1. **Read Question:** The Question Wrangler reads a prompt from the app.\n2. **Write in Secret:** Every player writes one answer on their whiteboard. *(Official Rule: If someone is taking too long, everyone else is allowed to **\"moo\"** at them until they hurry up!)*\n3. **Reveal & Count:** Reveal answers starting with the Wrangler.\n4. **Award Cows:**\n   - **Clear Majority:** If one answer has strictly more matches than any other, everyone who wrote it gains **1 Cow**.\n   - **Split Majority (Tie):** If two or more answers tie for the most votes (e.g., 2 Soup vs. 2 Yogurt), **no one** wins a cow.\n5. **The Pink Cow:**\n   - If **exactly one player** wrote an answer that didn't match anyone else's, they are the sole odd-one-out and must take the **Pink Cow**.\n   - If **two or more** players had unmatched answers, there is no clear loser and the Pink Cow does not move.\n   - **Pink Cow Rule:** While holding the Pink Cow, you may keep earning Cows, but you **cannot win the game** until someone else becomes the sole odd-one-out.\n\n### Winning & Tiebreaker\n- First player to reach **8 Cows** (without holding the Pink Cow) wins!\n- **Tiebreaker:** If 2+ players reach 8 Cows on the same round, the winning target rises to **9 Cows** (and keeps rising until one player leads by 1 Cow).",
+    "fullRulesMarkdown": "### Objective\nBe the first player to collect **8 Cows** by writing the same answer as the majority of the group—while avoiding the dreaded **Pink Cow**!\n\n### Setup\n- Give each player a whiteboard and marker.\n- Designate a silly token (a pink marker, plushie, or sticky note drawn with a grumpy pink cow) as the **Pink Cow**.\n- Pick a **Question Wrangler** (they still participate and write answers!).\n\n### How to Play\n1. **Read Question:** The Question Wrangler reads a prompt from the app.\n2. **Write in Secret:** Every player writes one answer on their whiteboard. *(Official Rule: If someone is taking too long, everyone else is allowed to **\"moo\"** at them until they hurry up!)*\n3. **Reveal & Count:** Reveal answers starting with the Wrangler.\n4. **Award Cows:**\n   - **Clear Majority:** If one answer has strictly more matches than any other, everyone who wrote it gains **1 Cow**.\n   - **Split Majority (Tie):** If two or more answers tie for the most votes (e.g., 2 Soup vs. 2 Yogurt), **no one** wins a cow.\n5. **The Pink Cow:**\n   - If **exactly one player** wrote an answer that didn't match anyone else's, they are the sole odd-one-out and must take the **Pink Cow**.\n   - If **two or more** players had unmatched answers, there is no clear loser and the Pink Cow does not move.\n   - **Pink Cow Rule:** While holding the Pink Cow, you may keep earning Cows, but you **cannot win the game** until someone else becomes the sole odd-one-out.\n\n### Winning & Tiebreaker\n- First player to reach **8 Cows** (without holding the Pink Cow) wins!\n- **Tiebreaker:** If 2+ players reach 8 Cows on the same round, the winning target rises to **9 Cows** (and keeps rising until one player leads by 1 Cow).\n\n### Co-op Mode: Protect the Herd (Hive Mind)\n- Toggle **Co-op: Protect the Herd** in the companion app for a 10-round group survival run.\n- **Unanimous Match (everyone writes the same answer):** **+2 pts**!\n- **Clean Majority (clear majority with zero lone stragglers):** **+1 pt**.\n- **Pink Cow Straggler (any sole unmatched player):** **0 pts** and **+1 Pink Cow Strike**. Collect **3 Pink Cows** and the herd scatters (instant loss)—survive all 10 rounds to earn your Herd Rank!",
     "appModuleSpec": {
       "moduleType": "prompt-deck-and-herd-tracker",
       "widgets": [
@@ -190,7 +210,8 @@
       "focalSubject": "A stylized geometric group of monochrome black-and-white cows clustered harmoniously on rolling mint-green hills while a single sassy bright-pink cow stands apart in the foreground with stylish shades.",
       "paletteNotes": "Rich berry-crimson and bubblegum-pink focal contrast against crisp cream, black-and-white graphic spots, and fresh meadow mint accents.",
       "mood": "Cheeky, loud, laugh-out-loud party fun."
-    }
+    },
+    "hasCoopMode": true
   },
   {
     "id": "just-one",
@@ -204,7 +225,11 @@
     "playTime": "20 min",
     "difficulty": "Easy",
     "mode": "Cooperative",
-    "categories": ["Word", "Co-op", "Party"],
+    "categories": [
+      "Word",
+      "Co-op",
+      "Party"
+    ],
     "accentColor": "#B45309",
     "supplies": {
       "whiteboards": "1 per player (2 per clue-giver in 3–4 player games)",
@@ -267,7 +292,11 @@
     "playTime": "15–20 min",
     "difficulty": "Medium",
     "mode": "Cooperative",
-    "categories": ["Word", "Deduction", "Co-op"],
+    "categories": [
+      "Word",
+      "Deduction",
+      "Co-op"
+    ],
     "accentColor": "#4338CA",
     "supplies": {
       "whiteboards": "1 per Seeker + 1 central Master Log board for the 7 rows",
@@ -306,7 +335,9 @@
       "datasets": [
         "100+ tiered Hint + Master Word pairs across Animals, Places, People, Objects, Food, and Concepts"
       ],
-      "timers": ["90-second Seeker Phase timer"],
+      "timers": [
+        "90-second Seeker Phase timer"
+      ],
       "passAndPlay": false,
       "scoreHelper": "Tracks rounds 1–7, remaining Solution attempts (3), Guide Joker status, and awards official rank.",
       "notes": "Guide should be able to keep the Master Word hidden on screen while Seekers view the Hint and 90s timer."
@@ -330,7 +361,11 @@
     "playTime": "20–30 min",
     "difficulty": "Easy",
     "mode": "Teams",
-    "categories": ["Word", "Party", "Teams"],
+    "categories": [
+      "Word",
+      "Party",
+      "Teams"
+    ],
     "accentColor": "#7C3AED",
     "supplies": {
       "whiteboards": "1 per player (write your connecting word & flip together, or speak on 3-2-1!)",
@@ -353,11 +388,12 @@
       "scoringAndWin": [
         "Bridge Match tokens: 1st Try = 5–6 pts · 2nd Try = 3–4 pts · 3rd Try = 1–2 pts.",
         "When the 3rd Golden Keystone is drawn, finish the round so every pair gets equal turns.",
-        "Total each pair's tokens (+2 per unused Blueprint Boost). Highest-scoring pair wins!"
+        "Total each pair's tokens (+2 per unused Blueprint Boost). Highest-scoring pair wins!",
+        "**Co-op (Shared Bridge):** Pool every pair's tokens into one group score before the 3rd Keystone; *Double Span* becomes a 3rd-player Co-op Assist!"
       ],
-      "appCompanionTip": "The app deals themed 6-word hands, hides 3 Golden Keystones, draws 5–6/3–4/1–2 tokens, and tracks every pair's score."
+      "appCompanionTip": "The app deals themed 6-word hands, hides 3 Golden Keystones, draws 5–6/3–4/1–2 tokens, and tracks every pair's score. Includes **Co-op: Shared Bridge** mode."
     },
-    "fullRulesMarkdown": "### Objective\nBuild clever mental bridges! Partner with your left and right neighbors (or a fixed teammate) to converge on the exact connecting word (**the Bridge Word**) in as few attempts as possible before all **3 Golden Keystones** complete the bridge.\n\n### Setup\n- **Overlapping Pairs (Default):** Every player partners with both their left and right neighbors (creating as many pairs as players). **Team Mode (Even Players):** Partner with the player across from you.\n- **Deck & Hands:** The app selects `(players − 1)` curated themed word sets (3 sets for 2 players, playing cooperatively as one pair without Blueprint Boosts), shuffles **3 Golden Keystones** into the bottom third, and deals **6 words** per player.\n- **Whiteboard Bonus Twist:** Instead of shouting on `3… 2… 1…`, partners can secretly write their word on whiteboards and flip simultaneously—eliminating accidental hesitation!\n\n### How to Play\n1. **Play Two Words:** Your left partner plays 1 word from their hand, then you play 1 word from yours.\n2. **Attempt 1 (5–6 pts):** Think of the word that links both concepts, count `3… 2… 1…`, and reveal simultaneously! (Proper nouns and single-idea phrases like `WASHING MACHINE` are allowed; if either partner says nothing on the countdown, the turn ends immediately; table rule: *be cool about close matches*.)\n   - Match = draw a **1st Attempt Bridge Match token (5 or 6 pts)** into your shared pair stash.\n3. **Attempt 2 (3–4 pts):** If you missed, use the **two words you just said** as your new pair (you may not repeat any previously used words). Match = **3–4 pt token**.\n4. **Attempt 3 (1–2 pts):** Miss again? One final try bridging your Attempt 2 words for a **1–2 pt token**. Miss = 0 pts.\n5. **Refill & Rotate:** Both players refill to 6 words; play shifts clockwise.\n\n### Golden Keystone End-Game\n- Drawing the **1st** and **2nd Golden Keystone** sets two arches in place (place it on the table and draw a replacement).\n- Drawing the **3rd Golden Keystone** completes the grand bridge! Finish the current full round so every pair gets equal turns.\n\n### Optional Blueprint Boosts (1× Use Each, +2 pts if Unused)\n*(Only one player may play a Blueprint Boost per turn; skip in 2-player games.)*\n- **Double Span:** Jump into another pair's 1st Attempt! Match one or both partners to earn a 1st Attempt token for your side.\n- **Fresh Blueprint:** At the start of your turn, discard any number of words and redraw back to 6.",
+    "fullRulesMarkdown": "### Objective\nBuild clever mental bridges! Partner with your left and right neighbors (or a fixed teammate) to converge on the exact connecting word (**the Bridge Word**) in as few attempts as possible before all **3 Golden Keystones** complete the bridge.\n\n### Setup\n- **Overlapping Pairs (Default):** Every player partners with both their left and right neighbors (creating as many pairs as players). **Team Mode (Even Players):** Partner with the player across from you.\n- **Deck & Hands:** The app selects `(players − 1)` curated themed word sets (3 sets for 2 players, playing cooperatively as one pair without Blueprint Boosts), shuffles **3 Golden Keystones** into the bottom third, and deals **6 words** per player.\n- **Whiteboard Bonus Twist:** Instead of shouting on `3… 2… 1…`, partners can secretly write their word on whiteboards and flip simultaneously—eliminating accidental hesitation!\n\n### How to Play\n1. **Play Two Words:** Your left partner plays 1 word from their hand, then you play 1 word from yours.\n2. **Attempt 1 (5–6 pts):** Think of the word that links both concepts, count `3… 2… 1…`, and reveal simultaneously! (Proper nouns and single-idea phrases like `WASHING MACHINE` are allowed; if either partner says nothing on the countdown, the turn ends immediately; table rule: *be cool about close matches*.)\n   - Match = draw a **1st Attempt Bridge Match token (5 or 6 pts)** into your shared pair stash.\n3. **Attempt 2 (3–4 pts):** If you missed, use the **two words you just said** as your new pair (you may not repeat any previously used words). Match = **3–4 pt token**.\n4. **Attempt 3 (1–2 pts):** Miss again? One final try bridging your Attempt 2 words for a **1–2 pt token**. Miss = 0 pts.\n5. **Refill & Rotate:** Both players refill to 6 words; play shifts clockwise.\n\n### Golden Keystone End-Game\n- Drawing the **1st** and **2nd Golden Keystone** sets two arches in place (place it on the table and draw a replacement).\n- Drawing the **3rd Golden Keystone** completes the grand bridge! Finish the current full round so every pair gets equal turns.\n\n### Optional Blueprint Boosts (1× Use Each, +2 pts if Unused)\n*(Only one player may play a Blueprint Boost per turn; skip in 2-player games.)*\n- **Double Span:** Jump into another pair's 1st Attempt! Match one or both partners to earn a 1st Attempt token for your side.\n- **Fresh Blueprint:** At the start of your turn, discard any number of words and redraw back to 6.\n\n### Co-op Mode: Shared Bridge (2–12 Players)\n- Toggle **Co-op: Shared Bridge** in the companion app to unite the entire table into one bridge-building team.\n- Keep rotating partner pairs, but pool all Bridge Match tokens (**5–6 / 3–4 / 1–2 pts**) and unused Blueprint Boosts into a single **Group Bridge Score** before the **3rd Golden Keystone** completes the deck.\n- **Cooperative Assist:** *Double Span* lets a 3rd player jump into Attempt 1 to help the active pair lock in a match!\n- **Group Ranks (Avg Pts / Turn):** `< 2.5` *Building Momentum* · `2.5–3.4` *Solid Span* · `3.5–4.4` *Golden Architects* · `4.5+` *Master Engineers*.",
     "appModuleSpec": {
       "moduleType": "word-bridge-deck-and-pair-scorer",
       "widgets": [
@@ -370,7 +406,9 @@
       "datasets": [
         "180+ curated themed Word Bridges cards organized in cohesive 18-card synergy sets"
       ],
-      "timers": ["3-2-1 rhythmic countdown cue"],
+      "timers": [
+        "3-2-1 rhythmic countdown cue"
+      ],
       "passAndPlay": true,
       "scoreHelper": "Tracks overlapping neighbor pairs or fixed teams, draws randomized Bridge Match token values, and tallies Blueprint Boost bonuses.",
       "notes": "Include a 'Table Mode' where the app deals 2 visible options per player so the group doesn't have to pass a phone every 10 seconds if they prefer faster flow!"
@@ -380,7 +418,8 @@
       "focalSubject": "An elegant geometric arched bridge spanning a bright cerulean river between two cozy terraced hilltops, crowned at the center arch by a luminous marigold keystone star where two colorful flowing ribbons meet.",
       "paletteNotes": "Rich plum-violet sky backdrop, warm cream bridge stonework, radiant marigold gold keystone glow, crisp teal river ripples.",
       "mood": "Warm, clever, uplifting creative connection."
-    }
+    },
+    "hasCoopMode": true
   },
   {
     "id": "invisible-ink",
@@ -394,7 +433,11 @@
     "playTime": "15–20 min",
     "difficulty": "Medium",
     "mode": "Teams",
-    "categories": ["Word", "Deduction", "Teams"],
+    "categories": [
+      "Word",
+      "Deduction",
+      "Teams"
+    ],
     "accentColor": "#3730A3",
     "supplies": {
       "whiteboards": "1 central Case Pad whiteboard (split Sun vs. Star, 8 rows) + optional Detective note boards",
@@ -417,11 +460,12 @@
       "scoringAndWin": [
         "First team to spell the full Secret Object and add a period (.) wins immediately!",
         "Wrong guesses have no penalty beyond spending your turn.",
-        "If all 8 rows fill for both teams with no winner, the case closes unsolved!"
+        "If all 8 rows fill for both teams with no winner, the case closes unsolved!",
+        "**Co-op (Letter-Budget):** Play as 1 Detective Club with a shared Letter Budget (28/24/20 letters)—call **\"Freeze!\"** early to save ink!"
       ],
-      "appCompanionTip": "The app deals 6-word Object cards to Scribes, manages 7-card Question hands for Sun & Star teams, and tracks Bonus Letter rows."
+      "appCompanionTip": "The app deals 6-word Object cards to Scribes, manages 7-card Question hands for Sun & Star teams, and tracks Bonus Letter rows. Includes **Co-op: Letter-Budget** mode."
     },
-    "fullRulesMarkdown": "### Objective\nTwo friendly rival detective clubs—**Sun Team** and **Star Team**—race to deduce the same **Secret Object** from clever, half-finished clues written letter by letter by their team's **Scribe**.\n\n### Whiteboard Setup\n- Divide into 2 teams (**Sun Team** & **Star Team**). Each team assigns **1 Scribe** and **1+ Detectives** (extra Detectives collaborate and pass silent notes on spare whiteboards!).\n- Divide 1 central whiteboard into **2 columns (Sun & Star)** with **8 numbered rows**, marking **Bonus Letter stars** on **Rows 4, 6 & 7 for Sun Team** and **Rows 3, 5 & 6 for Star Team** (balancing Sun going first!).\n- Both Scribes look together at a 6-word Object Card in the companion app and secretly agree on 1 **Secret Object**.\n- Each team's Detectives receive **7 Question Cards** in the app. *(Once per game, a team may discard all 7 and draw 7 fresh Questions.)*\n\n### Taking a Turn (Sun Goes First)\n#### Option A: Ask a Question\n1. Detectives select **2 Question Cards** and show them privately to their Scribe.\n2. The Scribe picks **1 Question** to answer (returning it privately to their Detectives) and discards the unused Question **face-up/aloud** so everyone sees what was rejected.\n3. In their team's next row on the shared whiteboard, the Scribe **slowly writes a Clue** letter by letter, speaking each letter aloud. *(Clues use only letters/spaces, must answer the question, and cannot contain any form of the Secret Object—e.g., no `Air` or `Plane` for `Airplane`.)*\n4. At any point, any Detective on the active team shouts **\"Freeze!\"** The Scribe finishes the letter they are writing and stops! *(If the Scribe finishes the entire word before \"Freeze!\", they add a period `.`)*.\n5. Refill your Question hand by 2.\n\n#### Option B: Guess the Object\n1. Detective writes the first letter of their guess in their next row and says it aloud.\n2. If correct, their Scribe **taps/knocks on the table**—continue to the next letter! If wrong, the Scribe raises a **stop hand**, cross out the wrong letter, and the turn ends.\n3. Finish the exact word and add a period `.` to **win immediately**!\n\n### Bonus Letter Rows & 8-Round Limit\n- Starting a turn on a **Bonus Letter row** (**Sun: Rows 4, 6 & 7** · **Star: Rows 3, 5 & 6**) lets your Detectives reveal **1 additional letter** on *any* unfinished clue on the board (yours or the opponent's!) before taking your normal turn.\n- If all 8 rounds pass without a correct guess, **neither team cracks the case**!",
+    "fullRulesMarkdown": "### Objective\nTwo friendly rival detective clubs—**Sun Team** and **Star Team**—race to deduce the same **Secret Object** from clever, half-finished clues written letter by letter by their team's **Scribe**.\n\n### Whiteboard Setup\n- Divide into 2 teams (**Sun Team** & **Star Team**). Each team assigns **1 Scribe** and **1+ Detectives** (extra Detectives collaborate and pass silent notes on spare whiteboards!).\n- Divide 1 central whiteboard into **2 columns (Sun & Star)** with **8 numbered rows**, marking **Bonus Letter stars** on **Rows 4, 6 & 7 for Sun Team** and **Rows 3, 5 & 6 for Star Team** (balancing Sun going first!).\n- Both Scribes look together at a 6-word Object Card in the companion app and secretly agree on 1 **Secret Object**.\n- Each team's Detectives receive **7 Question Cards** in the app. *(Once per game, a team may discard all 7 and draw 7 fresh Questions.)*\n\n### Taking a Turn (Sun Goes First)\n#### Option A: Ask a Question\n1. Detectives select **2 Question Cards** and show them privately to their Scribe.\n2. The Scribe picks **1 Question** to answer (returning it privately to their Detectives) and discards the unused Question **face-up/aloud** so everyone sees what was rejected.\n3. In their team's next row on the shared whiteboard, the Scribe **slowly writes a Clue** letter by letter, speaking each letter aloud. *(Clues use only letters/spaces, must answer the question, and cannot contain any form of the Secret Object—e.g., no `Air` or `Plane` for `Airplane`.)*\n4. At any point, any Detective on the active team shouts **\"Freeze!\"** The Scribe finishes the letter they are writing and stops! *(If the Scribe finishes the entire word before \"Freeze!\", they add a period `.`)*.\n5. Refill your Question hand by 2.\n\n#### Option B: Guess the Object\n1. Detective writes the first letter of their guess in their next row and says it aloud.\n2. If correct, their Scribe **taps/knocks on the table**—continue to the next letter! If wrong, the Scribe raises a **stop hand**, cross out the wrong letter, and the turn ends.\n3. Finish the exact word and add a period `.` to **win immediately**!\n\n### Bonus Letter Rows & 8-Round Limit\n- Starting a turn on a **Bonus Letter row** (**Sun: Rows 4, 6 & 7** · **Star: Rows 3, 5 & 6**) lets your Detectives reveal **1 additional letter** on *any* unfinished clue on the board (yours or the opponent's!) before taking your normal turn.\n- If all 8 rounds pass without a correct guess, **neither team cracks the case**!\n\n### Co-op Mode: Letter-Budget Mystery\n- Toggle **Co-op: Letter-Budget** in the companion app to play as **one united Detective Club** (1 Scribe + everyone else as Detectives) sharing a single pad.\n- Choose your difficulty: **Standard** (8 rows / 28 letters), **Classic** (8 rows / 24 letters), or **Tight** (6 rows / 20 letters).\n- **Shared Inkwell Rule:** Every A–Z letter the Scribe writes on a clue costs **1 letter** from the group's shared budget (spaces and Bonus Letter rows are free!). Calling **\"Freeze!\"** early stops writing and saves precious letters for later clues.\n- Solve the Secret Object before running out of rows to earn your Detective Rank (*Case Closed Just in Time* → *Sharp Investigators* → *Ace Detective Club* → *Master Sleuths*).",
     "appModuleSpec": {
       "moduleType": "detective-ink-duel-manager",
       "widgets": [
@@ -444,7 +488,8 @@
       "focalSubject": "A sleek golden-nibbed fountain pen gliding diagonally across an ivory detective notepad, leaving shimmering dotted invisible-ink ribbons beside a cheerful golden sun badge, a bright sky-blue star badge, and a brass magnifying glass.",
       "paletteNotes": "Vibrant royal indigo backdrop, warm ivory notepad pages, sunny marigold gold and sky-blue ink sparkles.",
       "mood": "Clever, cozy, upbeat secret-club sleuthing."
-    }
+    },
+    "hasCoopMode": true
   },
   {
     "id": "pictionary",
@@ -458,7 +503,11 @@
     "playTime": "30–45 min",
     "difficulty": "Easy",
     "mode": "Teams",
-    "categories": ["Drawing", "Teams", "Speed"],
+    "categories": [
+      "Drawing",
+      "Teams",
+      "Speed"
+    ],
     "accentColor": "#C2410C",
     "supplies": {
       "whiteboards": "1 per team (all teams draw simultaneously on All Play!)",
@@ -480,11 +529,12 @@
       ],
       "scoringAndWin": [
         "Roll the die to move ONLY after guessing a word correctly (or winning an All Play).",
-        "First team to land on Finish and guess the final word wins—even on another team's All Play!"
+        "First team to land on Finish and guess the final word wins—even on another team's All Play!",
+        "**Co-op (Beat the Clock):** Play as 1 rotating team in a **10-Round Relay** (60s turns, goal 8+) or **5/10-Min Speed Blitz** (goal 15+)!"
       ],
-      "appCompanionTip": "The app provides the virtual track, 5-category word deck with All Play ▶ tags, die roller, and 5s + 60s buzzer."
+      "appCompanionTip": "The app provides the virtual track, 5-category word deck with All Play ▶ tags, die roller, and 5s + 60s buzzer. Includes **Co-op: Beat the Clock** mode."
     },
-    "fullRulesMarkdown": "### Objective\nAdvance your team's token around the board to the **Finish** square by guessing sketched clues before the **60-second timer** runs out.\n\n### Setup\n- Divide into **2 to 4 teams** (uneven teams are fine; with **3 players**, 1 dedicated Picturist sketches for both solo guessers!).\n- Give each team a whiteboard and colored markers.\n- Launch **Pictionary** in the companion app for the board track, 6-sided die, category prompts, and 60-second timer.\n\n### The 5 Categories\n- **P — Person / Place / Animal** (includes proper names)\n- **O — Object** (things you can touch or see)\n- **A — Action** (verbs / things performed)\n- **D — Difficult** (challenging concepts)\n- **AP — All Play** (any word, plus any word marked with a **▶ triangle** — *all teams sketch simultaneously!*)\n\n### How to Play\n1. **Opening All Play:** Everyone starts on the Start square. Do NOT roll the die first—everyone plays an **All Play** round simultaneously! First team to shout the word wins control, rolls the die, advances, rotates Picturist, and takes a normal turn.\n2. **Standard Turn:** The active Picturist peeks privately at the word matching their current square's category for **5 seconds**, then starts the **60-second timer** and sketches.\n3. **Strict Drawing Rules:**\n   - **NO letters or numbers** (an `X` may only cross something out or mark a spot on a map).\n   - **NO talking, sounds, or gesturing**.\n   - **NO pre-arranged codes** (like drawing an ear for \"sounds like\" or blank dashes for word length).\n   - **YES to homophones** (drawing `mail` for `male`, or `blew` for `blue`).\n4. **Hit or Miss:** Guess right before time expires → roll die, advance, rotate Picturist, and keep your turn! Fail to guess → stay put and pass turn clockwise (next team sketches for their current square without rolling).\n\n### Winning\nLand on the **Finish** square and correctly identify the Finish word (on your turn OR by winning an opponent's All Play!).",
+    "fullRulesMarkdown": "### Objective\nAdvance your team's token around the board to the **Finish** square by guessing sketched clues before the **60-second timer** runs out.\n\n### Setup\n- Divide into **2 to 4 teams** (uneven teams are fine; with **3 players**, 1 dedicated Picturist sketches for both solo guessers!).\n- Give each team a whiteboard and colored markers.\n- Launch **Pictionary** in the companion app for the board track, 6-sided die, category prompts, and 60-second timer.\n\n### The 5 Categories\n- **P — Person / Place / Animal** (includes proper names)\n- **O — Object** (things you can touch or see)\n- **A — Action** (verbs / things performed)\n- **D — Difficult** (challenging concepts)\n- **AP — All Play** (any word, plus any word marked with a **▶ triangle** — *all teams sketch simultaneously!*)\n\n### How to Play\n1. **Opening All Play:** Everyone starts on the Start square. Do NOT roll the die first—everyone plays an **All Play** round simultaneously! First team to shout the word wins control, rolls the die, advances, rotates Picturist, and takes a normal turn.\n2. **Standard Turn:** The active Picturist peeks privately at the word matching their current square's category for **5 seconds**, then starts the **60-second timer** and sketches.\n3. **Strict Drawing Rules:**\n   - **NO letters or numbers** (an `X` may only cross something out or mark a spot on a map).\n   - **NO talking, sounds, or gesturing**.\n   - **NO pre-arranged codes** (like drawing an ear for \"sounds like\" or blank dashes for word length).\n   - **YES to homophones** (drawing `mail` for `male`, or `blew` for `blue`).\n4. **Hit or Miss:** Guess right before time expires → roll die, advance, rotate Picturist, and keep your turn! Fail to guess → stay put and pass turn clockwise (next team sketches for their current square without rolling).\n\n### Winning\nLand on the **Finish** square and correctly identify the Finish word (on your turn OR by winning an opponent's All Play!).\n\n### Co-op Mode: Beat the Clock\n- Toggle **Co-op: Beat the Clock** in the companion app so everyone plays on **one shared team**, rotating the Sketcher each turn.\n- Pick your format: **10-Round Relay** (ten 60-second turns, goal **8+ words solved**) or **Speed Blitz** (5-minute or 10-minute shared sprint, goal **15+ words solved**).\n- Track your Words Solved, Passes/Skips, and live Streak together, then celebrate your final Co-op Rank!",
     "appModuleSpec": {
       "moduleType": "board-track-and-sketch-timer",
       "widgets": [
@@ -496,7 +546,10 @@
       "datasets": [
         "250+ Pictionary prompts organized across P (Person/Place/Animal), O (Object), A (Action), D (Difficult), and AP (All Play)"
       ],
-      "timers": ["5-second preview countdown", "60-second sketching timer"],
+      "timers": [
+        "5-second preview countdown",
+        "60-second sketching timer"
+      ],
       "passAndPlay": false,
       "scoreHelper": "Tracks team positions from Start to Finish, auto-selects matching category prompt, and celebrates Finish victory.",
       "notes": "Also offer a 'Quick Party Mode (First to 10 Words)' toggle for groups who prefer pure rapid-fire sketching."
@@ -506,7 +559,8 @@
       "focalSubject": "An energetic hand-drawn explosion of colorful marker sketches—a leaping whale, a bicycle, a rocket, a coffee cup, and a lightning bolt—swirling out of a crisp angled whiteboard next to a bright coral hourglass timer.",
       "paletteNotes": "Punchy coral-orange background, crisp white canvas board, joyful strokes of cobalt, marigold, emerald, and charcoal ink.",
       "mood": "Frantic, kinetic, creative laughter."
-    }
+    },
+    "hasCoopMode": true
   },
   {
     "id": "scattergories",
@@ -520,7 +574,11 @@
     "playTime": "25–30 min",
     "difficulty": "Easy",
     "mode": "Competitive",
-    "categories": ["Word", "Speed", "Party"],
+    "categories": [
+      "Word",
+      "Speed",
+      "Party"
+    ],
     "accentColor": "#047857",
     "supplies": {
       "whiteboards": "1 per player (number 1–12 down the left side!)",
@@ -543,11 +601,12 @@
       "scoringAndWin": [
         "Score 1 point for each surviving unique answer (optional Alliteration Bonus: +1 extra point per extra Key-Letter word in titles/names, e.g., \"Ronald Reagan\" = 2 pts!).",
         "Play 3 rounds using the same 12 categories with 3 different letters.",
-        "Highest 3-round total wins! Ties play 1 sudden-death round with a new letter."
+        "Highest 3-round total wins! Ties play 1 sudden-death round with a new letter.",
+        "**Co-op (Zero-Duplicate Sweep):** Aim to think differently—duplicates cancel! Track Clean Unique categories (goal: 12/12 sweep!) across 3 rounds."
       ],
-      "appCompanionTip": "The companion app rolls the official 20-letter die (never repeating letters in a game), displays 16+ full 12-category lists, runs the 3-min/2:30/2:00 timer, and tallies 3-round totals."
+      "appCompanionTip": "The companion app rolls the official 20-letter die (never repeating letters in a game), displays 16+ full 12-category lists, runs the 3-min/2:30/2:00 timer, and tallies 3-round totals. Includes **Co-op: Zero-Duplicate Sweep** mode."
     },
-    "fullRulesMarkdown": "### Objective\nScore the most points across **3 fast-paced rounds** by brainstorming clever, unique answers for **12 categories** starting with a single rolled letter.\n\n### Setup\n- Give every player a whiteboard and marker. Have everyone write the numbers **1–12** vertically down the left edge.\n- Open **Scattergories** in the app and select a **Category List** (all players use the exact same 12-category list for all 3 rounds).\n\n### How to Play\n1. **Roll & Start:** Roll the official 20-sided Letter Die (`A B C D E F G H I J K L M N O P R S T W` — no duplicate letters within one game) and start the **3-minute timer** *(or 2:30 / 2:00 for Expert Speed)*.\n2. **Brainstorm:** Fill in as many of the 12 categories as you can before the buzzer.\n3. **Stop Writing:** The instant time runs out, markers down!\n4. **Read & Cross Off:** Go down #1 through #12. Players read their answers aloud. Any answer written by **two or more players** is crossed off by everyone who wrote it.\n5. **Challenges:** Any player may challenge an answer's acceptability. Everyone—including the challenged player—votes thumbs-up or thumbs-down. Majority rules; **in a tie, the challenged player's vote does not count**.\n\n### Acceptable Answer Rules\n- First word must begin with the Key Letter.\n- Ignore leading articles **\"A\"**, **\"An\"**, and **\"The\"** (`A Beautiful Mind` counts for **B**; `The Pelican Brief` counts for **P**).\n- Proper names may use first or last name (`George Bush` or `Garfield, James` for **G**).\n- You cannot use the exact same answer for two categories in the same round.\n\n### Scoring & Official Variants\n- **1 point** per unique accepted answer.\n- **Alliteration Bonus (Official Variant):** Score an extra point for each additional Key Letter starting a word in a proper name or title (`Ronald Reagan` = 2 pts; `Hubert Horatio Humphrey` = 3 pts!).\n- **Winning:** Highest cumulative score after **3 rounds** wins! Ties break with 1 extra round using a new letter.",
+    "fullRulesMarkdown": "### Objective\nScore the most points across **3 fast-paced rounds** by brainstorming clever, unique answers for **12 categories** starting with a single rolled letter.\n\n### Setup\n- Give every player a whiteboard and marker. Have everyone write the numbers **1–12** vertically down the left edge.\n- Open **Scattergories** in the app and select a **Category List** (all players use the exact same 12-category list for all 3 rounds).\n\n### How to Play\n1. **Roll & Start:** Roll the official 20-sided Letter Die (`A B C D E F G H I J K L M N O P R S T W` — no duplicate letters within one game) and start the **3-minute timer** *(or 2:30 / 2:00 for Expert Speed)*.\n2. **Brainstorm:** Fill in as many of the 12 categories as you can before the buzzer.\n3. **Stop Writing:** The instant time runs out, markers down!\n4. **Read & Cross Off:** Go down #1 through #12. Players read their answers aloud. Any answer written by **two or more players** is crossed off by everyone who wrote it.\n5. **Challenges:** Any player may challenge an answer's acceptability. Everyone—including the challenged player—votes thumbs-up or thumbs-down. Majority rules; **in a tie, the challenged player's vote does not count**.\n\n### Acceptable Answer Rules\n- First word must begin with the Key Letter.\n- Ignore leading articles **\"A\"**, **\"An\"**, and **\"The\"** (`A Beautiful Mind` counts for **B**; `The Pelican Brief` counts for **P**).\n- Proper names may use first or last name (`George Bush` or `Garfield, James` for **G**).\n- You cannot use the exact same answer for two categories in the same round.\n\n### Scoring & Official Variants\n- **1 point** per unique accepted answer.\n- **Alliteration Bonus (Official Variant):** Score an extra point for each additional Key Letter starting a word in a proper name or title (`Ronald Reagan` = 2 pts; `Hubert Horatio Humphrey` = 3 pts!).\n- **Winning:** Highest cumulative score after **3 rounds** wins! Ties break with 1 extra round using a new letter.\n\n### Co-op Mode: Zero-Duplicate Sweep\n- Toggle **Co-op: Zero-Duplicate Sweep** in the companion app for a frantic *Just One*-style cooperative twist!\n- Everyone fills out the same 12 categories and rolled letter for 3 minutes—trying to **avoid matching** anyone else at the table.\n- During scoring, duplicates cancel out: mark each category as **Clean Unique** (with the count of surviving unique team answers), **Duplicate Cancelled**, or **Skipped**.\n- Aim for **12/12 Perfect Sweeps** and your highest 3-round **Unique Team Answers** total!",
     "appModuleSpec": {
       "moduleType": "letter-die-lists-and-timer",
       "widgets": [
@@ -559,7 +618,11 @@
       "datasets": [
         "16 full 12-category Scattergories lists (192 classic & fresh categories)"
       ],
-      "timers": ["3:00 Classic", "2:30 Challenging", "2:00 Blitz"],
+      "timers": [
+        "3:00 Classic",
+        "2:30 Challenging",
+        "2:00 Blitz"
+      ],
       "passAndPlay": false,
       "scoreHelper": "Tracks Round 1, Round 2, Round 3 totals per player and flags sudden-death ties.",
       "notes": "Keep the giant rolled Key Letter pinned at the top of the screen alongside the 12 numbered categories!"
@@ -569,7 +632,8 @@
       "focalSubject": "A bold geometric emerald-green icosahedron die gleaming in the foreground with stylized sparkle lines, resting beside crisp white numbered checklist cards and a sleek vintage stop-timer.",
       "paletteNotes": "Lush emerald green backdrop, clean cream paper strips, sunny marigold and charcoal accents.",
       "mood": "Snappy, competitive, electric brain-sprint."
-    }
+    },
+    "hasCoopMode": true
   },
   {
     "id": "top-ten",
@@ -583,7 +647,11 @@
     "playTime": "20–30 min",
     "difficulty": "Easy",
     "mode": "Cooperative",
-    "categories": ["Party", "Co-op", "Spectrum"],
+    "categories": [
+      "Party",
+      "Co-op",
+      "Spectrum"
+    ],
     "accentColor": "#B45309",
     "supplies": {
       "whiteboards": "1 per player (write your secret number big on the back, or jot down your answer!)",
@@ -646,7 +714,11 @@
     "playTime": "30 min",
     "difficulty": "Easy",
     "mode": "Teams",
-    "categories": ["Spectrum", "Teams", "Party"],
+    "categories": [
+      "Spectrum",
+      "Teams",
+      "Party"
+    ],
     "accentColor": "#0F766E",
     "supplies": {
       "whiteboards": "1 whiteboard to write the spectrum & clue (or play right on the app's interactive dial!)",
@@ -696,7 +768,8 @@
       "focalSubject": "A crisp geometric semicircular spectrum gauge with vibrant concentric wedges in teal, marigold, and coral, swept by a glossy crimson indicator needle radiating subtle oscillating soundwaves.",
       "paletteNotes": "Deep ocean-teal background, crisp cream dial housing, glowing marigold-to-coral target wedges, scarlet pointer.",
       "mood": "Groovy, sleek, thrilling on-the-same-wavelength precision."
-    }
+    },
+    "hasCoopMode": true
   },
   {
     "id": "back-to-back",
@@ -710,7 +783,11 @@
     "playTime": "15–25 min",
     "difficulty": "Easy",
     "mode": "Cooperative",
-    "categories": ["Word", "Deduction", "Co-op"],
+    "categories": [
+      "Word",
+      "Deduction",
+      "Co-op"
+    ],
     "accentColor": "#2563EB",
     "supplies": {
       "whiteboards": "5 whiteboards as the Clue-Giver's erasable clue slates (perfect with 12 boards!)",
@@ -773,7 +850,11 @@
     "playTime": "15–20 min",
     "difficulty": "Easy",
     "mode": "Hidden Role",
-    "categories": ["Drawing", "Social Deduction", "Bluffing"],
+    "categories": [
+      "Drawing",
+      "Social Deduction",
+      "Bluffing"
+    ],
     "accentColor": "#DC2626",
     "supplies": {
       "whiteboards": "1 central shared canvas whiteboard!",
@@ -837,12 +918,17 @@
     "playTime": "20–30 min",
     "difficulty": "Easy",
     "mode": "Competitive",
-    "categories": ["Drawing", "Party"],
+    "categories": [
+      "Drawing",
+      "Party"
+    ],
     "accentColor": "#C2410C",
     "supplies": {
       "whiteboards": "1 per player (up to 12!)",
       "markers": "Colored markers per player",
-      "extras": ["Optional: stack of folded scrap paper OR use the app's Quick-Snap Chain mode to preserve every step!"]
+      "extras": [
+        "Optional: stack of folded scrap paper OR use the app's Quick-Snap Chain mode to preserve every step!"
+      ]
     },
     "cardRules": {
       "overview": "Sketch a secret word, pass it along to be guessed, then sketched again—watching innocent prompts mutate into total comedy chaos around the circle!",
@@ -860,11 +946,12 @@
       "scoringAndWin": [
         "Casual Mode: Everyone who laughed wins!",
         "Friendly (3 rounds): Award 1 pt to your favorite sketch, 1 pt to your favorite guess, and +1 pt if the final guess matches your start word.",
-        "Competitive: +1 pt per accurate guess, +1 pt to its sketcher, and +1 pt if final guess matches start word!"
+        "Competitive: +1 pt per accurate guess, +1 pt to its sketcher, and +1 pt if final guess matches start word!",
+        "**Co-op (Keep the Signal Alive):** Grade each chain at reveal—Full-Circle Match (+2), Close Signal (+1), or Lost (0)—and chase 100% Signal Integrity!"
       ],
-      "appCompanionTip": "The app deals up to 12 secret prompts, runs the 60s sketch timer, and logs guesses or quick-snaps for the big reveal."
+      "appCompanionTip": "The app deals up to 12 secret prompts, runs the 60s sketch timer, and logs guesses or quick-snaps for the big reveal. Includes **Co-op: Keep the Signal Alive** mode."
     },
-    "fullRulesMarkdown": "### Objective\nExperience the ultimate visual version of the classic Telephone game—alternating sketching and guessing around the circle until hilariously unrecognizable results return home!\n\n### Whiteboard Adaptation (Two Seamless Ways to Play!)\n1. **Pure Whiteboard Relay (Fastest, Zero Paper):** The companion app quietly remembers each player's original secret word (and lets each guesser type their guess in 3 seconds before erasing). You pass the whiteboards in a circle—erasing the prior step before passing—and at the end the app reveals the shocking **Start Word → Guess Chain → Final Masterpiece**!\n2. **Folded-Paper Accordion / Photo Snap Mode:** Use the app's optional camera-snap per turn (or pass folded half-sheets resting on your whiteboards as clipboards!) to preserve every single sketch for a dramatic page-by-page gallery reveal.\n\n### How to Play\n- **Even Number of Players (4, 6, 8, 10, 12):** Everyone draws their secret word first → Pass left → Guess → Pass left → Draw… ending on a final Guess.\n- **Odd Number of Players (5, 7, 9, 11):** Everyone passes their secret word left first (or starts with a sketch and finishes on a final sketch before the owner guesses).\n- **Drawing Timer:** 60 seconds per sketch; no letters, numbers, or talking!\n\n### Scoring Modes (3 Rounds)\n- **Just for Laughs:** Skip scores—the comedy IS the prize!\n- **Friendly Scoring:** Each player awards **1 pt** to their favorite sketch and **1 pt** to their favorite guess in their own chain, plus **+1 pt** to themselves if the final guess matches their starting word.\n- **Competitive Scoring:** **+1 pt** to any guesser who matches the original word (or previous accurate prompt), **+1 pt** to the artist whose drawing earned that match, and **+1 pt** to the chain owner if the final guess matches their starting word. Highest score after 3 rounds wins!",
+    "fullRulesMarkdown": "### Objective\nExperience the ultimate visual version of the classic Telephone game—alternating sketching and guessing around the circle until hilariously unrecognizable results return home!\n\n### Whiteboard Adaptation (Two Seamless Ways to Play!)\n1. **Pure Whiteboard Relay (Fastest, Zero Paper):** The companion app quietly remembers each player's original secret word (and lets each guesser type their guess in 3 seconds before erasing). You pass the whiteboards in a circle—erasing the prior step before passing—and at the end the app reveals the shocking **Start Word → Guess Chain → Final Masterpiece**!\n2. **Folded-Paper Accordion / Photo Snap Mode:** Use the app's optional camera-snap per turn (or pass folded half-sheets resting on your whiteboards as clipboards!) to preserve every single sketch for a dramatic page-by-page gallery reveal.\n\n### How to Play\n- **Even Number of Players (4, 6, 8, 10, 12):** Everyone draws their secret word first → Pass left → Guess → Pass left → Draw… ending on a final Guess.\n- **Odd Number of Players (5, 7, 9, 11):** Everyone passes their secret word left first (or starts with a sketch and finishes on a final sketch before the owner guesses).\n- **Drawing Timer:** 60 seconds per sketch; no letters, numbers, or talking!\n\n### Scoring Modes (3 Rounds)\n- **Just for Laughs:** Skip scores—the comedy IS the prize!\n- **Friendly Scoring:** Each player awards **1 pt** to their favorite sketch and **1 pt** to their favorite guess in their own chain, plus **+1 pt** to themselves if the final guess matches their starting word.\n- **Competitive Scoring:** **+1 pt** to any guesser who matches the original word (or previous accurate prompt), **+1 pt** to the artist whose drawing earned that match, and **+1 pt** to the chain owner if the final guess matches their starting word. Highest score after 3 rounds wins!\n\n### Co-op Mode: Keep the Signal Alive\n- Toggle **Co-op: Keep the Signal Alive** in the companion app to play the entire table as one telepathic relay team.\n- At each round's reveal, grade every chain on how well the message survived around the circle: **Full-Circle Match (+2 pts)**, **Close Signal (+1 pt)**, or **Hilariously Lost (0 pts)** (or use Quick Tally for fast scoring).\n- Track **Signal Integrity %** and **Chains Survived** across 3 rounds to earn your team rank (*Broken Telephone* → *Static Clarity* → *Strong Reception* → *Crystal-Clear Telepathy*).",
     "appModuleSpec": {
       "moduleType": "telephone-prompt-dealer-and-chain-logger",
       "widgets": [
@@ -876,7 +963,9 @@
       "datasets": [
         "200+ hilarious, delightfully drawable Telestrations prompts (Classic, Pop Culture, Compound Phrases, Silly Scenarios)"
       ],
-      "timers": ["60-second sketching timer"],
+      "timers": [
+        "60-second sketching timer"
+      ],
       "passAndPlay": true,
       "scoreHelper": "Supports Casual, Friendly (+1 Fav Sketch / +1 Fav Guess), and Competitive 3-round scoring.",
       "notes": "Works magically for up to all 12 whiteboards simultaneously!"
@@ -886,7 +975,8 @@
       "focalSubject": "Four whimsical looping doodle bubbles connected by dashed curved arrows: a smiling banana morphing into a crescent moon, then a pirate boat, then a taco—drawn in exuberant multi-color dry-erase marker lines.",
       "paletteNotes": "Vibrant warm tangerine-coral background, crisp white speech-bubble frames, cobalt, marigold, and emerald marker doodles.",
       "mood": "Uncontrollably funny, goofy, energetic."
-    }
+    },
+    "hasCoopMode": true
   },
   {
     "id": "wits-and-wagers",
@@ -900,12 +990,18 @@
     "playTime": "25–30 min",
     "difficulty": "Easy",
     "mode": "Competitive",
-    "categories": ["Trivia", "Betting", "Party"],
+    "categories": [
+      "Trivia",
+      "Betting",
+      "Party"
+    ],
     "accentColor": "#047857",
     "supplies": {
       "whiteboards": "1 per player (line them up across the table to build the live Vegas betting board!)",
       "markers": "1 marker per player",
-      "extras": ["Optional: 2 coins/buttons per player (or track all bets right in the app's Vegas Odds Mat!)"]
+      "extras": [
+        "Optional: 2 coins/buttons per player (or track all bets right in the app's Vegas Odds Mat!)"
+      ]
     },
     "cardRules": {
       "overview": "You don't need to know trivia to win—just write your best numerical guess, line up all whiteboards from smallest to largest, and bet on whoever you trust most!",
@@ -923,11 +1019,12 @@
       "scoringAndWin": [
         "Author of the winning guess earns 3 bonus chips!",
         "Winning bets keep their staked chips PLUS win payout × slot odds (2:1 up to 6:1). Losing stacked chips go to the bank; your 2 base tokens always return.",
-        "After 7 rounds, the player with the biggest chip stack wins!"
+        "After 7 rounds, the player with the biggest chip stack wins!",
+        "**Co-op (Group Bankroll):** Line up guesses as usual, then agree on ONE shared bet from a 10-chip bankroll across 7 rounds to break the house!"
       ],
-      "appCompanionTip": "The companion app deals 100+ fascinating numerical trivia questions, auto-sorts guesses onto a live 2:1–6:1 Vegas betting mat, and computes every payout automatically."
+      "appCompanionTip": "The companion app deals 100+ fascinating numerical trivia questions, auto-sorts guesses onto a live 2:1–6:1 Vegas betting mat, and computes every payout automatically. Includes **Co-op: Group Bankroll** mode."
     },
-    "fullRulesMarkdown": "### Objective\nAmass the largest fortune of chips over **7 rounds** of wild numerical trivia by guessing close—and betting smart on the sharpest (or luckiest!) player at the table!\n\n### Whiteboard Setup\n- Give each player (or pair for 8–12 players) 1 whiteboard and marker.\n- Each player receives **2 permanent betting tokens** (never lost!) inside the companion app's Vegas Betting Mat.\n\n### How to Play (7 Rounds)\n1. **Read Trivia Prompt:** Every answer is a specific number (e.g., *\"In what year was the first crossword puzzle published?\"* or *\"How many muscles are in an elephant's trunk?\"*).\n2. **Write & Line Up:** Everyone secretly writes a numerical guess on their whiteboard. Reveal all boards and arrange them across the table from **smallest (left)** to **largest (right)**. Identical guesses share the same slot.\n3. **Vegas Odds Layout:** Center slot(s) pay **2-to-1**, moving outward symmetrically to **3-to-1**, **4-to-1**, and **5-to-1**, with a permanent far-left **6-to-1** space for **\"Smaller Than All Guesses\"**.\n4. **Wager (30 Seconds):** Place your **2 betting tokens** on any 1 or 2 slots (you never have to bet on your own guess!). Starting Round 2, you may stack any amount of your previously won chips onto your betting tokens to go all-in!\n5. **Reveal & Payout (\"Price is Right\" Rule):**\n   - The **winning guess** is the number **closest to the real answer without going over**.\n   - If **all guesses are too high**, the **6-to-1** space wins!\n   - **Winning Author Bonus:** Whoever wrote the winning whiteboard collects **3 chips**.\n   - **Winning Bets:** Collect `(bet amount × slot odds)` plus keep your staked chips!\n   - **Losing Bets:** Any extra chips you staked are lost to the bank, while your 2 permanent base tokens always return for the next round.\n\n### Winning\nAfter Round 7 (where players famously go all-in!), the player with the most chips wins!",
+    "fullRulesMarkdown": "### Objective\nAmass the largest fortune of chips over **7 rounds** of wild numerical trivia by guessing close—and betting smart on the sharpest (or luckiest!) player at the table!\n\n### Whiteboard Setup\n- Give each player (or pair for 8–12 players) 1 whiteboard and marker.\n- Each player receives **2 permanent betting tokens** (never lost!) inside the companion app's Vegas Betting Mat.\n\n### How to Play (7 Rounds)\n1. **Read Trivia Prompt:** Every answer is a specific number (e.g., *\"In what year was the first crossword puzzle published?\"* or *\"How many muscles are in an elephant's trunk?\"*).\n2. **Write & Line Up:** Everyone secretly writes a numerical guess on their whiteboard. Reveal all boards and arrange them across the table from **smallest (left)** to **largest (right)**. Identical guesses share the same slot.\n3. **Vegas Odds Layout:** Center slot(s) pay **2-to-1**, moving outward symmetrically to **3-to-1**, **4-to-1**, and **5-to-1**, with a permanent far-left **6-to-1** space for **\"Smaller Than All Guesses\"**.\n4. **Wager (30 Seconds):** Place your **2 betting tokens** on any 1 or 2 slots (you never have to bet on your own guess!). Starting Round 2, you may stack any amount of your previously won chips onto your betting tokens to go all-in!\n5. **Reveal & Payout (\"Price is Right\" Rule):**\n   - The **winning guess** is the number **closest to the real answer without going over**.\n   - If **all guesses are too high**, the **6-to-1** space wins!\n   - **Winning Author Bonus:** Whoever wrote the winning whiteboard collects **3 chips**.\n   - **Winning Bets:** Collect `(bet amount × slot odds)` plus keep your staked chips!\n   - **Losing Bets:** Any extra chips you staked are lost to the bank, while your 2 permanent base tokens always return for the next round.\n\n### Winning\nAfter Round 7 (where players famously go all-in!), the player with the most chips wins!\n\n### Co-op Mode: Group Bankroll\n- Toggle **Co-op: Group Bankroll** in the companion app for a 7-round cooperative Vegas challenge.\n- Everyone still writes independent numerical estimates and lines the whiteboards up smallest-to-largest on the Vegas Odds Mat.\n- During betting, the whole group debates and places **ONE shared Team Bet** from a **10-Chip Group Bankroll** (choosing `1–5` chips or *Safe 25%* / *Bold 50%* / *ALL-IN!*), multiplying wins by the slot's odds (**2:1** up to **6:1**). *(If you ever bust to 0 chips, a free 1-chip House Bailout keeps you in the game!)*\n- Track **Rounds Hit (X / 7)** and final bankroll after Round 7 (*Penny Slot Rookies* → *Vegas Regulars* → *High Rollers* → *Trivia Sharks* → *House Breakers!*).",
     "appModuleSpec": {
       "moduleType": "trivia-and-vegas-betting-mat",
       "widgets": [
@@ -939,7 +1036,9 @@
       "datasets": [
         "100+ fascinating, surprising, well-verified numerical trivia questions spanning pop culture, science, history, food, and world records"
       ],
-      "timers": ["30-second betting countdown"],
+      "timers": [
+        "30-second betting countdown"
+      ],
       "passAndPlay": false,
       "scoreHelper": "Full automated casino banker: sorts guesses, computes Price-is-Right winner, pays 3-chip author bonus + 2:1..6:1 odds, tracks 7 rounds.",
       "notes": "Because everyone lines up their physical whiteboards in order across the dining table, this feels like a real casino show!"
@@ -949,7 +1048,8 @@
       "focalSubject": "An isometric emerald casino betting table fanned with crisp white number slates in ascending order, topped with stacked coral, cobalt, and marigold poker chips beside a sparkling golden question-mark crest.",
       "paletteNotes": "Rich casino-felt emerald green backdrop, warm gilded marigold gold, crimson and ivory poker-chip accents.",
       "mood": "Electric, high-roller excitement, everyone's-in-it energy."
-    }
+    },
+    "hasCoopMode": true
   },
   {
     "id": "monsdrawsity",
@@ -963,7 +1063,10 @@
     "playTime": "20–30 min",
     "difficulty": "Easy",
     "mode": "Competitive",
-    "categories": ["Drawing", "Party"],
+    "categories": [
+      "Drawing",
+      "Party"
+    ],
     "accentColor": "#7C3AED",
     "supplies": {
       "whiteboards": "1 per Sketch Artist (up to 11 artists at once!)",
@@ -986,11 +1089,12 @@
       "scoringAndWin": [
         "Group Vote: Artist(s) with the most votes score 1 pt each (all tied artists score!).",
         "Witness Pick: The Artist picked by the Witness scores 1 pt (one Artist can win both!).",
-        "Credible Witness: Witness scores 1 pt if their pick matches a Group Vote winner! Most points wins."
+        "Credible Witness: Witness scores 1 pt if their pick matches a Group Vote winner! Most points wins.",
+        "**Co-op (Composite Sketch):** Team up across 5 monsters—check off every accurately sketched trait on the creature checklist to maximize accuracy %!"
       ],
-      "appCompanionTip": "The app generates cheerful multi-colored SVG cartoon creatures, auto-hides them after 20s, runs the 2m timer, and scores rounds."
+      "appCompanionTip": "The app generates cheerful multi-colored SVG cartoon creatures, auto-hides them after 20s, runs the 2m timer, and scores rounds. Includes **Co-op: Composite Sketch** mode."
     },
-    "fullRulesMarkdown": "### Objective\nChannel your inner storybook sketch artist! Score the most points by drawing hilariously accurate goofy doodle monsters purely from a flustered Witness's 20-second memory.\n\n### Whiteboard & Colored Marker Setup\n- Every **Sketch Artist** takes a whiteboard and shares the rainbow pack of **colored whiteboard markers**—this game is a SHOWCASE for Melinda's colored markers!\n- Rotate the **Witness** role clockwise (1 turn each for 6+ players, or 2 turns each for 3–5 players).\n\n### Round Flow\n1. **20-Second Sighting:** The Witness taps **View Creature** in the companion app and studies the cheerful, goofy cartoon creature for **20 seconds**. Once the 20-second timer expires, the drawing automatically hides—no peeking back!\n2. **2-Minute Sketching Frenzy:** Start the 2-minute timer. The Witness describes everything they remember verbally—**no hand gestures or miming**! Sketch Artists draw rapidly and may fire off questions (*\"Wait, did you say THREE blue polka-dots or FOUR green ones?!\"*).\n3. **Secret Witness Pick:** When time expires, all Artists hold up their whiteboards. *Before* revealing the true cartoon, the Witness secretly selects the drawing they believe came closest.\n4. **Creature Reveal & Group Vote:** Reveal the original doodle creature on screen! All Sketch Artists simultaneously point at the single drawing closest to the original (**no self-votes**).\n\n### Official Scoring\n- **Group Vote Winner (+1 pt):** Artist with the most group votes *(if tied for most votes, ALL tied Artists earn 1 pt)*.\n- **Witness Pick (+1 pt):** The Artist chosen by the Witness *(can stack with Group Vote for 2 pts in one round!)*.\n- **Credible Witness (+1 pt):** Awarded to the Witness if their secret pick matches (or is among the ties for) the Group Vote winner!\n\n### Winning\nMost points after everyone finishes their Witness rotation wins!",
+    "fullRulesMarkdown": "### Objective\nChannel your inner storybook sketch artist! Score the most points by drawing hilariously accurate goofy doodle monsters purely from a flustered Witness's 20-second memory.\n\n### Whiteboard & Colored Marker Setup\n- Every **Sketch Artist** takes a whiteboard and shares the rainbow pack of **colored whiteboard markers**—this game is a SHOWCASE for Melinda's colored markers!\n- Rotate the **Witness** role clockwise (1 turn each for 6+ players, or 2 turns each for 3–5 players).\n\n### Round Flow\n1. **20-Second Sighting:** The Witness taps **View Creature** in the companion app and studies the cheerful, goofy cartoon creature for **20 seconds**. Once the 20-second timer expires, the drawing automatically hides—no peeking back!\n2. **2-Minute Sketching Frenzy:** Start the 2-minute timer. The Witness describes everything they remember verbally—**no hand gestures or miming**! Sketch Artists draw rapidly and may fire off questions (*\"Wait, did you say THREE blue polka-dots or FOUR green ones?!\"*).\n3. **Secret Witness Pick:** When time expires, all Artists hold up their whiteboards. *Before* revealing the true cartoon, the Witness secretly selects the drawing they believe came closest.\n4. **Creature Reveal & Group Vote:** Reveal the original doodle creature on screen! All Sketch Artists simultaneously point at the single drawing closest to the original (**no self-votes**).\n\n### Official Scoring\n- **Group Vote Winner (+1 pt):** Artist with the most group votes *(if tied for most votes, ALL tied Artists earn 1 pt)*.\n- **Witness Pick (+1 pt):** The Artist chosen by the Witness *(can stack with Group Vote for 2 pts in one round!)*.\n- **Credible Witness (+1 pt):** Awarded to the Witness if their secret pick matches (or is among the ties for) the Group Vote winner!\n\n### Winning\nMost points after everyone finishes their Witness rotation wins!\n\n### Co-op Mode: Composite Sketch Team (5-Monster Challenge)\n- Toggle **Co-op: Composite Sketch** in the companion app to turn the table into one team of forensic creature illustrators.\n- The Witness studies the monster for 20 seconds and describes it while all Sketch Artists draw simultaneously.\n- At Reveal, instead of voting for a single winner, use the app's **Creature Trait Checklist** (body shape/color, eyes, mouth/expression, arms/wings, legs/feet, accessories) and check off every trait accurately captured across the team's combined sketches (**+1 pt per trait**).\n- Track **Monster Accuracy %** across 5 creatures to unlock your team rank (*Cryptid Blurry* → *Field Sketchers* → *Forensic Illustrators* → *Master Naturalists*).",
     "appModuleSpec": {
       "moduleType": "procedural-creature-viewer-and-timers",
       "widgets": [
@@ -1002,7 +1106,10 @@
       "datasets": [
         "Procedural visual SVG Goofy Creature engine with 60+ curated cheerful named cartoon creatures plus infinite playful combinations"
       ],
-      "timers": ["20-second Witness Memorize timer", "2:00 Sketch Artist timer"],
+      "timers": [
+        "20-second Witness Memorize timer",
+        "2:00 Sketch Artist timer"
+      ],
       "passAndPlay": false,
       "scoreHelper": "Awards +1 Group Vote (supports ties), +1 Witness Pick, and automatic +1 Credible Witness when they match.",
       "notes": "Generating crisp, adorable storybook SVG cartoon creatures right inside the web app ensures the Witness studies a real colorful illustration—100% cheerful, goofy, and adorable!"
@@ -1012,7 +1119,8 @@
       "focalSubject": "A charmingly goofy, fuzzy violet cartoon creature with three cheerful mismatched eyes, tiny polka-dot antennae, a sunny marigold bowtie, and four friendly waving arms holding a teacup, framed by colorful sketch-pad doodles.",
       "paletteNotes": "Vibrant royal plum backdrop, playful pops of emerald, coral, marigold, and sky-blue cartoon details against crisp cream sketch lines.",
       "mood": "Goofy, adorable, bursting with color and laughter."
-    }
+    },
+    "hasCoopMode": true
   },
   {
     "id": "balderdash",
@@ -1026,12 +1134,18 @@
     "playTime": "30–40 min",
     "difficulty": "Easy",
     "mode": "Competitive",
-    "categories": ["Bluffing", "Word", "Trivia"],
+    "categories": [
+      "Bluffing",
+      "Word",
+      "Trivia"
+    ],
     "accentColor": "#B45309",
     "supplies": {
       "whiteboards": "1 per player (for secret voting & drafting your best bluff!)",
       "markers": "1 marker per player",
-      "extras": ["Optional: scrap slips if not submitting bluffs via Pass-and-Play in the app"]
+      "extras": [
+        "Optional: scrap slips if not submitting bluffs via Pass-and-Play in the app"
+      ]
     },
     "cardRules": {
       "overview": "Fool your friends with fake definitions for real obscure words, bizarre laws, and weird acronyms—while sniffing out the one bizarre truth!",
@@ -1065,7 +1179,9 @@
       "datasets": [
         "165 authentic, delightful, verifiable Balderdash prompts (real obscure English words, real people, real bizarre acronyms, weird laws & dates, and quirky movies)"
       ],
-      "timers": ["Optional 60s writing timer"],
+      "timers": [
+        "Optional 60s writing timer"
+      ],
       "passAndPlay": true,
       "scoreHelper": "Automatically tracks who wrote which bluff, scores +1/fool, +2/truth, +3/Dasher sweep, and declares winner at 20 pts.",
       "notes": "Having the app shuffle and display all answers in identical font solves the classic handwriting-giveaway problem!"
@@ -1089,7 +1205,11 @@
     "playTime": "15–20 min",
     "difficulty": "Easy",
     "mode": "Hidden Role",
-    "categories": ["Social Deduction", "Word", "Bluffing"],
+    "categories": [
+      "Social Deduction",
+      "Word",
+      "Bluffing"
+    ],
     "accentColor": "#047857",
     "supplies": {
       "whiteboards": "1 per player (write your 1-word clue & vote simultaneously!)",
@@ -1152,12 +1272,17 @@
     "playTime": "25–30 min",
     "difficulty": "Easy",
     "mode": "Competitive",
-    "categories": ["Party", "Betting"],
+    "categories": [
+      "Party",
+      "Betting"
+    ],
     "accentColor": "#C2410C",
     "supplies": {
       "whiteboards": "1 per player (display all answers face-up in the center!)",
       "markers": "1 marker per player",
-      "extras": ["Optional: 2 coins/tokens per player to place directly onto winning whiteboards (or bet in the app!)"]
+      "extras": [
+        "Optional: 2 coins/tokens per player to place directly onto winning whiteboards (or bet in the app!)"
+      ]
     },
     "cardRules": {
       "overview": "Answer hilarious, personal open-ended questions tailored to the round's Judge—then bet your two tokens on which whiteboard answer they secretly picked!",
@@ -1175,11 +1300,12 @@
       "scoringAndWin": [
         "Author of the Judge's favorite whiteboard = +1 point.",
         "Every betting token on the winning answer = +1 pt for its bettor (both tokens = +2!).",
-        "Judge earns +1 pt per token placed on their favorite (max 3 pts per turn!). Highest total wins."
+        "Judge earns +1 pt per token placed on their favorite (max 3 pts per turn!). Highest total wins.",
+        "**Co-op (Know Your Friend):** Non-Judges discuss and pick a 1st (+2 pts) and 2nd (+1 pt) consensus guess at the Judge's favorite across a full rotation!"
       ],
-      "appCompanionTip": "The app supplies 150+ personal prompts, a secret Select-O-Matic Judge picker, and automatic capped Judge scoring."
+      "appCompanionTip": "The app supplies 150+ personal prompts, a secret Select-O-Matic Judge picker, and automatic capped Judge scoring. Includes **Co-op: Know Your Friend** mode."
     },
-    "fullRulesMarkdown": "### Objective\nShow how well you really know your friends and family! Write tailored answers to personal \"In my opinion…\" questions, then **bet** on which answer the Judge secretly loves most.\n\n### Whiteboard Setup\n- Every player gets 1 whiteboard and 1 marker—whiteboards double as the live center display!\n- Give each player **2 small betting tokens** (coins, poker chips, or colorful paperclips) to toss directly onto whiteboards—or place bets cleanly in the companion app.\n- **Game Length:** Everyone acts as **Judge twice** (3–6 players) or **once** (7–12 players).\n\n### How to Play a Round\n1. **Read Question:** The Judge draws a prompt from the app (spanning *Best / Worst / Most Fun / Dream / Hypothetical* questions) and reads it aloud.\n2. **Write Answers:** All non-Judges write a snappy answer on their whiteboard and set it face-up in the middle of the table. *(Duplicate answers aren't allowed—if someone beats you to your idea, write a fresh one!)*\n3. **Secret Judge Selection:** The Judge reads all whiteboards aloud, then secretly picks their favorite in the app's **Select-O-Matic** (kept hidden from everyone).\n4. **Place 2 Betting Tokens:** Simultaneously (or quickly clockwise), every non-Judge places their **2 tokens** on the answer(s) they think the Judge chose:\n   - Place **both tokens** on 1 answer (even your own!) for +2 potential points, OR\n   - **Split them** across 2 different answers to hedge your bet!\n5. **Reveal & Score:** The Judge reveals their secret pick!\n\n### Official Scoring\n- **Winning Author:** **+1 point** for writing the Judge's favorite answer.\n- **Correct Bets:** **+1 point per token** placed on the Judge's favorite answer.\n- **Judge's Score:** **+1 point per token** placed on their favorite answer, up to a **maximum of 3 points** per round!\n\n### Winning\nAfter the agreed number of Judge rotations, the player with the highest total score wins!",
+    "fullRulesMarkdown": "### Objective\nShow how well you really know your friends and family! Write tailored answers to personal \"In my opinion…\" questions, then **bet** on which answer the Judge secretly loves most.\n\n### Whiteboard Setup\n- Every player gets 1 whiteboard and 1 marker—whiteboards double as the live center display!\n- Give each player **2 small betting tokens** (coins, poker chips, or colorful paperclips) to toss directly onto whiteboards—or place bets cleanly in the companion app.\n- **Game Length:** Everyone acts as **Judge twice** (3–6 players) or **once** (7–12 players).\n\n### How to Play a Round\n1. **Read Question:** The Judge draws a prompt from the app (spanning *Best / Worst / Most Fun / Dream / Hypothetical* questions) and reads it aloud.\n2. **Write Answers:** All non-Judges write a snappy answer on their whiteboard and set it face-up in the middle of the table. *(Duplicate answers aren't allowed—if someone beats you to your idea, write a fresh one!)*\n3. **Secret Judge Selection:** The Judge reads all whiteboards aloud, then secretly picks their favorite in the app's **Select-O-Matic** (kept hidden from everyone).\n4. **Place 2 Betting Tokens:** Simultaneously (or quickly clockwise), every non-Judge places their **2 tokens** on the answer(s) they think the Judge chose:\n   - Place **both tokens** on 1 answer (even your own!) for +2 potential points, OR\n   - **Split them** across 2 different answers to hedge your bet!\n5. **Reveal & Score:** The Judge reveals their secret pick!\n\n### Official Scoring\n- **Winning Author:** **+1 point** for writing the Judge's favorite answer.\n- **Correct Bets:** **+1 point per token** placed on the Judge's favorite answer.\n- **Judge's Score:** **+1 point per token** placed on their favorite answer, up to a **maximum of 3 points** per round!\n\n### Winning\nAfter the agreed number of Judge rotations, the player with the highest total score wins!\n\n### Co-op Mode: Know Your Friend\n- Toggle **Co-op: Know Your Friend** in the companion app for a warm, family-friendly cooperative rotation (default: 1 turn as Judge per player, or 6 / 8 / 10 rounds).\n- Everyone writes an answer tailored to the rotating Judge, who secretly locks their favorite in the Select-O-Matic.\n- Instead of betting individually, the rest of the table discusses together and chooses a **1st Consensus Pick (+2 pts Bullseye!)** and an optional **2nd Backup Pick (+1 pt Warm Read!)**.\n- Build your **Group Warmth Score** across the rotation to earn your Friendship Rank (*Full of Surprises* → *Cozy Fireside Friends* → *Inner Circle Besties* → *Soulmates & Mind Readers!*).",
     "appModuleSpec": {
       "moduleType": "opinion-deck-and-select-o-matic",
       "widgets": [
@@ -1191,7 +1317,9 @@
       "datasets": [
         "150+ curated personal opinion prompts (warm, goofy, nostalgic, and hilarious—great for Christmas family & friends!)"
       ],
-      "timers": ["Optional 45s answer timer"],
+      "timers": [
+        "Optional 45s answer timer"
+      ],
       "passAndPlay": false,
       "scoreHelper": "Enforces the exact +1 author, +1/token bettor, and max-3 Judge bonus rule automatically.",
       "notes": "Using physical whiteboards arranged around the table with coins/tokens tossed right onto them feels just like the award-winning tabletop box!"
@@ -1201,7 +1329,8 @@
       "focalSubject": "A joyful bouquet of colorful crisp speech bubbles—coral, cobalt, emerald, and plum—floating around a central gleaming golden heart-star selector dial and pairs of shiny betting tokens.",
       "paletteNotes": "Warm sunlit coral-apricot backdrop, crisp cream speech bubbles, marigold gold highlights, cobalt and emerald accents.",
       "mood": "Warm, personal, sparkling with inside jokes."
-    }
+    },
+    "hasCoopMode": true
   },
   {
     "id": "decrypto",
@@ -1215,7 +1344,11 @@
     "playTime": "30 min",
     "difficulty": "Medium",
     "mode": "Teams",
-    "categories": ["Deduction", "Word", "Teams"],
+    "categories": [
+      "Deduction",
+      "Word",
+      "Teams"
+    ],
     "accentColor": "#1D4ED8",
     "supplies": {
       "whiteboards": "2 Clue-History whiteboards (1 per team, 4 columns) + 2 Encryptor clue boards",

@@ -84,7 +84,7 @@ function matchesCollection(entry: GameRegistryEntry, collection: CuratedCollecti
   if (collection === 'drawing') {
     return g.categories.some((c) => c.toLowerCase() === 'drawing');
   }
-  if (collection === 'coop') return g.mode === 'Cooperative';
+  if (collection === 'coop') return g.mode === 'Cooperative' || Boolean(g.hasCoopMode);
   return true;
 }
 
