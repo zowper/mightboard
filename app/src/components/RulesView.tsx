@@ -256,7 +256,7 @@ export function RulesView({ game }: RulesViewProps) {
                 Companion App Tip
               </p>
               <p className="text-xs text-[#1E3A8A] mt-0.5 leading-relaxed">
-                {game.cardRules.appCompanionTip}
+                {renderInlineMarkdown(game.cardRules.appCompanionTip)}
               </p>
             </div>
           </div>
@@ -272,7 +272,7 @@ export function RulesView({ game }: RulesViewProps) {
               </h2>
             </div>
             <p className="text-sm text-[#374151] leading-relaxed">
-              {game.cardRules.overview}
+              {renderInlineMarkdown(game.cardRules.overview)}
             </p>
           </div>
 
@@ -284,7 +284,7 @@ export function RulesView({ game }: RulesViewProps) {
               {game.cardRules.setup.map((step, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm text-[#1F2430]">
                   <CheckCircle2 className="w-4 h-4 text-[#047857] shrink-0 mt-0.5" />
-                  <span>{step}</span>
+                  <span>{renderInlineMarkdown(step)}</span>
                 </li>
               ))}
             </ul>
@@ -303,7 +303,7 @@ export function RulesView({ game }: RulesViewProps) {
                   >
                     {i + 1}
                   </span>
-                  <span className="leading-relaxed">{step}</span>
+                  <span className="leading-relaxed">{renderInlineMarkdown(step)}</span>
                 </li>
               ))}
             </ol>
@@ -318,7 +318,7 @@ export function RulesView({ game }: RulesViewProps) {
             </div>
             <ul className="space-y-1.5 text-sm text-[#78350F] list-disc pl-5">
               {game.cardRules.scoringAndWin.map((rule, i) => (
-                <li key={i}>{rule}</li>
+                <li key={i}>{renderInlineMarkdown(rule)}</li>
               ))}
             </ul>
           </div>

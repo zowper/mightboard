@@ -86,10 +86,11 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-// Supports safe inline **bold** and *italic* formatting in rule bullets
+// Supports safe inline **bold**, *italic*, and `code` formatting in rule bullets
 export function formatInline(str) {
   let out = escapeHtml(str);
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  out = out.replace(/`([^`]+)`/g, '<strong>$1</strong>');
   out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
   return out;
 }
