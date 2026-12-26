@@ -26,6 +26,7 @@ import {
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { TimerWidget } from '../../components/TimerWidget';
@@ -494,24 +495,44 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
   const selectedCount = selectedIds.length;
   const previewPoints = selectedCount === 2 ? 3 : selectedCount >= 3 ? 1 : 0;
 
-  const renderCueGraphic = (cue: BlankSlateCue) => (
-    <div className="whiteboard-frame rounded-2xl px-4 py-10 sm:py-14 text-center">
-      <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+  const renderCueGraphic = (cue: BlankSlateCue, fullscreen = false) => (
+    <div
+      className={`whiteboard-frame rounded-2xl text-center ${
+        fullscreen ? 'px-6 py-16 sm:py-24 shadow-md' : 'px-4 py-10 sm:py-14'
+      }`}
+    >
+      <div
+        className={`flex flex-wrap items-center justify-center ${
+          fullscreen ? 'gap-4 sm:gap-6' : 'gap-3 sm:gap-4'
+        }`}
+      >
         {cue.position === 'before' && (
           <span
             aria-label="Blank"
-            className="inline-flex items-center justify-center min-w-[130px] sm:min-w-[180px] h-14 px-4 rounded-xl border-2 border-dashed border-[#2563EB] bg-[#EFF6FF] text-[#1E40AF] font-display text-2xl sm:text-3xl font-extrabold tracking-widest"
+            className={`inline-flex items-center justify-center rounded-xl border-2 border-dashed border-[#2563EB] bg-[#EFF6FF] text-[#1E40AF] font-display font-extrabold tracking-widest ${
+              fullscreen
+                ? 'min-w-[170px] sm:min-w-[260px] h-20 sm:h-28 px-6 text-4xl sm:text-6xl'
+                : 'min-w-[130px] sm:min-w-[180px] h-14 px-4 text-2xl sm:text-3xl'
+            }`}
           >
             ______
           </span>
         )}
-        <span className="font-display text-4xl sm:text-6xl font-extrabold text-[#1F2430] tracking-tight leading-none break-words">
+        <span
+          className={`font-display font-extrabold text-[#1F2430] tracking-tight leading-none break-words ${
+            fullscreen ? 'text-5xl sm:text-7xl md:text-8xl' : 'text-4xl sm:text-6xl'
+          }`}
+        >
           {cue.word}
         </span>
         {cue.position === 'after' && (
           <span
             aria-label="Blank"
-            className="inline-flex items-center justify-center min-w-[130px] sm:min-w-[180px] h-14 px-4 rounded-xl border-2 border-dashed border-[#2563EB] bg-[#EFF6FF] text-[#1E40AF] font-display text-2xl sm:text-3xl font-extrabold tracking-widest"
+            className={`inline-flex items-center justify-center rounded-xl border-2 border-dashed border-[#2563EB] bg-[#EFF6FF] text-[#1E40AF] font-display font-extrabold tracking-widest ${
+              fullscreen
+                ? 'min-w-[170px] sm:min-w-[260px] h-20 sm:h-28 px-6 text-4xl sm:text-6xl'
+                : 'min-w-[130px] sm:min-w-[180px] h-14 px-4 text-2xl sm:text-3xl'
+            }`}
           >
             ______
           </span>
@@ -572,7 +593,21 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
           />
         )}
 
-        <StageCard accentColor={game.accentColor}>
+        <StageCard
+          eyebrow={`Round ${displayRound} Word Cue`}
+          accentColor={game.accentColor}
+          headerAction={
+            displayCue ? (
+              <ShowTableButton
+                title="Blank Slate"
+                subtitle={`Round ${displayRound}`}
+                accentColor={game.accentColor}
+              >
+                {renderCueGraphic(displayCue, true)}
+              </ShowTableButton>
+            ) : undefined
+          }
+        >
           {!displayCue ? (
             <div className="whiteboard-frame rounded-xl p-10 text-center">
               <p className="font-display text-xl font-bold text-[#1F2430]">
@@ -841,7 +876,17 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
       {/* STEP 1: Word Cue */}
       {step === 'cue' ? (
         <StageCard
+          eyebrow={`Round ${round} Word Cue`}
           accentColor={game.accentColor}
+          headerAction={
+            <ShowTableButton
+              title="Blank Slate"
+              subtitle={`Round ${round}`}
+              accentColor={game.accentColor}
+            >
+              {renderCueGraphic(hostCurrentCue, true)}
+            </ShowTableButton>
+          }
           footer={
             <div className="w-full flex flex-col sm:flex-row gap-2">
               <PrimaryButton

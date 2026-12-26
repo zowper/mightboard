@@ -29,6 +29,7 @@ import {
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { useLeaderboard } from '../../context/LeaderboardContext';
@@ -771,19 +772,37 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
           }
           accentColor="#E11D48"
           headerAction={
-            <button
-              type="button"
-              onClick={triggerMoo}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                mooActive
-                  ? 'bg-[#BE185D] text-white border-[#BE185D] scale-105'
-                  : 'bg-[#FDF2F8] text-[#9D174D] border-[#FBCFE8] hover:bg-[#FCE7F3]'
-              }`}
-              title="Moo at slow writers!"
-            >
-              <Volume2 className="w-3.5 h-3.5" />
-              {mooActive ? 'MOOOO!' : 'MOO!'}
-            </button>
+            <div className="flex items-center gap-1.5">
+              {displayQuestion && (
+                <ShowTableButton
+                  title="Herd Mentality"
+                  subtitle={`Round ${displayRound} · ${displayQuestion.category}`}
+                  accentColor="#E11D48"
+                >
+                  <div className="whiteboard-frame rounded-3xl px-6 py-14 sm:px-12 sm:py-20 text-center space-y-5 shadow-md">
+                    <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold uppercase tracking-wider bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
+                      {displayQuestion.category}
+                    </span>
+                    <h2 className="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold text-[#1F2430] leading-tight">
+                      {displayQuestion.prompt}
+                    </h2>
+                  </div>
+                </ShowTableButton>
+              )}
+              <button
+                type="button"
+                onClick={triggerMoo}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                  mooActive
+                    ? 'bg-[#BE185D] text-white border-[#BE185D] scale-105'
+                    : 'bg-[#FDF2F8] text-[#9D174D] border-[#FBCFE8] hover:bg-[#FCE7F3]'
+                }`}
+                title="Moo at slow writers!"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                {mooActive ? 'MOOOO!' : 'MOO!'}
+              </button>
+            </div>
           }
           footer={
             !sync.isGuest ? (

@@ -22,6 +22,7 @@ import {
   OptionsDisclosure,
   PrimaryButton,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
@@ -518,7 +519,89 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
 
       {/* Step 1: Play Board */}
       {viewStep === 'play' ? (
-        <StageCard accentColor={game.accentColor} padding="compact">
+        <StageCard
+          eyebrow={`Round ${viewRoundNumber} · ${viewBoardSize}×${viewBoardSize} Tray`}
+          accentColor={game.accentColor}
+          padding="compact"
+          headerAction={
+            rotatedTiles.length > 0 ? (
+              <ShowTableButton
+                title={`Boggle ${viewBoardSize}×${viewBoardSize}`}
+                subtitle={`Round ${viewRoundNumber} · ${formatTimerClock(viewTimerRemaining)}`}
+                accentColor={game.accentColor}
+              >
+                <div className="flex flex-col items-center space-y-4">
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#E5DFD3] shadow-2xs text-sm font-extrabold">
+                    <span className="text-[#525B6E]">
+                      {viewBoardSize === 4 ? '4×4 Classic (3+ letters)' : '5×5 Big Boggle (4+ letters)'}
+                    </span>
+                    <span className="text-[#B5A894]">·</span>
+                    <span
+                      className={`font-display text-lg tabular-nums ${
+                        viewTimerFinished || isUrgent ? 'text-[#BE123C]' : 'text-[#B45309]'
+                      }`}
+                    >
+                      {formatTimerClock(viewTimerRemaining)}
+                    </span>
+                  </div>
+
+                  <div
+                    className={`w-full ${
+                      viewBoardSize === 5 ? 'max-w-[min(78vh,560px)]' : 'max-w-[min(78vh,520px)]'
+                    } rounded-3xl p-3 sm:p-5 bg-[#EAE1D3] border-4 border-[#C7BCA9] shadow-inner`}
+                  >
+                    <div
+                      className={`grid ${
+                        viewBoardSize === 5
+                          ? 'grid-cols-5 gap-2 sm:gap-3'
+                          : 'grid-cols-4 gap-2.5 sm:gap-3.5'
+                      }`}
+                    >
+                      {rotatedTiles.map((tile, idx) => {
+                        const isQu = tile.letter === 'Qu';
+                        const needsUnderline =
+                          viewRandomTilt && BOGGLE_ORIENTATION_UNDERLINE_LETTERS.has(tile.letter);
+                        const cubeDeg = viewRandomTilt ? tile.rotation : 0;
+
+                        return (
+                          <div
+                            key={`fs-${tile.id}-${idx}`}
+                            className="aspect-square rounded-2xl bg-white border-2 border-[#D8D0C2] shadow-[0_4px_0_#C7BCA9] flex items-center justify-center select-none"
+                          >
+                            <div
+                              className="flex flex-col items-center justify-center leading-none"
+                              style={{ transform: `rotate(${cubeDeg}deg)` }}
+                            >
+                              <span
+                                className={`font-display font-extrabold tracking-tight ${
+                                  viewBoardSize === 5
+                                    ? isQu
+                                      ? 'text-2xl sm:text-4xl'
+                                      : 'text-3xl sm:text-5xl'
+                                    : isQu
+                                      ? 'text-3xl sm:text-5xl'
+                                      : 'text-4xl sm:text-6xl'
+                                } ${isQu ? 'text-[#B45309]' : 'text-[#1F2430]'}`}
+                              >
+                                {tile.letter}
+                              </span>
+                              {needsUnderline && (
+                                <span
+                                  className="mt-1 block w-6 h-1 rounded-full bg-[#B45309]"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </ShowTableButton>
+            ) : undefined
+          }
+        >
           <div className="flex flex-col items-center space-y-3">
             {/* Sleek Inline Timer Progress Bar */}
             <div className="w-full space-y-1">

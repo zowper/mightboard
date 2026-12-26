@@ -25,6 +25,7 @@ import {
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
@@ -434,7 +435,23 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
     </div>
   );
 
-  // Mobile-safe 5x5 word grid: prevents long words (WATERMELON, MUSTACHE, etc.) from overflowing at 390px!
+  const getTileWordClasses = (word: string, fullscreen = false): string => {
+    const isSingleWord = !word.includes(' ');
+    const wrapClass = isSingleWord ? 'whitespace-nowrap' : 'break-words';
+    const len = word.length;
+    if (fullscreen) {
+      if (len <= 6) return `${wrapClass} text-xs sm:text-base md:text-lg`;
+      if (len <= 8) return `${wrapClass} text-[10.5px] sm:text-sm md:text-base`;
+      if (len <= 10) return `${wrapClass} text-[9px] tracking-tight sm:text-xs md:text-sm`;
+      return `${wrapClass} text-[8px] tracking-tighter sm:text-[11px] md:text-sm`;
+    }
+    if (len <= 6) return `${wrapClass} text-[11px] sm:text-xs md:text-sm`;
+    if (len <= 8) return `${wrapClass} text-[9.5px] sm:text-xs md:text-sm`;
+    if (len <= 10) return `${wrapClass} text-[8px] tracking-tight sm:text-[11px] md:text-xs`;
+    return `${wrapClass} text-[7px] tracking-tighter sm:text-[10px] md:text-xs`;
+  };
+
+  // Mobile-safe 5x5 word grid: every single word fits cleanly on ONE line at 390px!
   const renderWordGrid = (params: {
     words: string[];
     revealedFlags: boolean[];
@@ -443,112 +460,146 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
     canTap: boolean;
     onTap: (idx: number) => void;
     gameOver: boolean;
+    fullscreen?: boolean;
+    tableSubtitle?: string;
   }) => {
-    const { words, revealedFlags, visibleRoles, spymasterKeycard, canTap, onTap, gameOver } =
-      params;
+    const {
+      words,
+      revealedFlags,
+      visibleRoles,
+      spymasterKeycard,
+      canTap,
+      onTap,
+      gameOver,
+      fullscreen = false,
+      tableSubtitle,
+    } = params;
 
-    return (
-      <div className="cardstock-card rounded-2xl p-2 sm:p-4">
-        <div className="grid grid-cols-5 gap-1 sm:gap-2">
-          {words.map((word, idx) => {
-            const isRev = revealedFlags[idx];
-            const revRole = visibleRoles[idx];
-            const spyRole =
-              !isRev && showKeyOverlayOnGrid && spymasterKeycard ? spymasterKeycard[idx] : null;
-            const isLongWord = word.length >= 9;
+    const tilePad = fullscreen
+      ? 'min-h-[60px] sm:min-h-[96px] md:min-h-[108px] px-1 py-1.5 sm:px-2 sm:py-2'
+      : 'min-h-[54px] sm:min-h-[76px] px-0.5 py-1 sm:px-1.5 sm:py-2';
 
-            if (isRev && revRole) {
-              const style = ROLE_KEY_STYLE[revRole];
-              return (
-                <div
-                  key={`${word}-${idx}`}
-                  className="min-w-0 overflow-hidden min-h-[54px] sm:min-h-[76px] rounded-lg sm:rounded-xl border-2 px-1 py-1 sm:p-2 flex flex-col items-center justify-center text-center shadow-inner transition"
-                  style={{
-                    backgroundColor: style.bg,
-                    borderColor: style.border,
-                    color: style.text,
-                  }}
-                >
-                  {revRole === 'trapdoor' ? (
-                    <DoorOpen className="w-3.5 h-3.5 mb-0.5 shrink-0" />
-                  ) : revRole === 'emerald' ? (
-                    <Target className="w-3 h-3 mb-0.5 shrink-0" />
-                  ) : null}
-                  <span
-                    className={`w-full font-extrabold leading-[1.1] uppercase break-words [overflow-wrap:anywhere] ${
-                      isLongWord
-                        ? 'text-[8.5px] min-[400px]:text-[9.5px] sm:text-xs'
-                        : 'text-[9.5px] min-[400px]:text-[10.5px] sm:text-xs md:text-sm'
-                    }`}
-                  >
-                    {word}
-                  </span>
-                </div>
-              );
-            }
+    const gridContent = (
+      <div className={`grid grid-cols-5 ${fullscreen ? 'gap-1.5 sm:gap-2.5' : 'gap-1 sm:gap-2'}`}>
+        {words.map((word, idx) => {
+          const isRev = revealedFlags[idx];
+          const revRole = visibleRoles[idx];
+          const spyRole =
+            !fullscreen && !isRev && showKeyOverlayOnGrid && spymasterKeycard
+              ? spymasterKeycard[idx]
+              : null;
+          const wordSizeClass = getTileWordClasses(word, fullscreen);
 
-            if (gameOver && revRole) {
-              const style = ROLE_KEY_STYLE[revRole];
-              return (
-                <div
-                  key={`${word}-${idx}`}
-                  className="min-w-0 overflow-hidden min-h-[54px] sm:min-h-[76px] rounded-lg sm:rounded-xl border-2 border-dashed px-1 py-1 sm:p-2 flex flex-col items-center justify-center text-center opacity-70"
-                  style={{
-                    backgroundColor: style.bg,
-                    borderColor: style.border,
-                    color: style.text,
-                  }}
-                >
-                  <span
-                    className={`w-full font-extrabold leading-[1.1] uppercase break-words [overflow-wrap:anywhere] ${
-                      isLongWord
-                        ? 'text-[8.5px] min-[400px]:text-[9.5px] sm:text-xs'
-                        : 'text-[9.5px] min-[400px]:text-[10.5px] sm:text-xs md:text-sm'
-                    }`}
-                  >
-                    {word}
-                  </span>
-                </div>
-              );
-            }
-
-            const spyStyle = spyRole ? ROLE_KEY_STYLE[spyRole] : null;
+          if (isRev && revRole) {
+            const style = ROLE_KEY_STYLE[revRole];
             return (
-              <button
+              <div
                 key={`${word}-${idx}`}
-                type="button"
-                disabled={!canTap}
-                onClick={() => onTap(idx)}
-                className={`min-w-0 overflow-hidden min-h-[54px] sm:min-h-[76px] rounded-lg sm:rounded-xl border-2 px-1 py-1 sm:p-2 flex flex-col items-center justify-center text-center transition relative ${
-                  canTap
-                    ? 'bg-[#FAF7F2] hover:bg-white hover:shadow-sm active:scale-[0.97]'
-                    : 'bg-[#FAF7F2] cursor-default'
-                }`}
+                className={`min-w-0 overflow-hidden ${tilePad} rounded-lg sm:rounded-xl border-2 flex flex-col items-center justify-center text-center shadow-inner transition`}
                 style={{
-                  borderColor: spyStyle ? spyStyle.bg : '#D3C9B8',
-                  boxShadow: spyStyle ? `inset 0 0 0 2px ${spyStyle.bg}33` : undefined,
+                  backgroundColor: style.bg,
+                  borderColor: style.border,
+                  color: style.text,
                 }}
               >
-                {spyStyle && (
-                  <span
-                    className="absolute top-1 right-1 w-2 h-2 rounded-full border border-white"
-                    style={{ backgroundColor: spyStyle.bg }}
-                    title={`Spymaster Key: ${spyStyle.label}`}
-                  />
-                )}
-                <span
-                  className={`w-full font-extrabold text-[#1F2430] leading-[1.1] uppercase break-words [overflow-wrap:anywhere] ${
-                    isLongWord
-                      ? 'text-[8.5px] min-[400px]:text-[9.5px] sm:text-xs'
-                      : 'text-[9.5px] min-[400px]:text-[10.5px] sm:text-xs md:text-sm'
-                  }`}
-                >
+                {revRole === 'trapdoor' ? (
+                  <DoorOpen className="w-3.5 h-3.5 mb-0.5 shrink-0" />
+                ) : revRole === 'emerald' ? (
+                  <Target className="w-3 h-3 mb-0.5 shrink-0" />
+                ) : null}
+                <span className={`font-extrabold leading-none uppercase ${wordSizeClass}`}>
                   {word}
                 </span>
-              </button>
+              </div>
             );
-          })}
+          }
+
+          if (gameOver && revRole) {
+            const style = ROLE_KEY_STYLE[revRole];
+            return (
+              <div
+                key={`${word}-${idx}`}
+                className={`min-w-0 overflow-hidden ${tilePad} rounded-lg sm:rounded-xl border-2 border-dashed flex flex-col items-center justify-center text-center opacity-70`}
+                style={{
+                  backgroundColor: style.bg,
+                  borderColor: style.border,
+                  color: style.text,
+                }}
+              >
+                <span className={`font-extrabold leading-none uppercase ${wordSizeClass}`}>
+                  {word}
+                </span>
+              </div>
+            );
+          }
+
+          const spyStyle = spyRole ? ROLE_KEY_STYLE[spyRole] : null;
+          return (
+            <button
+              key={`${word}-${idx}`}
+              type="button"
+              disabled={!canTap}
+              onClick={() => onTap(idx)}
+              className={`min-w-0 overflow-hidden ${tilePad} rounded-lg sm:rounded-xl border-2 flex flex-col items-center justify-center text-center transition relative ${
+                canTap
+                  ? 'bg-[#FAF7F2] hover:bg-white hover:shadow-sm active:scale-[0.97]'
+                  : 'bg-[#FAF7F2] cursor-default'
+              }`}
+              style={{
+                borderColor: spyStyle ? spyStyle.bg : '#D3C9B8',
+                boxShadow: spyStyle ? `inset 0 0 0 2px ${spyStyle.bg}33` : undefined,
+              }}
+            >
+              {spyStyle && (
+                <span
+                  className="absolute top-1 right-1 w-2 h-2 rounded-full border border-white"
+                  style={{ backgroundColor: spyStyle.bg }}
+                  title={`Spymaster Key: ${spyStyle.label}`}
+                />
+              )}
+              <span
+                className={`font-extrabold text-[#1F2430] leading-none uppercase ${wordSizeClass}`}
+              >
+                {word}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+
+    if (fullscreen) {
+      return (
+        <div className="bg-white rounded-2xl border border-[#E5DFD3] shadow-sm p-2.5 sm:p-5">
+          {gridContent}
         </div>
+      );
+    }
+
+    return (
+      <div className="cardstock-card rounded-2xl p-2 sm:p-4 space-y-2">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+            5×5 Word Grid
+          </span>
+          <ShowTableButton
+            title="Codenames 5×5 Grid"
+            subtitle={tableSubtitle}
+            accentColor={game.accentColor}
+          >
+            {renderWordGrid({
+              words,
+              revealedFlags,
+              visibleRoles,
+              spymasterKeycard: null,
+              canTap,
+              onTap,
+              gameOver,
+              fullscreen: true,
+            })}
+          </ShowTableButton>
+        </div>
+        {gridContent}
       </div>
     );
   };
@@ -770,6 +821,10 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
           canTap: Boolean(pub.guestsCanTapTiles && !amSpymaster && !pub.outcome),
           onTap: (idx) => sync.sendAction('reveal-tile', { idx }),
           gameOver: pub.outcome !== null,
+          tableSubtitle:
+            pub.mode === 'teams'
+              ? `Red ${Math.max(0, totalRed - redFound)} · Blue ${Math.max(0, totalBlue - blueFound)}`
+              : `Targets ${Math.max(0, 9 - emeraldFound)} · Turns ${pub.coopTurnsLeft}`,
         })}
 
         {/* Spymaster Keycard or Claim Button */}
@@ -1035,6 +1090,10 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
         canTap: !outcome && !hostIsSpymaster,
         onTap: revealTile,
         gameOver: outcome !== null,
+        tableSubtitle:
+          mode === 'teams'
+            ? `Red ${hostCounts.redLeft} · Blue ${hostCounts.blueLeft} · ${activeTeam === 'red' ? 'Red' : 'Blue'} Turn`
+            : `Targets ${hostCounts.emeraldLeft}/9 · Turns ${coopTurnsLeft}/6`,
       })}
 
       {/* Spymaster Keycard Sheet */}

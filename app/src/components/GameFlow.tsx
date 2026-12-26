@@ -1,18 +1,29 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   Check,
   ChevronDown,
   Eye,
   EyeOff,
   Hand,
   Info,
+  Maximize2,
+  RotateCw,
   SlidersHorizontal,
   Trophy,
+  X,
 } from 'lucide-react';
 import type { MarkerColorId } from '../types/game';
+import type { LeaderboardPlayerScore } from '../types/leaderboard';
+import { useLeaderboard } from '../context/LeaderboardContext';
+import { useParty } from '../context/PartyContext';
+import { useRoom } from '../context/RoomContext';
+import { GAME_CATALOG } from '../games/catalog';
 import { getAccessibleBadgeBg, getMarkerColor } from '../utils/colors';
+import { getLeaderboardConfig } from '../utils/leaderboardConfig';
 
 /* -------------------------------------------------------------------------- */
 /*  GameStepBar                                                               */
@@ -695,6 +706,7 @@ export function PassPhoneCard({
   children,
 }: PassPhoneCardProps) {
   const [revealed, setRevealed] = useState(false);
+  const { mode: roomMode, setRoomModalOpen } = useRoom();
   const color = getMarkerColor(markerColorId);
 
   useEffect(() => {
@@ -821,6 +833,19 @@ export function PassPhoneCard({
                 <Eye className="w-5 h-5" />
                 {resolvedRevealLabel}
               </button>
+            )}
+
+            {roomMode === 'solo' && (
+              <p className="mt-4 pt-3 border-t border-[#E5DFD3] text-[11px] font-medium text-[#525B6E] flex items-center justify-center gap-1.5 flex-wrap">
+                <span>Everyone have a phone?</span>
+                <button
+                  type="button"
+                  onClick={() => setRoomModalOpen(true)}
+                  className="font-extrabold text-[#1D4ED8] hover:text-[#1E40AF] underline underline-offset-2"
+                >
+                  Switch to Live Table
+                </button>
+              </p>
             )}
           </div>
         ) : (
@@ -1090,8 +1115,166 @@ export function CompactScoreStrip({
 }
 
 /* -------------------------------------------------------------------------- */
+/*  ShowTableButton ("Show the Table" Big-Type Mode)                          */
+/* -------------------------------------------------------------------------- */
+
+export interface ShowTableButtonProps {
+  title?: string;
+  subtitle?: string;
+  label?: string;
+  accentColor?: string;
+  children: React.ReactNode;
+  className?: string;
+}
+
+export function ShowTableButton({
+  title,
+  subtitle,
+  label = 'Show Table',
+  accentColor,
+  children,
+  className = '',
+}: ShowTableButtonProps) {
+  const [open, setOpen] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  const handleClose = () => {
+    setOpen(false);
+    setFlipped(false);
+  };
+
+  const iconColor = accentColor ? getAccessibleBadgeBg(accentColor) : '#1D4ED8';
+
+  const overlay = open ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title ? `${title} tabletop display` : 'Tabletop display'}
+      className="fixed inset-0 z-50 bg-[#FAF7F2] flex flex-col"
+    >
+      {accentColor && (
+        <div
+          className="h-1.5 w-full shrink-0"
+          style={{ backgroundColor: accentColor }}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Top Control Bar */}
+      <div className="shrink-0 bg-white border-b border-[#E5DFD3] px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shadow-2xs">
+        <div className="min-w-0">
+          {title && (
+            <h2 className="font-display text-sm sm:text-base font-extrabold text-[#1F2430] truncate leading-tight">
+              {title}
+            </h2>
+          )}
+          {subtitle && (
+            <p className="text-[11px] sm:text-xs font-semibold text-[#525B6E] truncate leading-tight">
+              {subtitle}
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setFlipped((f) => !f)}
+            aria-pressed={flipped}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border transition active:scale-[0.98] ${
+              flipped
+                ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+            }`}
+          >
+            <RotateCw className={`w-3.5 h-3.5 transition-transform ${flipped ? 'rotate-180' : ''}`} />
+            <span>Rotate 180°</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Close tabletop display"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#1F2430] text-white hover:bg-[#11151D] transition active:scale-[0.98]"
+          >
+            <X className="w-4 h-4" />
+            <span>Close</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Centered Oversized Tabletop Content */}
+      <div className="flex-1 overflow-auto p-4 sm:p-8 flex items-center justify-center">
+        <div
+          className="w-full max-w-5xl mx-auto transition-transform duration-300 ease-out"
+          style={{ transform: flipped ? 'rotate(180deg)' : undefined }}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition active:scale-[0.98] shrink-0 ${className}`}
+        title={title ? `Show ${title} fullscreen for the table` : 'Show fullscreen for the table'}
+      >
+        <Maximize2 className="w-3.5 h-3.5 shrink-0" style={{ color: iconColor }} />
+        <span>{label}</span>
+      </button>
+
+      {overlay && typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay}
+    </>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /*  RoundEndCard                                                              */
 /* -------------------------------------------------------------------------- */
+
+const GAME_SLUG_ALIASES: Record<string, string> = {
+  medium: 'word-bridges',
+  'phantom-ink': 'invisible-ink',
+};
+
+function detectActiveGameFromLocation() {
+  if (typeof window === 'undefined') return null;
+  const hashMatch = window.location.hash.match(/^#\/game\/([^/?#]+)/);
+  const pathMatch = window.location.pathname.match(/\/game\/([^/?#]+)/);
+  const rawSlug = hashMatch?.[1] ?? pathMatch?.[1];
+  if (!rawSlug) return null;
+  const decoded = decodeURIComponent(rawSlug);
+  const normalized = GAME_SLUG_ALIASES[decoded] ?? decoded;
+  return GAME_CATALOG.find((g) => g.id === normalized) ?? null;
+}
+
+function getLocalTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export type RoundEndTone = 'emerald' | 'cobalt' | 'amber' | 'coral' | 'plum' | 'neutral';
 
@@ -1181,6 +1364,83 @@ export function RoundEndCard({
   className = '',
 }: RoundEndCardProps) {
   const palette = ROUND_END_STYLES[tone];
+  const { addEntry } = useLeaderboard();
+  const { players } = useParty();
+
+  const activeGame = useMemo(() => detectActiveGameFromLocation(), []);
+  const defaultWinnerName = useMemo(() => {
+    if (players.length === 0) return '';
+    const topScorer = [...players].sort((a, b) => b.score - a.score)[0];
+    if (topScorer && topScorer.score > 0) return topScorer.name;
+    return players[0]?.name ?? '';
+  }, [players]);
+
+  const [hofFormOpen, setHofFormOpen] = useState(false);
+  const [hofSaved, setHofSaved] = useState(false);
+  const [winnerInput, setWinnerInput] = useState(defaultWinnerName);
+  const [noteInput, setNoteInput] = useState('');
+
+  useEffect(() => {
+    if (!hofFormOpen && !hofSaved) {
+      setWinnerInput(defaultWinnerName);
+    }
+  }, [defaultWinnerName, hofFormOpen, hofSaved]);
+
+  const handleSaveToHallOfFame = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeGame || hofSaved) return;
+
+    const config = getLeaderboardConfig(activeGame.id);
+    const cleanWinner = winnerInput.trim() || defaultWinnerName || 'Table Winner';
+    const cleanNote = noteInput.trim();
+
+    // Parse optional leading numeric score (e.g. "25", "11/13", "18 pts - epic round!")
+    const numMatch = cleanNote.match(/^-?\d+(?:\.\d+)?/);
+    const parsedScore = numMatch ? Number(numMatch[0]) : null;
+    const matchedPlayer = players.find(
+      (p) => p.name.trim().toLowerCase() === cleanWinner.toLowerCase()
+    );
+
+    const playerScore =
+      parsedScore !== null
+        ? parsedScore
+        : matchedPlayer && matchedPlayer.score > 0
+          ? matchedPlayer.score
+          : undefined;
+
+    const entryPlayers: LeaderboardPlayerScore[] = [
+      {
+        name: cleanWinner,
+        colorId: matchedPlayer?.colorId,
+        score: playerScore,
+        isWinner: true,
+      },
+    ];
+
+    const defaultDetails: Record<string, string | number> = {};
+    for (const field of config.extraFields) {
+      if (field.defaultValue !== undefined) {
+        defaultDetails[field.key] = field.defaultValue;
+      }
+    }
+
+    const fallbackTitleNote = typeof title === 'string' ? title : '';
+    const isPureNumber = cleanNote !== '' && /^-?\d+(?:\.\d+)?$/.test(cleanNote);
+    const comment = isPureNumber ? fallbackTitleNote : cleanNote || fallbackTitleNote;
+
+    addEntry({
+      gameId: activeGame.id,
+      date: getLocalTodayIso(),
+      players: entryPlayers,
+      teamOrGroupScore: parsedScore ?? (playerScore ?? null),
+      denominator: config.defaultDenominator ?? null,
+      details: defaultDetails,
+      comment,
+    });
+
+    setHofSaved(true);
+    setHofFormOpen(false);
+  };
 
   return (
     <section className={`cardstock-card rounded-2xl overflow-hidden ${className}`}>
@@ -1234,6 +1494,91 @@ export function RoundEndCard({
             </SecondaryButton>
           )}
         </div>
+
+        {activeGame && (
+          <div className="mt-3 pt-2.5 border-t border-[#F0EAE0]">
+            {hofSaved ? (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                <Award className="w-3.5 h-3.5 shrink-0" />
+                <span>Saved to Hall of Fame ✓</span>
+              </div>
+            ) : !hofFormOpen ? (
+              <button
+                type="button"
+                onClick={() => setHofFormOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] transition"
+              >
+                <Award className="w-3.5 h-3.5 shrink-0" />
+                <span>Log to Hall of Fame</span>
+              </button>
+            ) : (
+              <form
+                onSubmit={handleSaveToHallOfFame}
+                className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#92400E]">
+                    <Award className="w-3.5 h-3.5" />
+                    Log {activeGame.title} to Hall of Fame
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHofFormOpen(false)}
+                    aria-label="Cancel Hall of Fame log"
+                    className="p-1 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#374151] mb-1">
+                      Winner / Team
+                    </label>
+                    <input
+                      type="text"
+                      value={winnerInput}
+                      onChange={(e) => setWinnerInput(e.target.value)}
+                      placeholder="e.g. Alex or Team Red"
+                      className="w-full px-3 py-2 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] text-xs sm:text-sm font-semibold placeholder:text-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#B45309]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#374151] mb-1">
+                      Score / Note <span className="font-medium text-[#6B7280]">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={noteInput}
+                      onChange={(e) => setNoteInput(e.target.value)}
+                      placeholder="e.g. 25 pts · Clutch win!"
+                      className="w-full px-3 py-2 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] text-xs sm:text-sm font-medium placeholder:text-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#B45309]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <PrimaryButton
+                    type="submit"
+                    size="sm"
+                    tone="amber"
+                    icon={<Award className="w-3.5 h-3.5" />}
+                  >
+                    Save to Hall of Fame
+                  </PrimaryButton>
+                  <SecondaryButton
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setHofFormOpen(false)}
+                  >
+                    Cancel
+                  </SecondaryButton>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useParty } from '../context/PartyContext';
 import { playBuzzer, playChime, playTick, unlockAudio } from '../utils/audio';
+import { useWakeLock } from '../utils/ergonomics';
 
 export const TIMER_PRESETS = [
   { label: '20s', seconds: 20 },
@@ -323,6 +324,8 @@ export function TimerWidget({
   soundRef.current = soundEnabled;
   const lastRemainingRef = useRef(initialSeconds);
 
+  useWakeLock(running);
+
   useEffect(() => {
     if (!running || !endAtMs) return;
 
@@ -434,6 +437,8 @@ export function TimerDrawer() {
     soundEnabled,
     toggleSound,
   } = useParty();
+
+  useWakeLock(timerRunning);
 
   useEffect(() => {
     if (!timerOpen) return;

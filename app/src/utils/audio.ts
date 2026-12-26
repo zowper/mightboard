@@ -3,6 +3,8 @@
  * Zero audio files required — works completely offline in PWA mode.
  */
 
+import { triggerHaptic } from './ergonomics';
+
 let audioCtx: AudioContext | null = null;
 let gestureListenerAttached = false;
 
@@ -67,6 +69,7 @@ attachGlobalAudioUnlock();
 
 export function playTick(urgent = false, enabled = true): void {
   if (!enabled) return;
+  triggerHaptic('tick');
   const ctx = getAudioContext();
   if (!ctx) return;
   try {
@@ -89,6 +92,7 @@ export function playTick(urgent = false, enabled = true): void {
 
 export function playBuzzer(enabled = true): void {
   if (!enabled) return;
+  triggerHaptic('buzz');
   const ctx = getAudioContext();
   if (!ctx) return;
   try {
@@ -130,6 +134,7 @@ export function playBuzzer(enabled = true): void {
 
 export function playChime(enabled = true): void {
   if (!enabled) return;
+  triggerHaptic('success');
   const ctx = getAudioContext();
   if (!ctx) return;
   try {
@@ -155,6 +160,7 @@ export function playChime(enabled = true): void {
 
 export function playClick(enabled = true): void {
   if (!enabled) return;
+  triggerHaptic('tap');
   const ctx = getAudioContext();
   if (!ctx) return;
   try {

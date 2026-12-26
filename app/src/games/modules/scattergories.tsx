@@ -32,6 +32,7 @@ import {
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
@@ -793,6 +794,48 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
 
   const roundLabel = (r: RoundSlot) => (r === 'TB' ? 'Sudden Death TB' : `Round ${r} of 3`);
 
+  const renderTabletopListOverlay = (
+    letter: string,
+    listTitle: string,
+    categories: readonly string[],
+    roundText: string
+  ) => (
+    <div className="bg-white rounded-3xl border border-[#E5DFD3] shadow-md p-4 sm:p-8 space-y-5">
+      <div className="flex flex-wrap items-center gap-4 sm:gap-6 pb-4 border-b border-[#EDE7DC]">
+        <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-3xl flex flex-col items-center justify-center shadow-md border-4 border-[#065F46] bg-[#047857] text-white shrink-0">
+          <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-widest text-emerald-50">
+            Letter
+          </span>
+          <span className="font-display text-6xl sm:text-7xl font-extrabold leading-none text-white">
+            {letter}
+          </span>
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#065F46]">
+            {roundText}
+          </p>
+          <h3 className="font-display text-2xl sm:text-4xl font-extrabold text-[#1F2430] leading-tight">
+            {listTitle}
+          </h3>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
+        {categories.map((item, idx) => (
+          <div
+            key={`${listTitle}-${idx}`}
+            className="flex items-baseline gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-base sm:text-xl text-[#1F2430]"
+          >
+            <span className="w-7 text-right font-display font-extrabold text-[#047857] tabular-nums shrink-0">
+              {idx + 1}.
+            </span>
+            <span className="font-bold leading-snug">{item}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   // Detect 3-round leader / tie for session summary
   const sessionStandings = players
     .map((p) => {
@@ -900,6 +943,18 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                       Co-op: Zero-Duplicate Sweep
                     </span>
                   )}
+                  <ShowTableButton
+                    title={`Scattergories · Letter ${pub.currentLetter}`}
+                    subtitle={`${roundLabel(pub.roundNumber)} · ${pub.listTitle}`}
+                    accentColor={game.accentColor}
+                  >
+                    {renderTabletopListOverlay(
+                      pub.currentLetter,
+                      pub.listTitle,
+                      pub.categories,
+                      roundLabel(pub.roundNumber)
+                    )}
+                  </ShowTableButton>
                 </div>
                 <h2 className="font-display text-xl font-bold text-[#1F2430]">{pub.listTitle}</h2>
                 <p className="text-xs text-[#525B6E] max-w-md">
@@ -1328,6 +1383,20 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
         <StageCard
           eyebrow={`${roundLabel(roundNumber)} · ${currentList.title}`}
           accentColor={game.accentColor}
+          headerAction={
+            <ShowTableButton
+              title={`Scattergories · Letter ${currentLetter}`}
+              subtitle={`${roundLabel(roundNumber)} · ${currentList.title}`}
+              accentColor={game.accentColor}
+            >
+              {renderTabletopListOverlay(
+                currentLetter,
+                currentList.title,
+                currentList.items,
+                roundLabel(roundNumber)
+              )}
+            </ShowTableButton>
+          }
           footer={
             <div className="w-full flex items-center gap-2">
               <PrimaryButton
@@ -1442,6 +1511,20 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                 eyebrow={`Letter ${currentLetter}`}
                 title={currentList.title}
                 padding="compact"
+                headerAction={
+                  <ShowTableButton
+                    title={`Scattergories · Letter ${currentLetter}`}
+                    subtitle={`${roundLabel(roundNumber)} · ${currentList.title}`}
+                    accentColor={game.accentColor}
+                  >
+                    {renderTabletopListOverlay(
+                      currentLetter,
+                      currentList.title,
+                      currentList.items,
+                      roundLabel(roundNumber)
+                    )}
+                  </ShowTableButton>
+                }
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
                   {currentList.items.map((item, idx) => (

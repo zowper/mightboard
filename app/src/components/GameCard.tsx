@@ -101,7 +101,7 @@ export function GameCard({ game, hasInteractiveModule = true, onSelect }: GameCa
       </div>
 
       {/* Card Body (Always rendered so card heights never jump on image load) */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col">
+      <div className="p-4 sm:p-5 flex-1 flex flex-col min-w-0">
         <div className="mb-2.5">
           <h3 className="font-display text-xl font-extrabold text-[#1F2430] leading-snug group-hover:text-[#1D4ED8] transition-colors">
             {game.title}

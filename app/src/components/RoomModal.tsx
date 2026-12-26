@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   Check,
+  ChevronDown,
   Copy,
   Crown,
   LogOut,
   Radio,
   RefreshCw,
+  SlidersHorizontal,
   Smartphone,
   Users,
   Wifi,
@@ -47,6 +49,7 @@ export function RoomModal() {
   const [qrSvg, setQrSvg] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [profileSaved, setProfileSaved] = useState<boolean>(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
 
   // Close on Escape key
   useEffect(() => {
@@ -60,7 +63,10 @@ export function RoomModal() {
 
   // Sync defaults when modal opens or pendingJoinCode arrives from ?room=CODE
   useEffect(() => {
-    if (!roomModalOpen) return;
+    if (!roomModalOpen) {
+      setSettingsOpen(false);
+      return;
+    }
     setNameInput(me?.name || preferredName);
     setColorInput(me?.colorId || preferredColorId);
     if (pendingJoinCode) {
@@ -141,25 +147,27 @@ export function RoomModal() {
     }
   };
 
-  const handleStartHosting = (e: React.FormEvent) => {
+  const handleStep1Submit = (e: React.FormEvent) => {
     e.preventDefault();
-    startHosting(nameInput, colorInput);
-  };
-
-  const handleJoinRoom = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = normalizeRoomCode(codeInput);
-    setCodeInput(clean);
-    setPendingJoinCode('');
-    joinRoom(clean, nameInput, colorInput);
+    if (activeTab === 'host') {
+      startHosting(nameInput, colorInput);
+    } else {
+      const clean = normalizeRoomCode(codeInput);
+      setCodeInput(clean);
+      setPendingJoinCode('');
+      joinRoom(clean, nameInput, colorInput);
+    }
   };
 
   const statusPill = () => {
     if (connectionStatus === 'connected') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+        <span
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]"
+          title={brokerName ? `Connected via ${brokerName}` : 'Connected'}
+        >
           <Wifi className="w-3.5 h-3.5" />
-          Live{brokerName ? ` • ${brokerName}` : ''}
+          Live
         </span>
       );
     }
@@ -167,7 +175,7 @@ export function RoomModal() {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-          {connectionStatus === 'connecting' ? 'Connecting...' : 'Reconnecting...'}
+          {connectionStatus === 'connecting' ? 'Connecting…' : 'Reconnecting…'}
         </span>
       );
     }
@@ -179,8 +187,10 @@ export function RoomModal() {
     );
   };
 
+  const isConnectedStep = (mode === 'host' || mode === 'guest') && Boolean(roomCode);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F2430]/45 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#1F2430]/45 backdrop-blur-[2px]">
       <div
         className="fixed inset-0"
         onClick={() => setRoomModalOpen(false)}
@@ -189,8 +199,8 @@ export function RoomModal() {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Live Multi-Phone Table Sync"
-        className="relative z-10 w-full max-w-xl bg-[#FAF7F2] rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[92vh] flex flex-col"
+        aria-label="Live Multi-Phone Table"
+        className="relative z-10 w-full sm:max-w-md bg-[#FAF7F2] rounded-t-3xl sm:rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[92vh] flex flex-col"
       >
         {/* Top Accent Strip */}
         <div
@@ -202,436 +212,223 @@ export function RoomModal() {
         />
 
         {/* Header */}
-        <div className="px-6 py-4 bg-white border-b border-[#E5DFD3] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] flex items-center justify-center shrink-0">
-              <Radio className="w-5 h-5" />
+        <div className="px-4 sm:px-5 py-3.5 bg-white border-b border-[#E5DFD3] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] flex items-center justify-center shrink-0">
+              <Radio className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="font-display text-xl font-bold text-[#1F2430] leading-tight">
-                Live Multi-Phone Table
+            <div className="min-w-0">
+              <h2 className="font-display text-lg font-bold text-[#1F2430] leading-tight truncate">
+                Live Table
               </h2>
-              <p className="text-xs text-[#525B6E]">
-                Sync up to 12 phones — shared boards + private secret cards!
+              <p className="text-xs text-[#525B6E] truncate">
+                {isConnectedStep
+                  ? mode === 'host'
+                    ? 'Hosting multi-phone table'
+                    : 'Connected as guest'
+                  : 'Sync phones & private cards'}
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setRoomModalOpen(false)}
-            className="p-2 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6] transition"
-            aria-label="Close Live Table modal"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isConnectedStep && statusPill()}
+            <button
+              type="button"
+              onClick={() => setRoomModalOpen(false)}
+              className="p-2 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6] transition"
+              aria-label="Close Live Table modal"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
-        <div className="p-6 overflow-y-auto space-y-5">
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
           {connectionError && (
-            <div className="rounded-xl bg-[#FFF1F2] border border-[#FECDD3] px-4 py-3 text-xs font-bold text-[#9F1239]">
+            <div className="rounded-xl bg-[#FFF1F2] border border-[#FECDD3] px-3.5 py-2.5 text-xs font-bold text-[#9F1239]">
               {connectionError}
             </div>
           )}
 
-          {/* SOLO MODE: Host vs Join Tabs */}
-          {mode === 'solo' && (
-            <>
-              <div className="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-2xl border border-[#E5DFD3]">
+          {/* STEP 1: DISCONNECTED (Host Table vs Join Table) */}
+          {!isConnectedStep && (
+            <form onSubmit={handleStep1Submit} className="space-y-4">
+              {/* Segmented Toggle */}
+              <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-2xl border border-[#E5DFD3]">
                 <button
                   type="button"
                   onClick={() => setActiveTab('host')}
-                  className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${
+                  className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${
                     activeTab === 'host'
-                      ? 'bg-[#1F2430] text-white shadow-xs'
+                      ? 'bg-[#1F2430] text-white shadow-2xs'
                       : 'text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6]'
                   }`}
                 >
-                  Host a Live Table
+                  Host Table
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('join')}
-                  className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${
+                  className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${
                     activeTab === 'join'
-                      ? 'bg-[#1F2430] text-white shadow-xs'
+                      ? 'bg-[#1F2430] text-white shadow-2xs'
                       : 'text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6]'
                   }`}
                 >
-                  Join with Code
+                  Join Table
                 </button>
               </div>
 
-              {activeTab === 'host' ? (
-                <form onSubmit={handleStartHosting} className="space-y-4">
-                  <div className="rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] p-4 text-xs sm:text-sm text-[#1E3A8A] leading-relaxed">
-                    <strong className="text-[#1F2430]">How it works:</strong> Start a Live Table to get a{' '}
-                    <strong>4-letter Room Code &amp; QR Code</strong>. Everyone scans it on their own phone to see shared boards, live scores, synced timers, and receive their own private secret roles/words!
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#1F2430] mb-1">
-                      Your Name (Host)
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={24}
-                      value={nameInput}
-                      onChange={(e) => setNameInput(e.target.value)}
-                      placeholder="e.g. Alex"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#1F2430] mb-2">
-                      Your Dry-Erase Marker Color
-                    </label>
-                    <div className="grid grid-cols-6 gap-2">
-                      {MARKER_COLORS.map((swatch) => {
-                        const selected = swatch.id === colorInput;
-                        return (
-                          <button
-                            key={swatch.id}
-                            type="button"
-                            onClick={() => setColorInput(swatch.id)}
-                            className={`h-9 rounded-xl border-2 transition flex items-center justify-center text-xs font-extrabold text-white ${
-                              selected
-                                ? 'border-[#1F2430] scale-105 shadow-sm'
-                                : 'border-white hover:scale-105'
-                            }`}
-                            style={{ backgroundColor: swatch.buttonBg }}
-                            title={swatch.name}
-                            aria-label={swatch.name}
-                          >
-                            {selected ? '✓' : ''}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="w-full py-3 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition inline-flex items-center justify-center gap-2"
+              {/* Room Code Input (Join Tab Only) */}
+              {activeTab === 'join' && (
+                <div>
+                  <label
+                    htmlFor="room-code-input"
+                    className="block text-xs font-bold text-[#1F2430] mb-1"
                   >
-                    <Radio className="w-4 h-4" />
-                    Start Live Table
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleJoinRoom} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold text-[#1F2430] mb-1">
-                      4-Letter Room Code
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={4}
-                      value={codeInput}
-                      onChange={(e) => setCodeInput(normalizeRoomCode(e.target.value))}
-                      placeholder="e.g. MINT"
-                      aria-label="Room Code"
-                      className="w-full px-4 py-3 rounded-xl bg-white text-[#1F2430] border-2 border-[#D3C9B8] font-display text-2xl font-extrabold tracking-[0.25em] uppercase text-center focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#1F2430] mb-1">
-                      Your Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={24}
-                      value={nameInput}
-                      onChange={(e) => setNameInput(e.target.value)}
-                      placeholder="e.g. Jordan"
-                      aria-label="Your Name"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#1F2430] mb-2">
-                      Pick Your Dry-Erase Marker Color
-                    </label>
-                    <div className="grid grid-cols-6 gap-2">
-                      {MARKER_COLORS.map((swatch) => {
-                        const selected = swatch.id === colorInput;
-                        return (
-                          <button
-                            key={swatch.id}
-                            type="button"
-                            onClick={() => setColorInput(swatch.id)}
-                            className={`h-9 rounded-xl border-2 transition flex items-center justify-center text-xs font-extrabold text-white ${
-                              selected
-                                ? 'border-[#1F2430] scale-105 shadow-sm'
-                                : 'border-white hover:scale-105'
-                            }`}
-                            style={{ backgroundColor: swatch.buttonBg }}
-                            title={swatch.name}
-                            aria-label={swatch.name}
-                          >
-                            {selected ? '✓' : ''}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={normalizeRoomCode(codeInput).length !== 4}
-                    className="w-full py-3 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-50 shadow-sm transition inline-flex items-center justify-center gap-2"
-                  >
-                    <Smartphone className="w-4 h-4" />
-                    Join Live Table
-                  </button>
-                </form>
-              )}
-            </>
-          )}
-
-          {/* ACTIVE HOST VIEW */}
-          {mode === 'host' && roomCode && (
-            <div className="space-y-5">
-              <div className="cardstock-card rounded-2xl p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    Hosting Live Table
-                  </span>
-                  {statusPill()}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
-                  {/* QR Code */}
-                  <div className="sm:col-span-5 flex flex-col items-center">
-                    <div
-                      className="w-44 h-44 rounded-2xl bg-white border-2 border-[#1F2430] p-2 shadow-sm flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
-                      dangerouslySetInnerHTML={{ __html: qrSvg }}
-                    />
-                    <span className="text-[11px] font-semibold text-[#525B6E] mt-2">
-                      Scan with any phone camera
-                    </span>
-                  </div>
-
-                  {/* Huge Room Code + Copy Link */}
-                  <div className="sm:col-span-7 text-center sm:text-left space-y-3">
-                    <div>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
-                        Room Code
-                      </span>
-                      <div className="font-display text-5xl font-extrabold tracking-[0.2em] text-[#1F2430] mt-0.5">
-                        {roomCode}
-                      </div>
-                    </div>
-
-                    <div className="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-[11px] font-mono font-bold text-[#1E40AF] break-all">
-                      {joinUrl}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleCopyJoinLink}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] transition"
-                    >
-                      {copiedLink ? (
-                        <>
-                          <Check className="w-4 h-4" />
-                          Join Link Copied!
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-4 h-4" />
-                          Copy Join Link
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Connected Players List */}
-              <div className="cardstock-card rounded-2xl p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    <Users className="w-3.5 h-3.5 text-[#2563EB]" />
-                    Connected Players ({members.length}/12)
-                  </span>
-                  <span className="text-[11px] font-medium text-[#525B6E]">
-                    Auto-synced to Scorekeeper
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {members.map((m) => {
-                    const c = getMarkerColor(m.colorId);
-                    return (
-                      <div
-                        key={m.id}
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border"
-                        style={{
-                          backgroundColor: c.softBg,
-                          borderColor: c.borderHex,
-                        }}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-3 h-3 rounded-full shrink-0"
-                            style={{ backgroundColor: c.hex }}
-                          />
-                          <span
-                            className="text-sm font-bold truncate"
-                            style={{ color: c.softText }}
-                          >
-                            {m.name}
-                          </span>
-                        </div>
-                        {m.isHost ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white text-[#92400E] border border-[#FDE68A] shrink-0">
-                            <Crown className="w-3 h-3 fill-[#F59E0B]" />
-                            Host
-                          </span>
-                        ) : (
-                          <span className="w-2 h-2 rounded-full bg-[#059669] shrink-0" title="Connected" />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5DFD3]">
-                <button
-                  type="button"
-                  onClick={endOrLeaveRoom}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
-                >
-                  <LogOut className="w-4 h-4" />
-                  End Live Table
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRoomModalOpen(false)}
-                  className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
-                >
-                  Start Playing
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ACTIVE GUEST VIEW */}
-          {mode === 'guest' && roomCode && (
-            <div className="space-y-5">
-              <div className="cardstock-card rounded-2xl p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
-                      Joined Live Table
-                    </span>
-                    <div className="font-display text-3xl font-extrabold tracking-[0.18em] text-[#1F2430]">
-                      {roomCode}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {statusPill()}
-                    <button
-                      type="button"
-                      onClick={requestSync}
-                      className="p-2 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6]"
-                      title="Force resync with Host"
-                      aria-label="Force resync"
-                    >
-                      <RefreshCw className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-                <p className="text-xs text-[#525B6E]">
-                  Your screen automatically follows the Host&apos;s active game and receives your private cards directly. Timer sound is muted on Guest phones by default (tap the speaker icon anytime to unmute).
-                </p>
-              </div>
-
-              {/* Quick Profile Edit */}
-              <div className="cardstock-card rounded-2xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    Your Seat Profile
-                  </span>
-                  {profileSaved && (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#047857]">
-                      <Check className="w-3.5 h-3.5" />
-                      Updated!
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
+                    Room Code
+                  </label>
                   <input
+                    id="room-code-input"
                     type="text"
-                    value={nameInput}
-                    maxLength={24}
-                    onChange={(e) => setNameInput(e.target.value)}
-                    aria-label="Update display name"
-                    className="flex-1 px-3 py-2 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    required
+                    maxLength={4}
+                    value={codeInput}
+                    onChange={(e) => setCodeInput(normalizeRoomCode(e.target.value))}
+                    placeholder="MINT"
+                    autoComplete="off"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white text-[#1F2430] border-2 border-[#D3C9B8] font-mono text-2xl font-extrabold tracking-[0.28em] uppercase text-center focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateMyProfile(nameInput, colorInput);
-                      setProfileSaved(true);
-                      window.setTimeout(() => setProfileSaved(false), 1800);
-                    }}
-                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
-                  >
-                    Update
-                  </button>
                 </div>
-                <div className="grid grid-cols-6 gap-1.5">
+              )}
+
+              {/* Your Name */}
+              <div>
+                <label
+                  htmlFor="room-name-input"
+                  className="block text-xs font-bold text-[#1F2430] mb-1"
+                >
+                  Your Name
+                </label>
+                <input
+                  id="room-name-input"
+                  type="text"
+                  required
+                  maxLength={24}
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  placeholder={activeTab === 'host' ? 'e.g. Alex' : 'e.g. Jordan'}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB]"
+                />
+              </div>
+
+              {/* Compact Color-Dot Row */}
+              <div>
+                <span className="block text-xs font-bold text-[#1F2430] mb-2">
+                  Marker Color
+                </span>
+                <div className="grid grid-cols-6 gap-2">
                   {MARKER_COLORS.map((swatch) => {
                     const selected = swatch.id === colorInput;
                     return (
                       <button
                         key={swatch.id}
                         type="button"
-                        onClick={() => {
-                          setColorInput(swatch.id);
-                          updateMyProfile(nameInput, swatch.id);
-                          setProfileSaved(true);
-                          window.setTimeout(() => setProfileSaved(false), 1800);
-                        }}
-                        className={`h-7 rounded-lg border-2 transition flex items-center justify-center text-[11px] font-extrabold text-white ${
+                        onClick={() => setColorInput(swatch.id)}
+                        className={`h-8 rounded-full border-2 transition flex items-center justify-center text-white ${
                           selected
-                            ? 'border-[#1F2430] scale-105 shadow-xs'
-                            : 'border-white hover:scale-105'
+                            ? 'border-[#1F2430] ring-2 ring-[#1F2430]/20 scale-105'
+                            : 'border-white hover:scale-105 shadow-2xs'
                         }`}
                         style={{ backgroundColor: swatch.buttonBg }}
                         title={swatch.name}
-                        aria-label={`Select ${swatch.name}`}
+                        aria-label={swatch.name}
                       >
-                        {selected ? '✓' : ''}
+                        {selected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Connected Players */}
-              <div className="cardstock-card rounded-2xl p-4">
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-3">
-                  <Users className="w-3.5 h-3.5 text-[#059669]" />
-                  Players at Table ({members.length})
-                </span>
-                <div className="flex flex-wrap gap-2">
+              {/* Single Primary CTA */}
+              {activeTab === 'host' ? (
+                <button
+                  type="submit"
+                  className="w-full py-3 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-xs transition inline-flex items-center justify-center gap-2"
+                >
+                  <Radio className="w-4 h-4" />
+                  Start Live Table
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={normalizeRoomCode(codeInput).length !== 4}
+                  className="w-full py-3 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition inline-flex items-center justify-center gap-2"
+                >
+                  <Smartphone className="w-4 h-4" />
+                  Join Table
+                </button>
+              )}
+            </form>
+          )}
+
+          {/* STEP 2: CONNECTED (Host or Guest) */}
+          {isConnectedStep && roomCode && (
+            <div className="space-y-4">
+              {/* Hero QR Code + Giant 4-Letter Code + Copy Join Link */}
+              <div className="cardstock-card rounded-2xl p-4 flex flex-col items-center text-center">
+                <div
+                  className="w-40 h-40 rounded-2xl bg-white border-2 border-[#1F2430] p-2 shadow-2xs flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+                  dangerouslySetInnerHTML={{ __html: qrSvg }}
+                />
+
+                <div className="mt-3">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
+                    Room Code
+                  </span>
+                  <div className="font-mono text-4xl font-extrabold tracking-[0.22em] text-[#1F2430] leading-tight">
+                    {roomCode}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopyJoinLink}
+                  className="mt-3 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] transition"
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      Join Link Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      Copy Join Link
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Compact Connected Players Pill List */}
+              <div className="cardstock-card rounded-2xl p-3.5">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
+                    <Users className="w-3.5 h-3.5 text-[#2563EB]" />
+                    Players ({members.length}/12)
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
                   {members.map((m) => {
                     const c = getMarkerColor(m.colorId);
+                    const isMe = m.id === me?.id;
                     return (
                       <span
                         key={m.id}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border max-w-full"
                         style={{
                           backgroundColor: c.softBg,
                           color: c.softText,
@@ -639,35 +436,132 @@ export function RoomModal() {
                         }}
                       >
                         <span
-                          className="w-2.5 h-2.5 rounded-full"
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
                           style={{ backgroundColor: c.hex }}
                         />
-                        {m.name}
-                        {m.isHost && ' (Host)'}
-                        {m.id === me?.id && ' • You'}
+                        <span className="truncate">{m.name}</span>
+                        {m.isHost && (
+                          <Crown
+                            className="w-3 h-3 shrink-0 fill-[#F59E0B] text-[#B45309]"
+                            aria-label="Host"
+                          />
+                        )}
+                        {isMe && (
+                          <span className="text-[10px] font-extrabold opacity-80 shrink-0">
+                            (You)
+                          </span>
+                        )}
                       </span>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E5DFD3]">
+              {/* Collapsed My Profile & Connection Disclosure */}
+              <div className="rounded-2xl border border-[#E5DFD3] bg-white overflow-hidden">
                 <button
                   type="button"
-                  onClick={endOrLeaveRoom}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-[#9F1239] bg-white border border-[#FECDD3] hover:bg-[#FFF1F2] transition"
+                  onClick={() => setSettingsOpen((prev) => !prev)}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-bold text-[#1F2430] hover:bg-[#FAF7F2] transition"
+                  aria-expanded={settingsOpen}
                 >
-                  <LogOut className="w-4 h-4" />
-                  Leave Table
+                  <span className="inline-flex items-center gap-2">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#525B6E]" />
+                    My Profile &amp; Connection
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-[#525B6E] transition-transform ${
+                      settingsOpen ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setRoomModalOpen(false)}
-                  className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-[#047857] hover:bg-[#065F46] transition"
-                >
-                  Return to Game
-                </button>
+
+                {settingsOpen && (
+                  <div className="px-3.5 pb-3.5 pt-2 border-t border-[#EDE7DC] space-y-3">
+                    {/* Name Update */}
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={nameInput}
+                        maxLength={24}
+                        onChange={(e) => setNameInput(e.target.value)}
+                        aria-label="Update display name"
+                        className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateMyProfile(nameInput, colorInput);
+                          setProfileSaved(true);
+                          window.setTimeout(() => setProfileSaved(false), 1800);
+                        }}
+                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition shrink-0"
+                      >
+                        {profileSaved ? 'Saved' : 'Save'}
+                      </button>
+                    </div>
+
+                    {/* Marker Color Dots */}
+                    <div className="grid grid-cols-6 gap-1.5">
+                      {MARKER_COLORS.map((swatch) => {
+                        const selected = swatch.id === colorInput;
+                        return (
+                          <button
+                            key={swatch.id}
+                            type="button"
+                            onClick={() => {
+                              setColorInput(swatch.id);
+                              updateMyProfile(nameInput, swatch.id);
+                              setProfileSaved(true);
+                              window.setTimeout(() => setProfileSaved(false), 1800);
+                            }}
+                            className={`h-7 rounded-full border-2 transition flex items-center justify-center text-white ${
+                              selected
+                                ? 'border-[#1F2430] scale-105'
+                                : 'border-white hover:scale-105'
+                            }`}
+                            style={{ backgroundColor: swatch.buttonBg }}
+                            title={swatch.name}
+                            aria-label={`Select ${swatch.name}`}
+                          >
+                            {selected && <Check className="w-3 h-3 stroke-[3]" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Connection Info + Sync + Leave/End Actions */}
+                    <div className="pt-2 border-t border-[#EDE7DC] flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={requestSync}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] transition"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Sync{brokerName ? ` (${brokerName})` : ''}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={endOrLeaveRoom}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        {mode === 'host' ? 'End Table' : 'Leave Table'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {/* Primary Return Action */}
+              <button
+                type="button"
+                onClick={() => setRoomModalOpen(false)}
+                className="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
+              >
+                {mode === 'host' ? 'Start Playing' : 'Return to Game'}
+              </button>
             </div>
           )}
         </div>
