@@ -8,6 +8,8 @@ import {
   X,
   Timer as TimerIcon,
   BellRing,
+  ChevronDown,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useParty } from '../context/PartyContext';
 import { playBuzzer, playChime, playTick, unlockAudio } from '../utils/audio';
@@ -59,6 +61,7 @@ function TimerFace({
   const [customMin, setCustomMin] = useState('1');
   const [customSec, setCustomSec] = useState('00');
   const [customHint, setCustomHint] = useState<string | null>(null);
+  const [presetsOpen, setPresetsOpen] = useState(!compact);
 
   const progress = duration > 0 ? remaining / duration : 0;
   const isUrgent = remaining > 0 && remaining <= 10;
@@ -186,84 +189,110 @@ function TimerFace({
         )}
       </div>
 
-      {/* Presets */}
-      <div className="mt-5 w-full">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#525B6E] mb-2">
-          Quick Presets
-        </p>
-        <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
-          {TIMER_PRESETS.map((preset) => {
-            const active = duration === preset.seconds;
-            return (
-              <button
-                key={preset.seconds}
-                type="button"
-                onClick={() => onSelectPreset(preset.seconds)}
-                className={`py-2 px-2 rounded-lg text-xs font-bold border transition ${
-                  active
-                    ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                    : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                }`}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Custom Time Input (Crisp White Inputs, Never Black) */}
-      <div className="mt-4 w-full pt-4 border-t border-[#E5DFD3]">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#525B6E] mb-2">
-          Custom Duration
-        </p>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 flex-1">
-            <input
-              type="number"
-              min={0}
-              max={59}
-              value={customMin}
-              onChange={(e) => {
-                setCustomMin(e.target.value);
-                if (customHint) setCustomHint(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') applyCustomTime();
-              }}
-              aria-label="Custom minutes"
-              className="w-full px-3 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-            />
-            <span className="text-xs font-semibold text-[#525B6E]">min</span>
-          </div>
-          <div className="flex items-center gap-1.5 flex-1">
-            <input
-              type="number"
-              min={0}
-              max={59}
-              value={customSec}
-              onChange={(e) => {
-                setCustomSec(e.target.value);
-                if (customHint) setCustomHint(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') applyCustomTime();
-              }}
-              aria-label="Custom seconds"
-              className="w-full px-3 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-            />
-            <span className="text-xs font-semibold text-[#525B6E]">sec</span>
-          </div>
+      {/* Presets & Custom Time (collapsed by default in compact embedded mode to keep stages uncluttered) */}
+      <div className="mt-4 w-full">
+        {compact && (
           <button
             type="button"
-            onClick={applyCustomTime}
-            className="px-4 py-2 rounded-lg font-bold text-xs text-[#1F2430] bg-[#F5EFE6] border border-[#D3C9B8] hover:bg-[#EAE1D3] transition"
+            onClick={() => setPresetsOpen((prev) => !prev)}
+            aria-expanded={presetsOpen}
+            className="w-full px-3 py-2 rounded-xl border border-[#D8D0C2] bg-[#FAF7F2] hover:bg-[#F5EFE6] flex items-center justify-between gap-2 text-xs font-bold text-[#1F2430] transition"
           >
-            Set
+            <span className="inline-flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#525B6E]" />
+              <span>Change Duration</span>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-white text-[#374151] border border-[#E5DFD3] tabular-nums">
+                {formatTimerClock(duration)}
+              </span>
+            </span>
+            <ChevronDown
+              className={`w-4 h-4 text-[#525B6E] transition-transform duration-200 ${
+                presetsOpen ? 'rotate-180' : ''
+              }`}
+            />
           </button>
-        </div>
-        {customHint && (
-          <p className="mt-1.5 text-xs font-semibold text-[#9F1239]">{customHint}</p>
+        )}
+
+        {presetsOpen && (
+          <div className={compact ? 'mt-3' : ''}>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#525B6E] mb-2">
+              Quick Presets
+            </p>
+            <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+              {TIMER_PRESETS.map((preset) => {
+                const active = duration === preset.seconds;
+                return (
+                  <button
+                    key={preset.seconds}
+                    type="button"
+                    onClick={() => onSelectPreset(preset.seconds)}
+                    className={`py-2 px-2 rounded-lg text-xs font-bold border transition ${
+                      active
+                        ? 'bg-[#1F2430] text-white border-[#1F2430]'
+                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Custom Time Input (Crisp White Inputs, Never Black) */}
+            <div className="mt-4 w-full pt-4 border-t border-[#E5DFD3]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#525B6E] mb-2">
+                Custom Duration
+              </p>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 flex-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={59}
+                    value={customMin}
+                    onChange={(e) => {
+                      setCustomMin(e.target.value);
+                      if (customHint) setCustomHint(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') applyCustomTime();
+                    }}
+                    aria-label="Custom minutes"
+                    className="w-full px-3 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                  />
+                  <span className="text-xs font-semibold text-[#525B6E]">min</span>
+                </div>
+                <div className="flex items-center gap-1.5 flex-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={59}
+                    value={customSec}
+                    onChange={(e) => {
+                      setCustomSec(e.target.value);
+                      if (customHint) setCustomHint(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') applyCustomTime();
+                    }}
+                    aria-label="Custom seconds"
+                    className="w-full px-3 py-2 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                  />
+                  <span className="text-xs font-semibold text-[#525B6E]">sec</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={applyCustomTime}
+                  className="px-4 py-2 rounded-lg font-bold text-xs text-[#1F2430] bg-[#F5EFE6] border border-[#D3C9B8] hover:bg-[#EAE1D3] transition"
+                >
+                  Set
+                </button>
+              </div>
+              {customHint && (
+                <p className="mt-1.5 text-xs font-semibold text-[#9F1239]">{customHint}</p>
+              )}
+            </div>
+          </div>
         )}
       </div>
     </div>

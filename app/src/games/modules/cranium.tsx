@@ -1,39 +1,47 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Dices,
-  Sparkles,
-  CheckCircle2,
-  XCircle,
-  Trophy,
-  RotateCcw,
-  Timer as TimerIcon,
-  Play,
-  Pause,
+  ArrowRight,
   BellRing,
-  Radio,
-  Eye,
-  EyeOff,
-  Zap,
-  Crown,
-  Shuffle,
-  Check,
-  Palette,
   BookOpen,
-  SpellCheck,
-  Mic,
-  Orbit,
+  Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Users,
+  Crown,
+  Dices,
+  Eye,
+  EyeOff,
+  Mic,
+  Orbit,
+  Palette,
+  Pause,
+  Play,
+  Radio,
+  RotateCcw,
+  Shuffle,
+  SpellCheck,
+  XCircle,
+  Zap,
 } from 'lucide-react';
 import type { GameCompanionProps, MarkerColorId } from '../../types/game';
-import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  InlineTip,
+  OptionsDisclosure,
+  PassPhoneCard,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 import {
-  ALL_CRANIUM_CARDS,
   CRANIUM_CARDS_BY_DECK,
   CRANIUM_DECKS,
   CRANIUM_DECK_MAP,
@@ -46,6 +54,7 @@ type FinaleMode = 'quick' | 'classic';
 type SpaceColor = CraniumDeckColor | 'purple';
 type DieFace = CraniumDeckColor | 'purple';
 type TeamKey = 'teamA' | 'teamB' | 'teamC' | 'teamD';
+type TurnStep = 'draw' | 'play' | 'roll';
 
 interface BoardSpace {
   index: number;
@@ -95,7 +104,7 @@ interface CraniumPublicState {
     challengeType: CraniumCard['challengeType'];
     allPlay: boolean;
   };
-  /** For reader decks (Data Head / Word Worm) question is public; answer stays null until answerRevealed! */
+  /** For reader decks question is public; answer stays null until answerRevealed! */
   publicPrompt: string | null;
   publicOptions: string[] | null;
   answerRevealed: boolean;
@@ -131,55 +140,12 @@ const DIE_FACES: {
   label: string;
   shortLabel: string;
   bg: string;
-  softBg: string;
-  text: string;
-  border: string;
 }[] = [
-  {
-    face: 'blue',
-    label: 'Creative Cat (Blue)',
-    shortLabel: 'Blue',
-    bg: '#1D4ED8',
-    softBg: '#EFF6FF',
-    text: '#1E40AF',
-    border: '#BFDBFE',
-  },
-  {
-    face: 'red',
-    label: 'Data Head (Red)',
-    shortLabel: 'Red',
-    bg: '#B91C1C',
-    softBg: '#FEF2F2',
-    text: '#991B1B',
-    border: '#FECACA',
-  },
-  {
-    face: 'yellow',
-    label: 'Word Worm (Yellow)',
-    shortLabel: 'Yellow',
-    bg: '#A16207',
-    softBg: '#FEFCE8',
-    text: '#854D0E',
-    border: '#FDE047',
-  },
-  {
-    face: 'green',
-    label: 'Star Performer (Green)',
-    shortLabel: 'Green',
-    bg: '#047857',
-    softBg: '#ECFDF5',
-    text: '#065F46',
-    border: '#A7F3D0',
-  },
-  {
-    face: 'purple',
-    label: 'Purple Planet (Wild!)',
-    shortLabel: 'Purple',
-    bg: '#6D28D9',
-    softBg: '#F5F3FF',
-    text: '#5B21B6',
-    border: '#DDD6FE',
-  },
+  { face: 'blue', label: 'Creative Cat (Blue)', shortLabel: 'Blue', bg: '#1D4ED8' },
+  { face: 'red', label: 'Data Head (Red)', shortLabel: 'Red', bg: '#B91C1C' },
+  { face: 'yellow', label: 'Word Worm (Yellow)', shortLabel: 'Yellow', bg: '#A16207' },
+  { face: 'green', label: 'Star Performer (Green)', shortLabel: 'Green', bg: '#047857' },
+  { face: 'purple', label: 'Purple Planet (Wild!)', shortLabel: 'Purple', bg: '#6D28D9' },
 ];
 
 const DIE_FACE_MAP: Record<DieFace, (typeof DIE_FACES)[number]> = DIE_FACES.reduce(
@@ -190,12 +156,7 @@ const DIE_FACE_MAP: Record<DieFace, (typeof DIE_FACES)[number]> = DIE_FACES.redu
   {} as Record<DieFace, (typeof DIE_FACES)[number]>
 );
 
-const TIMER_PRESETS = [
-  { label: '30s', seconds: 30 },
-  { label: '45s', seconds: 45 },
-  { label: '60s', seconds: 60 },
-  { label: '90s', seconds: 90 },
-];
+const TIMER_PRESETS = [30, 45, 60, 90] as const;
 
 function shuffle<T>(list: readonly T[]): T[] {
   const copy = [...list];
@@ -208,36 +169,36 @@ function shuffle<T>(list: readonly T[]): T[] {
 
 function buildOrbitTrack(length: OrbitLength): BoardSpace[] {
   const quickColors: SpaceColor[] = [
-    'purple', // 0 Start Planet
+    'purple',
     'blue',
     'red',
     'yellow',
     'green',
-    'purple', // 5 Planet Hub
+    'purple',
     'blue',
     'red',
     'yellow',
     'green',
-    'purple', // 10 Final Planet Hub
-    'purple', // 11 Cranium Central
+    'purple',
+    'purple',
   ];
   const classicColors: SpaceColor[] = [
-    'purple', // 0 Start Planet
+    'purple',
     'blue',
     'red',
     'yellow',
     'green',
-    'purple', // 5 Planet Hub
+    'purple',
     'blue',
     'red',
     'yellow',
     'green',
-    'purple', // 10 Planet Hub
+    'purple',
     'blue',
     'red',
     'yellow',
     'green',
-    'purple', // 15 Cranium Central
+    'purple',
   ];
   const pattern = length === 12 ? quickColors : classicColors;
   return pattern.map((color, index) => {
@@ -289,13 +250,8 @@ function getDeckIcon(deck: CraniumDeckColor) {
   }
 }
 
-/**
- * Computes graceful serpentine orbital coordinates inside a 760x290 SVG viewBox
- * so both 12-space Quick Orbit and 16-space Classic Orbit render with spacious clarity!
- */
 function getOrbitCoordinates(count: number): { x: number; y: number }[] {
   if (count === 12) {
-    // 2 smooth winding rows: 6 left->right, then 6 right->left ending at Cranium Central!
     return [
       { x: 64, y: 78 },
       { x: 184, y: 56 },
@@ -311,7 +267,6 @@ function getOrbitCoordinates(count: number): { x: number; y: number }[] {
       { x: 74, y: 214 },
     ];
   }
-  // 16 spaces: Top arc (6), Right curve (2), Mid-bottom serpentine (8) ending at Cranium Central
   return [
     { x: 58, y: 66 },
     { x: 162, y: 48 },
@@ -348,13 +303,11 @@ function PlanetCraniumBoard({
   onNudgeTeam?: (key: TeamKey, delta: -1 | 1) => void;
 }) {
   const coords = useMemo(() => getOrbitCoordinates(spaces.length), [spaces.length]);
-
   const pathD = useMemo(() => {
     if (coords.length === 0) return '';
     return coords.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ');
   }, [coords]);
 
-  // Group teams by space index for clean non-overlapping token offsets
   const teamsBySpace = useMemo(() => {
     const map = new Map<number, TeamConfig[]>();
     teams.forEach((team) => {
@@ -374,45 +327,14 @@ function PlanetCraniumBoard({
   ];
 
   return (
-    <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-            <Orbit className="w-3.5 h-3.5" />
-            Planet Cranium Track
-          </span>
-          <span className="text-xs font-semibold text-[#525B6E]">
-            {spaces.length} spaces · Purple Planets = Choice!
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-[#525B6E]">
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" /> Cat
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" /> Data
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#CA8A04]" /> Word
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#059669]" /> Star
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#7C3AED]" /> Wild
-          </span>
-        </div>
-      </div>
-
-      {/* Crisp Interactive SVG Board */}
-      <div className="rounded-2xl border border-[#E5DFD3] bg-[#FAF7F2] p-2 sm:p-3 overflow-x-auto">
+    <div className="space-y-3">
+      <div className="rounded-xl border border-[#E5DFD3] bg-[#FAF7F2] p-2 overflow-x-auto">
         <svg
           viewBox="0 0 760 272"
-          className="w-full min-w-[540px] h-auto select-none"
+          className="w-full min-w-[480px] h-auto select-none"
           role="img"
           aria-label="Planet Cranium virtual board track"
         >
-          {/* Decorative orbital rings */}
           <ellipse
             cx="380"
             cy="136"
@@ -423,8 +345,6 @@ function PlanetCraniumBoard({
             strokeWidth="1.5"
             strokeDasharray="6 6"
           />
-
-          {/* Winding Track Connector */}
           <path
             d={pathD}
             fill="none"
@@ -441,8 +361,6 @@ function PlanetCraniumBoard({
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-
-          {/* Board Spaces */}
           {spaces.map((space, i) => {
             const pt = coords[i];
             const palette = getSpaceFill(space.color);
@@ -495,8 +413,6 @@ function PlanetCraniumBoard({
               </g>
             );
           })}
-
-          {/* Team Tokens */}
           {Array.from(teamsBySpace.entries()).map(([spaceIdx, spaceTeams]) => {
             const pt = coords[spaceIdx];
             return spaceTeams.map((team, tIdx) => {
@@ -510,10 +426,7 @@ function PlanetCraniumBoard({
               const isActive = team.key === activeTeamKey;
 
               return (
-                <g
-                  key={team.key}
-                  style={{ transition: 'transform 350ms ease' }}
-                >
+                <g key={team.key} style={{ transition: 'transform 350ms ease' }}>
                   {isActive && (
                     <circle
                       cx={cx}
@@ -551,8 +464,7 @@ function PlanetCraniumBoard({
         </svg>
       </div>
 
-      {/* Team Position Strip + Optional Manual Nudge */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {teams.map((team) => {
           const color = getMarkerColor(team.colorId);
           const pos = Math.max(0, Math.min(spaces.length - 1, teamPositions[team.key] ?? 0));
@@ -561,8 +473,8 @@ function PlanetCraniumBoard({
           return (
             <div
               key={team.key}
-              className={`rounded-xl border-2 px-3 py-2 flex items-center justify-between gap-2 transition ${
-                isActive ? 'bg-white shadow-sm' : 'bg-[#FAF7F2] border-[#E5DFD3]'
+              className={`rounded-xl border-2 px-2.5 py-2 flex items-center justify-between gap-2 ${
+                isActive ? 'bg-white' : 'bg-[#FAF7F2] border-[#E5DFD3]'
               }`}
               style={isActive ? { borderColor: color.hex } : undefined}
             >
@@ -576,9 +488,7 @@ function PlanetCraniumBoard({
                 <div className="min-w-0">
                   <p className="text-xs font-extrabold text-[#1F2430] truncate">{team.name}</p>
                   <p className="text-[10px] font-bold text-[#525B6E]">
-                    {space.isCentral
-                      ? '★ Cranium Central!'
-                      : `Space ${pos + 1}/${spaces.length} · ${space.label}`}
+                    {space.isCentral ? '★ Central' : `${pos + 1}/${spaces.length} · ${space.label}`}
                   </p>
                 </div>
               </div>
@@ -590,7 +500,7 @@ function PlanetCraniumBoard({
                     disabled={pos <= 0}
                     onClick={() => onNudgeTeam(team.key, -1)}
                     className="p-1 rounded-md bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] disabled:opacity-40"
-                    aria-label={`Move ${team.name} back 1 space`}
+                    aria-label={`Move ${team.name} back`}
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
@@ -599,7 +509,7 @@ function PlanetCraniumBoard({
                     disabled={pos >= spaces.length - 1}
                     onClick={() => onNudgeTeam(team.key, 1)}
                     className="p-1 rounded-md bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] disabled:opacity-40"
-                    aria-label={`Move ${team.name} forward 1 space`}
+                    aria-label={`Move ${team.name} forward`}
                   >
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
@@ -613,7 +523,7 @@ function PlanetCraniumBoard({
   );
 }
 
-function CraniumTimerWidget({
+function InlineSandTimer({
   totalSeconds,
   remainingSeconds,
   running,
@@ -622,7 +532,6 @@ function CraniumTimerWidget({
   onStart,
   onPause,
   onReset,
-  onSelectPreset,
 }: {
   totalSeconds: number;
   remainingSeconds: number;
@@ -632,127 +541,70 @@ function CraniumTimerWidget({
   onStart: () => void;
   onPause: () => void;
   onReset: () => void;
-  onSelectPreset: (secs: number) => void;
 }) {
-  const progress = totalSeconds > 0 ? remainingSeconds / totalSeconds : 0;
+  const pct = totalSeconds > 0 ? Math.max(0, Math.min(100, (remainingSeconds / totalSeconds) * 100)) : 0;
   const isUrgent = remainingSeconds > 0 && remainingSeconds <= 10;
-  const ringRadius = 72;
-  const circumference = 2 * Math.PI * ringRadius;
-  const dashOffset = circumference * (1 - Math.max(0, Math.min(1, progress)));
-  const ringColor =
-    finished || isUrgent
-      ? '#DC2626'
-      : remainingSeconds <= 20
-        ? '#CA8A04'
-        : '#6D28D9';
 
   return (
-    <div className="cardstock-card rounded-2xl p-5 flex flex-col items-center">
-      <div className="w-full flex items-center justify-between mb-3">
-        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-          <TimerIcon className="w-4 h-4 text-[#6D28D9]" />
-          60-Second Sand Timer
-        </span>
-        {!canControl && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-            <Radio className="w-2.5 h-2.5" />
-            Synced
-          </span>
-        )}
-      </div>
-
-      <div className="relative w-44 h-44 flex items-center justify-center">
-        <svg className="w-full h-full -rotate-90" viewBox="0 0 172 172">
-          <circle cx={86} cy={86} r={ringRadius} fill="none" stroke="#EDE7DC" strokeWidth={11} />
-          <circle
-            cx={86}
-            cy={86}
-            r={ringRadius}
-            fill="none"
-            stroke={ringColor}
-            strokeWidth={11}
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={dashOffset}
-            className="transition-all duration-300 ease-linear"
-          />
-        </svg>
-
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+    <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
           <span
-            className={`font-display text-4xl font-extrabold tabular-nums ${
+            className={`font-display text-2xl font-extrabold tabular-nums ${
               finished || isUrgent ? 'text-[#B91C1C]' : 'text-[#1F2430]'
             }`}
           >
             {formatTimerClock(remainingSeconds)}
           </span>
-          <span className="mt-1 text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
-            {finished ? (
-              <span className="inline-flex items-center gap-1 text-[#B91C1C]">
-                <BellRing className="w-3.5 h-3.5" /> Time&apos;s Up!
-              </span>
-            ) : running ? (
-              'Go Go Go!'
-            ) : (
-              'Ready'
-            )}
-          </span>
+          {finished && (
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#B91C1C]">
+              <BellRing className="w-3.5 h-3.5" /> Time&apos;s Up!
+            </span>
+          )}
         </div>
+
+        {canControl && (
+          <div className="flex items-center gap-1.5">
+            {!running ? (
+              <PrimaryButton
+                size="sm"
+                tone="plum"
+                icon={<Play className="w-3.5 h-3.5 fill-current" />}
+                onClick={onStart}
+              >
+                {finished ? 'Restart' : remainingSeconds < totalSeconds ? 'Resume' : `Start ${totalSeconds}s`}
+              </PrimaryButton>
+            ) : (
+              <PrimaryButton
+                size="sm"
+                tone="amber"
+                icon={<Pause className="w-3.5 h-3.5 fill-current" />}
+                onClick={onPause}
+              >
+                Pause
+              </PrimaryButton>
+            )}
+            <SecondaryButton
+              size="sm"
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={onReset}
+              aria-label="Reset timer"
+            >
+              Reset
+            </SecondaryButton>
+          </div>
+        )}
       </div>
 
-      {canControl && (
-        <>
-          <div className="mt-4 flex items-center gap-2 w-full justify-center">
-            {!running ? (
-              <button
-                type="button"
-                onClick={onStart}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition min-w-[128px]"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                {finished ? 'Restart' : remainingSeconds < totalSeconds ? 'Resume' : 'Start 60s'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onPause}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#B45309] hover:bg-[#92400E] shadow-sm transition min-w-[128px]"
-              >
-                <Pause className="w-4 h-4 fill-current" />
-                Pause
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onReset}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Reset
-            </button>
-          </div>
-
-          <div className="mt-3.5 w-full grid grid-cols-4 gap-1.5">
-            {TIMER_PRESETS.map((p) => {
-              const active = totalSeconds === p.seconds;
-              return (
-                <button
-                  key={p.seconds}
-                  type="button"
-                  onClick={() => onSelectPreset(p.seconds)}
-                  className={`py-1.5 rounded-lg text-xs font-extrabold border transition ${
-                    active
-                      ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
+      <div className="h-2 w-full rounded-full bg-[#EDE7DC] overflow-hidden">
+        <div
+          className="h-full rounded-full transition-all duration-300 ease-linear"
+          style={{
+            width: `${pct}%`,
+            backgroundColor: finished || isUrgent ? '#DC2626' : '#6D28D9',
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -761,17 +613,14 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
   soundEnabled,
 }) => {
   const sync = useGameSync<CraniumPublicState, CraniumPrivateState>(game.id);
 
-  // Orbit & Finale Settings
   const [orbitLength, setOrbitLength] = useState<OrbitLength>(12);
   const [finaleMode, setFinaleMode] = useState<FinaleMode>('classic');
   const [teamCount, setTeamCount] = useState<2 | 3 | 4>(2);
   const [teamConfigs, setTeamConfigs] = useState<TeamConfig[]>(DEFAULT_TEAMS);
-  const [editingTeams, setEditingTeams] = useState(false);
 
   const spaces = useMemo(() => buildOrbitTrack(orbitLength), [orbitLength]);
   const activeTeams = useMemo(() => teamConfigs.slice(0, teamCount), [teamConfigs, teamCount]);
@@ -783,7 +632,6 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
     teamD: 0,
   });
 
-  // Cranium Central 4-Color Gauntlet progress per team
   const [centralProgress, setCentralProgress] = useState<Record<TeamKey, CraniumDeckColor[]>>({
     teamA: [],
     teamB: [],
@@ -796,8 +644,9 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
   const [turnCount, setTurnCount] = useState(1);
   const [recentLog, setRecentLog] = useState<CraniumTurnLog[]>([]);
   const [lastMoveBanner, setLastMoveBanner] = useState<string | null>(null);
+  const [turnStep, setTurnStep] = useState<TurnStep>('draw');
+  const [rollFinishedForTurn, setRollFinishedForTurn] = useState(false);
 
-  // Per-deck shuffled card stacks
   const [decks, setDecks] = useState<Record<CraniumDeckColor, CraniumCard[]>>(() => ({
     blue: shuffle(CRANIUM_CARDS_BY_DECK.blue),
     red: shuffle(CRANIUM_CARDS_BY_DECK.red),
@@ -817,28 +666,23 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
   const [answerRevealed, setAnswerRevealed] = useState(false);
   const [curtainKey, setCurtainKey] = useState(0);
 
-  // Live Table Performer selector (for Creative Cat & Star Performer zero-leak privacy)
   const [performerMemberId, setPerformerMemberId] = useState<string | null>(null);
 
-  // Color Die Roller State
   const [dieUnlocked, setDieUnlocked] = useState(false);
   const [dieBonusTeamKey, setDieBonusTeamKey] = useState<TeamKey | null>(null);
   const [dieFace, setDieFace] = useState<DieFace>('purple');
   const [rollingDie, setRollingDie] = useState(false);
   const rollIntervalRef = useRef<number | null>(null);
 
-  // Global Scorekeeper award player helper
   const [awardPlayerId, setAwardPlayerId] = useState<string>(() => players[0]?.id ?? '');
   const [awardedVictoryPoints, setAwardedVictoryPoints] = useState(false);
 
-  // Synchronized 60s Timer
   const [timerTotal, setTimerTotal] = useState(60);
   const [timerRemaining, setTimerRemaining] = useState(60);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerFinished, setTimerFinished] = useState(false);
   const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
 
-  // Guest Lockstep Timer
   const [guestRemaining, setGuestRemaining] = useState(60);
   const [guestFinished, setGuestFinished] = useState(false);
   const guestLocalEndRef = useRef<number | null>(null);
@@ -941,6 +785,9 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
   const activeSpace = spaces[activeSpaceIdx];
   const inCraniumCentral = Boolean(activeSpace.isCentral);
   const canChooseAnyDeck = Boolean(activeSpace.isPlanet || activeSpace.isCentral);
+  const anyTeamAtCentral = activeTeams.some(
+    (t) => (teamPositions[t.key] ?? 0) >= spaces.length - 1
+  );
 
   const isAllPlay = !inCraniumCentral && (manualAllPlay || Boolean(currentCard.allPlay));
   const deckMeta = CRANIUM_DECK_MAP[currentCard.deck];
@@ -991,10 +838,10 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
       setManualAllPlay(false);
       setAnswerRevealed(false);
       setCurtainKey((k) => k + 1);
-      resetTimer(60);
+      resetTimer(timerTotal);
       if (!silent) playClick(soundRef.current);
     },
-    [decks, cursors, resetTimer]
+    [decks, cursors, resetTimer, timerTotal]
   );
 
   const advanceToNextTeam = useCallback(
@@ -1007,17 +854,18 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
       setTurnCount((t) => t + 1);
       setDieUnlocked(false);
       setDieBonusTeamKey(null);
+      setRollFinishedForTurn(false);
+      setTurnStep('draw');
       if (nextSpace.color !== 'purple') {
-        drawCard(nextSpace.color, true);
-      } else {
-        // On Purple Planet or Central, draw a fresh card in current/next needed deck
+        setSelectedDeck(nextSpace.color);
+      } else if (nextSpace.isCentral) {
         const completed = centralProgress[nextTeam.key] ?? [];
         const remainingColor =
           CRANIUM_DECKS.find((d) => !completed.includes(d.id))?.id ?? selectedDeck;
-        drawCard(nextSpace.isCentral ? remainingColor : selectedDeck, true);
+        setSelectedDeck(remainingColor);
       }
     },
-    [activeTeamIdx, activeTeams, spaces, teamPositions, drawCard, centralProgress, selectedDeck]
+    [activeTeamIdx, activeTeams, spaces, teamPositions, centralProgress, selectedDeck]
   );
 
   const handleOrbitLengthChange = (nextLen: OrbitLength) => {
@@ -1041,6 +889,11 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
+  const handleDrawAndPlay = (deckColor: CraniumDeckColor) => {
+    drawCard(deckColor);
+    setTurnStep('play');
+  };
+
   const handleRegularSuccess = () => {
     if (winningTeam) return;
     setTimerRunning(false);
@@ -1048,7 +901,6 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
 
     if (inCraniumCentral) {
-      // Handle Cranium Central Finale victory / 4-color gauntlet progress!
       const already = centralProgress[activeTeam.key] ?? [];
       const updated = already.includes(currentCard.deck)
         ? already
@@ -1062,7 +914,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
           deck: currentCard.deck,
           challengeType: currentCard.challengeType,
           success: true,
-          note: won ? 'Cranium Central VICTORY!' : `Central ${updated.length}/4 cleared`,
+          note: won ? 'Cranium Central VICTORY!' : `Central ${updated.length}/4`,
         },
         ...prev.slice(0, 14),
       ]);
@@ -1073,18 +925,20 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
         window.setTimeout(() => playChime(soundRef.current), 240);
       } else {
         setLastMoveBanner(
-          `${activeTeam.name} cleared ${CRANIUM_DECK_MAP[currentCard.deck].name} in Cranium Central (${updated.length}/4)!`
+          `${activeTeam.name} cleared ${CRANIUM_DECK_MAP[currentCard.deck].name} (${updated.length}/4)!`
         );
         const nextNeeded = CRANIUM_DECKS.find((d) => !updated.includes(d.id))?.id ?? 'blue';
-        drawCard(nextNeeded, true);
+        setSelectedDeck(nextNeeded);
+        setTurnStep('draw');
       }
       return;
     }
 
-    // Normal Orbit Space Success -> Unlock Animated Color Die Roller!
     setDieUnlocked(true);
     setDieBonusTeamKey(activeTeam.key);
-    setLastMoveBanner(`${activeTeam.name} nailed it! Roll the Color Die to advance!`);
+    setRollFinishedForTurn(false);
+    setTurnStep('roll');
+    setLastMoveBanner(`${activeTeam.name} nailed it! Roll the Color Die!`);
     setRecentLog((prev) => [
       {
         teamName: activeTeam.name,
@@ -1103,7 +957,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
     setTimerEndAtMs(null);
     setAnswerRevealed(true);
     playClick(soundEnabled);
-    setLastMoveBanner(`${activeTeam.name} missed — passing the turn!`);
+    setLastMoveBanner(`${activeTeam.name} missed — next team's turn.`);
     setRecentLog((prev) => [
       {
         teamName: activeTeam.name,
@@ -1123,17 +977,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
     setTimerEndAtMs(null);
 
     if (winnerKey === 'none') {
-      setLastMoveBanner('All-Play stumped everyone! Moving to next team.');
-      setRecentLog((prev) => [
-        {
-          teamName: 'All-Play',
-          deck: currentCard.deck,
-          challengeType: currentCard.challengeType,
-          success: false,
-          note: 'No winner',
-        },
-        ...prev.slice(0, 14),
-      ]);
+      setLastMoveBanner('All-Play stumped everyone!');
       advanceToNextTeam(1);
       return;
     }
@@ -1142,17 +986,9 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
     setDieUnlocked(true);
     setDieBonusTeamKey(winnerTeam.key);
-    setLastMoveBanner(`⚡ ALL-PLAY WINNER: ${winnerTeam.name}! Roll the Bonus Color Die!`);
-    setRecentLog((prev) => [
-      {
-        teamName: winnerTeam.name,
-        deck: currentCard.deck,
-        challengeType: currentCard.challengeType,
-        success: true,
-        note: '⚡ Won All-Play Bonus Roll!',
-      },
-      ...prev.slice(0, 14),
-    ]);
+    setRollFinishedForTurn(false);
+    setTurnStep('roll');
+    setLastMoveBanner(`⚡ All-Play Winner: ${winnerTeam.name}! Roll Bonus Die!`);
   };
 
   const handleRollColorDie = () => {
@@ -1180,7 +1016,6 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
         setRollingDie(false);
         playChime(soundRef.current);
 
-        // Compute target space: next space matching rolled color, or Cranium Central!
         const currentPos = teamPositions[rollerTeam.key] ?? 0;
         let nextPos = spaces.length - 1;
         for (let i = currentPos + 1; i < spaces.length; i++) {
@@ -1199,28 +1034,12 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
         const faceLabel = DIE_FACE_MAP[finalFace].label;
         setLastMoveBanner(
           landedSpace.isCentral
-            ? `🎲 Rolled ${faceLabel} — ${rollerTeam.name} zoomed into CRANIUM CENTRAL!`
-            : `🎲 Rolled ${faceLabel} — ${rollerTeam.name} jumped to Space ${nextPos + 1} (${landedSpace.label})!`
+            ? `🎲 ${faceLabel} — ${rollerTeam.name} reached CRANIUM CENTRAL!`
+            : `🎲 ${faceLabel} — ${rollerTeam.name} moved to Space ${nextPos + 1} (${landedSpace.label})!`
         );
 
         setDieUnlocked(false);
-        setDieBonusTeamKey(null);
-
-        // Advance to next team's turn with appropriate deck pre-loaded
-        const nextIdx = (activeTeamIdx + 1) % activeTeams.length;
-        const nextTeam = activeTeams[nextIdx];
-        const nextTeamPos = nextTeam.key === rollerTeam.key ? nextPos : (teamPositions[nextTeam.key] ?? 0);
-        const nextTeamSpace = spaces[Math.min(spaces.length - 1, nextTeamPos)];
-        setActiveTeamIdx(nextIdx);
-        setTurnCount((t) => t + 1);
-        if (nextTeamSpace.color !== 'purple') {
-          drawCard(nextTeamSpace.color, true);
-        } else {
-          const completed = centralProgress[nextTeam.key] ?? [];
-          const pickDeck =
-            CRANIUM_DECKS.find((d) => !completed.includes(d.id))?.id ?? selectedDeck;
-          drawCard(nextTeamSpace.isCentral ? pickDeck : selectedDeck, true);
-        }
+        setRollFinishedForTurn(true);
       }
     }, 85);
   };
@@ -1249,6 +1068,8 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
     setLastMoveBanner(null);
     setDieUnlocked(false);
     setDieBonusTeamKey(null);
+    setRollFinishedForTurn(false);
+    setTurnStep('draw');
     setAwardedVictoryPoints(false);
     drawCard('blue', true);
     playChime(soundEnabled);
@@ -1257,7 +1078,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
   const handleAwardWinnerGlobalPoints = () => {
     if (!awardPlayerId || awardedVictoryPoints) return;
     const teamLabel = winningTeam
-      ? activeTeams.find((t) => t.key === winningTeam)?.name ?? 'Cranium Winner'
+      ? (activeTeams.find((t) => t.key === winningTeam)?.name ?? 'Cranium Winner')
       : 'Cranium';
     awardPoints(awardPlayerId, 5, `Cranium Champion (${teamLabel})`);
     setAwardedVictoryPoints(true);
@@ -1287,8 +1108,6 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
         challengeType: currentCard.challengeType,
         allPlay: isAllPlay,
       },
-      // For Peek decks (Creative Cat / Star Performer), prompt is hidden from table until answerRevealed!
-      // For Reader decks (Data Head / Word Worm), prompt & options are public while answer stays hidden until revealed!
       publicPrompt: !isPeekDeck || answerRevealed ? currentCard.prompt : null,
       publicOptions: !isPeekDeck && currentCard.options ? currentCard.options : null,
       answerRevealed,
@@ -1364,15 +1183,15 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Table · Room {sync.roomCode}
+        <StageCard accentColor="#6D28D9">
+          <div className="py-6 text-center space-y-2">
+            <Radio className="w-7 h-7 text-[#6D28D9] mx-auto animate-pulse" />
+            <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
+              Syncing Cranium…
+            </h3>
+            <p className="text-xs text-[#525B6E]">Room {sync.roomCode}</p>
           </div>
-          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Launching Planet Cranium…
-          </h3>
-        </div>
+        </StageCard>
       );
     }
 
@@ -1381,148 +1200,105 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
     const guestDeckMeta = CRANIUM_DECK_MAP[pub.currentCardMeta.deck];
     const guestDieMeta = DIE_FACE_MAP[pub.dieFace];
     const amPerformer = Boolean(priv?.isPerformer && priv?.secretCard);
+    const guestPos = pub.teamPositions[guestActiveTeam.key] ?? 0;
 
     return (
-      <div className="space-y-5">
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3.5 h-3.5" />
-              Live Table · Turn {pub.turnCount}
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-              Active Team: {guestActiveTeam.name}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={openScorekeeper}
-            className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            Scoreboard
-          </button>
-        </div>
-
-        {pub.winningTeam && (
-          <div className="rounded-3xl border-2 border-[#6D28D9] bg-[#F5F3FF] p-6 text-center space-y-2 shadow-sm">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#6D28D9] text-white">
-              <Crown className="w-3.5 h-3.5" />
-              Planet Cranium Champions!
-            </span>
-            <h2 className="font-display text-3xl font-extrabold text-[#1F2430]">
-              {pub.teams.find((t) => t.key === pub.winningTeam)?.name ?? 'Champions'}!
-            </h2>
-          </div>
-        )}
-
-        <PlanetCraniumBoard
-          spaces={guestSpaces}
-          teams={pub.teams}
-          teamPositions={pub.teamPositions}
-          activeTeamKey={guestActiveTeam.key}
-          canNudge={false}
+      <div className="space-y-3">
+        <CompactScoreStrip
+          left={`Turn ${pub.turnCount}`}
+          items={[
+            {
+              label: guestActiveTeam.name,
+              value: `${guestPos + 1}/${guestSpaces.length}`,
+              dotColor: getMarkerColor(guestActiveTeam.colorId).hex,
+              tone: 'plum',
+            },
+          ]}
         />
 
-        {pub.lastMoveBanner && (
-          <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-4 py-2.5 text-center text-xs sm:text-sm font-extrabold text-[#92400E]">
-            {pub.lastMoveBanner}
-          </div>
+        {pub.winningTeam && (
+          <RoundEndCard
+            eyebrow="Planet Cranium Champions"
+            title={`${pub.teams.find((t) => t.key === pub.winningTeam)?.name ?? 'Champions'} Win!`}
+            tone="plum"
+            icon={<Crown className="w-5 h-5" />}
+            primaryAction={{ label: 'Waiting for Host', onClick: () => {}, disabled: true }}
+          />
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 space-y-4">
-            <div className="cardstock-card rounded-2xl overflow-hidden">
-              <div className="h-2.5 w-full" style={{ backgroundColor: guestDeckMeta.hex }} />
-              <div className="p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider text-white"
-                    style={{ backgroundColor: guestDeckMeta.buttonBg }}
-                  >
-                    {getDeckIcon(guestDeckMeta.id)}
-                    {guestDeckMeta.name} · {pub.currentCardMeta.challengeType}
-                  </span>
-                  {pub.currentCardMeta.allPlay && (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#B45309] text-white">
-                      <Zap className="w-3.5 h-3.5" />
-                      All-Play!
-                    </span>
-                  )}
-                </div>
+        {pub.lastMoveBanner && <InlineTip tone="warm">{pub.lastMoveBanner}</InlineTip>}
 
-                {amPerformer && priv?.secretCard ? (
-                  <PrivacyCurtain
-                    mode="hold"
-                    playerName={sync.me?.name}
-                    markerColorId={guestDeckMeta.id === 'blue' ? 'cobalt' : 'emerald'}
-                    title="Your Secret Performance Clue"
-                    subtitle="Hold to peek privately — release immediately so nobody sees!"
-                    resetKey={priv.secretCard.id}
-                  >
-                    <div className="text-center space-y-2">
-                      <p className="text-xs font-extrabold uppercase tracking-widest text-[#525B6E]">
-                        {priv.secretCard.challengeType}
-                      </p>
-                      <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
-                        {priv.secretCard.prompt}
-                      </h3>
-                      <p className="text-xs font-semibold text-[#525B6E]">{priv.secretCard.note}</p>
-                    </div>
-                  </PrivacyCurtain>
-                ) : pub.publicPrompt ? (
-                  <div className="rounded-2xl border border-[#E5DFD3] bg-[#FAF7F2] p-5 space-y-3 text-center">
-                    <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] leading-snug">
-                      {pub.publicPrompt}
-                    </h3>
-                    {pub.publicOptions && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 text-left">
-                        {pub.publicOptions.map((opt, idx) => (
-                          <div
-                            key={opt}
-                            className="px-3.5 py-2.5 rounded-xl bg-white border border-[#D3C9B8] text-sm font-bold text-[#1F2430]"
-                          >
-                            <span className="font-extrabold text-[#6D28D9] mr-1.5">
-                              {String.fromCharCode(65 + idx)}.
-                            </span>
-                            {opt}
-                          </div>
-                        ))}
+        <StageCard
+          accentColor={guestDeckMeta.hex}
+          eyebrow={`${guestDeckMeta.name} · ${pub.currentCardMeta.challengeType}`}
+          headerAction={
+            pub.currentCardMeta.allPlay ? (
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#B45309] text-white">
+                ⚡ All-Play
+              </span>
+            ) : undefined
+          }
+        >
+          <div className="space-y-3">
+            {amPerformer && priv?.secretCard ? (
+              <PassPhoneCard
+                mode="hold"
+                playerName={sync.me?.name}
+                markerColorId={guestDeckMeta.id === 'blue' ? 'cobalt' : 'emerald'}
+                title="Your Secret Clue"
+                hint="Hold to peek privately."
+                revealLabel="Hold to Peek Clue"
+                resetKey={priv.secretCard.id}
+              >
+                <div className="text-center space-y-1.5">
+                  <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
+                    {priv.secretCard.prompt}
+                  </h3>
+                  <p className="text-xs font-semibold text-[#525B6E]">{priv.secretCard.note}</p>
+                </div>
+              </PassPhoneCard>
+            ) : pub.publicPrompt ? (
+              <div className="rounded-xl border border-[#E5DFD3] bg-[#FAF7F2] p-4 space-y-2.5 text-center">
+                <h3 className="font-display text-xl font-extrabold text-[#1F2430] leading-snug">
+                  {pub.publicPrompt}
+                </h3>
+                {pub.publicOptions && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
+                    {pub.publicOptions.map((opt, idx) => (
+                      <div
+                        key={opt}
+                        className="px-3 py-2 rounded-xl bg-white border border-[#D3C9B8] text-sm font-bold text-[#1F2430]"
+                      >
+                        <span className="font-extrabold text-[#6D28D9] mr-1.5">
+                          {String.fromCharCode(65 + idx)}.
+                        </span>
+                        {opt}
                       </div>
-                    )}
-                    {pub.answerRevealed && pub.revealedAnswer && (
-                      <div className="mt-3 pt-3 border-t border-[#E5DFD3] rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3.5">
-                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
-                          Verified Answer
-                        </p>
-                        <p className="font-display text-xl font-extrabold text-[#065F46] mt-0.5">
-                          {pub.revealedAnswer}
-                        </p>
-                        {pub.revealedNote && (
-                          <p className="text-xs font-medium text-[#047857] mt-1">
-                            {pub.revealedNote}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                    ))}
                   </div>
-                ) : (
-                  <div className="rounded-2xl border-2 border-dashed border-[#D3C9B8] bg-[#FAF7F2] p-6 text-center space-y-2">
-                    <p className="font-display text-lg font-extrabold text-[#1F2430]">
-                      Eyes on {pub.performerName}!
+                )}
+                {pub.answerRevealed && pub.revealedAnswer && (
+                  <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
+                    <p className="font-display text-lg font-extrabold text-[#065F46]">
+                      {pub.revealedAnswer}
                     </p>
-                    <p className="text-xs font-medium text-[#525B6E]">
-                      Secret {guestDeckMeta.name} clue hidden while they{' '}
-                      {guestDeckMeta.id === 'blue' ? 'sketch on the whiteboard' : 'perform'}!
-                    </p>
+                    {pub.revealedNote && (
+                      <p className="text-xs font-medium text-[#047857] mt-0.5">
+                        {pub.revealedNote}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
-            </div>
-          </div>
+            ) : (
+              <div className="rounded-xl border-2 border-dashed border-[#D3C9B8] bg-[#FAF7F2] p-5 text-center">
+                <p className="font-display text-lg font-extrabold text-[#1F2430]">
+                  Eyes on {pub.performerName}!
+                </p>
+              </div>
+            )}
 
-          <div className="lg:col-span-5 space-y-4">
-            <CraniumTimerWidget
+            <InlineSandTimer
               totalSeconds={pub.timer.totalSeconds}
               remainingSeconds={guestRemaining}
               running={pub.timer.running}
@@ -1531,210 +1307,214 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
               onStart={() => {}}
               onPause={() => {}}
               onReset={() => {}}
-              onSelectPreset={() => {}}
             />
 
-            <div className="cardstock-card rounded-2xl p-5 text-center space-y-2">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                Color Die Status
-              </p>
-              <div
-                className="mx-auto w-20 h-20 rounded-2xl flex flex-col items-center justify-center text-white font-display font-extrabold shadow-md"
-                style={{ backgroundColor: guestDieMeta.bg }}
-              >
-                <Dices className="w-6 h-6 mb-1" />
-                <span className="text-xs">{guestDieMeta.shortLabel}</span>
+            {(pub.rollingDie || pub.dieUnlocked) && (
+              <div className="flex items-center justify-center gap-3 pt-1">
+                <div
+                  className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-display text-xs font-extrabold"
+                  style={{ backgroundColor: guestDieMeta.bg }}
+                >
+                  {guestDieMeta.shortLabel}
+                </div>
+                <span className="text-xs font-bold text-[#1F2430]">
+                  {pub.rollingDie ? 'Rolling Color Die…' : 'Color Die Unlocked!'}
+                </span>
               </div>
-              <p className="text-xs font-bold text-[#1F2430]">
-                {pub.rollingDie
-                  ? 'Rolling Color Die…'
-                  : pub.dieUnlocked
-                    ? 'Color Die Unlocked!'
-                    : `Last roll: ${guestDieMeta.label}`}
-              </p>
-            </div>
+            )}
           </div>
-        </div>
+        </StageCard>
+
+        <CollapsiblePanel title="Track Map" icon={<Orbit className="w-4 h-4" />}>
+          <PlanetCraniumBoard
+            spaces={guestSpaces}
+            teams={pub.teams}
+            teamPositions={pub.teamPositions}
+            activeTeamKey={guestActiveTeam.key}
+            canNudge={false}
+          />
+        </CollapsiblePanel>
       </div>
     );
   }
 
-  // ==================== HOST / SOLO FULL INTERACTIVE STUDIO ====================
+  // ==================== HOST / SOLO 3-STEP TURN WIZARD ====================
   const activeDieMeta = DIE_FACE_MAP[dieFace];
   const rollerTeam = dieBonusTeamKey
-    ? activeTeams.find((t) => t.key === dieBonusTeamKey) ?? activeTeam
+    ? (activeTeams.find((t) => t.key === dieBonusTeamKey) ?? activeTeam)
     : activeTeam;
+  const nextTeamName = activeTeams[(activeTeamIdx + 1) % activeTeams.length]?.name ?? 'Next Team';
+  const stepIndex = turnStep === 'draw' ? 0 : turnStep === 'play' ? 1 : 2;
+  const chosenDeckMeta = CRANIUM_DECK_MAP[selectedDeck];
 
   return (
-    <div className="space-y-5">
-      {/* Top Bar: Orbit Mode, Team Count, Finale Mode & Controls */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#6D28D9] text-white">
-              <Sparkles className="w-3.5 h-3.5" />
-              Whiteboard Edition · Zero Clay!
-            </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]">
-              {ALL_CRANIUM_CARDS.length} Cards · Turn {turnCount}
-            </span>
-            {sync.isLiveRoom && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                <Radio className="w-3 h-3" />
-                Room {sync.roomCode}
-              </span>
-            )}
-          </div>
+    <div className="space-y-3">
+      {/* Compact Score Strip */}
+      <CompactScoreStrip
+        left={`Turn ${turnCount}`}
+        items={[
+          {
+            label: activeTeam.name,
+            value: activeSpace.isCentral
+              ? 'Central'
+              : `Space ${activeSpaceIdx + 1}/${spaces.length}`,
+            dotColor: getMarkerColor(activeTeam.colorId).hex,
+            tone: 'plum',
+          },
+        ]}
+      />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setEditingTeams((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <Users className="w-3.5 h-3.5" />
-              {editingTeams ? 'Done Teams' : 'Teams & Orbit'}
-            </button>
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
-              Scorekeeper
-            </button>
-            <button
-              type="button"
-              onClick={handleResetGame}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] hover:bg-[#FEE2E2] transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              New Game
-            </button>
-          </div>
+      {/* 3-Step Turn Wizard Bar */}
+      {!winningTeam && (
+        <GameStepBar
+          steps={['Draw Card', 'Play Challenge', 'Roll Die']}
+          currentStep={stepIndex}
+          accentColor="#6D28D9"
+          onBack={turnStep === 'play' ? () => setTurnStep('draw') : undefined}
+        />
+      )}
+
+      {/* Options Disclosure */}
+      <OptionsDisclosure
+        summary={[`${teamCount} Teams`, `${orbitLength} Spaces`, `${timerTotal}s`]}
+      >
+        <div className="flex flex-wrap gap-3">
+          <ChoicePills
+            label="Orbit Length"
+            value={orbitLength}
+            onChange={handleOrbitLengthChange}
+            accentColor="#6D28D9"
+            size="sm"
+            options={[
+              { value: 12, label: '12 Spaces' },
+              { value: 16, label: '16 Spaces' },
+            ]}
+          />
+
+          <ChoicePills
+            label="Teams"
+            value={teamCount}
+            onChange={(cnt) => {
+              setTeamCount(cnt);
+              setActiveTeamIdx(0);
+              playClick(soundEnabled);
+            }}
+            accentColor="#6D28D9"
+            size="sm"
+            options={[
+              { value: 2, label: '2' },
+              { value: 3, label: '3' },
+              { value: 4, label: '4' },
+            ]}
+          />
         </div>
 
-        {/* Collapsible Setup Bar (Orbit Length, Team Count, Team Names, Finale Mode) */}
-        {editingTeams && (
-          <div className="pt-3.5 border-t border-[#EDE7DC] space-y-4">
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Orbit:
-                </span>
-                {([12, 16] as OrbitLength[]).map((len) => (
-                  <button
-                    key={len}
-                    type="button"
-                    onClick={() => handleOrbitLengthChange(len)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                      orbitLength === len
-                        ? 'bg-[#6D28D9] text-white border-[#5B21B6]'
-                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                    }`}
-                  >
-                    {len === 12 ? 'Quick Orbit (12)' : 'Classic Orbit (16)'}
-                  </button>
-                ))}
-              </div>
+        <ChoicePills
+          label="Central Finale"
+          value={finaleMode}
+          onChange={(m) => {
+            setFinaleMode(m);
+            playClick(soundEnabled);
+          }}
+          accentColor="#6D28D9"
+          size="sm"
+          options={[
+            { value: 'quick', label: 'Quick (1 Card)' },
+            { value: 'classic', label: 'Classic (4 Colors)' },
+          ]}
+        />
 
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Teams:
-                </span>
-                {([2, 3, 4] as (2 | 3 | 4)[]).map((cnt) => (
-                  <button
-                    key={cnt}
-                    type="button"
-                    onClick={() => {
-                      setTeamCount(cnt);
-                      setActiveTeamIdx(0);
-                      playClick(soundEnabled);
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                      teamCount === cnt
-                        ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                    }`}
-                  >
-                    {cnt} Teams
-                  </button>
-                ))}
-              </div>
+        <ChoicePills
+          label="Timer Duration"
+          value={timerTotal}
+          onChange={(secs) => {
+            resetTimer(secs);
+            playClick(soundEnabled);
+          }}
+          accentColor="#6D28D9"
+          size="sm"
+          options={TIMER_PRESETS.map((s) => ({ value: s, label: `${s}s` }))}
+        />
 
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Central Finale:
-                </span>
-                {(['quick', 'classic'] as FinaleMode[]).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => {
-                      setFinaleMode(mode);
-                      playClick(soundEnabled);
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                      finaleMode === mode
-                        ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                    }`}
-                  >
-                    {mode === 'quick' ? 'Quick (1 Card)' : 'Classic (4-Color Gauntlet)'}
-                  </button>
-                ))}
-              </div>
-            </div>
+        <ChoicePills
+          label="Active Team"
+          value={activeTeam.key}
+          onChange={(key) => {
+            const idx = activeTeams.findIndex((t) => t.key === key);
+            if (idx >= 0) {
+              setActiveTeamIdx(idx);
+              playClick(soundEnabled);
+            }
+          }}
+          accentColor="#6D28D9"
+          size="sm"
+          options={activeTeams.map((t) => ({ value: t.key, label: t.name }))}
+        />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              {activeTeams.map((team, idx) => (
-                <div key={team.key} className="space-y-1">
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
-                    Team {idx + 1} Name
-                  </label>
-                  <input
-                    type="text"
-                    value={team.name}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setTeamConfigs((prev) =>
-                        prev.map((item) =>
-                          item.key === team.key ? { ...item, name: val } : item
-                        )
-                      );
-                    }}
-                    className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#6D28D9]"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {activeTeams.map((team, idx) => (
+            <input
+              key={team.key}
+              type="text"
+              value={team.name}
+              aria-label={`Team ${idx + 1} Name`}
+              onChange={(e) => {
+                const val = e.target.value;
+                setTeamConfigs((prev) =>
+                  prev.map((item) => (item.key === team.key ? { ...item, name: val } : item))
+                );
+              }}
+              className="w-full px-3 py-1.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#6D28D9]"
+            />
+          ))}
+        </div>
 
-      {/* Victory Celebration Banner */}
-      {winningTeam && (
-        <div className="rounded-3xl border-2 border-[#6D28D9] bg-gradient-to-br from-[#F5F3FF] via-[#FFFBEB] to-[#FFFDF7] p-6 sm:p-8 text-center shadow-md space-y-3">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-[#6D28D9] text-white flex items-center justify-center shadow-sm">
-            <Crown className="w-9 h-9" />
-          </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#B45309] text-white">
-            Planet Cranium Champions!
-          </span>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-            {activeTeams.find((t) => t.key === winningTeam)?.name ?? 'Champions'} Win!
-          </h2>
-          <p className="text-sm font-semibold text-[#525B6E] max-w-md mx-auto">
-            Conquered Cranium Central with pure whiteboard sketching, brainy trivia, word wizardry,
-            and star performances!
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {!inCraniumCentral && (
+            <SecondaryButton
+              size="sm"
+              variant={isAllPlay ? 'warm' : 'outline'}
+              icon={<Zap className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setManualAllPlay((v) => !v);
+                playClick(soundEnabled);
+              }}
+            >
+              All-Play: {isAllPlay ? 'On' : 'Off'}
+            </SecondaryButton>
+          )}
+          <SecondaryButton
+            size="sm"
+            variant="danger"
+            icon={<RotateCcw className="w-3.5 h-3.5" />}
+            onClick={handleResetGame}
+          >
+            New Game
+          </SecondaryButton>
+        </div>
+      </OptionsDisclosure>
 
+      {lastMoveBanner && <InlineTip tone="warm">{lastMoveBanner}</InlineTip>}
+
+      {/* Victory Banner */}
+      {winningTeam ? (
+        <RoundEndCard
+          eyebrow="Planet Cranium Champions"
+          title={`${activeTeams.find((t) => t.key === winningTeam)?.name ?? 'Champions'} Win!`}
+          tone="plum"
+          icon={<Crown className="w-5 h-5" />}
+          primaryAction={{
+            label: 'Play Another Orbit',
+            onClick: handleResetGame,
+            icon: <RotateCcw className="w-4 h-4" />,
+          }}
+        >
           {players.length > 0 && (
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 value={awardPlayerId}
                 onChange={(e) => setAwardPlayerId(e.target.value)}
-                className="px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#6D28D9]"
+                className="flex-1 min-w-[140px] px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold"
               >
                 {players.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -1742,533 +1522,388 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
                   </option>
                 ))}
               </select>
-              <button
-                type="button"
+              <PrimaryButton
+                size="sm"
+                tone="emerald"
                 disabled={awardedVictoryPoints}
+                icon={<Check className="w-3.5 h-3.5" />}
                 onClick={handleAwardWinnerGlobalPoints}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-60 transition"
               >
-                <Check className="w-4 h-4" />
-                {awardedVictoryPoints ? '+5 Pts Awarded!' : 'Award +5 Win Bonus'}
-              </button>
+                {awardedVictoryPoints ? '+5 Awarded' : 'Award +5 Bonus'}
+              </PrimaryButton>
             </div>
           )}
-
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={handleResetGame}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition"
+        </RoundEndCard>
+      ) : turnStep === 'draw' ? (
+        /* STEP 1: Draw Card */
+        <StageCard
+          eyebrow={`${activeTeam.name} · ${
+            activeSpace.isCentral ? 'Cranium Central' : activeSpace.label
+          }`}
+          title={canChooseAnyDeck ? 'Choose a Deck' : `Ready for ${chosenDeckMeta.name}`}
+          accentColor={chosenDeckMeta.hex}
+          footer={
+            <PrimaryButton
+              fullWidth
+              size="lg"
+              accentColor={chosenDeckMeta.buttonBg}
+              icon={getDeckIcon(selectedDeck)}
+              onClick={() => handleDrawAndPlay(selectedDeck)}
             >
-              <RotateCcw className="w-4 h-4" />
-              Play Another Orbit
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Interactive SVG Planet Cranium Board */}
-      <PlanetCraniumBoard
-        spaces={spaces}
-        teams={activeTeams}
-        teamPositions={teamPositions}
-        activeTeamKey={activeTeam.key}
-        canNudge={true}
-        onNudgeTeam={handleNudgeTeam}
-      />
-
-      {lastMoveBanner && (
-        <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-4 py-2.5 text-center text-xs sm:text-sm font-extrabold text-[#92400E]">
-          {lastMoveBanner}
-        </div>
-      )}
-
-      {/* Main Two-Column Play Area */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left: Active Turn Deck Selector + Card Stage + Outcome Buttons */}
-        <div className="lg:col-span-7 space-y-5">
-          {/* Active Team & Category Deck Picker */}
-          <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span
-                  className="w-8 h-8 rounded-full text-sm font-extrabold text-white flex items-center justify-center shadow-sm"
-                  style={{ backgroundColor: getMarkerColor(activeTeam.colorId).buttonBg }}
-                >
-                  {activeTeam.short}
-                </span>
-                <div>
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    Active Team&apos;s Turn
-                  </p>
-                  <h3 className="font-display text-lg font-extrabold text-[#1F2430] leading-tight">
-                    {activeTeam.name}{' '}
-                    <span className="text-xs font-bold text-[#6D28D9]">
-                      ({activeSpace.isCentral ? 'Cranium Central!' : `Space ${activeSpaceIdx + 1}`})
-                    </span>
-                  </h3>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-1">
-                {activeTeams.map((t, idx) => (
+              Draw {chosenDeckMeta.name} Card
+            </PrimaryButton>
+          }
+        >
+          {canChooseAnyDeck ? (
+            <div className="grid grid-cols-2 gap-2">
+              {CRANIUM_DECKS.map((deck) => {
+                const active = selectedDeck === deck.id;
+                const cleared =
+                  inCraniumCentral && (centralProgress[activeTeam.key] ?? []).includes(deck.id);
+                return (
                   <button
-                    key={t.key}
+                    key={deck.id}
                     type="button"
                     onClick={() => {
-                      setActiveTeamIdx(idx);
+                      setSelectedDeck(deck.id);
                       playClick(soundEnabled);
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition ${
-                      idx === activeTeamIdx % activeTeams.length
-                        ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                        : 'bg-white text-[#525B6E] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                    }`}
+                    className="rounded-xl p-3 text-left border-2 transition flex flex-col gap-1"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: deck.buttonBg,
+                            borderColor: deck.buttonBg,
+                            color: '#FFFFFF',
+                          }
+                        : {
+                            backgroundColor: deck.softBg,
+                            borderColor: deck.borderHex,
+                            color: deck.softText,
+                          }
+                    }
                   >
-                    T{t.short}
+                    <div className="flex items-center justify-between">
+                      {getDeckIcon(deck.id)}
+                      {cleared && <Check className="w-3.5 h-3.5" />}
+                    </div>
+                    <span className="font-display text-sm font-extrabold leading-tight">
+                      {deck.name}
+                    </span>
                   </button>
-                ))}
+                );
+              })}
+            </div>
+          ) : (
+            <div
+              className="rounded-xl p-4 border-2 flex items-center justify-between gap-3"
+              style={{
+                backgroundColor: chosenDeckMeta.softBg,
+                borderColor: chosenDeckMeta.borderHex,
+                color: chosenDeckMeta.softText,
+              }}
+            >
+              <div className="flex items-center gap-2.5">
+                <span
+                  className="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: chosenDeckMeta.buttonBg }}
+                >
+                  {getDeckIcon(chosenDeckMeta.id)}
+                </span>
+                <div>
+                  <div className="font-display text-base font-extrabold text-[#1F2430]">
+                    {chosenDeckMeta.name}
+                  </div>
+                  <div className="text-xs font-bold opacity-80">
+                    Space {activeSpaceIdx + 1} of {spaces.length}
+                  </div>
+                </div>
               </div>
             </div>
-
-            {/* 4 Signature Color Decks */}
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-bold text-[#525B6E]">
-                {inCraniumCentral
-                  ? finaleMode === 'classic'
-                    ? 'Cranium Central Gauntlet: Complete 1 card from each of the 4 color decks!'
-                    : 'Cranium Central Quick Finale: Opponents pick 1 final deck color!'
-                  : canChooseAnyDeck
-                    ? 'Purple Planet Wild! Pick ANY of the 4 color decks below:'
-                    : `Landed on ${CRANIUM_DECK_MAP[activeSpace.color as CraniumDeckColor].name} — or tap any deck to override:`}
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {CRANIUM_DECKS.map((deck) => {
-                  const active = selectedDeck === deck.id;
-                  const clearedCentral =
-                    inCraniumCentral && (centralProgress[activeTeam.key] ?? []).includes(deck.id);
-                  return (
-                    <button
-                      key={deck.id}
-                      type="button"
-                      onClick={() => drawCard(deck.id)}
-                      className="rounded-xl p-2.5 text-left border-2 transition flex flex-col gap-1"
-                      style={
-                        active
-                          ? {
-                              backgroundColor: deck.buttonBg,
-                              borderColor: deck.buttonBg,
-                              color: '#FFFFFF',
-                            }
-                          : {
-                              backgroundColor: deck.softBg,
-                              borderColor: deck.borderHex,
-                              color: deck.softText,
-                            }
-                      }
+          )}
+        </StageCard>
+      ) : turnStep === 'play' ? (
+        /* STEP 2: Play Challenge */
+        <StageCard
+          accentColor={deckMeta.hex}
+          eyebrow={
+            <span className="inline-flex items-center gap-1.5">
+              <span>{deckMeta.name}</span>
+              <span>·</span>
+              <span>{currentCard.challengeType}</span>
+              {isAllPlay && (
+                <span className="px-1.5 py-0.5 rounded bg-[#B45309] text-white text-[10px]">
+                  ⚡ ALL-PLAY
+                </span>
+              )}
+            </span>
+          }
+          headerAction={
+            <SecondaryButton
+              size="sm"
+              variant="ghost"
+              icon={<Shuffle className="w-3.5 h-3.5" />}
+              onClick={() => drawCard(selectedDeck)}
+            >
+              Skip
+            </SecondaryButton>
+          }
+          footer={
+            isAllPlay ? (
+              <div className="w-full space-y-2">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
+                  ⚡ Tap All-Play Winner:
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {activeTeams.map((team) => (
+                    <PrimaryButton
+                      key={team.key}
+                      size="sm"
+                      fullWidth
+                      accentColor={getMarkerColor(team.colorId).buttonBg}
+                      onClick={() => handleAllPlayWinner(team.key)}
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        {getDeckIcon(deck.id)}
-                        {clearedCentral && <Check className="w-3.5 h-3.5" />}
-                      </div>
-                      <span className="font-display text-xs font-extrabold leading-tight">
-                        {deck.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Active Card Stage */}
-          <div className="cardstock-card rounded-2xl overflow-hidden">
-            <div className="h-2.5 w-full" style={{ backgroundColor: deckMeta.hex }} />
-            <div className="p-5 sm:p-6 space-y-4">
-              {/* Card Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider text-white"
-                    style={{ backgroundColor: deckMeta.buttonBg }}
+                      {team.name}
+                    </PrimaryButton>
+                  ))}
+                  <SecondaryButton
+                    size="sm"
+                    fullWidth
+                    onClick={() => handleAllPlayWinner('none')}
                   >
-                    {getDeckIcon(deckMeta.id)}
-                    {deckMeta.name}
-                  </span>
-                  <span
-                    className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold border"
-                    style={{
-                      backgroundColor: deckMeta.softBg,
-                      color: deckMeta.softText,
-                      borderColor: deckMeta.borderHex,
+                    Nobody
+                  </SecondaryButton>
+                </div>
+              </div>
+            ) : (
+              <div className="w-full grid grid-cols-2 gap-2">
+                <PrimaryButton
+                  fullWidth
+                  tone="emerald"
+                  size="lg"
+                  icon={<CheckCircle2 className="w-4 h-4" />}
+                  onClick={handleRegularSuccess}
+                >
+                  {inCraniumCentral ? 'Cleared!' : 'Got It!'}
+                </PrimaryButton>
+                <SecondaryButton
+                  fullWidth
+                  variant="danger"
+                  size="lg"
+                  icon={<XCircle className="w-4 h-4" />}
+                  onClick={handleCardMissed}
+                >
+                  Missed
+                </SecondaryButton>
+              </div>
+            )
+          }
+        >
+          <div className="space-y-3">
+            {/* Live Room Performer Picker */}
+            {sync.isLiveRoom && deckMeta.privacyMode === 'peek' && sync.members.length > 0 && (
+              <ChoicePills
+                label="Send Secret Clue Privately To"
+                value={performerMemberId ?? ''}
+                onChange={(id) => {
+                  setPerformerMemberId(id);
+                  playClick(soundEnabled);
+                }}
+                accentColor={deckMeta.buttonBg}
+                size="sm"
+                options={sync.members.map((m) => ({ value: m.id, label: m.name }))}
+              />
+            )}
+
+            {/* Peek Deck vs Reader Deck */}
+            {deckMeta.privacyMode === 'peek' ? (
+              <div className="space-y-2.5">
+                <PassPhoneCard
+                  mode="hold"
+                  markerColorId={deckMeta.id === 'blue' ? 'cobalt' : 'emerald'}
+                  title={currentCard.challengeType}
+                  hint={
+                    isAllPlay
+                      ? 'One performer per team peeks privately.'
+                      : 'Hold to peek privately.'
+                  }
+                  revealLabel="Hold to Peek Clue"
+                  resetKey={curtainKey}
+                >
+                  <div className="text-center space-y-1.5">
+                    <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
+                      {currentCard.prompt}
+                    </h3>
+                    <p className="text-xs font-semibold text-[#525B6E]">{currentCard.note}</p>
+                  </div>
+                </PassPhoneCard>
+
+                <div className="flex justify-end">
+                  <SecondaryButton
+                    size="sm"
+                    variant="ghost"
+                    icon={
+                      answerRevealed ? (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5" />
+                      )
+                    }
+                    onClick={() => {
+                      setAnswerRevealed((v) => !v);
+                      playClick(soundEnabled);
                     }}
                   >
-                    {currentCard.challengeType}
-                  </span>
-                  {isAllPlay && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#B45309] text-white">
-                      <Zap className="w-3.5 h-3.5" />
-                      All-Play!
-                    </span>
-                  )}
+                    {answerRevealed ? 'Hide Clue' : 'Reveal to Table'}
+                  </SecondaryButton>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  {!inCraniumCentral && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setManualAllPlay((v) => !v);
-                        playClick(soundEnabled);
-                      }}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition ${
-                        isAllPlay
-                          ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
-                          : 'bg-white text-[#525B6E] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                      }`}
-                    >
-                      ⚡ All-Play
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => drawCard(selectedDeck)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                  >
-                    <Shuffle className="w-3.5 h-3.5" />
-                    Skip Card
-                  </button>
-                </div>
+                {answerRevealed && (
+                  <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 text-center">
+                    <p className="font-display text-lg font-extrabold text-[#065F46]">
+                      {currentCard.answer}
+                    </p>
+                  </div>
+                )}
               </div>
+            ) : (
+              <div className="rounded-xl border border-[#E5DFD3] bg-[#FAF7F2] p-4 space-y-3">
+                <h3 className="font-display text-lg sm:text-xl font-extrabold text-[#1F2430] leading-snug text-center">
+                  {currentCard.prompt}
+                </h3>
 
-              <p className="text-xs font-semibold text-[#525B6E]">{deckMeta.instruction}</p>
-
-              {/* Live Room Performer Picker for Peek Decks */}
-              {sync.isLiveRoom && deckMeta.privacyMode === 'peek' && sync.members.length > 0 && (
-                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#1F2430]">
-                    Send secret clue privately to:
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {sync.members.map((m) => {
-                      const active = performerMemberId === m.id;
+                {currentCard.options && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {currentCard.options.map((opt, idx) => {
+                      const isCorrect = answerRevealed && opt === currentCard.answer;
                       return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => {
-                            setPerformerMemberId(m.id);
-                            playClick(soundEnabled);
-                          }}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border transition ${
-                            active
-                              ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                              : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                        <div
+                          key={opt}
+                          className={`px-3 py-2 rounded-xl border text-sm font-bold ${
+                            isCorrect
+                              ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+                              : 'bg-white border-[#D3C9B8] text-[#1F2430]'
                           }`}
                         >
-                          {m.name}
-                        </button>
+                          <span className="font-extrabold mr-1.5 text-[#6D28D9]">
+                            {String.fromCharCode(65 + idx)}.
+                          </span>
+                          {opt}
+                        </div>
                       );
                     })}
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Card Body: Hold-to-Peek for Creative Cat / Star Performer, Reader + Hidden Answer for Data Head / Word Worm */}
-              {deckMeta.privacyMode === 'peek' ? (
-                <div className="space-y-3">
-                  <PrivacyCurtain
-                    mode="hold"
-                    markerColorId={deckMeta.id === 'blue' ? 'cobalt' : 'emerald'}
-                    title={
-                      deckMeta.id === 'blue'
-                        ? `Whiteboard ${currentCard.challengeType}`
-                        : `Star Performer · ${currentCard.challengeType}`
-                    }
-                    subtitle={
-                      isAllPlay
-                        ? 'ALL-PLAY! Let one sketcher/performer from EACH team peek privately, then race!'
-                        : 'Press & hold to peek privately — release immediately before turning the phone!'
-                    }
-                    revealLabel="Hold to Peek at Clue"
-                    resetKey={curtainKey}
-                  >
-                    <div className="text-center space-y-2">
-                      <span
-                        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border"
-                        style={{
-                          backgroundColor: deckMeta.softBg,
-                          color: deckMeta.softText,
-                          borderColor: deckMeta.borderHex,
-                        }}
-                      >
-                        {currentCard.challengeType}
-                      </span>
-                      <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                        {currentCard.prompt}
-                      </h3>
-                      <p className="text-xs font-semibold text-[#525B6E]">{currentCard.note}</p>
-                    </div>
-                  </PrivacyCurtain>
-
-                  <div className="flex items-center justify-end">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAnswerRevealed((v) => !v);
-                        playClick(soundEnabled);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                    >
-                      {answerRevealed ? (
-                        <>
-                          <EyeOff className="w-3.5 h-3.5" /> Hide Clue From Table
-                        </>
+                <div className="pt-2 border-t border-[#E5DFD3] flex flex-col items-center gap-2">
+                  <SecondaryButton
+                    size="sm"
+                    icon={
+                      answerRevealed ? (
+                        <EyeOff className="w-3.5 h-3.5" />
                       ) : (
-                        <>
-                          <Eye className="w-3.5 h-3.5" /> Reveal Clue to Table
-                        </>
-                      )}
-                    </button>
-                  </div>
+                        <Eye className="w-3.5 h-3.5" />
+                      )
+                    }
+                    onClick={() => {
+                      setAnswerRevealed((v) => !v);
+                      playClick(soundEnabled);
+                    }}
+                  >
+                    {answerRevealed ? 'Hide Answer' : 'Reveal Answer'}
+                  </SecondaryButton>
 
                   {answerRevealed && (
-                    <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3.5 text-center">
-                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
-                        Revealed Clue
-                      </p>
-                      <p className="font-display text-xl font-extrabold text-[#065F46]">
+                    <div className="w-full rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 text-center">
+                      <p className="font-display text-lg font-extrabold text-[#065F46]">
                         {currentCard.answer}
                       </p>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-[#E5DFD3] bg-[#FAF7F2] p-5 sm:p-6 space-y-4">
-                  <div className="text-center space-y-3">
-                    <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] leading-snug">
-                      {currentCard.prompt}
-                    </h3>
-
-                    {currentCard.options && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-left">
-                        {currentCard.options.map((opt, idx) => {
-                          const isCorrectOpt = answerRevealed && opt === currentCard.answer;
-                          return (
-                            <div
-                              key={opt}
-                              className={`px-3.5 py-2.5 rounded-xl border text-sm font-bold transition ${
-                                isCorrectOpt
-                                  ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
-                                  : 'bg-white border-[#D3C9B8] text-[#1F2430]'
-                              }`}
-                            >
-                              <span className="font-extrabold mr-1.5 text-[#6D28D9]">
-                                {String.fromCharCode(65 + idx)}.
-                              </span>
-                              {opt}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-2 border-t border-[#E5DFD3] flex flex-col items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAnswerRevealed((v) => !v);
-                        playClick(soundEnabled);
-                      }}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                    >
-                      {answerRevealed ? (
-                        <>
-                          <EyeOff className="w-4 h-4" /> Hide Verified Answer
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="w-4 h-4" /> Reveal Verified Answer
-                        </>
-                      )}
-                    </button>
-
-                    {answerRevealed && (
-                      <div className="w-full rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 text-center space-y-1">
-                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
-                          Verified Answer
-                        </p>
-                        <p className="font-display text-xl sm:text-2xl font-extrabold text-[#065F46] tracking-wide">
-                          {currentCard.answer}
-                        </p>
-                        <p className="text-xs font-semibold text-[#047857]">{currentCard.note}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Resolution Actions: Regular vs All-Play Winner Selector */}
-              {!dieUnlocked && !winningTeam && (
-                <div className="pt-2 border-t border-[#EDE7DC]">
-                  {isAllPlay ? (
-                    <div className="space-y-2.5">
-                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#92400E] flex items-center gap-1.5">
-                        <Zap className="w-4 h-4 text-[#B45309]" />
-                        All-Play! Tap the Winning Team for a Bonus Color Die Roll:
+                      <p className="text-xs font-semibold text-[#047857] mt-0.5">
+                        {currentCard.note}
                       </p>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {activeTeams.map((team) => {
-                          const color = getMarkerColor(team.colorId);
-                          return (
-                            <button
-                              key={team.key}
-                              type="button"
-                              onClick={() => handleAllPlayWinner(team.key)}
-                              className="px-3 py-2.5 rounded-xl text-xs font-extrabold text-white shadow-sm transition hover:brightness-95 truncate"
-                              style={{ backgroundColor: color.buttonBg }}
-                            >
-                              ⚡ {team.name}
-                            </button>
-                          );
-                        })}
-                        <button
-                          type="button"
-                          onClick={() => handleAllPlayWinner('none')}
-                          className="px-3 py-2.5 rounded-xl text-xs font-bold text-[#525B6E] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                        >
-                          Nobody Got It
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={handleRegularSuccess}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        {inCraniumCentral
-                          ? 'Nailed It! Check Off Color'
-                          : 'Got It! Unlock Color Die'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleCardMissed}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] hover:bg-[#FEE2E2] transition"
-                      >
-                        <XCircle className="w-4 h-4" />
-                        Missed · Next Team
-                      </button>
                     </div>
                   )}
                 </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Animated Color Die Roller + 60s Timer + Cranium Central Finale Checklist */}
-        <div className="lg:col-span-5 space-y-5">
-          {/* Animated Color Die Roller */}
-          <div
-            className={`cardstock-card rounded-2xl p-5 text-center space-y-3.5 transition ${
-              dieUnlocked ? 'ring-2 ring-[#6D28D9] shadow-md' : ''
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                <Dices className="w-4 h-4 text-[#6D28D9]" />
-                Cranium Color Die
-              </span>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
-                  dieUnlocked
-                    ? 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]'
-                    : 'bg-[#FAF7F2] text-[#525B6E] border border-[#D3C9B8]'
-                }`}
-              >
-                {dieUnlocked ? `Unlocked: ${rollerTeam.name}` : 'Solve Card to Unlock'}
-              </span>
-            </div>
-
-            <div className="flex flex-col items-center py-1">
-              <div
-                className={`w-24 h-24 rounded-3xl flex flex-col items-center justify-center text-white shadow-lg border-4 border-white transition-transform duration-150 ${
-                  rollingDie ? 'scale-110 rotate-12' : 'scale-100'
-                }`}
-                style={{ backgroundColor: activeDieMeta.bg }}
-              >
-                <Dices className="w-8 h-8 mb-1" />
-                <span className="font-display text-sm font-extrabold uppercase tracking-wide">
-                  {activeDieMeta.shortLabel}
-                </span>
               </div>
-              <p className="mt-2.5 text-xs font-bold text-[#1F2430]">{activeDieMeta.label}</p>
-            </div>
+            )}
 
-            <button
-              type="button"
-              disabled={!dieUnlocked || rollingDie || Boolean(winningTeam)}
-              onClick={handleRollColorDie}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-45 shadow-sm transition"
-            >
-              <Dices className="w-4 h-4" />
-              {rollingDie
-                ? 'Rolling Color Die…'
-                : dieUnlocked
-                  ? `Roll Color Die for ${rollerTeam.name}!`
-                  : 'Complete a Card to Roll'}
-            </button>
+            {/* Sleek Inline 60s Sand Timer */}
+            <InlineSandTimer
+              totalSeconds={timerTotal}
+              remainingSeconds={timerRemaining}
+              running={timerRunning}
+              finished={timerFinished}
+              canControl={true}
+              onStart={startTimer}
+              onPause={pauseTimer}
+              onReset={() => resetTimer(timerTotal)}
+            />
           </div>
-
-          {/* Synchronized 60-Second Timer */}
-          <CraniumTimerWidget
-            totalSeconds={timerTotal}
-            remainingSeconds={timerRemaining}
-            running={timerRunning}
-            finished={timerFinished}
-            canControl={true}
-            onStart={startTimer}
-            onPause={pauseTimer}
-            onReset={() => resetTimer(timerTotal)}
-            onSelectPreset={(secs) => {
-              resetTimer(secs);
-              playClick(soundEnabled);
-            }}
-          />
-
-          {/* Cranium Central Finale Checklist */}
-          <div className="cardstock-card rounded-2xl p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-base font-extrabold text-[#1F2430] flex items-center gap-2">
-                <Crown className="w-4 h-4 text-[#6D28D9]" />
-                Cranium Central Finale
-              </h3>
-              <span className="text-[11px] font-bold text-[#525B6E]">
-                {finaleMode === 'quick' ? 'Quick (1 Card)' : 'Classic (4 Colors)'}
+        </StageCard>
+      ) : (
+        /* STEP 3: Roll Color Die */
+        <StageCard
+          eyebrow={rollerTeam.name}
+          title={rollFinishedForTurn ? 'Orbit Updated!' : 'Roll the Color Die'}
+          accentColor={activeDieMeta.bg}
+          footer={
+            rollFinishedForTurn ? (
+              <PrimaryButton
+                fullWidth
+                size="lg"
+                tone="plum"
+                trailingIcon={<ArrowRight className="w-4 h-4" />}
+                onClick={() => advanceToNextTeam(1)}
+              >
+                Next Team ({nextTeamName})
+              </PrimaryButton>
+            ) : (
+              <PrimaryButton
+                fullWidth
+                size="lg"
+                tone="plum"
+                disabled={rollingDie}
+                icon={<Dices className="w-5 h-5" />}
+                onClick={handleRollColorDie}
+              >
+                {rollingDie ? 'Rolling…' : `Roll Color Die for ${rollerTeam.name}`}
+              </PrimaryButton>
+            )
+          }
+        >
+          <div className="py-4 flex flex-col items-center space-y-2.5">
+            <div
+              className={`w-24 h-24 rounded-3xl flex flex-col items-center justify-center text-white shadow-lg border-4 border-white transition-transform duration-150 ${
+                rollingDie ? 'scale-110 rotate-12' : 'scale-100'
+              }`}
+              style={{ backgroundColor: activeDieMeta.bg }}
+            >
+              <Dices className="w-8 h-8 mb-1" />
+              <span className="font-display text-sm font-extrabold uppercase tracking-wide">
+                {activeDieMeta.shortLabel}
               </span>
             </div>
-            <p className="text-xs text-[#525B6E]">
-              {finaleMode === 'quick'
-                ? 'Reach Cranium Central and win 1 final card of your opponents’ choice!'
-                : 'Reach Cranium Central and check off all 4 decks (Blue, Red, Yellow, Green) to win!'}
-            </p>
+            <p className="text-sm font-extrabold text-[#1F2430]">{activeDieMeta.label}</p>
+          </div>
+        </StageCard>
+      )}
 
-            <div className="space-y-2">
-              {activeTeams.map((team) => {
+      {/* Cranium Central Finale Checklist — ONLY shown once a team reaches Central */}
+      {anyTeamAtCentral && !winningTeam && (
+        <StageCard
+          eyebrow={finaleMode === 'quick' ? 'Quick Finale (1 Card)' : '4-Color Gauntlet'}
+          title="Cranium Central Finale"
+          accentColor="#6D28D9"
+        >
+          <div className="space-y-2">
+            {activeTeams
+              .filter((team) => (teamPositions[team.key] ?? 0) >= spaces.length - 1)
+              .map((team) => {
                 const done = centralProgress[team.key] ?? [];
-                const atCentral = (teamPositions[team.key] ?? 0) >= spaces.length - 1;
                 return (
                   <div
                     key={team.key}
-                    className={`rounded-xl border p-2.5 flex items-center justify-between gap-2 ${
-                      atCentral
-                        ? 'bg-[#F5F3FF] border-[#C4B5FD]'
-                        : 'bg-[#FAF7F2] border-[#E5DFD3]'
-                    }`}
+                    className="rounded-xl border border-[#C4B5FD] bg-[#F5F3FF] p-2.5 flex items-center justify-between gap-2"
                   >
                     <span className="text-xs font-extrabold text-[#1F2430] truncate">
                       {team.name}
@@ -2305,45 +1940,25 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
                   </div>
                 );
               })}
-            </div>
-
-            {recentLog.length > 0 && (
-              <div className="pt-3 border-t border-[#EDE7DC] space-y-1.5">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Recent Orbit Log
-                </p>
-                {recentLog.slice(0, 5).map((entry, idx) => {
-                  const dMeta = CRANIUM_DECK_MAP[entry.deck];
-                  return (
-                    <div
-                      key={`${entry.teamName}-${idx}`}
-                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-[#E5DFD3] text-[11px]"
-                    >
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: dMeta.hex }}
-                        />
-                        <span className="font-extrabold text-[#1F2430] truncate">
-                          {entry.teamName}
-                        </span>
-                        <span className="text-[#525B6E] truncate">· {entry.challengeType}</span>
-                      </div>
-                      <span
-                        className={`font-extrabold shrink-0 ${
-                          entry.success ? 'text-[#047857]' : 'text-[#991B1B]'
-                        }`}
-                      >
-                        {entry.note}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </div>
-        </div>
-      </div>
+        </StageCard>
+      )}
+
+      {/* Collapsible SVG Planet Cranium Track Map */}
+      <CollapsiblePanel
+        title="Track Map"
+        badge={`${activeSpaceIdx + 1}/${spaces.length}`}
+        icon={<Orbit className="w-4 h-4" />}
+      >
+        <PlanetCraniumBoard
+          spaces={spaces}
+          teams={activeTeams}
+          teamPositions={teamPositions}
+          activeTeamKey={activeTeam.key}
+          canNudge={true}
+          onNudgeTeam={handleNudgeTeam}
+        />
+      </CollapsiblePanel>
     </div>
   );
 };

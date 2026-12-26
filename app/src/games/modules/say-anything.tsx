@@ -4,9 +4,7 @@ import {
   Shuffle,
   Lock,
   Sparkles,
-  Trophy,
   Check,
-  Timer,
   ArrowRight,
   Heart,
   Crown,
@@ -15,9 +13,21 @@ import {
   Radio,
   RotateCcw,
   Users,
+  SkipForward,
 } from 'lucide-react';
 import type { GameCompanionProps, MarkerColorId } from '../../types/game';
-import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PassPhoneCard,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playChime, playClick } from '../../utils/audio';
@@ -142,8 +152,6 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
-  openTimer,
   soundEnabled,
 }) => {
   const sync = useGameSync<SayAnythingPublicState, SayAnythingPrivateState>(game.id);
@@ -167,6 +175,8 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
 
   // Select-O-Matic secret state (Host authoritative)
   const [curtainKey, setCurtainKey] = useState(0);
+  const [showPickerStep, setShowPickerStep] = useState(false);
+  const [showNoteInput, setShowNoteInput] = useState(false);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [pickNote, setPickNote] = useState('');
   const [pickLocked, setPickLocked] = useState(false);
@@ -493,36 +503,33 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
     };
 
     return (
-      <div className="space-y-5">
-        {/* Guest Status Bar */}
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3.5 h-3.5" />
-              Live Table · Round {pub.round}
-              {isGuestCoop ? ` / ${pub.coopTargetRounds}` : ''}
+      <div className="space-y-3.5">
+        {/* Guest Compact Status Strip */}
+        <CompactScoreStrip
+          left={`Rd ${pub.round}${isGuestCoop ? `/${pub.coopTargetRounds}` : ''}`}
+          items={[
+            {
+              label: 'Judge',
+              value: `${pub.judgeName}${amJudge ? ' (You)' : ''}`,
+              tone: 'amber',
+            },
+            ...(isGuestCoop
+              ? [
+                  {
+                    label: 'Warmth',
+                    value: `${pub.coopScore}/${guestMaxScore}`,
+                    tone: 'coral' as const,
+                  },
+                ]
+              : []),
+          ]}
+          right={
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3 h-3" />
+              Live
             </span>
-            {isGuestCoop && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA]">
-                <Heart className="w-3.5 h-3.5 text-[#C2410C]" />
-                Warmth: {pub.coopScore} / {guestMaxScore}
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-              <Crown className="w-3.5 h-3.5" />
-              Judge: {pub.judgeName}
-              {amJudge ? ' (You!)' : ''}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={openScorekeeper}
-            className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            Scoreboard
-          </button>
-        </div>
+          }
+        />
 
         {/* Guest Co-op Friendship Rank Banner */}
         {guestCoopRank && (
@@ -905,6 +912,8 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   const resetRoundPick = () => {
     setSelectedSlotId(null);
     setPickNote('');
+    setShowNoteInput(false);
+    setShowPickerStep(false);
     setPickLocked(false);
     setPickRevealed(false);
     setGuestBets({});
@@ -1043,868 +1052,688 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   const hostIsJudge =
     !sync.isLiveRoom || Boolean(sync.me && judgePlayer && judgePlayer.id === sync.me.id);
 
+  const wizardStepIdx = pickRevealed ? 3 : pickLocked ? 2 : showPickerStep ? 1 : 0;
+
   return (
-    <div className="space-y-5">
-      {/* Top Bar, Mode Toggle & Vibe Filters */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
-            <button
-              type="button"
-              onClick={() => resetFullCoopOrMode('competitive')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                !isCoop
-                  ? 'bg-[#C2410C] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              Classic Competitive
-            </button>
-            <button
-              type="button"
-              onClick={() => resetFullCoopOrMode('coop')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                isCoop
-                  ? 'bg-[#C2410C] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              Co-op: Know Your Friend
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openTimer(45, true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <Timer className="w-3.5 h-3.5 text-[#EA580C]" />
-              45s Write Timer
-            </button>
-            <button
-              type="button"
-              onClick={reshuffleDeck}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <Shuffle className="w-3.5 h-3.5" />
-              Shuffle {SAY_ANYTHING_PROMPTS.length}
-            </button>
-            {isCoop && (
-              <button
-                type="button"
-                onClick={() => resetFullCoopOrMode('coop')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-[#C2410C] hover:bg-[#9A3412] transition"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                New Co-op
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA]">
-              Round {round}
-              {isCoop ? (
-                <> / {coopTargetRounds}</>
-              ) : (
-                activeRoster.length >= 3 && (
-                  <>
-                    {' '}
-                    / {activeRoster.length >= 7 ? activeRoster.length : activeRoster.length * 2}
-                  </>
-                )
-              )}
+    <div className="space-y-3">
+      {/* Compact 1-Line Status Strip */}
+      <CompactScoreStrip
+        left={
+          isCoop
+            ? `Rd ${round}/${coopTargetRounds}`
+            : `Round ${round}`
+        }
+        items={[
+          ...(judgePlayer
+            ? [
+                {
+                  label: 'Judge',
+                  value: judgePlayer.name,
+                  dotColor: getMarkerColor(judgePlayer.colorId).hex,
+                  tone: 'amber' as const,
+                },
+              ]
+            : []),
+          ...(isCoop
+            ? [
+                {
+                  label: 'Warmth',
+                  value: `${coopScore}/${coopMaxScore}`,
+                  tone: 'coral' as const,
+                },
+              ]
+            : []),
+        ]}
+        right={
+          sync.isLiveRoom ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3 h-3" />
+              {sync.members.length}
             </span>
-            {sync.isLiveRoom && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                <Radio className="w-3 h-3" />
-                Live · {sync.members.length}
-              </span>
-            )}
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-              Prompt {(deckIdx % filteredDeck.length) + 1} / {filteredDeck.length}
-            </span>
-            {judgePlayer && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                <Crown className="w-3.5 h-3.5" />
-                Judge: {judgePlayer.name}
-              </span>
-            )}
-          </div>
+          ) : undefined
+        }
+      />
 
-          {isCoop && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold text-[#525B6E]">Length:</span>
-              {activeRoster.length >= 3 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCoopCustomRounds(null);
-                    playClick(soundEnabled);
-                  }}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
-                    coopCustomRounds === null
-                      ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                  }`}
-                >
-                  1× Each ({activeRoster.length})
-                </button>
-              )}
-              {[6, 8, 10].map((len) => (
-                <button
-                  key={len}
-                  type="button"
-                  onClick={() => {
-                    setCoopCustomRounds(len);
-                    playClick(soundEnabled);
-                  }}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
-                    coopCustomRounds === len
-                      ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                  }`}
-                >
-                  {len} Rds
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Vibe Pills */}
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              setVibeFilter('all');
-              setDeckIdx(0);
-              resetRoundPick();
-              playClick(soundEnabled);
-            }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-              vibeFilter === 'all'
-                ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-            }`}
-          >
-            All Prompts ({SAY_ANYTHING_PROMPTS.length})
-          </button>
-          {SAY_ANYTHING_VIBES.map((v) => {
-            const active = vibeFilter === v.id;
-            return (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => {
-                  setVibeFilter(v.id);
-                  setDeckIdx(0);
-                  resetRoundPick();
-                  playClick(soundEnabled);
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                  active
-                    ? 'bg-[#C2410C] text-white border-[#C2410C]'
-                    : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                }`}
-              >
-                {v.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* 4-Step Wizard Bar */}
+      <GameStepBar
+        steps={[
+          'Read Prompt',
+          'Secret Pick',
+          isCoop ? 'Consensus' : 'Table Bets',
+          'Reveal & Score',
+        ]}
+        currentStep={wizardStepIdx}
+        accentColor={game.accentColor}
+        onBack={
+          wizardStepIdx === 1
+            ? () => setShowPickerStep(false)
+            : wizardStepIdx === 2 && hostIsJudge
+              ? () => {
+                  setPickLocked(false);
+                  setShowPickerStep(true);
+                  setCurtainKey((k) => k + 1);
+                }
+              : undefined
+        }
+      />
 
       {/* Cozy Co-op Friendship Rank Banner (After Final Round Reveal!) */}
       {coopRank && (
-        <div className="rounded-3xl bg-[#FFF7ED] border-2 border-[#C2410C] p-6 text-center shadow-sm space-y-3">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#C2410C] text-white">
-            <Heart className="w-3.5 h-3.5" />
-            {coopRank.badge} • {coopTargetRounds}-Round Rotation Complete
-          </span>
-          <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
-            {coopRank.title}
-          </h3>
-          <p className="text-sm font-semibold text-[#525B6E] max-w-lg mx-auto">
-            {coopRank.subtitle}
-          </p>
-          <div className="flex flex-wrap justify-center gap-2 pt-1">
-            <span className="px-3.5 py-1.5 rounded-xl bg-white border border-[#FED7AA] text-xs font-extrabold text-[#9A3412]">
-              Warmth Score: {coopScore} / {coopMaxScore}
-            </span>
-            <span className="px-3.5 py-1.5 rounded-xl bg-white border border-[#A7F3D0] text-xs font-extrabold text-[#065F46]">
+        <RoundEndCard
+          eyebrow={`${coopRank.badge} · Warmth ${coopScore}/${coopMaxScore}`}
+          title={coopRank.title}
+          detail={coopRank.subtitle}
+          tone="amber"
+          icon={<Heart className="w-5 h-5" />}
+          primaryAction={{
+            label: 'New Co-op Rotation',
+            onClick: () => resetFullCoopOrMode('coop'),
+            icon: <RotateCcw className="w-4 h-4" />,
+            tone: 'amber',
+          }}
+          secondaryAction={
+            players.length > 0 && !coopScoreSynced && coopScore > 0
+              ? {
+                  label: `Award +${Math.max(1, Math.round(coopScore / 2))} to All`,
+                  onClick: () => {
+                    const bonus = Math.max(1, Math.round(coopScore / 2));
+                    players.forEach((p) =>
+                      awardPoints(p.id, bonus, `Say Anything Co-op (${coopRank.title})`)
+                    );
+                    setCoopScoreSynced(true);
+                    playChime(soundEnabled);
+                  },
+                }
+              : undefined
+          }
+        >
+          <div className="flex flex-wrap gap-1.5 text-xs font-bold">
+            <span className="px-2.5 py-1 rounded-lg bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
               🎯 {coopBullseyes} Bullseye{coopBullseyes === 1 ? '' : 's'}
             </span>
-            <span className="px-3.5 py-1.5 rounded-xl bg-white border border-[#FDE68A] text-xs font-extrabold text-[#92400E]">
+            <span className="px-2.5 py-1 rounded-lg bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
               💛 {coopWarmReads} Warm Read{coopWarmReads === 1 ? '' : 's'}
             </span>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-            {players.length > 0 && !coopScoreSynced && coopScore > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  const bonus = Math.max(1, Math.round(coopScore / 2));
-                  players.forEach((p) =>
-                    awardPoints(p.id, bonus, `Say Anything Co-op (${coopRank.title})`)
-                  );
-                  setCoopScoreSynced(true);
-                  playChime(soundEnabled);
-                }}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-[#9A3412] bg-white border-2 border-[#C2410C] hover:bg-[#FFEDD5] transition"
-              >
-                <Sparkles className="w-4 h-4" />
-                Award +{Math.max(1, Math.round(coopScore / 2))} to All Players
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => resetFullCoopOrMode('coop')}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#C2410C] hover:bg-[#9A3412] transition"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Start Fresh Co-op Rotation
-            </button>
-          </div>
-        </div>
+        </RoundEndCard>
       )}
 
-      {/* Main Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left: Prompt Card + Secret Select-O-Matic */}
-        <div className="lg:col-span-7 space-y-5">
-          {/* Giant Judge Prompt */}
-          <div className="cardstock-card rounded-2xl p-6 sm:p-8">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <span
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border"
-                style={{
-                  backgroundColor: vibeMeta.softBg,
-                  color: vibeMeta.softText,
-                  borderColor: vibeMeta.border,
+      {/* STEP 1: READ PROMPT */}
+      {wizardStepIdx === 0 && (
+        <StageCard
+          eyebrow={
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px]"
+              style={{
+                backgroundColor: vibeMeta.softBg,
+                color: vibeMeta.softText,
+                borderColor: vibeMeta.border,
+              }}
+            >
+              <Heart className="w-3 h-3" />
+              {vibeMeta.label}
+            </span>
+          }
+          accentColor={game.accentColor}
+          headerAction={
+            <SecondaryButton
+              size="sm"
+              variant="outline"
+              icon={<SkipForward className="w-3.5 h-3.5" />}
+              onClick={() => nextPrompt(false)}
+            >
+              Skip
+            </SecondaryButton>
+          }
+          footer={
+            hostIsJudge ? (
+              <PrimaryButton
+                tone="amber"
+                size="lg"
+                fullWidth
+                icon={<Lock className="w-4 h-4" />}
+                onClick={() => {
+                  setShowPickerStep(true);
+                  playClick(soundEnabled);
                 }}
               >
-                <Heart className="w-3.5 h-3.5" />
-                {vibeMeta.label}
-              </span>
-              <button
-                type="button"
-                onClick={() => nextPrompt(false)}
-                className="text-xs font-bold text-[#525B6E] hover:text-[#1F2430] underline"
-              >
-                Skip Question
-              </button>
-            </div>
-
-            <div className="whiteboard-frame rounded-2xl p-6 sm:p-9 text-center">
-              <p className="text-xs font-bold uppercase tracking-widest text-[#6B7280] mb-3">
-                {judgePlayer ? `${judgePlayer.name} asks the table:` : 'Judge reads aloud:'}
-              </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] leading-snug">
-                &ldquo;{currentPrompt.text}&rdquo;
-              </h2>
-            </div>
-
-            <p className="mt-4 text-xs text-[#525B6E] text-center">
-              Everyone else writes 1 answer on their whiteboard and sets it face-up in the center
-              (no duplicate answers!).
+                Judge: Lock Secret Pick
+              </PrimaryButton>
+            ) : (
+              <div className="w-full rounded-xl bg-[#FFF7ED] border border-[#FED7AA] px-3.5 py-2.5 text-center text-xs font-bold text-[#9A3412]">
+                Waiting for <strong>{judgePlayer?.name}</strong> to lock their pick on their phone…
+              </div>
+            )
+          }
+        >
+          <div className="whiteboard-frame rounded-xl p-5 sm:p-7 text-center">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-[#6B7280] mb-2">
+              {judgePlayer ? `${judgePlayer.name} asks:` : 'Judge reads aloud:'}
             </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] leading-snug">
+              &ldquo;{currentPrompt.text}&rdquo;
+            </h2>
           </div>
+        </StageCard>
+      )}
 
-          {/* Secret Select-O-Matic Stage */}
-          {!pickLocked ? (
-            !hostIsJudge ? (
-              /* Live Table where a GUEST is the Judge — Host waits fairly without peeking! */
-              <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center border-2 border-[#EA580C]/40 space-y-3">
-                <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
-                  <Crown className="w-6 h-6" />
-                </div>
-                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                  Waiting for {judgePlayer?.name} to Lock Their Pick!
-                </h3>
-                <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-                  The Select-O-Matic is open privately on{' '}
-                  <strong>{judgePlayer?.name}&apos;s phone</strong> so you can write your own
-                  answer and guess fairly!
-                </p>
-              </div>
-            ) : (
-              <PrivacyCurtain
-                mode="tap"
-                playerName={judgePlayer?.name ?? 'Judge'}
-                markerColorId={judgePlayer?.colorId ?? 'coral'}
-                resetKey={curtainKey}
-                title={
-                  judgePlayer
-                    ? sync.isLiveRoom
-                      ? `Select-O-Matic: Your Secret Pick (${judgePlayer.name})`
-                      : `Select-O-Matic: Hand to ${judgePlayer.name}`
-                    : 'Select-O-Matic: Judge Eyes Only'
-                }
-                subtitle="After reading every whiteboard aloud, open this screen to secretly lock in your #1 favorite answer!"
-                revealLabel="Open Secret Select-O-Matic"
-                doneLabel={selectedSlotId ? 'Lock Secret Pick & Hide Screen' : 'Close Without Locking'}
-                onDone={() => {
-                  if (selectedSlotId) handleLockPick();
-                }}
-              >
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                      Tap Your Single Favorite Whiteboard
-                    </p>
-                    {nonJudgePlayers.length < 2 && (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-semibold text-[#525B6E]">Slots:</span>
-                        <select
-                          value={fallbackSlotCount}
-                          onChange={(e) => setFallbackSlotCount(Number(e.target.value))}
-                          className="px-2 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold"
-                        >
-                          {[3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => (
-                            <option key={n} value={n}>
-                              1–{n}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </div>
+      {/* STEP 2: JUDGE SECRET PICK (SELECT-O-MATIC) */}
+      {wizardStepIdx === 1 && (
+        <PassPhoneCard
+          mode="tap"
+          playerName={judgePlayer?.name ?? 'Judge'}
+          markerColorId={judgePlayer?.colorId ?? 'coral'}
+          resetKey={curtainKey}
+          title={
+            judgePlayer
+              ? sync.isLiveRoom
+                ? `Select-O-Matic (${judgePlayer.name})`
+                : `Pass to ${judgePlayer.name} (Judge)`
+              : 'Select-O-Matic (Judge Only)'
+          }
+          hint="Tap your single favorite whiteboard privately."
+          revealLabel="Open Select-O-Matic"
+          doneLabel={selectedSlotId ? 'Lock Secret Pick & Hide' : 'Close'}
+          onDone={() => {
+            if (selectedSlotId) handleLockPick();
+            else setShowPickerStep(false);
+          }}
+        >
+          <div className="space-y-3">
+            <p className="text-xs font-bold text-[#525B6E] text-center">
+              &ldquo;{currentPrompt.text}&rdquo;
+            </p>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {slots.map((slot) => {
-                      const active = selectedSlotId === slot.id;
-                      const color = getMarkerColor(slot.colorId);
-                      return (
-                        <button
-                          key={slot.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedSlotId(slot.id);
-                            playClick(soundEnabled);
-                          }}
-                          className={`p-3 rounded-xl border-2 text-left transition flex items-center gap-2.5 ${
-                            active
-                              ? 'text-white shadow-sm'
-                              : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#1F2430] hover:bg-white'
-                          }`}
-                          style={
-                            active
-                              ? { backgroundColor: color.buttonBg, borderColor: color.buttonBg }
-                              : undefined
-                          }
-                        >
-                          <span
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${
-                              active
-                                ? 'bg-white/20 text-white'
-                                : 'bg-white text-[#1F2430] border border-[#D3C9B8]'
-                            }`}
-                          >
-                            #{slot.slotNumber}
-                          </span>
-                          <span className="font-bold text-sm truncate">{slot.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-1">
-                      Optional Short Answer Label (shown on reveal)
-                    </label>
-                    <input
-                      type="text"
-                      value={pickNote}
-                      onChange={(e) => setPickNote(e.target.value)}
-                      placeholder="e.g. Teleporting to the fridge..."
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
-                    />
-                  </div>
-                </div>
-              </PrivacyCurtain>
-            )
-          ) : !pickRevealed ? (
-            isCoop ? (
-              /* CO-OP CONSENSUS DISCUSSION & 1ST/2ND PICK BOARD */
-              <div className="cardstock-card rounded-2xl p-6 sm:p-7 border-2 border-[#C2410C] space-y-4">
-                <div className="text-center space-y-1.5">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#C2410C] text-white">
-                    <Lock className="w-3.5 h-3.5" />
-                    Select-O-Matic Locked!
-                  </span>
-                  <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                    Discuss &amp; Lock the Table&apos;s Consensus Picks!
-                  </h3>
-                  <p className="text-xs sm:text-sm text-[#525B6E] max-w-md mx-auto">
-                    Everyone except <strong>{judgePlayer?.name ?? 'the Judge'}</strong> debates
-                    together: tap your <strong>1st Pick (+2 pts)</strong> and optional{' '}
-                    <strong>2nd Backup Pick (+1 pt)</strong>!
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {slots.map((slot) => {
-                    const isFirst = coopFirstPickId === slot.id;
-                    const isSecond = coopSecondPickId === slot.id;
-                    return (
-                      <button
-                        key={slot.id}
-                        type="button"
-                        onClick={() => handleToggleCoopPick(slot.id)}
-                        className={`p-3 rounded-xl border-2 text-left flex items-center justify-between gap-2 transition ${
-                          isFirst
-                            ? 'bg-[#C2410C] text-white border-[#9A3412] shadow-sm'
-                            : isSecond
-                              ? 'bg-[#FFFBEB] text-[#92400E] border-[#F59E0B]'
-                              : 'bg-[#FAF7F2] text-[#1F2430] border-[#E5DFD3] hover:bg-white'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`w-6 h-6 rounded-md text-[11px] font-extrabold flex items-center justify-center shrink-0 ${
-                              isFirst
-                                ? 'bg-white/20 text-white'
-                                : 'bg-white border border-[#D3C9B8] text-[#1F2430]'
-                            }`}
-                          >
-                            #{slot.slotNumber}
-                          </span>
-                          <span className="text-sm font-bold truncate">{slot.label}</span>
-                        </div>
-                        {isFirst && (
-                          <span className="px-2 py-0.5 rounded-full bg-white text-[#9A3412] text-[10px] font-extrabold shrink-0">
-                            🥇 1st (+2)
-                          </span>
-                        )}
-                        {isSecond && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#F59E0B] text-[#1F2430] text-[10px] font-extrabold shrink-0">
-                            🥈 2nd (+1)
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {(coopFirstPickId || coopSecondPickId) && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] px-3.5 py-2 text-xs">
-                    <span className="font-bold text-[#1F2430]">
-                      🥇 1st:{' '}
-                      <strong className="text-[#C2410C]">
-                        {slots.find((s) => s.id === coopFirstPickId)?.label ?? 'None'}
-                      </strong>
-                      {' · '}🥈 2nd:{' '}
-                      <strong className="text-[#92400E]">
-                        {slots.find((s) => s.id === coopSecondPickId)?.label ?? 'None'}
-                      </strong>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCoopFirstPickId(null);
-                        setCoopSecondPickId(null);
-                        playClick(soundEnabled);
-                      }}
-                      className="text-xs font-bold text-[#BE123C] hover:underline"
-                    >
-                      Clear Picks
-                    </button>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {slots.map((slot) => {
+                const active = selectedSlotId === slot.id;
+                const color = getMarkerColor(slot.colorId);
+                return (
                   <button
+                    key={slot.id}
                     type="button"
-                    disabled={!coopFirstPickId}
-                    onClick={handleRevealPick}
-                    className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-extrabold text-base text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-45 shadow-md transition"
-                  >
-                    <Eye className="w-5 h-5" />
-                    {hostIsJudge ? "Reveal Judge's Pick!" : "Reveal Judge's Pick (Host Override)"}
-                  </button>
-                  {hostIsJudge && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPickLocked(false);
-                        setCurtainKey((k) => k + 1);
-                      }}
-                      className="px-4 py-3.5 rounded-xl font-bold text-xs text-[#525B6E] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                    >
-                      Change Pick
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              /* Locked Mystery Banner While Players Place 2 Bets */
-              <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center border-2 border-[#C2410C] space-y-4">
-                <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] flex items-center justify-center">
-                  <Lock className="w-7 h-7" />
-                </div>
-                <div>
-                  <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#C2410C] text-white mb-2">
-                    Select-O-Matic Locked!
-                  </span>
-                  <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-                    Place Your 2 Star Tokens!
-                  </h3>
-                  <p className="text-sm text-[#525B6E] max-w-md mx-auto mt-1">
-                    Every player (except {judgePlayer?.name ?? 'the Judge'}) places{' '}
-                    <strong>2 Star Tokens</strong> on the whiteboard(s) they think the Judge picked — stack
-                    both on one answer or split them across two!
-                  </p>
-                  {sync.isLiveRoom &&
-                    Object.values(guestBets).filter(
-                      (b) => Object.values(b).reduce((s, n) => s + n, 0) > 0
-                    ).length > 0 && (
-                      <p className="mt-2 text-xs font-bold text-[#047857]">
-                        {
-                          Object.values(guestBets).filter(
-                            (b) => Object.values(b).reduce((s, n) => s + n, 0) > 0
-                          ).length
-                        }{' '}
-                        guest(s) locked digital Star Tokens on their phones!
-                      </p>
-                    )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={handleRevealPick}
-                    className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-extrabold text-base text-white bg-[#047857] hover:bg-[#065F46] shadow-md transition"
-                  >
-                    <Eye className="w-5 h-5" />
-                    {hostIsJudge ? "Reveal Judge's Pick!" : "Reveal Judge's Pick (Host Override)"}
-                  </button>
-                  {hostIsJudge && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPickLocked(false);
-                        setCurtainKey((k) => k + 1);
-                      }}
-                      className="px-4 py-3.5 rounded-xl font-bold text-xs text-[#525B6E] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                    >
-                      Change Pick
-                    </button>
-                  )}
-                </div>
-              </div>
-            )
-          ) : (
-            /* Revealed Favorite Celebration */
-            <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center border-2 border-[#059669] bg-[#ECFDF5]/60 space-y-3">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#047857] text-white">
-                <Sparkles className="w-3.5 h-3.5" />
-                {judgePlayer ? `${judgePlayer.name}'s Favorite Answer!` : "Judge's Favorite!"}
-              </span>
-              <div className="flex items-center justify-center gap-3 flex-wrap pt-1">
-                <span className="px-3.5 py-1.5 rounded-xl bg-[#1F2430] text-white font-display text-2xl font-extrabold">
-                  #{chosenSlot?.slotNumber}
-                </span>
-                <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                  {chosenSlot?.label}
-                </h3>
-              </div>
-              {pickNote.trim() && (
-                <p className="text-base font-bold text-[#065F46] italic">
-                  &ldquo;{pickNote.trim()}&rdquo;
-                </p>
-              )}
-              {isCoop && hostCoopRoundOutcome ? (
-                <div
-                  className={`mt-2 rounded-2xl border-2 px-4 py-3 text-center space-y-0.5 ${hostCoopRoundOutcome.tone}`}
-                >
-                  <div className="font-display text-lg font-extrabold">
-                    {hostCoopRoundOutcome.label}
-                  </div>
-                  <p className="text-xs font-semibold">{hostCoopRoundOutcome.sub}</p>
-                </div>
-              ) : (
-                <p className="text-xs font-semibold text-[#525B6E] pt-1">
-                  Now tap how many Star Tokens each player placed on this answer →
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Right Sidebar: Judge Picker + Interactive Betting Tally & Scorer */}
-        <div className="lg:col-span-5 cardstock-card rounded-2xl p-5 flex flex-col justify-between space-y-5">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                {isCoop ? 'Group Warmth & Rotation' : 'Judge & Pick Scorer'}
-              </h3>
-              <button
-                type="button"
-                onClick={openScorekeeper}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-              >
-                <Trophy className="w-3.5 h-3.5" />
-                Scoreboard
-              </button>
-            </div>
-
-            {/* Co-op Group Warmth Dashboard */}
-            {isCoop && (
-              <div className="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#9A3412]">
-                    Group Warmth Score
-                  </span>
-                  <span className="font-display text-2xl font-extrabold text-[#C2410C] tabular-nums">
-                    {coopScore}{' '}
-                    <span className="text-xs font-sans font-bold text-[#9A3412]">
-                      / {coopMaxScore}
-                    </span>
-                  </span>
-                </div>
-                <div className="h-2.5 rounded-full bg-white border border-[#FED7AA] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#C2410C] transition-all duration-500"
-                    style={{
-                      width: `${Math.min(100, coopMaxScore > 0 ? (coopScore / coopMaxScore) * 100 : 0)}%`,
+                    onClick={() => {
+                      setSelectedSlotId(slot.id);
+                      playClick(soundEnabled);
                     }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-bold text-[#7C2D12]">
-                  <span>🎯 Bullseyes: {coopBullseyes}</span>
-                  <span>💛 Warm Reads: {coopWarmReads}</span>
-                  <span>Rds: {coopHistory.length}/{coopTargetRounds}</span>
-                </div>
-              </div>
-            )}
+                    className={`p-2.5 rounded-xl border-2 text-left transition flex items-center gap-2 ${
+                      active
+                        ? 'text-white shadow-sm'
+                        : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#1F2430] hover:bg-white'
+                    }`}
+                    style={
+                      active
+                        ? { backgroundColor: color.buttonBg, borderColor: color.buttonBg }
+                        : undefined
+                    }
+                  >
+                    <span
+                      className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
+                        active
+                          ? 'bg-white/20 text-white'
+                          : 'bg-white text-[#1F2430] border border-[#D3C9B8]'
+                      }`}
+                    >
+                      #{slot.slotNumber}
+                    </span>
+                    <span className="font-bold text-xs sm:text-sm truncate">{slot.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-            {/* Judge Selector */}
-            {activeRoster.length > 0 && (
-              <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5">
-                  Round {round} Judge
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {activeRoster.map((p, idx) => {
-                    const active = idx === judgeIndex % activeRoster.length;
-                    const c = getMarkerColor(p.colorId);
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setJudgeIndex(idx);
-                          resetRoundPick();
-                          playClick(soundEnabled);
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
-                          active
-                            ? 'text-white'
-                            : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                        }`}
-                        style={
-                          active
-                            ? { backgroundColor: c.buttonBg, borderColor: c.buttonBg }
-                            : undefined
-                        }
-                      >
-                        <span
-                          className="w-2 h-2 rounded-full"
-                          style={{ backgroundColor: active ? '#FFFFFF' : c.hex }}
-                        />
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {isCoop ? (
-              <>
-                <div className="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3 text-xs text-[#7C2D12] space-y-1">
-                  <p className="font-extrabold uppercase tracking-wider text-[11px] text-[#9A3412]">
-                    Know Your Friend Co-op Scoring
-                  </p>
-                  <p>• <strong>+2 pts (Bullseye!)</strong> — 1st Consensus Pick matches Judge&apos;s favorite</p>
-                  <p>• <strong>+1 pt (Warm Read!)</strong> — 2nd Backup Pick matches Judge&apos;s favorite</p>
-                  <p>• <strong>0 pts (Plot Twist)</strong> — Judge surprised the whole table!</p>
-                </div>
-
-                {coopHistory.length > 0 ? (
-                  <div className="space-y-2">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                      Co-op Round History ({coopHistory.length} / {coopTargetRounds})
-                    </p>
-                    <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
-                      {coopHistory.map((h) => (
-                        <div
-                          key={h.round}
-                          className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
-                            h.points === 2
-                              ? 'bg-[#ECFDF5] border-[#A7F3D0]'
-                              : h.points === 1
-                                ? 'bg-[#FFFBEB] border-[#FDE68A]'
-                                : 'bg-[#FAF7F2] border-[#E5DFD3]'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="font-bold text-[#1F2430] truncate">
-                              R{h.round} · {h.judgeName} picked {h.judgePickLabel}
-                            </div>
-                            <div className="text-[11px] text-[#525B6E] truncate">
-                              1st: {h.firstPickLabel ?? '—'}
-                              {h.secondPickLabel ? ` · 2nd: ${h.secondPickLabel}` : ''}
-                            </div>
-                          </div>
-                          <span
-                            className={`px-2 py-0.5 rounded-lg font-extrabold shrink-0 ${
-                              h.points === 2
-                                ? 'bg-[#047857] text-white'
-                                : h.points === 1
-                                  ? 'bg-[#B45309] text-white'
-                                  : 'bg-white text-[#525B6E] border border-[#D3C9B8]'
-                            }`}
-                          >
-                            +{h.points}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-xs text-[#525B6E] text-center">
-                    <Heart className="w-6 h-6 text-[#C2410C] mx-auto mb-1.5" />
-                    Lock the Judge&apos;s secret pick, discuss as a group, and reveal to score your
-                    first Warmth Points!
-                  </div>
-                )}
-              </>
+            {showNoteInput ? (
+              <input
+                type="text"
+                value={pickNote}
+                onChange={(e) => setPickNote(e.target.value)}
+                placeholder="Optional answer label (shown on reveal)…"
+                className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+              />
             ) : (
-              <>
-                <div className="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3 text-xs text-[#7C2D12] space-y-1">
-                  <p className="font-extrabold uppercase tracking-wider text-[11px] text-[#9A3412]">
-                    Say Anything Scoring
-                  </p>
-                  <p>• <strong>+1 pt</strong> — Author of the Judge&apos;s favorite answer</p>
-                  <p>• <strong>+1 pt per token</strong> — Each Star Token placed on that answer (0–2)</p>
-                  <p>• <strong>Judge Bonus</strong> — +1 pt per token on their favorite (<strong>max 3 pts</strong>)</p>
-                </div>
-
-                {activeRoster.length < 2 ? (
-                  <p className="text-xs text-[#525B6E]">
-                    Add at least 2 players in the Scorekeeper drawer to track Judge rotations and
-                    auto-award winning picks + capped Judge bonuses!
-                  </p>
-                ) : !pickRevealed ? (
-                  <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-xs text-[#525B6E] text-center">
-                    <Coins className="w-6 h-6 text-[#D97706] mx-auto mb-1.5" />
-                    Lock and reveal the Judge&apos;s secret pick to tally Star Tokens &amp; award
-                    points automatically!
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                      How Many Star Tokens Did Each Player Put on This Answer?
-                    </p>
-
-                    {nonJudgePlayers.map((p) => {
-                      const chips = winningChips[p.id] || 0;
-                      const isAuthor = chosenSlot?.playerId === p.id;
-                      const color = getMarkerColor(p.colorId);
-                      return (
-                        <div
-                          key={p.id}
-                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
-                            isAuthor
-                              ? 'bg-[#ECFDF5] border-[#059669]'
-                              : 'bg-[#FAF7F2] border-[#E5DFD3]'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className="w-3 h-3 rounded-full shrink-0"
-                                style={{ backgroundColor: color.hex }}
-                              />
-                              <span className="text-sm font-bold text-[#1F2430] truncate">
-                                {p.name}
-                              </span>
-                            </div>
-                            {isAuthor && (
-                              <span className="text-[10px] font-extrabold text-[#065F46] uppercase">
-                                ★ Favorite Author (+1)
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            {([0, 1, 2] as const).map((val) => (
-                              <button
-                                key={val}
-                                type="button"
-                                disabled={roundScored}
-                                onClick={() => setPlayerChips(p.id, val)}
-                                className={`w-9 h-8 rounded-lg text-xs font-extrabold border transition ${
-                                  chips === val
-                                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
-                                    : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                                }`}
-                              >
-                                {val === 0 ? '0' : `+${val}`}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-
-                    {judgePlayer && (
-                      <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2.5 flex items-center justify-between text-xs">
-                        <span className="font-bold text-[#92400E]">
-                          Judge Bonus ({judgePlayer.name}, max 3)
-                        </span>
-                        <span className="font-extrabold text-sm text-[#B45309]">+{judgeBonus} pts</span>
-                      </div>
-                    )}
-
-                    {!roundScored ? (
-                      <button
-                        type="button"
-                        onClick={commitRoundScores}
-                        className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
-                      >
-                        <Check className="w-4 h-4" />
-                        Award Round Points to Scorekeeper
-                      </button>
-                    ) : (
-                      <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-4 py-3 text-xs font-bold text-[#065F46] flex items-center gap-2">
-                        <Check className="w-4 h-4" />
-                        Round {round} points added to the Scorekeeper!
-                      </div>
-                    )}
-                  </div>
-                )}
-              </>
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowNoteInput(true)}
+                  className="text-xs font-bold text-[#525B6E] hover:text-[#1F2430] hover:underline"
+                >
+                  + Add Answer Note
+                </button>
+              </div>
             )}
           </div>
+        </PassPhoneCard>
+      )}
 
-          <div className="pt-4 border-t border-[#E5DFD3]">
-            <button
-              type="button"
+      {/* STEP 3: TABLE BETS OR CO-OP CONSENSUS */}
+      {wizardStepIdx === 2 && (
+        isCoop ? (
+          <StageCard
+            eyebrow="Select-O-Matic Locked"
+            title="Lock Table Consensus Picks"
+            hint="Tap 1st Pick (+2) and optional 2nd Backup (+1)."
+            accentColor={game.accentColor}
+            footer={
+              <PrimaryButton
+                tone="emerald"
+                size="lg"
+                fullWidth
+                disabled={!coopFirstPickId}
+                icon={<Eye className="w-5 h-5" />}
+                onClick={handleRevealPick}
+              >
+                Reveal Judge&apos;s Pick
+              </PrimaryButton>
+            }
+          >
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {slots.map((slot) => {
+                  const isFirst = coopFirstPickId === slot.id;
+                  const isSecond = coopSecondPickId === slot.id;
+                  return (
+                    <button
+                      key={slot.id}
+                      type="button"
+                      onClick={() => handleToggleCoopPick(slot.id)}
+                      className={`p-3 rounded-xl border-2 text-left flex items-center justify-between gap-2 transition ${
+                        isFirst
+                          ? 'bg-[#C2410C] text-white border-[#9A3412] shadow-sm'
+                          : isSecond
+                            ? 'bg-[#FFFBEB] text-[#92400E] border-[#F59E0B]'
+                            : 'bg-[#FAF7F2] text-[#1F2430] border-[#E5DFD3] hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-6 h-6 rounded-md text-[11px] font-extrabold flex items-center justify-center shrink-0 ${
+                            isFirst
+                              ? 'bg-white/20 text-white'
+                              : 'bg-white border border-[#D3C9B8] text-[#1F2430]'
+                          }`}
+                        >
+                          #{slot.slotNumber}
+                        </span>
+                        <span className="text-sm font-bold truncate">{slot.label}</span>
+                      </div>
+                      {isFirst && (
+                        <span className="px-2 py-0.5 rounded-full bg-white text-[#9A3412] text-[10px] font-extrabold shrink-0">
+                          🥇 1st (+2)
+                        </span>
+                      )}
+                      {isSecond && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#F59E0B] text-[#1F2430] text-[10px] font-extrabold shrink-0">
+                          🥈 2nd (+1)
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(coopFirstPickId || coopSecondPickId) && (
+                <div className="flex items-center justify-between text-xs px-1">
+                  <span className="font-bold text-[#525B6E]">
+                    🥇 {slots.find((s) => s.id === coopFirstPickId)?.label ?? '—'}
+                    {coopSecondPickId
+                      ? ` · 🥈 ${slots.find((s) => s.id === coopSecondPickId)?.label}`
+                      : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCoopFirstPickId(null);
+                      setCoopSecondPickId(null);
+                      playClick(soundEnabled);
+                    }}
+                    className="font-bold text-[#BE123C] hover:underline"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+            </div>
+          </StageCard>
+        ) : (
+          <StageCard
+            eyebrow="Select-O-Matic Locked"
+            title="Place Your 2 Star Tokens!"
+            hint={`Everyone except ${judgePlayer?.name ?? 'the Judge'} bets 2 tokens on the whiteboards.`}
+            accentColor={game.accentColor}
+            footer={
+              <PrimaryButton
+                tone="emerald"
+                size="lg"
+                fullWidth
+                icon={<Eye className="w-5 h-5" />}
+                onClick={handleRevealPick}
+              >
+                Reveal Judge&apos;s Pick
+              </PrimaryButton>
+            }
+          >
+            <div className="py-3 text-center space-y-2">
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] flex items-center justify-center">
+                <Coins className="w-6 h-6" />
+              </div>
+              <p className="text-xs font-bold text-[#1F2430]">
+                &ldquo;{currentPrompt.text}&rdquo;
+              </p>
+              {sync.isLiveRoom &&
+                Object.values(guestBets).filter(
+                  (b) => Object.values(b).reduce((s, n) => s + n, 0) > 0
+                ).length > 0 && (
+                  <p className="text-xs font-bold text-[#047857]">
+                    {
+                      Object.values(guestBets).filter(
+                        (b) => Object.values(b).reduce((s, n) => s + n, 0) > 0
+                      ).length
+                    }{' '}
+                    guest(s) locked digital tokens!
+                  </p>
+                )}
+            </div>
+          </StageCard>
+        )
+      )}
+
+      {/* STEP 4: REVEAL & SCORE */}
+      {wizardStepIdx === 3 && (
+        <StageCard
+          eyebrow={judgePlayer ? `${judgePlayer.name}'s Favorite` : "Judge's Favorite"}
+          title={
+            <span className="inline-flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#1F2430] text-white text-base">
+                #{chosenSlot?.slotNumber}
+              </span>
+              <span>{chosenSlot?.label}</span>
+            </span>
+          }
+          hint={pickNote.trim() ? `“${pickNote.trim()}”` : undefined}
+          accentColor="#059669"
+          footer={
+            <PrimaryButton
+              tone="ink"
+              size="lg"
+              fullWidth
+              trailingIcon={<ArrowRight className="w-4 h-4" />}
               onClick={() => nextPrompt(true)}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#1F2430] hover:bg-[#11151D] shadow-sm transition"
             >
               Next Round &amp; Rotate Judge
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            </PrimaryButton>
+          }
+        >
+          {isCoop ? (
+            hostCoopRoundOutcome && (
+              <div
+                className={`rounded-xl border-2 px-4 py-3 text-center space-y-0.5 ${hostCoopRoundOutcome.tone}`}
+              >
+                <div className="font-display text-lg font-extrabold">
+                  {hostCoopRoundOutcome.label}
+                </div>
+                <p className="text-xs font-semibold">{hostCoopRoundOutcome.sub}</p>
+              </div>
+            )
+          ) : activeRoster.length >= 2 ? (
+            <div className="space-y-2.5">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                Winning Star Tokens per Player
+              </p>
+
+              <div className="space-y-1.5">
+                {nonJudgePlayers.map((p) => {
+                  const chips = winningChips[p.id] || 0;
+                  const isAuthor = chosenSlot?.playerId === p.id;
+                  const color = getMarkerColor(p.colorId);
+                  return (
+                    <div
+                      key={p.id}
+                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                        isAuthor
+                          ? 'bg-[#ECFDF5] border-[#059669]'
+                          : 'bg-[#FAF7F2] border-[#E5DFD3]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: color.hex }}
+                          />
+                          <span className="text-sm font-bold text-[#1F2430] truncate">
+                            {p.name}
+                          </span>
+                        </div>
+                        {isAuthor && (
+                          <span className="text-[10px] font-extrabold text-[#065F46] uppercase">
+                            ★ Favorite Author (+1)
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {([0, 1, 2] as const).map((val) => (
+                          <button
+                            key={val}
+                            type="button"
+                            disabled={roundScored}
+                            onClick={() => setPlayerChips(p.id, val)}
+                            className={`w-9 h-8 rounded-lg text-xs font-extrabold border transition ${
+                              chips === val
+                                ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                                : 'bg-white text-[#1F2430] border-[#D3C9B8]'
+                            }`}
+                          >
+                            {val === 0 ? '0' : `+${val}`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {judgePlayer && (
+                <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 flex items-center justify-between text-xs">
+                  <span className="font-bold text-[#92400E]">
+                    Judge Bonus ({judgePlayer.name}, max 3)
+                  </span>
+                  <span className="font-extrabold text-[#B45309]">+{judgeBonus} pts</span>
+                </div>
+              )}
+
+              {!roundScored ? (
+                <PrimaryButton
+                  tone="emerald"
+                  fullWidth
+                  icon={<Check className="w-4 h-4" />}
+                  onClick={commitRoundScores}
+                >
+                  Award Round Points
+                </PrimaryButton>
+              ) : (
+                <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-2 text-xs font-bold text-[#065F46] flex items-center gap-1.5">
+                  <Check className="w-4 h-4" />
+                  Round {round} points added to Scorekeeper!
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-[#525B6E]">
+              Add players in Scoreboard to auto-tally Star Tokens &amp; Judge bonuses!
+            </p>
+          )}
+        </StageCard>
+      )}
+
+      {/* CO-OP ROUND HISTORY (Collapsed by Default) */}
+      {isCoop && coopHistory.length > 0 && (
+        <CollapsiblePanel
+          title="Co-op History"
+          badge={`${coopHistory.length}/${coopTargetRounds}`}
+        >
+          <div className="space-y-1.5 max-h-60 overflow-y-auto">
+            {coopHistory.map((h) => (
+              <div
+                key={h.round}
+                className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                  h.points === 2
+                    ? 'bg-[#ECFDF5] border-[#A7F3D0]'
+                    : h.points === 1
+                      ? 'bg-[#FFFBEB] border-[#FDE68A]'
+                      : 'bg-[#FAF7F2] border-[#E5DFD3]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-bold text-[#1F2430] truncate">
+                    R{h.round} · {h.judgeName} picked {h.judgePickLabel}
+                  </div>
+                  <div className="text-[11px] text-[#525B6E] truncate">
+                    1st: {h.firstPickLabel ?? '—'}
+                    {h.secondPickLabel ? ` · 2nd: ${h.secondPickLabel}` : ''}
+                  </div>
+                </div>
+                <span className="font-extrabold shrink-0">+{h.points}</span>
+              </div>
+            ))}
           </div>
+        </CollapsiblePanel>
+      )}
+
+      {/* OPTIONS DISCLOSURE (Collapsed by Default) */}
+      <OptionsDisclosure
+        label="Options"
+        summary={[
+          isCoop ? 'Co-op' : 'Classic',
+          vibeFilter === 'all' ? 'All Vibes' : vibeMeta.label,
+        ]}
+      >
+        <ChoicePills<SayAnythingPlayMode>
+          label="Play Mode"
+          value={playMode}
+          onChange={(mode) => resetFullCoopOrMode(mode)}
+          accentColor={game.accentColor}
+          options={[
+            { value: 'competitive', label: 'Classic Competitive' },
+            { value: 'coop', label: 'Co-op: Know Your Friend' },
+          ]}
+        />
+
+        <ChoicePills<'all' | SayAnythingVibe>
+          label="Prompt Vibe"
+          value={vibeFilter}
+          onChange={(v) => {
+            setVibeFilter(v);
+            setDeckIdx(0);
+            resetRoundPick();
+            playClick(soundEnabled);
+          }}
+          size="sm"
+          options={[
+            { value: 'all', label: 'All Vibes' },
+            ...SAY_ANYTHING_VIBES.map((v) => ({ value: v.id, label: v.label })),
+          ]}
+        />
+
+        {isCoop && (
+          <ChoicePills<number>
+            label="Co-op Rounds"
+            value={coopCustomRounds ?? 0}
+            onChange={(val) => {
+              setCoopCustomRounds(val === 0 ? null : val);
+              playClick(soundEnabled);
+            }}
+            size="sm"
+            options={[
+              ...(activeRoster.length >= 3
+                ? [{ value: 0, label: `1× Each (${activeRoster.length})` }]
+                : []),
+              { value: 6, label: '6 Rds' },
+              { value: 8, label: '8 Rds' },
+              { value: 10, label: '10 Rds' },
+            ]}
+          />
+        )}
+
+        {activeRoster.length > 0 && (
+          <div className="pt-2 border-t border-[#EDE7DC]">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5">
+              Active Judge
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {activeRoster.map((p, idx) => {
+                const active = idx === judgeIndex % activeRoster.length;
+                const c = getMarkerColor(p.colorId);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setJudgeIndex(idx);
+                      resetRoundPick();
+                      playClick(soundEnabled);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                      active
+                        ? 'text-white'
+                        : 'bg-white text-[#1F2430] border-[#D3C9B8]'
+                    }`}
+                    style={
+                      active
+                        ? { backgroundColor: c.buttonBg, borderColor: c.buttonBg }
+                        : undefined
+                    }
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: active ? '#FFFFFF' : c.hex }}
+                    />
+                    {p.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {nonJudgePlayers.length < 2 && (
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EDE7DC]">
+            <span className="text-xs font-bold text-[#525B6E]">Whiteboard Slots:</span>
+            <select
+              value={fallbackSlotCount}
+              onChange={(e) => setFallbackSlotCount(Number(e.target.value))}
+              className="px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold"
+            >
+              {[3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => (
+                <option key={n} value={n}>
+                  1–{n}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-[#EDE7DC]">
+          <SecondaryButton
+            size="sm"
+            variant="outline"
+            icon={<Shuffle className="w-3.5 h-3.5" />}
+            onClick={reshuffleDeck}
+          >
+            Shuffle Deck
+          </SecondaryButton>
+          {isCoop && (
+            <SecondaryButton
+              size="sm"
+              variant="danger"
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={() => resetFullCoopOrMode('coop')}
+            >
+              New Co-op
+            </SecondaryButton>
+          )}
         </div>
-      </div>
+      </OptionsDisclosure>
     </div>
   );
 };

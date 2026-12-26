@@ -2,7 +2,6 @@ import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Shuffle,
-  Users,
   Eye,
   EyeOff,
   Timer,
@@ -18,7 +17,17 @@ import {
   Radio,
 } from 'lucide-react';
 import type { GameCompanionProps, MarkerColorId } from '../../types/game';
-import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import {
+  ChoicePills,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PassPhoneCard,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
@@ -113,6 +122,18 @@ const FALLBACK_COLORS: MarkerColorId[] = [
   'lime',
 ];
 
+const PLAYER_COUNT_OPTIONS = [3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({
+  value: n,
+  label: String(n),
+}));
+
+const TIMER_PRESETS = [
+  { value: 60, label: '1m' },
+  { value: 90, label: '1.5m' },
+  { value: 120, label: '2m' },
+  { value: 180, label: '3m' },
+];
+
 const formatClock = (sec: number) => {
   const safe = Math.max(0, Math.floor(sec));
   const m = Math.floor(safe / 60);
@@ -120,11 +141,15 @@ const formatClock = (sec: number) => {
   return `${m}:${s.toString().padStart(2, '0')}`;
 };
 
+const formatDurationShort = (sec: number) => {
+  if (sec === 90) return '1.5m';
+  return sec >= 60 ? `${sec / 60}m` : `${sec}s`;
+};
+
 const TheChameleonModule: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
   soundEnabled,
 }) => {
   const sync = useGameSync<ChameleonPublicState, ChameleonPrivateState>(game.id);
@@ -348,7 +373,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
     }
   }, [sync.isGuest, guestDealKey, sync.publicState?.stage]);
 
-  // Reusable crisp 4x4 Topic Grid Renderer
+  // Reusable crisp 4x4 Topic Grid Renderer (mobile-overflow safe at 390px)
   const renderTopicGrid = (
     card: ChameleonTopicCard,
     options: {
@@ -369,30 +394,30 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
 
     return (
       <div className="cardstock-card rounded-2xl overflow-hidden">
-        <div className="bg-[#ECFDF5] px-5 py-3.5 border-b border-[#A7F3D0] flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-[#ECFDF5] px-4 py-3 border-b border-[#A7F3D0] flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
-              4×4 Topic Card · {card.vibe}
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#065F46]">
+              4×4 Topic · {card.vibe}
             </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] leading-tight">
+            <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] leading-tight">
               {card.topic}
             </h2>
           </div>
           {cardBadge && (
-            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-white text-[#065F46] border border-[#A7F3D0]">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white text-[#065F46] border border-[#A7F3D0]">
               {cardBadge}
             </span>
           )}
         </div>
 
-        <div className="p-3 sm:p-5 bg-white">
+        <div className="p-2.5 sm:p-4 bg-white">
           {/* Column Headers A-D */}
-          <div className="grid grid-cols-[28px_1fr_1fr_1fr_1fr] gap-2 mb-2">
+          <div className="grid grid-cols-[22px_repeat(4,minmax(0,1fr))] gap-1.5 mb-1.5">
             <div />
             {CHAMELEON_COLS.map((col) => (
               <div
                 key={col}
-                className="text-center text-xs font-extrabold uppercase tracking-widest text-[#065F46] bg-[#ECFDF5] rounded-lg py-1 border border-[#A7F3D0]"
+                className="text-center text-[11px] font-extrabold uppercase text-[#065F46] bg-[#ECFDF5] rounded-md py-1 border border-[#A7F3D0]"
               >
                 {col}
               </div>
@@ -400,13 +425,13 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
           </div>
 
           {/* 4 Rows */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {CHAMELEON_ROWS.map((rowNum, rIdx) => (
               <div
                 key={rowNum}
-                className="grid grid-cols-[28px_1fr_1fr_1fr_1fr] gap-2 items-stretch"
+                className="grid grid-cols-[22px_repeat(4,minmax(0,1fr))] gap-1.5 items-stretch"
               >
-                <div className="flex items-center justify-center text-xs font-extrabold text-[#065F46] bg-[#ECFDF5] rounded-lg border border-[#A7F3D0]">
+                <div className="flex items-center justify-center text-[11px] font-extrabold text-[#065F46] bg-[#ECFDF5] rounded-md border border-[#A7F3D0]">
                   {rowNum}
                 </div>
                 {CHAMELEON_COLS.map((colLetter, cIdx) => {
@@ -425,12 +450,12 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                         key={coord}
                         type="button"
                         onClick={() => onGuessCell(idx)}
-                        className="min-h-[60px] sm:min-h-[70px] p-2 rounded-xl border-2 border-[#D3C9B8] bg-[#FAF7F2] hover:bg-[#ECFDF5] hover:border-[#059669] transition flex flex-col items-center justify-center text-center group"
+                        className="min-h-[54px] sm:min-h-[64px] p-1.5 rounded-xl border-2 border-[#D3C9B8] bg-[#FAF7F2] hover:bg-[#ECFDF5] hover:border-[#059669] transition flex flex-col items-center justify-center text-center group min-w-0"
                       >
                         <span className="text-[10px] font-extrabold text-[#6B7280] group-hover:text-[#047857]">
                           {coord}
                         </span>
-                        <span className="font-bold text-xs sm:text-sm text-[#1F2430] leading-tight">
+                        <span className="font-bold text-[11px] sm:text-sm text-[#1F2430] leading-tight break-words w-full">
                           {word}
                         </span>
                       </button>
@@ -440,7 +465,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                   return (
                     <div
                       key={coord}
-                      className={`min-h-[60px] sm:min-h-[70px] p-2 rounded-xl border-2 flex flex-col items-center justify-center text-center transition ${
+                      className={`min-h-[54px] sm:min-h-[64px] p-1.5 rounded-xl border-2 flex flex-col items-center justify-center text-center transition min-w-0 ${
                         isSecret
                           ? 'bg-[#ECFDF5] border-[#059669] ring-2 ring-[#059669]/30'
                           : isWrongGuess
@@ -460,7 +485,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                         {coord}
                         {isSecret ? ' ★' : ''}
                       </span>
-                      <span className="font-bold text-xs sm:text-sm text-[#1F2430] leading-tight">
+                      <span className="font-bold text-[11px] sm:text-sm text-[#1F2430] leading-tight break-words w-full">
                         {word}
                       </span>
                     </div>
@@ -479,60 +504,53 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
     if (!priv) return null;
     return (
       <div
-        className={`cardstock-card rounded-2xl p-4 sm:p-5 border-2 ${
+        className={`cardstock-card rounded-2xl p-3.5 sm:p-4 border-2 ${
           priv.role === 'chameleon'
             ? 'border-[#059669] bg-[#ECFDF5]/60'
             : 'border-[#2563EB] bg-[#EFF6FF]/60'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {priv.role === 'chameleon' ? (
-              <ShieldAlert className="w-5 h-5 text-[#047857]" />
+              <ShieldAlert className="w-4 h-4 text-[#047857]" />
             ) : (
-              <Target className="w-5 h-5 text-[#1D4ED8]" />
+              <Target className="w-4 h-4 text-[#1D4ED8]" />
             )}
             <span className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
-              Your Private Role (Only Visible on Your Phone)
+              Your Secret Role
             </span>
           </div>
-          <button
-            type="button"
+          <SecondaryButton
+            size="sm"
             onClick={() => setRoleCardHidden((h) => !h)}
-            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+            icon={roleCardHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
           >
-            {roleCardHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            {roleCardHidden ? 'Show Secret' : 'Hide Secret'}
-          </button>
+            {roleCardHidden ? 'Show' : 'Hide'}
+          </SecondaryButton>
         </div>
 
         {!roleCardHidden && (
-          <div className="mt-3 pt-3 border-t border-[#E5DFD3]">
+          <div className="mt-2.5 pt-2.5 border-t border-[#E5DFD3]">
             {priv.role === 'chameleon' ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#047857]">
-                    YOU ARE THE CHAMELEON!
-                  </h3>
-                  <p className="text-xs text-[#525B6E] mt-0.5">
-                    Topic: <strong>{topic}</strong>. Blend in, listen closely, and deduce the
-                    secret word!
-                  </p>
-                </div>
+              <div>
+                <h3 className="font-display text-2xl font-extrabold text-[#047857]">
+                  YOU ARE THE CHAMELEON
+                </h3>
+                <p className="text-xs text-[#525B6E] mt-0.5">
+                  Topic: <strong>{topic}</strong>. Blend in and deduce the secret word.
+                </p>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="px-3.5 py-1.5 rounded-xl bg-[#1F2430] text-white font-display text-2xl font-extrabold tracking-wider">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="px-3 py-1 rounded-xl bg-[#1F2430] text-white font-display text-xl font-extrabold tracking-wider">
                   {priv.coord}
                 </span>
                 <div>
-                  <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] leading-tight">
+                  <h3 className="font-display text-2xl font-extrabold text-[#1F2430] leading-tight">
                     {priv.word}
                   </h3>
-                  <p className="text-xs text-[#525B6E]">
-                    Detective! Give a 1-word clue that proves you know it without tipping off the
-                    Chameleon.
-                  </p>
+                  <p className="text-xs text-[#525B6E]">Give a subtle 1-word clue.</p>
                 </div>
               </div>
             )}
@@ -549,15 +567,17 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Table · Room {sync.roomCode}
+        <StageCard>
+          <div className="py-4 text-center space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3.5 h-3.5 animate-pulse" />
+              Room {sync.roomCode}
+            </span>
+            <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
+              Connecting to The Chameleon…
+            </h3>
           </div>
-          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Connecting to The Chameleon Table…
-          </h3>
-        </div>
+        </StageCard>
       );
     }
 
@@ -566,117 +586,105 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
     );
 
     return (
-      <div className="space-y-5">
-        {/* Guest Top Status */}
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3.5 h-3.5" />
-              Live Table · Round {pub.round}
-            </span>
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-              {pub.playerCount} Players · 1 Chameleon
-            </span>
-            {pub.stage === 'dealt' && (
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] tabular-nums">
-                <Timer className="w-3.5 h-3.5" />
-                {formatClock(guestTimerSecs)}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={openScorekeeper}
-            className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            Scoreboard
-          </button>
-        </div>
+      <div className="space-y-3">
+        <CompactScoreStrip
+          left={`Round ${pub.round}`}
+          items={[
+            { label: 'Players', value: pub.playerCount, tone: 'emerald' },
+            ...(pub.stage === 'dealt'
+              ? [{ label: 'Timer', value: formatClock(guestTimerSecs), tone: 'cobalt' as const }]
+              : []),
+          ]}
+        />
 
-        {/* Private Role Card directly on Guest's phone — ZERO phone passing! */}
         {pub.stage !== 'setup' &&
           (priv ? (
             renderMySecretRoleCard(priv, pub.card.topic)
           ) : (
-            <div className="cardstock-card rounded-2xl p-4 bg-[#FAF7F2] text-center text-xs font-bold text-[#525B6E]">
-              Spectator Mode — You&apos;re sitting out this round. Enjoy watching the debate!
+            <div className="cardstock-card rounded-xl p-3 bg-[#FAF7F2] text-center text-xs font-bold text-[#525B6E]">
+              Sitting out this round.
             </div>
           ))}
 
-        {/* Phase-Specific Guest Banners */}
         {pub.stage === 'setup' && (
-          <div className="cardstock-card rounded-2xl p-4 bg-[#FAF7F2] text-center text-sm font-semibold text-[#525B6E]">
-            Host is choosing the Topic Card &amp; dealing secret roles directly to everyone&apos;s
-            phone…
-          </div>
+          <StageCard
+            title={`Topic: ${pub.card.topic}`}
+            hint="Waiting for Host to deal secret roles."
+          >
+            <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              {pub.card.vibe}
+            </span>
+          </StageCard>
         )}
 
         {pub.stage === 'dealt' && (
-          <div className="cardstock-card rounded-2xl p-4 bg-[#FAF7F2] flex flex-wrap items-center justify-between gap-2 text-xs text-[#525B6E]">
+          <div className="cardstock-card rounded-xl px-3.5 py-2.5 bg-[#FAF7F2] flex flex-wrap items-center justify-between gap-2 text-xs text-[#525B6E]">
             <span>
-              Starting speaker:{' '}
-              <strong className="text-[#1F2430]">{pub.startingSpeakerName}</strong> — write your
-              1-word clue on your whiteboard!
+              Starts: <strong className="text-[#1F2430]">{pub.startingSpeakerName}</strong>
             </span>
-            <span className="font-bold text-[#1F2430] tabular-nums">
-              Discussion Timer: {formatClock(guestTimerSecs)}
+            <span className="font-extrabold text-[#1F2430] tabular-nums">
+              {formatClock(guestTimerSecs)}
             </span>
           </div>
         )}
 
         {pub.stage === 'accusing' && (
-          <div className="cardstock-card rounded-2xl p-5 bg-[#FFF1F2] border-2 border-[#E11D48] text-center">
-            <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
-              Time to Vote! Write Your Suspect&apos;s Name on Your Whiteboard!
-            </h3>
-            <p className="text-xs text-[#525B6E] mt-1">
-              Flip on 3-2-1 — Host will tap the accused player.
-            </p>
-          </div>
+          <StageCard
+            accentColor="#E11D48"
+            title="Time to Vote!"
+            hint="Write your suspect and flip on 3-2-1."
+          >
+            <div />
+          </StageCard>
         )}
 
         {pub.stage === 'final-guess' && (
-          <div className="cardstock-card rounded-2xl p-5 bg-[#FFFBEB] border-2 border-[#D97706] text-center">
-            <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#B45309] text-white mb-1.5">
-              Chameleon Caught!
-            </span>
-            <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-              {pub.caughtChameleonName} IS THE CHAMELEON!
-            </h3>
-            <p className="text-sm text-[#525B6E] mt-1">
-              {amCaughtChameleon
-                ? 'Tap your ONE final guess directly on the 4×4 grid below!'
-                : `Waiting for ${pub.caughtChameleonName}'s one final guess at the secret word…`}
-            </p>
-          </div>
+          <StageCard
+            accentColor="#D97706"
+            eyebrow="Chameleon Caught"
+            title={`${pub.caughtChameleonName} is the Chameleon!`}
+            hint={
+              amCaughtChameleon
+                ? 'Tap your ONE final guess on the grid below!'
+                : `Waiting for ${pub.caughtChameleonName}'s final guess…`
+            }
+          >
+            <div />
+          </StageCard>
         )}
 
         {pub.stage === 'resolved' && pub.outcome && pub.revealedSecretCellIndex !== null && (
-          <div className="cardstock-card rounded-2xl p-5 bg-[#ECFDF5] border-2 border-[#059669] text-center space-y-2">
-            <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#1F2430] text-white">
-              {pub.outcome === 'escaped'
-                ? 'Chameleon Escaped (+2 pts)!'
+          <StageCard
+            accentColor="#059669"
+            eyebrow={
+              pub.outcome === 'escaped'
+                ? 'Chameleon Escaped (+2)'
                 : pub.outcome === 'caught-guessed'
-                  ? 'Chameleon Guessed It (+1 pt)!'
-                  : 'Detectives Win (+2 pts each)!'}
-            </span>
-            <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-              Chameleon: {pub.revealedChameleonName} · Secret Word:{' '}
-              {getCoordinateLabel(pub.revealedSecretCellIndex)}{' '}
-              {pub.card.words[pub.revealedSecretCellIndex]}
-            </h3>
-          </div>
+                  ? 'Chameleon Guessed It (+1)'
+                  : 'Detectives Win (+2 each)'
+            }
+            title={`Chameleon: ${pub.revealedChameleonName}`}
+          >
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold">
+              <span className="text-[#525B6E]">Secret:</span>
+              <span className="px-2 py-0.5 rounded bg-[#1F2430] text-white font-extrabold">
+                {getCoordinateLabel(pub.revealedSecretCellIndex)}
+              </span>
+              <span className="font-display font-extrabold text-[#047857] text-sm">
+                {pub.card.words[pub.revealedSecretCellIndex]}
+              </span>
+            </div>
+          </StageCard>
         )}
 
-        {/* Full 4x4 Topic Grid readable right on Guest's phone */}
-        {renderTopicGrid(pub.card, {
-          interactiveForFinalGuess: amCaughtChameleon,
-          onGuessCell: (cellIdx) => sync.sendAction('final-guess', { cellIdx }),
-          secretCell: pub.revealedSecretCellIndex,
-          wrongGuessCell: pub.chameleonGuessIdx,
-          cardBadge: `Round ${pub.round}`,
-        })}
+        {pub.stage !== 'setup' &&
+          renderTopicGrid(pub.card, {
+            interactiveForFinalGuess: amCaughtChameleon,
+            onGuessCell: (cellIdx) => sync.sendAction('final-guess', { cellIdx }),
+            secretCell: pub.revealedSecretCellIndex,
+            wrongGuessCell: pub.chameleonGuessIdx,
+            cardBadge: `Rd ${pub.round}`,
+          })}
       </div>
     );
   }
@@ -764,467 +772,319 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
-  const cardBadge = `Card ${(cardIdx % cardDeck.length) + 1} / ${cardDeck.length}`;
+  const cardBadge = `Card ${(cardIdx % cardDeck.length) + 1}/${cardDeck.length}`;
   const rosterSource = sync.isLiveRoom && sync.members.length > 0 ? sync.members : players;
+  const wizardStep =
+    stage === 'setup' ? 0 : stage === 'dealing' ? 1 : stage === 'table' ? 2 : 3;
 
   return (
-    <div className="space-y-5">
-      {/* Top Status Bar */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-            Round {round}
-          </span>
-          {sync.isLiveRoom && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-              <Radio className="w-3 h-3" />
-              Live · Zero Phone Passing
-            </span>
-          )}
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-            {seats.length} Players · 1 Chameleon
-          </span>
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-            First to 5 pts wins!
-          </span>
-        </div>
+    <div className="space-y-3">
+      {/* Compact Status Strip */}
+      <CompactScoreStrip
+        left={`Round ${round}`}
+        items={[
+          { label: 'Players', value: seats.length, tone: 'emerald' },
+          ...(sync.isLiveRoom
+            ? [{ label: 'Live', value: 'Private Phones', tone: 'cobalt' as const }]
+            : []),
+        ]}
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setCardIdx((i) => i + 1);
-              setStage('setup');
-              playClick(soundEnabled);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#059669]" />
-            Next Topic Card
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCardDeck(shuffleCards(CHAMELEON_TOPIC_CARDS));
-              setCardIdx(0);
-              setStage('setup');
-              playChime(soundEnabled);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-          >
-            <Shuffle className="w-3.5 h-3.5" />
-            Shuffle {CHAMELEON_TOPIC_CARDS.length} Cards
-          </button>
-        </div>
-      </div>
+      {/* 4-Step Wizard Bar */}
+      <GameStepBar
+        steps={['Setup', 'Deal Roles', 'Clue & Debate', 'Vote']}
+        currentStep={wizardStep}
+        accentColor={game.accentColor}
+        onBack={
+          stage === 'accuse'
+            ? () => setStage('table')
+            : stage === 'dealing'
+              ? () => setStage('setup')
+              : undefined
+        }
+      />
 
-      {/* Host's OWN Private Role Card in Live Table mode (strictly fair — Host sees ONLY sync.myPrivate!) */}
+      {/* Host's OWN Private Role Card in Live Table mode */}
       {sync.isLiveRoom &&
         stage !== 'setup' &&
         stage !== 'resolved' &&
         renderMySecretRoleCard(sync.myPrivate, currentCard.topic)}
 
-      {/* STAGE 1: SETUP & TOPIC SELECTION */}
+      {/* STEP 1: FOCUSED SETUP (No 4x4 grid spoiler pre-deal!) */}
       {stage === 'setup' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 space-y-4">
-            {renderTopicGrid(currentCard, { cardBadge })}
-          </div>
-
-          <div className="lg:col-span-5 cardstock-card rounded-2xl p-5 flex flex-col justify-between space-y-5">
-            <div className="space-y-4">
-              <div>
-                <h3 className="font-display text-lg font-bold text-[#1F2430] flex items-center gap-2">
-                  <Users className="w-5 h-5 text-[#059669]" />
-                  Choose Players for This Round
-                </h3>
-                <p className="text-xs text-[#525B6E] mt-1">
-                  {sync.isLiveRoom
-                    ? 'Instant Live Table Deal — every connected phone privately receives its own Secret Coordinate or CHAMELEON role simultaneously!'
-                    : 'Pass the phone around — everyone sees the Secret Coordinate (e.g. B3) EXCEPT one hidden Chameleon!'}
-                </p>
-              </div>
-
-              {rosterSource.length >= 3 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {rosterSource.map((p) => {
-                    const included = !excludedIds.includes(p.id);
-                    const c = getMarkerColor(p.colorId);
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => togglePlayerSeat(p.id)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                          included
-                            ? 'text-white shadow-sm'
-                            : 'bg-white text-[#6B7280] border-[#D3C9B8] line-through opacity-70'
-                        }`}
-                        style={
-                          included
-                            ? { backgroundColor: c.buttonBg, borderColor: c.buttonBg }
-                            : undefined
-                        }
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: included ? '#FFFFFF' : c.hex }}
-                        />
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-[#525B6E]">
-                    {sync.isLiveRoom
-                      ? 'Waiting for at least 3 players to join the Live Table (or invite via QR!)'
-                      : 'Quick Player Count (or add names in Scorekeeper)'}
-                  </label>
-                  {!sync.isLiveRoom && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => {
-                            setFallbackCount(n);
-                            playClick(soundEnabled);
-                          }}
-                          className={`w-10 h-10 rounded-xl font-bold text-sm border transition ${
-                            fallbackCount === n
-                              ? 'bg-[#047857] text-white border-[#047857]'
-                              : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                          }`}
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Topic Library Quick Dropdown */}
-              <div className="pt-3 border-t border-[#E5DFD3]">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#525B6E] mb-1.5">
-                  Pick Any of {CHAMELEON_TOPIC_CARDS.length} Topic Cards
-                </label>
-                <select
-                  value={currentCard.id}
-                  onChange={(e) => {
-                    const idx = cardDeck.findIndex((c) => c.id === e.target.value);
-                    if (idx >= 0) {
-                      setCardIdx(idx);
-                      playClick(soundEnabled);
-                    }
-                  }}
-                  className="w-full px-3 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#059669]"
-                >
-                  {cardDeck.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.topic} ({c.vibe})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              {seats.length < 3 && (
-                <p className="text-xs font-bold text-[#BE123C]">
-                  Select at least 3 players to deal roles.
-                </p>
-              )}
-              <button
-                type="button"
-                disabled={seats.length < 3}
-                onClick={startDeal}
-                className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-extrabold text-base text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-50 shadow-md transition"
-              >
-                <Eye className="w-5 h-5" />
-                {sync.isLiveRoom
-                  ? `Deal Privately to All ${seats.length} Phones!`
-                  : `Deal Secret Roles (${seats.length} Players)`}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* STAGE 2: PASS-THE-PHONE ROLE & SECRET COORDINATE DEALER (Solo Mode Only) */}
-      {stage === 'dealing' && seats[dealPointer] && (
-        <div className="max-w-2xl mx-auto space-y-4">
-          <div className="cardstock-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
-              Role Deal · Player {dealPointer + 1} of {seats.length}
-            </span>
-            <div className="flex items-center gap-1.5">
-              {seats.map((s, idx) => (
-                <span
-                  key={s.id}
-                  className={`h-2.5 rounded-full transition-all ${
-                    idx < dealPointer
-                      ? 'w-5 bg-[#059669]'
-                      : idx === dealPointer
-                        ? 'w-8 bg-[#1F2430]'
-                        : 'w-2.5 bg-[#D3C9B8]'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-
-          <PrivacyCurtain
-            mode="tap"
-            playerName={seats[dealPointer].name}
-            markerColorId={seats[dealPointer].colorId}
-            resetKey={`${round}-${dealPointer}`}
-            title={`Pass the Device to ${seats[dealPointer].name}`}
-            subtitle={`Topic: "${currentCard.topic}" — Tap to secretly check whether you have the Secret Coordinate or if you are the Chameleon!`}
-            revealLabel={`Reveal ${seats[dealPointer].name}'s Secret Role`}
-            doneLabel={
-              dealPointer + 1 < seats.length
-                ? `Hide & Pass to ${seats[dealPointer + 1].name}`
-                : 'Hide & Show Table Topic Grid'
-            }
-            onDone={handleSeatDoneViewing}
-          >
-            {seats[dealPointer].id === chameleonSeatId ? (
-              <div className="text-center py-3 space-y-3">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                  <ShieldAlert className="w-3.5 h-3.5" />
-                  Secret Mission
-                </span>
-                <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-[#047857]">
-                  YOU ARE THE CHAMELEON!
-                </h3>
-                <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-                  You do <strong>not</strong> know the secret word on{' '}
-                  <strong>{currentCard.topic}</strong>. Listen closely to everyone&apos;s clues,
-                  give a clever bluff word, and blend in!
-                </p>
-              </div>
-            ) : (
-              <div className="text-center py-3 space-y-3">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-                  <Target className="w-3.5 h-3.5" />
-                  Detective Secret Coordinate
-                </span>
-                <div className="flex items-center justify-center gap-3 flex-wrap">
-                  <span className="px-4 py-2 rounded-2xl bg-[#1F2430] text-white font-display text-3xl sm:text-4xl font-extrabold tracking-wider">
-                    {secretCoord}
-                  </span>
-                  <span className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                    {secretWord}
-                  </span>
-                </div>
-                <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-                  Topic: <strong>{currentCard.topic}</strong>. Give a 1-word clue that proves you
-                  know it — without making it obvious to the Chameleon!
-                </p>
-              </div>
-            )}
-          </PrivacyCurtain>
-        </div>
-      )}
-
-      {/* STAGE 3: TABLE TOPIC GRID & DISCUSSION TIMER */}
-      {stage === 'table' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-8">{renderTopicGrid(currentCard, { cardBadge })}</div>
-
-          <div className="lg:col-span-4 space-y-4">
-            <div className="cardstock-card rounded-2xl p-5 space-y-4">
-              <div>
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
-                  Clue &amp; Debate Phase
-                </span>
-                <h3 className="font-display text-xl font-bold text-[#1F2430]">
-                  Give One-Word Clues!
-                </h3>
-                {seats[startingSpeakerIdx % seats.length] && (
-                  <p className="text-xs text-[#525B6E] mt-1">
-                    Starting speaker:{' '}
-                    <strong className="text-[#1F2430]">
-                      {seats[startingSpeakerIdx % seats.length].name}
-                    </strong>{' '}
-                    (write each clue on your whiteboard so everyone can compare!).
-                  </p>
-                )}
-              </div>
-
-              {/* Inline Discussion Timer (Synced in Live Table!) */}
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-center">
-                <div className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#525B6E] mb-1">
-                  <Timer className="w-3.5 h-3.5 text-[#059669]" />
-                  Discussion Timer
-                </div>
-                <div
-                  className={`font-display text-4xl font-extrabold tabular-nums ${
-                    timerRemaining <= 10 ? 'text-[#BE123C]' : 'text-[#1F2430]'
-                  }`}
-                >
-                  {formatClock(timerRemaining)}
-                </div>
-
-                <div className="mt-3 flex items-center justify-center gap-2">
-                  {!timerRunning ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const secs = timerRemaining === 0 ? timerDuration : timerRemaining;
-                        setTimerRemaining(secs);
-                        setTimerEndAtMs(Date.now() + secs * 1000);
-                        setTimerRunning(true);
-                        playChime(soundEnabled);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs text-white bg-[#1D4ED8] hover:bg-[#1E40AF] transition"
+        <StageCard
+          accentColor="#059669"
+          eyebrow={`Topic · ${currentCard.vibe}`}
+          title={currentCard.topic}
+          headerAction={
+            <SecondaryButton
+              size="sm"
+              onClick={() => {
+                setCardIdx((i) => i + 1);
+                playClick(soundEnabled);
+              }}
+              icon={<Sparkles className="w-3.5 h-3.5 text-[#059669]" />}
+            >
+              Next Topic
+            </SecondaryButton>
+          }
+        >
+          <div className="space-y-4">
+            {rosterSource.length >= 3 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {seats.map((s) => {
+                  const c = getMarkerColor(s.colorId);
+                  return (
+                    <span
+                      key={s.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]"
                     >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      Start
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTimerRunning(false);
-                        setTimerEndAtMs(null);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs text-white bg-[#B45309] hover:bg-[#92400E] transition"
-                    >
-                      <Pause className="w-3.5 h-3.5 fill-current" />
-                      Pause
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTimerRunning(false);
-                      setTimerEndAtMs(null);
-                      setTimerRemaining(timerDuration);
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl font-bold text-xs text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Reset
-                  </button>
-                </div>
-
-                <div className="mt-3 flex items-center justify-center gap-1.5">
-                  {[60, 90, 120, 180].map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      onClick={() => {
-                        setTimerRunning(false);
-                        setTimerEndAtMs(null);
-                        setTimerDuration(sec);
-                        setTimerRemaining(sec);
-                        playClick(soundEnabled);
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
-                        timerDuration === sec
-                          ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                          : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                      }`}
-                    >
-                      {sec >= 60 ? `${sec / 60}m` : `${sec}s`}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setTimerRunning(false);
-                  setTimerEndAtMs(null);
-                  setStage('accuse');
-                  playClick(soundEnabled);
-                }}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-extrabold text-sm text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
-              >
-                <Target className="w-4 h-4" />
-                Ready to Vote &amp; Accuse!
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* STAGE 4: VOTE / ACCUSE A SUSPECT */}
-      {stage === 'accuse' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7">{renderTopicGrid(currentCard, { cardBadge })}</div>
-          <div className="lg:col-span-5 cardstock-card rounded-2xl p-5 space-y-4">
-            <div>
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#BE123C]">
-                The Accusation
-              </span>
-              <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                Who Did the Table Vote Out?
-              </h3>
-              <p className="text-xs text-[#525B6E] mt-1">
-                Everyone writes a suspect&apos;s name on their whiteboard and flips on 3-2-1. Tap
-                the player who received the most votes!{' '}
-                <strong className="text-[#1F2430]">
-                  Tie vote? {seats[startingSpeakerIdx % seats.length]?.name ?? 'Starting speaker'}
-                  &apos;s vote breaks the tie!
-                </strong>
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              {seats.map((s) => {
-                const c = getMarkerColor(s.colorId);
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => handleAccuseSeat(s.id)}
-                    className="w-full flex items-center justify-between gap-2 p-3 rounded-xl bg-white border-2 border-[#E5DFD3] hover:border-[#BE123C] hover:bg-[#FFF1F2] transition text-left"
-                  >
-                    <div className="flex items-center gap-2.5">
                       <span
-                        className="w-3.5 h-3.5 rounded-full"
+                        className="w-2 h-2 rounded-full"
                         style={{ backgroundColor: c.hex }}
                       />
-                      <span className="font-bold text-sm text-[#1F2430]">{s.name}</span>
-                    </div>
-                    <span className="text-xs font-extrabold text-[#BE123C]">Accuse →</span>
-                  </button>
-                );
-              })}
-            </div>
+                      {s.name}
+                    </span>
+                  );
+                })}
+              </div>
+            ) : !sync.isLiveRoom ? (
+              <ChoicePills
+                label="Players"
+                options={PLAYER_COUNT_OPTIONS}
+                value={fallbackCount}
+                onChange={(n) => {
+                  setFallbackCount(n);
+                  playClick(soundEnabled);
+                }}
+                accentColor="#047857"
+                size="sm"
+              />
+            ) : (
+              <p className="text-xs font-bold text-[#BE123C]">
+                Need at least 3 players in the Live Table to deal roles.
+              </p>
+            )}
 
-            <button
-              type="button"
-              onClick={() => setStage('table')}
-              className="text-xs font-bold text-[#525B6E] hover:text-[#1F2430] underline"
+            {seats.length < 3 && !sync.isLiveRoom && (
+              <p className="text-xs font-bold text-[#BE123C]">
+                Enable at least 3 players in Options to deal roles.
+              </p>
+            )}
+
+            <PrimaryButton
+              fullWidth
+              size="lg"
+              tone="emerald"
+              disabled={seats.length < 3}
+              onClick={startDeal}
+              icon={<Eye className="w-5 h-5" />}
             >
-              ← Back to Discussion
-            </button>
+              {sync.isLiveRoom
+                ? `Deal Privately to ${seats.length} Phones`
+                : `Deal Secret Roles (${seats.length} Players)`}
+            </PrimaryButton>
+          </div>
+        </StageCard>
+      )}
+
+      {/* STEP 2: PASS-THE-PHONE ROLE DEALER (Solo Mode Only) */}
+      {stage === 'dealing' && seats[dealPointer] && (
+        <PassPhoneCard
+          mode="tap"
+          playerName={seats[dealPointer].name}
+          stepBadge={`Player ${dealPointer + 1} of ${seats.length}`}
+          markerColorId={seats[dealPointer].colorId}
+          resetKey={`${round}-${dealPointer}`}
+          hint={`Topic: ${currentCard.topic}`}
+          revealLabel={`Reveal ${seats[dealPointer].name}'s Role`}
+          doneLabel={
+            dealPointer + 1 < seats.length
+              ? `Hide & Pass to ${seats[dealPointer + 1].name}`
+              : 'Hide & Show Topic Grid'
+          }
+          onDone={handleSeatDoneViewing}
+        >
+          {seats[dealPointer].id === chameleonSeatId ? (
+            <div className="text-center py-2 space-y-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                <ShieldAlert className="w-3.5 h-3.5" />
+                Secret Mission
+              </span>
+              <h3 className="font-display text-3xl font-extrabold text-[#047857]">
+                YOU ARE THE CHAMELEON!
+              </h3>
+              <p className="text-xs text-[#525B6E]">
+                Topic: <strong>{currentCard.topic}</strong> — blend in and deduce the word.
+              </p>
+            </div>
+          ) : (
+            <div className="text-center py-2 space-y-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
+                <Target className="w-3.5 h-3.5" />
+                Secret Word
+              </span>
+              <div className="flex items-center justify-center gap-2.5 flex-wrap">
+                <span className="px-3.5 py-1.5 rounded-xl bg-[#1F2430] text-white font-display text-2xl sm:text-3xl font-extrabold tracking-wider">
+                  {secretCoord}
+                </span>
+                <span className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                  {secretWord}
+                </span>
+              </div>
+              <p className="text-xs text-[#525B6E]">Give a 1-word clue without tipping off the Chameleon.</p>
+            </div>
+          )}
+        </PassPhoneCard>
+      )}
+
+      {/* STEP 3: TABLE TOPIC GRID & DISCUSSION TIMER */}
+      {stage === 'table' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-8">{renderTopicGrid(currentCard, { cardBadge })}</div>
+
+          <div className="lg:col-span-4">
+            <StageCard
+              padding="compact"
+              eyebrow="Clue & Debate"
+              title="Give One-Word Clues"
+              hint={
+                seats[startingSpeakerIdx % seats.length]
+                  ? `Starts with ${seats[startingSpeakerIdx % seats.length].name}`
+                  : undefined
+              }
+            >
+              <div className="space-y-3">
+                {/* Compact Discussion Timer */}
+                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Timer className="w-4 h-4 text-[#059669] shrink-0" />
+                    <span
+                      className={`font-display text-2xl font-extrabold tabular-nums ${
+                        timerRemaining <= 10 ? 'text-[#BE123C]' : 'text-[#1F2430]'
+                      }`}
+                    >
+                      {formatClock(timerRemaining)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {!timerRunning ? (
+                      <PrimaryButton
+                        size="sm"
+                        tone="cobalt"
+                        onClick={() => {
+                          const secs = timerRemaining === 0 ? timerDuration : timerRemaining;
+                          setTimerRemaining(secs);
+                          setTimerEndAtMs(Date.now() + secs * 1000);
+                          setTimerRunning(true);
+                          playChime(soundEnabled);
+                        }}
+                        icon={<Play className="w-3.5 h-3.5 fill-current" />}
+                      >
+                        Start
+                      </PrimaryButton>
+                    ) : (
+                      <PrimaryButton
+                        size="sm"
+                        tone="amber"
+                        onClick={() => {
+                          setTimerRunning(false);
+                          setTimerEndAtMs(null);
+                        }}
+                        icon={<Pause className="w-3.5 h-3.5 fill-current" />}
+                      >
+                        Pause
+                      </PrimaryButton>
+                    )}
+                    <SecondaryButton
+                      size="sm"
+                      onClick={() => {
+                        setTimerRunning(false);
+                        setTimerEndAtMs(null);
+                        setTimerRemaining(timerDuration);
+                      }}
+                      aria-label="Reset timer"
+                      icon={<RotateCcw className="w-3.5 h-3.5" />}
+                    >
+                      Reset
+                    </SecondaryButton>
+                  </div>
+                </div>
+
+                <PrimaryButton
+                  fullWidth
+                  tone="coral"
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setTimerEndAtMs(null);
+                    setStage('accuse');
+                    playClick(soundEnabled);
+                  }}
+                  icon={<Target className="w-4 h-4" />}
+                >
+                  Vote &amp; Accuse
+                </PrimaryButton>
+              </div>
+            </StageCard>
           </div>
         </div>
       )}
 
-      {/* STAGE 5: CHAMELEON CAUGHT -> FINAL GUESS ON THE 4x4 GRID! */}
-      {stage === 'final-guess' && (
-        <div className="space-y-4">
-          <div className="cardstock-card rounded-2xl p-5 bg-[#FFFBEB] border-2 border-[#D97706] text-center">
-            <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#B45309] text-white mb-2">
-              Chameleon Caught!
-            </span>
-            <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-              {chameleonSeat?.name} IS THE CHAMELEON!
-            </h3>
-            <p className="text-sm text-[#525B6E] mt-1">
-              One last shot at glory: <strong>{chameleonSeat?.name}</strong>, tap the word below
-              (or on your own phone!) that you think is the Secret Word!
-            </p>
+      {/* STEP 4a: VOTE / ACCUSE A SUSPECT */}
+      {stage === 'accuse' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 lg:order-2">
+            <StageCard
+              accentColor="#BE123C"
+              eyebrow="The Accusation"
+              title="Tap the Voted Suspect"
+              hint={`Tie-breaker: ${seats[startingSpeakerIdx % seats.length]?.name ?? 'Starter'}`}
+            >
+              <div className="space-y-2">
+                {seats.map((s) => {
+                  const c = getMarkerColor(s.colorId);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => handleAccuseSeat(s.id)}
+                      className="w-full flex items-center justify-between gap-2 p-3 rounded-xl bg-white border-2 border-[#E5DFD3] hover:border-[#BE123C] hover:bg-[#FFF1F2] transition text-left"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0"
+                          style={{ backgroundColor: c.hex }}
+                        />
+                        <span className="font-bold text-sm text-[#1F2430] truncate">{s.name}</span>
+                      </div>
+                      <span className="text-xs font-extrabold text-[#BE123C] shrink-0">
+                        Accuse →
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </StageCard>
           </div>
+
+          <div className="lg:col-span-7 lg:order-1">
+            {renderTopicGrid(currentCard, { cardBadge })}
+          </div>
+        </div>
+      )}
+
+      {/* STEP 4b: CHAMELEON CAUGHT -> FINAL GUESS ON THE 4x4 GRID */}
+      {stage === 'final-guess' && (
+        <div className="space-y-3">
+          <StageCard
+            accentColor="#D97706"
+            eyebrow="Chameleon Caught!"
+            title={`${chameleonSeat?.name} gets one final guess`}
+            hint="Tap the suspected Secret Word on the 4×4 grid below."
+            padding="compact"
+          >
+            <div />
+          </StageCard>
 
           {renderTopicGrid(currentCard, {
             interactiveForFinalGuess: true,
@@ -1234,141 +1094,192 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
         </div>
       )}
 
-      {/* STAGE 6: RESOLVED & SCORE AWARD */}
+      {/* STEP 4c: RESOLVED & SCORE AWARD */}
       {stage === 'resolved' && outcome && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 lg:order-2">
+            <RoundEndCard
+              eyebrow={
+                outcome === 'escaped'
+                  ? 'Chameleon Escaped (+2 pts)'
+                  : outcome === 'caught-guessed'
+                    ? 'Chameleon Guessed It (+1 pt)'
+                    : 'Detectives Win (+2 pts each)'
+              }
+              title={
+                outcome === 'escaped'
+                  ? `${chameleonSeat?.name} was the Chameleon!`
+                  : outcome === 'caught-guessed'
+                    ? `${chameleonSeat?.name} nailed ${secretWord}!`
+                    : `${chameleonSeat?.name} missed!`
+              }
+              detail={
+                outcome === 'escaped'
+                  ? `${seats.find((s) => s.id === accusedSeatId)?.name} was innocent.`
+                  : outcome === 'caught-missed'
+                    ? `Guessed ${chameleonGuessIdx !== null ? currentCard.words[chameleonGuessIdx] : 'wrong'}.`
+                    : undefined
+              }
+              tone={outcome === 'caught-missed' ? 'cobalt' : 'emerald'}
+              primaryAction={{
+                label: 'Next Round & Topic',
+                onClick: nextRound,
+                icon: <ArrowRight className="w-4 h-4" />,
+                tone: 'cobalt',
+              }}
+            >
+              <div className="space-y-2.5">
+                <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3]">
+                  <span className="text-xs font-bold uppercase text-[#525B6E]">Secret:</span>
+                  <span className="px-2 py-0.5 rounded bg-[#1F2430] text-white text-xs font-extrabold">
+                    {secretCoord}
+                  </span>
+                  <span className="font-display font-extrabold text-sm text-[#047857]">
+                    {secretWord}
+                  </span>
+                </div>
+
+                {rosterSource.length >= 3 &&
+                  (!scoresCommitted ? (
+                    <PrimaryButton
+                      fullWidth
+                      size="sm"
+                      tone="emerald"
+                      onClick={commitOutcomePoints}
+                      icon={<Check className="w-4 h-4" />}
+                    >
+                      Award Round Points
+                    </PrimaryButton>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-2 text-xs font-bold text-[#065F46] flex items-center gap-1.5">
+                        <Check className="w-4 h-4 shrink-0" />
+                        Points recorded!
+                      </div>
+                      {players.some((p) => p.score >= 5) && (
+                        <div className="rounded-xl bg-[#FFFBEB] border border-[#D97706] px-3 py-2 text-xs font-extrabold text-[#92400E] flex items-center gap-1.5">
+                          <Trophy className="w-4 h-4 text-[#B45309] shrink-0" />
+                          <span>
+                            5+ pts:{' '}
+                            {players
+                              .filter((p) => p.score >= 5)
+                              .sort((a, b) => b.score - a.score)
+                              .map((p) => `${p.name} (${p.score})`)
+                              .join(', ')}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+              </div>
+            </RoundEndCard>
+          </div>
+
+          <div className="lg:col-span-7 lg:order-1">
             {renderTopicGrid(currentCard, {
               secretCell: secretCellIndex,
               wrongGuessCell: chameleonGuessIdx,
               cardBadge,
             })}
           </div>
-
-          <div className="lg:col-span-5 cardstock-card rounded-2xl p-5 flex flex-col justify-between space-y-5">
-            <div className="space-y-4">
-              <div
-                className={`rounded-2xl p-5 border-2 text-center ${
-                  outcome === 'caught-missed'
-                    ? 'bg-[#EFF6FF] border-[#2563EB]'
-                    : 'bg-[#ECFDF5] border-[#059669]'
-                }`}
-              >
-                <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#1F2430] text-white mb-2">
-                  {outcome === 'escaped'
-                    ? 'Chameleon Escaped!'
-                    : outcome === 'caught-guessed'
-                      ? 'Chameleon Stole the Round!'
-                      : 'Detectives Win!'}
-                </span>
-                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                  {outcome === 'escaped' && (
-                    <>
-                      {seats.find((s) => s.id === accusedSeatId)?.name} was innocent —{' '}
-                      {chameleonSeat?.name} was the Chameleon!
-                    </>
-                  )}
-                  {outcome === 'caught-guessed' && (
-                    <>{chameleonSeat?.name} nailed the Secret Word!</>
-                  )}
-                  {outcome === 'caught-missed' && (
-                    <>
-                      {chameleonSeat?.name} guessed{' '}
-                      {chameleonGuessIdx !== null ? currentCard.words[chameleonGuessIdx] : 'wrong'}!
-                    </>
-                  )}
-                </h3>
-
-                <div className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-[#E5DFD3]">
-                  <span className="text-xs font-bold uppercase text-[#525B6E]">Secret Word:</span>
-                  <span className="px-2 py-0.5 rounded bg-[#1F2430] text-white text-xs font-extrabold">
-                    {secretCoord}
-                  </span>
-                  <span className="font-display font-extrabold text-base text-[#047857]">
-                    {secretWord}
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    Round {round} Payout
-                  </span>
-                  <button
-                    type="button"
-                    onClick={openScorekeeper}
-                    className="inline-flex items-center gap-1 font-bold text-[#1D4ED8] hover:underline"
-                  >
-                    <Trophy className="w-3.5 h-3.5" />
-                    Scoreboard
-                  </button>
-                </div>
-                {outcome === 'escaped' && (
-                  <p className="text-sm font-bold text-[#1F2430]">
-                    {chameleonSeat?.name} (Chameleon):{' '}
-                    <span className="text-[#047857]">+2 points</span>
-                  </p>
-                )}
-                {outcome === 'caught-guessed' && (
-                  <p className="text-sm font-bold text-[#1F2430]">
-                    {chameleonSeat?.name} (Chameleon):{' '}
-                    <span className="text-[#047857]">+1 point</span>
-                  </p>
-                )}
-                {outcome === 'caught-missed' && (
-                  <p className="text-sm font-bold text-[#1F2430]">
-                    Every Detective:{' '}
-                    <span className="text-[#1D4ED8]">+2 points each!</span>
-                  </p>
-                )}
-              </div>
-
-              {rosterSource.length >= 3 &&
-                (!scoresCommitted ? (
-                  <button
-                    type="button"
-                    onClick={commitOutcomePoints}
-                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
-                  >
-                    <Check className="w-4 h-4" />
-                    Award Points to Scorekeeper
-                  </button>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-4 py-3 text-xs font-bold text-[#065F46] flex items-center gap-2">
-                      <Check className="w-4 h-4" />
-                      Points recorded! First to 5 points wins!
-                    </div>
-                    {players.some((p) => p.score >= 5) && (
-                      <div className="rounded-xl bg-[#FFFBEB] border-2 border-[#D97706] px-4 py-3 text-xs font-extrabold text-[#92400E] flex items-center gap-2">
-                        <Trophy className="w-4 h-4 text-[#B45309] shrink-0" />
-                        <span>
-                          Winner at 5+ pts:{' '}
-                          {players
-                            .filter((p) => p.score >= 5)
-                            .sort((a, b) => b.score - a.score)
-                            .map((p) => `${p.name} (${p.score})`)
-                            .join(', ')}
-                          !
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={nextRound}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-            >
-              Next Round &amp; New Topic Card
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
         </div>
       )}
+
+      {/* COLLAPSED OPTIONS DISCLOSURE */}
+      <OptionsDisclosure
+        label="Options"
+        summary={[`${CHAMELEON_TOPIC_CARDS.length} Topics`, `${formatDurationShort(timerDuration)} Timer`]}
+      >
+        <div>
+          <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5">
+            Topic Card
+          </label>
+          <select
+            value={currentCard.id}
+            onChange={(e) => {
+              const idx = cardDeck.findIndex((c) => c.id === e.target.value);
+              if (idx >= 0) {
+                setCardIdx(idx);
+                setStage('setup');
+                playClick(soundEnabled);
+              }
+            }}
+            className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#059669]"
+          >
+            {cardDeck.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.topic} ({c.vibe})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <ChoicePills
+          label="Discussion Timer"
+          options={TIMER_PRESETS}
+          value={timerDuration}
+          onChange={(sec) => {
+            setTimerRunning(false);
+            setTimerEndAtMs(null);
+            setTimerDuration(sec);
+            setTimerRemaining(sec);
+            playClick(soundEnabled);
+          }}
+          size="sm"
+        />
+
+        {rosterSource.length >= 3 && (
+          <div>
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5">
+              Players (Tap to Sit Out)
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {rosterSource.map((p) => {
+                const included = !excludedIds.includes(p.id);
+                const c = getMarkerColor(p.colorId);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => togglePlayerSeat(p.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                      included
+                        ? 'text-white'
+                        : 'bg-white text-[#6B7280] border-[#D3C9B8] line-through opacity-75'
+                    }`}
+                    style={
+                      included
+                        ? { backgroundColor: c.buttonBg, borderColor: c.buttonBg }
+                        : undefined
+                    }
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: included ? '#FFFFFF' : c.hex }}
+                    />
+                    {p.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2 pt-1">
+          <SecondaryButton
+            size="sm"
+            onClick={() => {
+              setCardDeck(shuffleCards(CHAMELEON_TOPIC_CARDS));
+              setCardIdx(0);
+              setStage('setup');
+              playChime(soundEnabled);
+            }}
+            icon={<Shuffle className="w-3.5 h-3.5" />}
+          >
+            Shuffle Deck
+          </SecondaryButton>
+        </div>
+      </OptionsDisclosure>
     </div>
   );
 };

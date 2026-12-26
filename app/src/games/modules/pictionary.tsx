@@ -8,7 +8,6 @@ import {
   EyeOff,
   Trophy,
   RotateCcw,
-  Sparkles,
   Clock,
   Play,
   Pause,
@@ -17,19 +16,26 @@ import {
   Radio,
   Users,
   Palette,
-  Shuffle,
   Flag,
-  Flame,
-  Zap,
   BookmarkCheck,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
-import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PassPhoneCard,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
 import { useGameSync } from '../../hooks/useGameSync';
 import { useLeaderboard } from '../../context/LeaderboardContext';
 import {
-  ALL_PICTIONARY_PROMPTS,
   PICTIONARY_CATEGORIES,
   PICTIONARY_CATEGORY_MAP,
   PICTIONARY_PROMPTS_BY_CATEGORY,
@@ -257,8 +263,6 @@ function SyncedCircularClock({
   onStart,
   onPause,
   onReset,
-  onSelectPreset,
-  presets = SKETCH_PRESETS,
 }: {
   totalSeconds: number;
   remainingSeconds: number;
@@ -269,8 +273,6 @@ function SyncedCircularClock({
   onStart?: () => void;
   onPause?: () => void;
   onReset?: () => void;
-  onSelectPreset?: (sec: number) => void;
-  presets?: { label: string; seconds: number }[];
 }) {
   const progress = totalSeconds > 0 ? remainingSeconds / totalSeconds : 0;
   const isUrgent = remainingSeconds > 0 && remainingSeconds <= 10;
@@ -342,76 +344,57 @@ function SyncedCircularClock({
       </div>
 
       {canControl && (
-        <>
-          <div className="mt-4 flex items-center gap-2.5 w-full justify-center">
-            {!running ? (
-              <button
-                type="button"
-                onClick={onStart}
-                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm text-white bg-[#C2410C] hover:bg-[#9A3412] shadow-sm transition min-w-[132px]"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                {finished
-                  ? 'Restart'
-                  : remainingSeconds < totalSeconds
-                    ? 'Resume'
-                    : `Start ${totalSeconds >= 60 ? formatTimerClock(totalSeconds) : `${totalSeconds}s`}`}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onPause}
-                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm text-white bg-[#B45309] hover:bg-[#92400E] shadow-sm transition min-w-[132px]"
-              >
-                <Pause className="w-4 h-4 fill-current" />
-                Pause
-              </button>
-            )}
+        <div className="mt-4 flex items-center gap-2.5 w-full justify-center">
+          {!running ? (
             <button
               type="button"
-              onClick={onReset}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-semibold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+              onClick={onStart}
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm text-white bg-[#C2410C] hover:bg-[#9A3412] shadow-sm transition min-w-[132px]"
             >
-              <RotateCcw className="w-4 h-4" />
-              Reset
+              <Play className="w-4 h-4 fill-current" />
+              {finished
+                ? 'Restart'
+                : remainingSeconds < totalSeconds
+                  ? 'Resume'
+                  : `Start ${totalSeconds >= 60 ? formatTimerClock(totalSeconds) : `${totalSeconds}s`}`}
             </button>
-          </div>
-
-          <div className="mt-4 w-full grid grid-cols-4 gap-1.5">
-            {presets.map((p) => {
-              const active = totalSeconds === p.seconds;
-              return (
-                <button
-                  key={p.seconds}
-                  type="button"
-                  onClick={() => onSelectPreset?.(p.seconds)}
-                  className={`py-2 rounded-lg text-xs font-bold border transition ${
-                    active
-                      ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
-          </div>
-        </>
+          ) : (
+            <button
+              type="button"
+              onClick={onPause}
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm text-white bg-[#B45309] hover:bg-[#92400E] shadow-sm transition min-w-[132px]"
+            >
+              <Pause className="w-4 h-4 fill-current" />
+              Pause
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onReset}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-semibold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+          >
+            <RotateCcw className="w-4 h-4" />
+            Reset
+          </button>
+        </div>
       )}
     </div>
   );
 }
 
+type TurnStep = 'peek' | 'sketch' | 'result';
+
 const PictionaryCompanion: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
   soundEnabled,
 }) => {
   const sync = useGameSync<PictionaryPublicState, PictionaryPrivateState>(game.id);
   const { addEntry } = useLeaderboard();
 
+  const [turnStep, setTurnStep] = useState<TurnStep>('peek');
+  const [lastOutcome, setLastOutcome] = useState<'hit' | 'miss' | null>(null);
   const [playMode, setPlayMode] = useState<PictionaryPlayMode>('classic');
   const [coopSubMode, setCoopSubMode] = useState<PictionaryCoopSubMode>('relay');
   const [coopSolved, setCoopSolved] = useState(0);
@@ -442,7 +425,6 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
 
   const [selectedCategory, setSelectedCategory] = useState<PictionaryCategoryId>('AP');
   const [currentPrompt, setCurrentPrompt] = useState<PictionaryPrompt>(() => decks.AP[0]);
-  const [drawnCount, setDrawnCount] = useState(1);
   const [peekMode, setPeekMode] = useState<'hold' | 'tap'>('hold');
   const [curtainKey, setCurtainKey] = useState(0);
   const [revealedToTable, setRevealedToTable] = useState(false);
@@ -654,7 +636,6 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
         setCursors((prev) => ({ ...prev, [cat]: idx + 1 }));
       }
 
-      setDrawnCount((n) => n + 1);
       setSelectedCategory(cat);
       setRevealedToTable(false);
       setHideOwnPrompt(false);
@@ -707,6 +688,8 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       setCoopHistory([]);
       setSavedCoopLeaderboard(false);
       resetSketchTimer(meta.timerSecs);
+      setTurnStep('peek');
+      setLastOutcome(null);
       if (sync.isLiveRoom && sync.members.length > 0 && picturistMemberIds.length > 1) {
         setPicturistMemberIds([picturistMemberIds[0]]);
       }
@@ -746,6 +729,8 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     } else {
       resetSketchTimer(60);
     }
+    setTurnStep('peek');
+    setLastOutcome(null);
     playClick(soundEnabled);
   };
 
@@ -775,9 +760,11 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       rotateCoopSketcher();
       if (nextRounds >= 10) {
         setCoopFinished(true);
+        setTurnStep('result');
         window.setTimeout(() => playChime(soundRef.current), 220);
         return;
       }
+      setTurnStep('peek');
     } else {
       rotateCoopSketcher();
     }
@@ -821,8 +808,10 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       rotateCoopSketcher();
       if (nextRounds >= 10) {
         setCoopFinished(true);
+        setTurnStep('result');
         return;
       }
+      setTurnStep('peek');
     }
     drawPromptFromCategory(selectedCategory, true);
   }, [
@@ -1019,12 +1008,6 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     }, 65);
   };
 
-  const pickRandomCategory = () => {
-    const cats: PictionaryCategoryId[] = ['P', 'O', 'A', 'D', 'AP'];
-    const picked = cats[Math.floor(Math.random() * cats.length)];
-    drawPromptFromCategory(picked);
-  };
-
   const startFiveSecondPreview = () => {
     if (previewSecs !== null) {
       cancelPreview();
@@ -1044,7 +1027,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
           previewTimerRef.current = null;
         }
         setPreviewSecs(null);
-        // Automatically launch the full sketching clock per official rules!
+        setTurnStep('sketch');
         startSketchTimer(targetDuration);
         return;
       }
@@ -1076,38 +1059,46 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
-  const handleGotIt = () => {
+  const handleMarkClassicOutcome = (outcome: 'hit' | 'miss') => {
     cancelPreview();
-    setRecentResults((prev) => [
-      { word: currentPrompt.word, category: currentPrompt.category, hit: true },
-      ...prev.slice(0, 7),
-    ]);
-    setGotItStreak((s) => s + 1);
-    setRoundCount((r) => r + 1);
-    resetSketchTimer();
-
-    if (selectedAwardPlayerId) {
-      awardPoints(
-        selectedAwardPlayerId,
-        1,
-        `Pictionary (${currentPrompt.category}: ${currentPrompt.word})`
-      );
+    pauseSketchTimer();
+    setLastOutcome(outcome);
+    setRevealedToTable(true);
+    setTurnStep('result');
+    if (outcome === 'hit') {
+      playChime(soundEnabled);
+    } else {
+      playBuzzer(soundEnabled);
     }
-    playChime(soundEnabled);
-    drawPromptFromCategory(selectedCategory);
   };
 
-  const handleMissed = () => {
-    cancelPreview();
-    setRecentResults((prev) => [
-      { word: currentPrompt.word, category: currentPrompt.category, hit: false },
-      ...prev.slice(0, 7),
-    ]);
-    setGotItStreak(0);
-    setRoundCount((r) => r + 1);
-    pauseSketchTimer();
-    playBuzzer(soundEnabled);
-    setRevealedToTable(true);
+  const handleCommitClassicAndNext = () => {
+    if (lastOutcome === 'hit') {
+      setRecentResults((prev) => [
+        { word: currentPrompt.word, category: currentPrompt.category, hit: true },
+        ...prev.slice(0, 7),
+      ]);
+      setGotItStreak((s) => s + 1);
+      setRoundCount((r) => r + 1);
+      if (selectedAwardPlayerId) {
+        awardPoints(
+          selectedAwardPlayerId,
+          1,
+          `Pictionary (${currentPrompt.category}: ${currentPrompt.word})`
+        );
+      }
+    } else if (lastOutcome === 'miss') {
+      setRecentResults((prev) => [
+        { word: currentPrompt.word, category: currentPrompt.category, hit: false },
+        ...prev.slice(0, 7),
+      ]);
+      setGotItStreak(0);
+      setRoundCount((r) => r + 1);
+    }
+    resetSketchTimer();
+    setLastOutcome(null);
+    setTurnStep('peek');
+    drawPromptFromCategory(selectedCategory);
   };
 
   const advanceTeamOnTrack = (team: TeamKey, steps: number) => {
@@ -1158,108 +1149,47 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     const guestCoopRank = getPictionaryCoopRank(guestCoop.solved, guestCoop.subMode);
 
     return (
-      <div className="space-y-5">
-        {/* Status Header */}
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {isGuestCoop && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-[#FFF7ED] text-[#9A3412] border border-[#FDBA74]">
-                <Zap className="w-3.5 h-3.5" />
-                Co-op: {guestCoopMeta.shortLabel}
+      <div className="space-y-3.5">
+        {/* Compact Guest Status Strip */}
+        <CompactScoreStrip
+          left={isGuestCoop ? guestCoopMeta.shortLabel : `Round ${pub.roundCount}`}
+          items={[
+            { label: catMeta.shortLabel, value: catMeta.name, tone: 'amber' },
+            {
+              label: isGuestCoop ? 'Sketcher' : 'Picturist',
+              value: isGuestCoop ? guestCoop.sketcherName : pub.picturistNamesLabel,
+              tone: 'neutral',
+            },
+            ...(isGuestCoop
+              ? [
+                  {
+                    label: 'Solved',
+                    value: `${guestCoop.solved}/${guestCoop.goal}+`,
+                    tone: 'emerald' as const,
+                  },
+                ]
+              : []),
+          ]}
+          right={
+            !isGuestCoop && pub.allPlayActive ? (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
+                ALL PLAY
               </span>
-            )}
-            <span
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border"
-              style={{
-                backgroundColor: catMeta.softBg,
-                color: catMeta.softText,
-                borderColor: catMeta.borderHex,
-              }}
-            >
-              {catMeta.shortLabel} • {catMeta.name}
-            </span>
-            {!isGuestCoop && pub.allPlayActive && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
-                <Play className="w-3 h-3 fill-current" />
-                ALL PLAY!
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-              <Palette className="w-3.5 h-3.5 text-[#EA580C]" />
-              {isGuestCoop
-                ? `Sketcher: ${guestCoop.sketcherName}`
-                : `Picturist${pub.picturistMemberIds.length > 1 ? 's' : ''}: ${pub.picturistNamesLabel}`}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={openScorekeeper}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-          >
-            <Trophy className="w-3.5 h-3.5 text-[#D97706]" />
-            Scores
-          </button>
-        </div>
+            ) : undefined
+          }
+        />
 
-        {/* Guest Co-op Live HUD */}
-        {isGuestCoop && (
-          <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-              <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
-                  Words Solved
-                </div>
-                <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
-                  {guestCoop.solved}
-                </div>
-                <div className="text-[11px] font-bold text-[#047857]">
-                  Goal: {guestCoop.goal}+
-                </div>
-              </div>
-              <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#92400E]">
-                  Streak
-                </div>
-                <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums inline-flex items-center gap-1">
-                  {guestCoop.streak >= 2 && <Flame className="w-5 h-5 text-[#EA580C]" />}
-                  {guestCoop.streak}×
-                </div>
-                <div className="text-[11px] font-bold text-[#92400E]">
-                  Best: {guestCoop.bestStreak}×
-                </div>
-              </div>
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Passes / Skips
-                </div>
-                <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
-                  {guestCoop.passes}
-                </div>
-              </div>
-              <div className="rounded-xl bg-[#FFF7ED] border border-[#FDBA74] p-3">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#9A3412]">
-                  {guestCoop.targetRounds ? 'Relay Progress' : 'Sprint Mode'}
-                </div>
-                <div className="font-display text-2xl font-extrabold text-[#1F2430] tabular-nums mt-0.5">
-                  {guestCoop.targetRounds
-                    ? `${Math.min(guestCoop.roundsPlayed + (guestCoop.finished ? 0 : 1), guestCoop.targetRounds)} / ${guestCoop.targetRounds}`
-                    : guestCoopMeta.shortLabel}
-                </div>
-              </div>
+        {/* Guest Co-op Finish Banner */}
+        {isGuestCoop && guestCoop.finished && (
+          <div className="rounded-2xl bg-[#ECFDF5] border-2 border-[#059669] p-5 text-center space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
+              <Trophy className="w-4 h-4" />
+              Co-op Complete • {guestCoop.solved} Solved
             </div>
-
-            {guestCoop.finished && (
-              <div className="rounded-2xl bg-[#ECFDF5] border-2 border-[#059669] p-5 text-center space-y-1.5">
-                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
-                  <Trophy className="w-4 h-4" />
-                  Co-op Run Complete • {guestCoop.solved} Words Solved
-                </div>
-                <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-                  {guestCoopRank.title}
-                </h3>
-                <p className="text-sm text-[#525B6E]">{guestCoopRank.subtitle}</p>
-              </div>
-            )}
+            <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
+              {guestCoopRank.title}
+            </h3>
+            <p className="text-sm text-[#525B6E]">{guestCoopRank.subtitle}</p>
           </div>
         )}
 
@@ -1549,889 +1479,240 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       .join(' & ') || 'Picturist';
 
   const coopRank = getPictionaryCoopRank(coopSolved, coopSubMode);
-  const coopAccuracyPct =
-    coopSolved + coopPasses > 0 ? Math.round((coopSolved / (coopSolved + coopPasses)) * 100) : 100;
+  const stepIndex = turnStep === 'peek' ? 0 : turnStep === 'sketch' ? 1 : 2;
+  const activeMarkerColor =
+    currentPrompt.category === 'P'
+      ? ('marigold' as const)
+      : currentPrompt.category === 'O'
+        ? ('cobalt' as const)
+        : currentPrompt.category === 'D'
+          ? ('emerald' as const)
+          : ('coral' as const);
 
   return (
-    <div className="space-y-5">
-      {/* Top Mode Segmented Toggle Bar (matches Wavelength visual language) */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
-            <button
-              type="button"
-              onClick={() => handlePlayModeSwitch('classic')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                playMode === 'classic'
-                  ? 'bg-[#C2410C] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              Classic Teams
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePlayModeSwitch('coop')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                playMode === 'coop'
-                  ? 'bg-[#C2410C] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              Co-op: Beat the Clock
-            </button>
-          </div>
+    <div className="space-y-3">
+      {/* Compact 1-Line Status Strip */}
+      <CompactScoreStrip
+        left={
+          playMode === 'coop'
+            ? coopMeta.targetRounds
+              ? `Relay ${Math.min(coopRoundsPlayed + (coopFinished ? 0 : 1), coopMeta.targetRounds)}/${coopMeta.targetRounds}`
+              : coopMeta.shortLabel
+            : `Round ${roundCount}`
+        }
+        items={
+          playMode === 'coop'
+            ? [
+                { label: 'Solved', value: `${coopSolved}/${coopMeta.goal}+`, tone: 'emerald' },
+                { label: 'Streak', value: `${coopStreak}×`, tone: 'amber' },
+                { label: 'Sketcher', value: coopActiveSketcherName, tone: 'neutral' },
+              ]
+            : [
+                ...(gotItStreak >= 2
+                  ? [{ label: 'Streak', value: `${gotItStreak}×`, tone: 'amber' as const }]
+                  : []),
+                ...(isAllPlayActive
+                  ? [{ label: 'Mode', value: 'ALL PLAY', tone: 'coral' as const }]
+                  : [{ label: 'Category', value: catMeta.shortLabel, tone: 'neutral' as const }]),
+              ]
+        }
+        right={
+          sync.isLiveRoom ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3 h-3" />
+              {sync.members.length}
+            </span>
+          ) : undefined
+        }
+      />
 
-          {playMode === 'coop' && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(Object.keys(COOP_SUBMODE_META) as PictionaryCoopSubMode[]).map((subKey) => {
-                const active = coopSubMode === subKey;
-                return (
-                  <button
-                    key={subKey}
-                    type="button"
-                    onClick={() => resetCoopRun(subKey)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
-                      active
-                        ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                    }`}
-                  >
-                    {COOP_SUBMODE_META[subKey].shortLabel}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+      {/* 3-Step Turn Wizard Bar */}
+      <GameStepBar
+        steps={['Peek Prompt', `${formatTimerClock(timerTotal)} Sketch`, 'Result & Next']}
+        currentStep={stepIndex}
+        accentColor={game.accentColor}
+        onBack={
+          turnStep === 'sketch'
+            ? () => {
+                pauseSketchTimer();
+                setTurnStep('peek');
+              }
+            : turnStep === 'result' && !coopFinished
+              ? () => {
+                  setRevealedToTable(false);
+                  setLastOutcome(null);
+                  setTurnStep('sketch');
+                }
+              : undefined
+        }
+      />
 
-        {/* Co-op Beat-the-Clock Scoreboard & Sketcher Roster */}
-        {playMode === 'coop' && (
-          <div className="space-y-3">
-            <p className="text-xs font-semibold text-[#525B6E]">{coopMeta.description}</p>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-              <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
-                  Words Solved
-                </div>
-                <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
-                  {coopSolved}
-                </div>
-                <div className="text-[11px] font-bold text-[#047857]">
-                  Goal: {coopMeta.goal}+ Words
-                </div>
-              </div>
-              <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#92400E]">
-                  Current Streak
-                </div>
-                <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums inline-flex items-center justify-center gap-1">
-                  {coopStreak >= 2 && <Flame className="w-5 h-5 text-[#EA580C]" />}
-                  {coopStreak}×
-                </div>
-                <div className="text-[11px] font-bold text-[#92400E]">
-                  Best: {coopBestStreak}×
-                </div>
-              </div>
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Passes / Skips
-                </div>
-                <div className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
-                  {coopPasses}
-                </div>
-                <div className="text-[11px] font-bold text-[#525B6E]">
-                  {coopAccuracyPct}% Hit Rate
-                </div>
-              </div>
-              <div className="rounded-xl bg-[#FFF7ED] border border-[#FDBA74] p-3">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#9A3412]">
-                  {coopMeta.targetRounds ? 'Relay Turn' : 'Shared Sprint'}
-                </div>
-                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums mt-0.5">
-                  {coopMeta.targetRounds
-                    ? `${Math.min(coopRoundsPlayed + (coopFinished ? 0 : 1), coopMeta.targetRounds)} / ${coopMeta.targetRounds}`
-                    : formatTimerClock(timerTotal)}
-                </div>
-                <div className="text-[11px] font-bold text-[#9A3412] truncate">
-                  Sketcher: {coopActiveSketcherName}
-                </div>
-              </div>
-            </div>
-
-            {/* Rotating Sketcher Row (Solo players) */}
-            {!sync.isLiveRoom && players.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5DFD3]">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mr-1">
-                    Sketcher Rotation:
-                  </span>
-                  {players.map((p, idx) => {
-                    const active = idx === coopSketcherIdx % players.length;
-                    const col = getMarkerColor(p.colorId);
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setCoopSketcherIdx(idx);
-                          playClick(soundEnabled);
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border-2 transition ${
-                          active
-                            ? 'bg-[#C2410C] text-white border-[#C2410C] shadow-xs'
-                            : 'bg-white text-[#1F2430] border-[#E5DFD3] hover:bg-[#FAF7F2]'
-                        }`}
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: active ? '#FFFFFF' : col.hex }}
-                        />
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </div>
-                {players.length >= 2 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      rotateCoopSketcher();
-                      playClick(soundEnabled);
-                    }}
-                    className="px-3 py-1 rounded-xl text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                  >
-                    Next Sketcher →
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Co-op Finish / Rank Banner */}
-      {playMode === 'coop' && coopFinished && (
-        <div
-          className={`rounded-2xl border-2 p-5 text-center shadow-sm space-y-2 ${
-            coopRank.won
-              ? 'bg-[#ECFDF5] border-[#059669]'
-              : 'bg-[#FFF7ED] border-[#EA580C]'
-          }`}
-        >
-          <div
-            className={`inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider ${
-              coopRank.won ? 'text-[#065F46]' : 'text-[#9A3412]'
-            }`}
-          >
-            <Trophy className="w-4 h-4" />
-            {coopMeta.shortLabel} Complete • {coopSolved} Solved · {coopPasses} Skipped · Best{' '}
-            {coopBestStreak}× Streak
-          </div>
-          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-            {coopRank.title}
-          </h3>
-          <p className="text-sm text-[#525B6E] max-w-lg mx-auto">{coopRank.subtitle}</p>
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleSaveCoopLeaderboard}
-              disabled={savedCoopLeaderboard}
-              className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs transition ${
-                savedCoopLeaderboard
-                  ? 'bg-white text-[#065F46] border border-[#A7F3D0] cursor-default'
-                  : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-sm'
-              }`}
-            >
-              <BookmarkCheck className="w-4 h-4" />
-              {savedCoopLeaderboard ? 'Saved to Leaderboard' : 'Save Co-op Run to Leaderboard'}
-            </button>
-            <button
-              type="button"
-              onClick={() => resetCoopRun(coopSubMode)}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-[#C2410C] hover:bg-[#9A3412] shadow-sm transition"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Play Fresh {coopMeta.shortLabel}
-            </button>
-          </div>
-        </div>
+      {/* Finish Winner Banner (Classic Teams Track) */}
+      {playMode === 'classic' && winningTeam && (
+        <RoundEndCard
+          eyebrow="Track Champion"
+          title={`🏆 ${TEAM_META.find((t) => t.key === winningTeam)?.label} Wins Pictionary!`}
+          tone="emerald"
+          primaryAction={{
+            label: 'New Track Race',
+            onClick: () => {
+              setWinningTeam(null);
+              setTeamPositions({ teamA: 0, teamB: 0, teamC: 0, teamD: 0 });
+              setTurnStep('peek');
+              drawPromptFromCategory('AP');
+            },
+            icon: <RotateCcw className="w-4 h-4" />,
+          }}
+        />
       )}
 
-      {/* Live Table Picturist Selector Bar (Zero-leak All Play multi-Picturist support!) */}
-      {sync.isLiveRoom && sync.isHost && (
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 border-2 border-[#EA580C]/30 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                <Radio className="w-3 h-3" />
-                Live Multi-Phone Mode
-              </span>
-              <span className="text-xs font-semibold text-[#525B6E]">
-                {playMode === 'coop'
-                  ? 'Co-op Team: Secret prompt is sent ONLY to the active Sketcher’s phone!'
-                  : isAllPlayActive
-                    ? 'All Play: Tap EVERY team’s Picturist below — Guessers NEVER see the word!'
-                    : 'Prompt is delivered privately ONLY to the active Picturist’s phone!'}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              {playMode === 'classic' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setManualAllPlay((v) => !v);
-                    playClick(soundEnabled);
-                  }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border-2 transition ${
-                    isAllPlayActive
-                      ? 'bg-[#BE123C] text-white border-[#BE123C]'
-                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#FAF7F2]'
-                  }`}
-                >
-                  {isAllPlayActive ? '▶ All Play ON' : 'Toggle All Play'}
-                </button>
-              )}
-              {sync.members.length >= 2 && (
-                <button
-                  type="button"
-                  onClick={rotatePicturist}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                >
-                  {playMode === 'coop' ? 'Next Sketcher →' : 'Next Picturist →'}
-                </button>
-              )}
-            </div>
-          </div>
+      {/* Co-op Finish Rank Banner */}
+      {playMode === 'coop' && coopFinished && (
+        <RoundEndCard
+          eyebrow={`${coopMeta.shortLabel} · ${coopSolved} Solved · Best ${coopBestStreak}× Streak`}
+          title={coopRank.title}
+          detail={coopRank.subtitle}
+          tone={coopRank.won ? 'emerald' : 'amber'}
+          primaryAction={{
+            label: `Play Fresh ${coopMeta.shortLabel}`,
+            onClick: () => resetCoopRun(coopSubMode),
+            icon: <RotateCcw className="w-4 h-4" />,
+          }}
+          secondaryAction={{
+            label: savedCoopLeaderboard ? 'Saved!' : 'Save to Leaderboard',
+            onClick: handleSaveCoopLeaderboard,
+            icon: <BookmarkCheck className="w-4 h-4" />,
+            disabled: savedCoopLeaderboard,
+          }}
+        />
+      )}
 
+      {/* STEP 1: PEEK PROMPT */}
+      {turnStep === 'peek' && !coopFinished && (
+        <div className="space-y-3">
+          {/* Compact Category Chip Strip */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mr-1 flex items-center gap-1">
-              <Users className="w-3.5 h-3.5" />
-              {isAllPlayActive ? 'All-Play Picturists:' : 'Picturist:'}
-            </span>
-            {sync.members.map((m) => {
-              const color = getMarkerColor(m.colorId);
-              const selected = picturistMemberIds.includes(m.id);
+            {PICTIONARY_CATEGORIES.map((cat) => {
+              const active = selectedCategory === cat.id;
               return (
                 <button
-                  key={m.id}
+                  key={cat.id}
                   type="button"
-                  onClick={() => toggleMemberAsPicturist(m.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border-2 transition ${
-                    selected
-                      ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                      : 'bg-white text-[#1F2430] border-[#E5DFD3] hover:bg-[#FAF7F2]'
-                  }`}
+                  onClick={() => drawPromptFromCategory(cat.id)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition"
+                  style={{
+                    backgroundColor: active ? cat.buttonBg : cat.softBg,
+                    color: active ? '#FFFFFF' : cat.softText,
+                    borderColor: active ? cat.buttonBg : cat.borderHex,
+                  }}
                 >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: color.hex }}
-                  />
-                  {m.name}
-                  {m.isHost ? ' (Host)' : ''}
+                  {cat.shortLabel} · {cat.name.split('/')[0].trim()}
                 </button>
               );
             })}
           </div>
-        </div>
-      )}
 
-      {/* Finish Winner Banner (Classic Teams only) */}
-      {playMode === 'classic' && winningTeam && (
-        <div className="rounded-2xl border-2 border-[#059669] bg-[#ECFDF5] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-[#065F46]">
-            <Flag className="w-6 h-6 shrink-0" />
-            <div>
-              <h3 className="font-display text-xl font-extrabold">
-                🏆 {TEAM_META.find((t) => t.key === winningTeam)?.label} Wins Pictionary!
-              </h3>
-              <p className="text-xs font-semibold text-[#047857]">
-                Crossed the Finish square and nailed the final sketch!
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setWinningTeam(null);
-              setTeamPositions({ teamA: 0, teamB: 0, teamC: 0, teamD: 0 });
-              drawPromptFromCategory('AP');
-            }}
-            className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
-          >
-            New Track Race
-          </button>
-        </div>
-      )}
-
-      {/* Category Selector & Die Roller Bar */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-lg font-bold text-[#1F2430]">
-              Choose Category or Roll Die
-            </h2>
-            <p className="text-xs text-[#525B6E]">
-              {ALL_PICTIONARY_PROMPTS.length} curated prompts ({drawnCount} drawn • Round{' '}
-              {roundCount})
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={rollDieOnly}
-              disabled={rollingDie}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D] shadow-xs transition ${
-                rollingDie ? 'animate-wobble' : ''
-              }`}
+          {sync.isLiveRoom && !hostCanSeePrompt ? (
+            <StageCard
+              eyebrow={catMeta.name}
+              title={`Prompt Sent to ${activePicturistNames}`}
+              hint="Hidden on your screen so you can guess fairly!"
+              accentColor={catMeta.hex}
             >
-              <Dices className="w-4 h-4" />
-              Roll Die: {dieValue}
-            </button>
-            <button
-              type="button"
-              onClick={pickRandomCategory}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-            >
-              <Shuffle className="w-3.5 h-3.5 text-[#EA580C]" />
-              Random Cat.
-            </button>
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-            >
-              <Trophy className="w-3.5 h-3.5 text-[#D97706]" />
-              Scores
-            </button>
-          </div>
-        </div>
-
-        {/* 5 Color-Coded Category Buttons */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          {PICTIONARY_CATEGORIES.map((cat) => {
-            const active = selectedCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => drawPromptFromCategory(cat.id)}
-                className="rounded-xl px-3 py-2.5 text-left border-2 transition"
-                style={{
-                  backgroundColor: active ? cat.buttonBg : cat.softBg,
-                  color: active ? '#FFFFFF' : cat.softText,
-                  borderColor: active ? cat.buttonBg : cat.borderHex,
-                }}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-display text-base font-extrabold">{cat.shortLabel}</span>
-                  <span className="text-[10px] font-bold">
-                    {PICTIONARY_PROMPTS_BY_CATEGORY[cat.id].length}
+              <div className="py-2 text-center">
+                {previewSecs !== null && (
+                  <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA]">
+                    5s Preview: {previewSecs}s…
                   </span>
+                )}
+              </div>
+            </StageCard>
+          ) : sync.isLiveRoom && sync.myPrivate?.prompt ? (
+            <StageCard
+              eyebrow={isAllPlayActive ? '▶ ALL PLAY — YOUR PROMPT' : '🎨 YOU ARE THE PICTURIST'}
+              title={catMeta.name}
+              accentColor={catMeta.hex}
+              headerAction={
+                <SecondaryButton
+                  size="sm"
+                  variant="outline"
+                  icon={hideOwnPrompt ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  onClick={() => setHideOwnPrompt((h) => !h)}
+                >
+                  {hideOwnPrompt ? 'Show' : 'Hide'}
+                </SecondaryButton>
+              }
+            >
+              {hideOwnPrompt ? (
+                <div className="py-5 text-center text-sm font-bold text-[#525B6E]">Prompt hidden</div>
+              ) : (
+                <div className="whiteboard-frame rounded-xl py-6 px-4 text-center">
+                  <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
+                    {sync.myPrivate.prompt.word}
+                  </div>
                 </div>
-                <div className="text-[11px] font-bold truncate mt-0.5">{cat.name}</div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main Split: Left = Picturist Stage & Controls | Right = Synced 60s Timer */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 space-y-5">
-          {/* Prompt Display Stage */}
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div className="flex items-center gap-2">
+              )}
+            </StageCard>
+          ) : (
+            <PassPhoneCard
+              mode={peekMode}
+              markerColorId={activeMarkerColor}
+              stepBadge={isAllPlayActive ? '▶ ALL PLAY' : catMeta.name}
+              title="Picturist Eyes Only"
+              hint="Peek privately, then start the sketch clock."
+              revealLabel={peekMode === 'hold' ? 'Hold to Peek Prompt' : 'Tap to Peek Prompt'}
+              doneLabel="Hide Prompt"
+              resetKey={curtainKey}
+            >
+              <div className="text-center py-2">
                 <span
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border"
+                  className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase mb-2 border"
                   style={{
                     backgroundColor: catMeta.softBg,
                     color: catMeta.softText,
                     borderColor: catMeta.borderHex,
                   }}
                 >
-                  {catMeta.shortLabel} • {catMeta.name}
+                  {catMeta.name}
                 </span>
-                {isAllPlayActive && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
-                    <Play className="w-3 h-3 fill-current" />
-                    ALL PLAY!
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                {!sync.isLiveRoom && (
-                  <button
-                    type="button"
-                    onClick={() => setPeekMode((m) => (m === 'hold' ? 'tap' : 'hold'))}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                  >
-                    Mode: {peekMode === 'hold' ? 'Hold to Peek' : 'Tap to Reveal'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={startFiveSecondPreview}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
-                    previewSecs !== null
-                      ? 'bg-[#C2410C] text-white border-[#C2410C]'
-                      : 'bg-[#FFF7ED] text-[#9A3412] border-[#FED7AA] hover:bg-[#FFEDD5]'
-                  }`}
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  {previewSecs !== null ? `Preview: ${previewSecs}s (Cancel)` : '5s Preview → 60s'}
-                </button>
-              </div>
-            </div>
-
-            {revealedToTable ? (
-              <div className="cardstock-card rounded-2xl p-6 text-center border-2 border-[#D3C9B8]">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-1">
-                  Revealed Prompt ({catMeta.name})
-                </p>
-                <div className="font-display text-4xl font-extrabold text-[#1F2430] py-3">
+                <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] tracking-tight">
                   {currentPrompt.word}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => drawPromptFromCategory(selectedCategory)}
-                  className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF]"
-                >
-                  <SkipForward className="w-4 h-4" />
-                  Draw Next Prompt
-                </button>
               </div>
-            ) : sync.isLiveRoom && !hostCanSeePrompt ? (
-              /* Fair-play Host Guesser Card when Guest(s) are the active Picturist(s) */
-              <div className="cardstock-card rounded-2xl p-8 text-center space-y-3 border-2 border-dashed border-[#D3C9B8]">
-                <div
-                  className="mx-auto w-14 h-14 rounded-2xl flex items-center justify-center border-2"
-                  style={{
-                    backgroundColor: catMeta.softBg,
-                    borderColor: catMeta.borderHex,
-                    color: catMeta.softText,
-                  }}
-                >
-                  <Palette className="w-7 h-7" />
-                </div>
-                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                  Prompt Sent Privately to {activePicturistNames}!
-                </h3>
-                <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-                  Hidden on your screen so you can guess fairly! Start the 60s timer when{' '}
-                  <strong>{activePicturistNames}</strong> is ready to sketch.
-                </p>
-              </div>
-            ) : sync.isLiveRoom && sync.myPrivate?.prompt ? (
-              /* Live Host IS Picturist: reads strictly from sync.myPrivate */
-              <div
-                className="cardstock-card rounded-2xl p-6 border-2 text-center space-y-3"
-                style={{ borderColor: catMeta.hex }}
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border"
-                    style={{
-                      backgroundColor: catMeta.softBg,
-                      color: catMeta.softText,
-                      borderColor: catMeta.borderHex,
-                    }}
-                  >
-                    {isAllPlayActive ? '▶ ALL PLAY — YOUR PROMPT' : '🎨 YOU ARE THE PICTURIST!'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setHideOwnPrompt((h) => !h)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]"
-                  >
-                    {hideOwnPrompt ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                    {hideOwnPrompt ? 'Show Prompt' : 'Hide'}
-                  </button>
-                </div>
-                {hideOwnPrompt ? (
-                  <div className="py-6 text-sm font-bold text-[#525B6E]">Prompt hidden</div>
-                ) : (
-                  <div className="whiteboard-frame rounded-2xl py-8 px-4">
-                    <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] tracking-tight">
-                      {sync.myPrivate.prompt.word}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              /* Solo Mode PrivacyCurtain */
-              <PrivacyCurtain
-                mode={peekMode}
-                markerColorId={
-                  currentPrompt.category === 'P'
-                    ? 'marigold'
-                    : currentPrompt.category === 'O'
-                      ? 'cobalt'
-                      : currentPrompt.category === 'D'
-                        ? 'emerald'
-                        : 'coral'
-                }
-                title="Picturist Eyes Only"
-                subtitle="Remember: NO letters, NO numbers, NO talking, and NO gestures! Homophones are OK."
-                revealLabel={
-                  peekMode === 'hold' ? 'Hold to Peek at Drawing Prompt' : 'Tap to Reveal Prompt'
-                }
-                doneLabel="Hide Prompt & Start Sketching"
-                resetKey={curtainKey}
-              >
-                <div className="text-center py-3">
-                  <span
-                    className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-3 border"
-                    style={{
-                      backgroundColor: catMeta.softBg,
-                      color: catMeta.softText,
-                      borderColor: catMeta.borderHex,
-                    }}
-                  >
-                    {catMeta.name}
-                    {currentPrompt.allPlayTriangle ? ' • ▶ ALL PLAY' : ''}
-                  </span>
-                  <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] tracking-tight">
-                    {currentPrompt.word}
-                  </div>
-                </div>
-              </PrivacyCurtain>
-            )}
-          </div>
-
-          {/* Got It / Skip / Missed Controls (Classic vs Co-op) */}
-          {playMode === 'coop' ? (
-            <div className="cardstock-card rounded-2xl p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  disabled={coopFinished}
-                  onClick={handleCoopSolved}
-                  className="inline-flex items-center justify-center gap-2.5 py-4 px-5 rounded-xl font-extrabold text-base text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-50 shadow-sm transition"
-                >
-                  <CheckCircle2 className="w-5 h-5" />
-                  Guessed It! (+1)
-                </button>
-                <button
-                  type="button"
-                  disabled={coopFinished}
-                  onClick={handleCoopSkip}
-                  className="inline-flex items-center justify-center gap-2 py-4 px-5 rounded-xl font-extrabold text-base text-[#1F2430] bg-white border-2 border-[#D3C9B8] hover:bg-[#F5EFE6] disabled:opacity-50 transition"
-                >
-                  <SkipForward className="w-5 h-5 text-[#BE123C]" />
-                  Skip / Miss
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5DFD3]">
-                <span className="text-xs font-semibold text-[#525B6E]">
-                  {coopSubMode === 'relay'
-                    ? `Active Sketcher: ${coopActiveSketcherName} • Rotates automatically every turn`
-                    : `Active Sketcher: ${coopActiveSketcherName} • Keep the shared clock rolling!`}
-                </span>
-                <div className="flex items-center gap-2">
-                  {!revealedToTable && (
-                    <button
-                      type="button"
-                      onClick={() => setRevealedToTable(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      Reveal Word
-                    </button>
-                  )}
-                  {!coopFinished && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        pauseSketchTimer();
-                        setCoopFinished(true);
-                        playChime(soundEnabled);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#9A3412] bg-[#FFF7ED] border border-[#FDBA74] hover:bg-[#FFEDD5]"
-                    >
-                      <Flag className="w-3.5 h-3.5" />
-                      Finish Run
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="cardstock-card rounded-2xl p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleGotIt}
-                  className="inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-xs transition"
-                >
-                  <CheckCircle2 className="w-5 h-5" />
-                  Got It! (+1 pt)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => drawPromptFromCategory(selectedCategory)}
-                  className="inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-bold text-sm text-[#1F2430] bg-white border-2 border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                >
-                  <SkipForward className="w-4 h-4" />
-                  Skip / New Word
-                </button>
-                <button
-                  type="button"
-                  onClick={handleMissed}
-                  className="inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-bold text-sm text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-xs transition"
-                >
-                  <XCircle className="w-5 h-5" />
-                  Missed / Reveal
-                </button>
-              </div>
-
-              {players.length > 0 && (
-                <div className="pt-3 border-t border-[#E5DFD3] space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                      Award &ldquo;Got It!&rdquo; Point To:
-                    </p>
-                    {gotItStreak >= 2 && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                        <Sparkles className="w-3 h-3" />
-                        {gotItStreak}× Streak!
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {players.map((p) => {
-                      const color = getMarkerColor(p.colorId);
-                      const isSelected = p.id === selectedAwardPlayerId;
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedAwardPlayerId(p.id);
-                            playClick(soundEnabled);
-                          }}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border-2 transition ${
-                            isSelected
-                              ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                              : 'bg-white text-[#1F2430] border-[#E5DFD3] hover:bg-[#FAF7F2]'
-                          }`}
-                        >
-                          <span
-                            className="w-2.5 h-2.5 rounded-full"
-                            style={{ backgroundColor: color.hex }}
-                          />
-                          {p.name} ({p.score})
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {!revealedToTable && (
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setRevealedToTable(true)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#525B6E] hover:text-[#1F2430]"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    Reveal word to whole table
-                  </button>
-                </div>
-              )}
-            </div>
+            </PassPhoneCard>
           )}
 
-          {/* Virtual 2–4 Team Pictionary Board Track (Classic) OR Co-op Run History (Co-op) */}
-          {playMode === 'classic' ? (
-          <div className="cardstock-card rounded-2xl p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-display text-base font-bold text-[#1F2430]">
-                  Virtual Pictionary Track (2–4 Teams)
-                </h3>
-                <p className="text-xs text-[#525B6E]">
-                  Start on AP (Opening All Play), then roll &amp; advance +{dieValue} only after a
-                  correct guess!
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <div className="inline-flex rounded-lg border border-[#D3C9B8] bg-[#FAF7F2] p-0.5">
-                  {([2, 3, 4] as const).map((cnt) => (
-                    <button
-                      key={cnt}
-                      type="button"
-                      onClick={() => {
-                        setTeamCount(cnt);
-                        playClick(soundEnabled);
-                      }}
-                      className={`px-2 py-1 rounded-md text-[11px] font-bold transition ${
-                        teamCount === cnt
-                          ? 'bg-[#1F2430] text-white'
-                          : 'text-[#1F2430] hover:bg-white'
-                      }`}
-                    >
-                      {cnt}T
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTeamPositions({ teamA: 0, teamB: 0, teamC: 0, teamD: 0 });
-                    setWinningTeam(null);
-                    playClick(soundEnabled);
-                  }}
-                  className="p-1.5 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                  title="Reset track"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {activeTeams.map((team) => (
-                <button
-                  key={team.key}
-                  type="button"
-                  onClick={() => advanceTeamOnTrack(team.key, dieValue)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-white transition shadow-xs"
-                  style={{ backgroundColor: team.bg }}
-                >
-                  {team.label} +{dieValue}
-                </button>
-              ))}
-            </div>
-
-            {teamsAtFinish.length > 0 && !winningTeam && (
-              <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#92400E]">
-                  🏁 On Finish Square! Guess the final word (or another team&apos;s All Play) to win:
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {teamsAtFinish.map((team) => (
-                    <button
-                      key={team.key}
-                      type="button"
-                      onClick={() => {
-                        setWinningTeam(team.key);
-                        playChime(soundEnabled);
-                      }}
-                      className="px-3 py-1 rounded-lg text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
-                    >
-                      🏆 {team.label} Wins!
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
-              {TRACK_SQUARES.map((sq) => {
-                const sqCat = PICTIONARY_CATEGORY_MAP[sq.category];
-                return (
-                  <button
-                    key={sq.index}
-                    type="button"
-                    onClick={() => drawPromptFromCategory(sq.category)}
-                    title={`Click to draw a ${sqCat.name} prompt`}
-                    className="rounded-lg p-1.5 text-center border flex flex-col items-center justify-between min-h-[54px] hover:brightness-95 transition"
-                    style={{
-                      backgroundColor: sqCat.softBg,
-                      borderColor: sqCat.borderHex,
-                      color: sqCat.softText,
-                    }}
-                  >
-                    <span className="text-[10px] font-extrabold leading-tight">{sq.label}</span>
-                    <div className="flex flex-wrap items-center justify-center gap-0.5 mt-1">
-                      {activeTeams.map(
-                        (team) =>
-                          teamPositions[team.key] === sq.index && (
-                            <span
-                              key={team.key}
-                              className="w-4 h-4 rounded-full text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs"
-                              style={{ backgroundColor: team.bg }}
-                              title={team.label}
-                            >
-                              {team.short}
-                            </span>
-                          )
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+          {/* Primary CTA to launch Step 2 */}
+          <div className="flex items-center gap-2">
+            <PrimaryButton
+              tone="amber"
+              size="lg"
+              className="flex-1"
+              icon={<Play className="w-5 h-5 fill-current" />}
+              onClick={() => {
+                cancelPreview();
+                setTurnStep('sketch');
+                startSketchTimer(timerTotal);
+              }}
+            >
+              Start {formatTimerClock(timerTotal)} Sketch
+            </PrimaryButton>
+            <SecondaryButton
+              size="lg"
+              variant="outline"
+              icon={<SkipForward className="w-4 h-4" />}
+              onClick={() => drawPromptFromCategory(selectedCategory)}
+              title="Skip to new word"
+            >
+              Skip
+            </SecondaryButton>
           </div>
-          ) : (
-            <div className="cardstock-card rounded-2xl p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display text-base font-bold text-[#1F2430]">
-                  Co-op Round History ({coopSolved} Solved · {coopPasses} Skipped)
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => resetCoopRun(coopSubMode)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Reset Run
-                </button>
-              </div>
-              {coopHistory.length === 0 ? (
-                <p className="text-xs text-[#525B6E]">
-                  Start the clock and tap <strong>Guessed It! (+1)</strong> or{' '}
-                  <strong>Skip / Miss</strong> after each sketch to log your team&apos;s run!
-                </p>
-              ) : (
-                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
-                  {coopHistory.map((item, idx) => {
-                    const meta = PICTIONARY_CATEGORY_MAP[item.category];
-                    return (
-                      <div
-                        key={`${item.word}-${idx}`}
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="px-1.5 py-0.5 rounded text-[10px] font-extrabold"
-                            style={{
-                              backgroundColor: meta.softBg,
-                              color: meta.softText,
-                              border: `1px solid ${meta.borderHex}`,
-                            }}
-                          >
-                            {meta.shortLabel}
-                          </span>
-                          <span className="font-bold text-[#1F2430] truncate">{item.word}</span>
-                          <span className="text-[11px] text-[#525B6E] truncate">
-                            · {item.sketcher}
-                          </span>
-                        </div>
-                        <span
-                          className={`shrink-0 font-extrabold ${
-                            item.solved ? 'text-[#047857]' : 'text-[#BE123C]'
-                          }`}
-                        >
-                          {item.solved ? '✓ Solved' : '↷ Skipped'}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
         </div>
+      )}
 
-        {/* RIGHT: Synchronized Timer + Recent Sketches */}
-        <div className="lg:col-span-5 space-y-5">
+      {/* STEP 2: 60s SKETCH CLOCK */}
+      {turnStep === 'sketch' && !coopFinished && (
+        <div className="space-y-3">
           <SyncedCircularClock
             totalSeconds={timerTotal}
             remainingSeconds={timerRemaining}
@@ -2439,60 +1720,522 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
             finished={timerFinished}
             label={
               playMode === 'coop'
-                ? `${coopMeta.shortLabel} Clock`
-                : '60-Second Pictionary Timer'
+                ? `${coopMeta.shortLabel} · ${coopActiveSketcherName}`
+                : `${catMeta.name} Sketch Clock`
             }
             canControl={true}
             onStart={() => startSketchTimer()}
             onPause={pauseSketchTimer}
             onReset={() => resetSketchTimer()}
-            onSelectPreset={(sec) => resetSketchTimer(sec)}
-            presets={
-              playMode === 'coop' && coopSubMode !== 'relay' ? BLITZ_PRESETS : SKETCH_PRESETS
-            }
           />
 
-          {playMode === 'classic' && recentResults.length > 0 && (
-            <div className="cardstock-card rounded-2xl p-5">
-              <h3 className="font-display text-base font-bold text-[#1F2430] mb-2.5">
-                Recent Rounds
-              </h3>
-              <div className="space-y-1.5">
-                {recentResults.map((item, idx) => {
-                  const meta = PICTIONARY_CATEGORY_MAP[item.category];
+          {/* Verdict / Speed Controls */}
+          {playMode === 'coop' ? (
+            <StageCard padding="compact">
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <PrimaryButton
+                    tone="emerald"
+                    size="lg"
+                    fullWidth
+                    icon={<CheckCircle2 className="w-5 h-5" />}
+                    onClick={handleCoopSolved}
+                  >
+                    Guessed! (+1)
+                  </PrimaryButton>
+                  <SecondaryButton
+                    variant="outline"
+                    size="lg"
+                    fullWidth
+                    icon={<SkipForward className="w-4 h-4 text-[#BE123C]" />}
+                    onClick={handleCoopSkip}
+                  >
+                    Skip / Miss
+                  </SecondaryButton>
+                </div>
+                <div className="flex items-center justify-between text-xs pt-1">
+                  <span className="font-bold text-[#525B6E]">
+                    Sketcher: <strong className="text-[#1F2430]">{coopActiveSketcherName}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pauseSketchTimer();
+                      setCoopFinished(true);
+                      setTurnStep('result');
+                      playChime(soundEnabled);
+                    }}
+                    className="inline-flex items-center gap-1 font-bold text-[#9A3412] hover:underline"
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    Finish Run
+                  </button>
+                </div>
+              </div>
+            </StageCard>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              <PrimaryButton
+                tone="emerald"
+                size="lg"
+                fullWidth
+                icon={<CheckCircle2 className="w-5 h-5" />}
+                onClick={() => handleMarkClassicOutcome('hit')}
+              >
+                Got It! (+1)
+              </PrimaryButton>
+              <PrimaryButton
+                tone="coral"
+                size="lg"
+                fullWidth
+                icon={<XCircle className="w-5 h-5" />}
+                onClick={() => handleMarkClassicOutcome('miss')}
+              >
+                Missed / Reveal
+              </PrimaryButton>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* STEP 3: RESULT & NEXT (Classic) */}
+      {turnStep === 'result' && playMode === 'classic' && (
+        <RoundEndCard
+          eyebrow={catMeta.name}
+          title={currentPrompt.word}
+          detail={
+            lastOutcome === 'hit'
+              ? 'Nailed it! Confirm who gets +1 point and draw the next prompt.'
+              : 'Time up or missed — ready for the next turn.'
+          }
+          tone={lastOutcome === 'hit' ? 'emerald' : 'coral'}
+          primaryAction={{
+            label: lastOutcome === 'hit' && players.length > 0 ? 'Award +1 & Next Prompt' : 'Next Prompt',
+            onClick: handleCommitClassicAndNext,
+            icon: <SkipForward className="w-4 h-4" />,
+          }}
+        >
+          {lastOutcome === 'hit' && players.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                Award +1 Point To:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {players.map((p) => {
+                  const color = getMarkerColor(p.colorId);
+                  const isSelected = p.id === selectedAwardPlayerId;
                   return (
-                    <div
-                      key={`${item.word}-${idx}`}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedAwardPlayerId(p.id);
+                        playClick(soundEnabled);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border-2 transition ${
+                        isSelected
+                          ? 'bg-[#1F2430] text-white border-[#1F2430]'
+                          : 'bg-white text-[#1F2430] border-[#E5DFD3] hover:bg-[#FAF7F2]'
+                      }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className="px-1.5 py-0.5 rounded text-[10px] font-extrabold"
-                          style={{
-                            backgroundColor: meta.softBg,
-                            color: meta.softText,
-                            border: `1px solid ${meta.borderHex}`,
-                          }}
-                        >
-                          {meta.shortLabel}
-                        </span>
-                        <span className="font-bold text-[#1F2430] truncate">{item.word}</span>
-                      </div>
                       <span
-                        className={`shrink-0 font-extrabold ${
-                          item.hit ? 'text-[#047857]' : 'text-[#BE123C]'
-                        }`}
-                      >
-                        {item.hit ? '✓ Guessed' : '✗ Missed'}
-                      </span>
-                    </div>
+                        className="w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: color.hex }}
+                      />
+                      {p.name} ({p.score})
+                    </button>
                   );
                 })}
               </div>
             </div>
           )}
+        </RoundEndCard>
+      )}
+
+      {/* OPTIONS DISCLOSURE (Collapsed by Default) */}
+      <OptionsDisclosure
+        label="Options"
+        summary={[
+          playMode === 'coop' ? coopMeta.shortLabel : 'Classic',
+          formatTimerClock(timerTotal),
+          peekMode === 'hold' ? 'Hold Peek' : 'Tap Peek',
+        ]}
+      >
+        <ChoicePills<PictionaryPlayMode>
+          label="Play Mode"
+          value={playMode}
+          onChange={handlePlayModeSwitch}
+          accentColor={game.accentColor}
+          options={[
+            { value: 'classic', label: 'Classic Teams' },
+            { value: 'coop', label: 'Co-op: Beat the Clock' },
+          ]}
+        />
+
+        {playMode === 'coop' && (
+          <ChoicePills<PictionaryCoopSubMode>
+            label="Co-op Format"
+            value={coopSubMode}
+            onChange={(subKey) => resetCoopRun(subKey)}
+            size="sm"
+            options={(Object.keys(COOP_SUBMODE_META) as PictionaryCoopSubMode[]).map((k) => ({
+              value: k,
+              label: COOP_SUBMODE_META[k].shortLabel,
+            }))}
+          />
+        )}
+
+        <ChoicePills<number>
+          label="Timer Duration"
+          value={timerTotal}
+          onChange={(sec) => {
+            resetSketchTimer(sec);
+            playClick(soundEnabled);
+          }}
+          size="sm"
+          options={(playMode === 'coop' && coopSubMode !== 'relay'
+            ? BLITZ_PRESETS
+            : SKETCH_PRESETS
+          ).map((p) => ({ value: p.seconds, label: p.label }))}
+        />
+
+        {!sync.isLiveRoom && (
+          <ChoicePills<'hold' | 'tap'>
+            label="Peek Style"
+            value={peekMode}
+            onChange={(m) => {
+              setPeekMode(m);
+              playClick(soundEnabled);
+            }}
+            size="sm"
+            options={[
+              { value: 'hold', label: 'Hold to Peek' },
+              { value: 'tap', label: 'Tap to Reveal' },
+            ]}
+          />
+        )}
+
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-[#EDE7DC]">
+          <SecondaryButton
+            size="sm"
+            variant={previewSecs !== null ? 'warm' : 'outline'}
+            icon={<Clock className="w-3.5 h-3.5" />}
+            onClick={startFiveSecondPreview}
+          >
+            {previewSecs !== null ? `Preview: ${previewSecs}s (Cancel)` : '5s Preview → Clock'}
+          </SecondaryButton>
+
+          {playMode === 'classic' && (
+            <SecondaryButton
+              size="sm"
+              variant={isAllPlayActive ? 'danger' : 'outline'}
+              onClick={() => {
+                setManualAllPlay((v) => !v);
+                playClick(soundEnabled);
+              }}
+            >
+              {isAllPlayActive ? '▶ All Play ON' : 'All Play OFF'}
+            </SecondaryButton>
+          )}
+
+          {playMode === 'coop' && (
+            <SecondaryButton
+              size="sm"
+              variant="danger"
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={() => resetCoopRun(coopSubMode)}
+            >
+              Reset Run
+            </SecondaryButton>
+          )}
         </div>
-      </div>
+
+        {/* Co-op Local Sketcher Rotation */}
+        {playMode === 'coop' && !sync.isLiveRoom && players.length > 0 && (
+          <div className="pt-2 border-t border-[#EDE7DC] space-y-1.5">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+              Active Sketcher
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {players.map((p, idx) => {
+                const active = idx === coopSketcherIdx % players.length;
+                const col = getMarkerColor(p.colorId);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setCoopSketcherIdx(idx);
+                      playClick(soundEnabled);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                      active
+                        ? 'bg-[#C2410C] text-white border-[#C2410C]'
+                        : 'bg-white text-[#1F2430] border-[#D3C9B8]'
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: active ? '#FFFFFF' : col.hex }}
+                    />
+                    {p.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Live Multi-Phone Picturist Selector */}
+        {sync.isLiveRoom && sync.isHost && (
+          <div className="pt-2 border-t border-[#EDE7DC] space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] inline-flex items-center gap-1">
+                <Users className="w-3.5 h-3.5" />
+                {isAllPlayActive ? 'All-Play Picturists' : 'Active Picturist'}
+              </span>
+              {sync.members.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={rotatePicturist}
+                  className="text-xs font-bold text-[#C2410C] hover:underline"
+                >
+                  Rotate →
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {sync.members.map((m) => {
+                const color = getMarkerColor(m.colorId);
+                const selected = picturistMemberIds.includes(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => toggleMemberAsPicturist(m.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                      selected
+                        ? 'bg-[#1F2430] text-white border-[#1F2430]'
+                        : 'bg-white text-[#1F2430] border-[#D3C9B8]'
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: color.hex }}
+                    />
+                    {m.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </OptionsDisclosure>
+
+      {/* BOARD TRACK & DIE DISCLOSURE (Classic Mode) */}
+      {playMode === 'classic' && (
+        <OptionsDisclosure
+          label="Board Track & Die"
+          summary={[`${teamCount} Teams`, `Die: ${dieValue}`]}
+          icon={<Dices className="w-4 h-4 text-[#C2410C]" />}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <PrimaryButton
+              size="sm"
+              tone="ink"
+              disabled={rollingDie}
+              icon={<Dices className="w-4 h-4" />}
+              onClick={rollDieOnly}
+              className={rollingDie ? 'animate-wobble' : ''}
+            >
+              Roll Die: {dieValue}
+            </PrimaryButton>
+
+            <div className="flex items-center gap-1.5">
+              <div className="inline-flex rounded-lg border border-[#D3C9B8] bg-[#FAF7F2] p-0.5">
+                {([2, 3, 4] as const).map((cnt) => (
+                  <button
+                    key={cnt}
+                    type="button"
+                    onClick={() => {
+                      setTeamCount(cnt);
+                      playClick(soundEnabled);
+                    }}
+                    className={`px-2 py-1 rounded-md text-[11px] font-bold transition ${
+                      teamCount === cnt
+                        ? 'bg-[#1F2430] text-white'
+                        : 'text-[#1F2430] hover:bg-white'
+                    }`}
+                  >
+                    {cnt}T
+                  </button>
+                ))}
+              </div>
+              <SecondaryButton
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setTeamPositions({ teamA: 0, teamB: 0, teamC: 0, teamD: 0 });
+                  setWinningTeam(null);
+                  playClick(soundEnabled);
+                }}
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
+              >
+                Reset
+              </SecondaryButton>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {activeTeams.map((team) => (
+              <button
+                key={team.key}
+                type="button"
+                onClick={() => advanceTeamOnTrack(team.key, dieValue)}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold text-white transition shadow-xs"
+                style={{ backgroundColor: team.bg }}
+              >
+                {team.label} +{dieValue}
+              </button>
+            ))}
+          </div>
+
+          {teamsAtFinish.length > 0 && !winningTeam && (
+            <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#92400E]">On Finish Square!</span>
+              <div className="flex flex-wrap gap-1.5">
+                {teamsAtFinish.map((team) => (
+                  <button
+                    key={team.key}
+                    type="button"
+                    onClick={() => {
+                      setWinningTeam(team.key);
+                      playChime(soundEnabled);
+                    }}
+                    className="px-3 py-1 rounded-lg text-xs font-bold text-white bg-[#047857]"
+                  >
+                    🏆 {team.label} Wins!
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+            {TRACK_SQUARES.map((sq) => {
+              const sqCat = PICTIONARY_CATEGORY_MAP[sq.category];
+              return (
+                <button
+                  key={sq.index}
+                  type="button"
+                  onClick={() => drawPromptFromCategory(sq.category)}
+                  className="rounded-lg p-1.5 text-center border flex flex-col items-center justify-between min-h-[50px] hover:brightness-95 transition"
+                  style={{
+                    backgroundColor: sqCat.softBg,
+                    borderColor: sqCat.borderHex,
+                    color: sqCat.softText,
+                  }}
+                >
+                  <span className="text-[10px] font-extrabold leading-tight">{sq.label}</span>
+                  <div className="flex flex-wrap items-center justify-center gap-0.5 mt-1">
+                    {activeTeams.map(
+                      (team) =>
+                        teamPositions[team.key] === sq.index && (
+                          <span
+                            key={team.key}
+                            className="w-4 h-4 rounded-full text-white text-[9px] font-extrabold flex items-center justify-center"
+                            style={{ backgroundColor: team.bg }}
+                          >
+                            {team.short}
+                          </span>
+                        )
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </OptionsDisclosure>
+      )}
+
+      {/* COLLAPSIBLE RECENT HISTORY */}
+      {playMode === 'classic' && recentResults.length > 0 && (
+        <CollapsiblePanel title="Recent Rounds" badge={recentResults.length}>
+          <div className="space-y-1.5">
+            {recentResults.map((item, idx) => {
+              const meta = PICTIONARY_CATEGORY_MAP[item.category];
+              return (
+                <div
+                  key={`${item.word}-${idx}`}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="px-1.5 py-0.5 rounded text-[10px] font-extrabold"
+                      style={{
+                        backgroundColor: meta.softBg,
+                        color: meta.softText,
+                        border: `1px solid ${meta.borderHex}`,
+                      }}
+                    >
+                      {meta.shortLabel}
+                    </span>
+                    <span className="font-bold text-[#1F2430] truncate">{item.word}</span>
+                  </div>
+                  <span
+                    className={`shrink-0 font-extrabold ${
+                      item.hit ? 'text-[#047857]' : 'text-[#BE123C]'
+                    }`}
+                  >
+                    {item.hit ? '✓ Guessed' : '✗ Missed'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </CollapsiblePanel>
+      )}
+
+      {playMode === 'coop' && coopHistory.length > 0 && (
+        <CollapsiblePanel
+          title="Co-op Run History"
+          badge={`${coopSolved} Solved · ${coopPasses} Skipped`}
+        >
+          <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+            {coopHistory.map((item, idx) => {
+              const meta = PICTIONARY_CATEGORY_MAP[item.category];
+              return (
+                <div
+                  key={`${item.word}-${idx}`}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="px-1.5 py-0.5 rounded text-[10px] font-extrabold"
+                      style={{
+                        backgroundColor: meta.softBg,
+                        color: meta.softText,
+                        border: `1px solid ${meta.borderHex}`,
+                      }}
+                    >
+                      {meta.shortLabel}
+                    </span>
+                    <span className="font-bold text-[#1F2430] truncate">{item.word}</span>
+                    <span className="text-[11px] text-[#525B6E] truncate">· {item.sketcher}</span>
+                  </div>
+                  <span
+                    className={`shrink-0 font-extrabold ${
+                      item.solved ? 'text-[#047857]' : 'text-[#BE123C]'
+                    }`}
+                  >
+                    {item.solved ? '✓' : '↷'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </CollapsiblePanel>
+      )}
     </div>
   );
 };

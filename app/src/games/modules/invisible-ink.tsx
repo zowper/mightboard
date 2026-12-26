@@ -15,11 +15,22 @@ import {
   Users,
   Search,
   BookOpen,
-  ChevronDown,
-  ChevronUp,
+  Eye,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
-import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  InlineTip,
+  OptionsDisclosure,
+  PassPhoneCard,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
 import {
   ALL_INVISIBLE_INK_OBJECTS,
@@ -46,24 +57,24 @@ interface CoopDifficultyConfig {
 const COOP_DIFFICULTIES: Record<CoopDifficultyId, CoopDifficultyConfig> = {
   standard: {
     id: 'standard',
-    label: 'Standard (8 Rows · 28 Letters)',
-    shortLabel: 'Standard · 8R / 28L',
+    label: 'Standard (8R · 28L)',
+    shortLabel: 'Standard · 28L',
     rows: 8,
     budget: 28,
     bonusRows: [4, 6, 7],
   },
   classic: {
     id: 'classic',
-    label: 'Classic (8 Rows · 24 Letters)',
-    shortLabel: 'Classic · 8R / 24L',
+    label: 'Classic (8R · 24L)',
+    shortLabel: 'Classic · 24L',
     rows: 8,
     budget: 24,
     bonusRows: [4, 6, 7],
   },
   tight: {
     id: 'tight',
-    label: 'Tight (6 Rows · 20 Letters)',
-    shortLabel: 'Tight · 6R / 20L',
+    label: 'Tight (6R · 20L)',
+    shortLabel: 'Tight · 20L',
     rows: 6,
     budget: 20,
     bonusRows: [3, 5],
@@ -85,34 +96,37 @@ function getCoopCaseRank(
     return {
       title: 'Cold Case — Unsolved',
       badge: 'COLD CASE',
-      subtitle: `Filled all ${maxRows} rows with ${lettersSaved} letter${lettersSaved === 1 ? '' : 's'} left in the inkwell. Regroup and crack the next mystery!`,
+      subtitle: `Filled ${maxRows} rows with ${lettersSaved} letter${lettersSaved === 1 ? '' : 's'} left.`,
     };
   }
-  if (rowsUsed <= Math.max(3, Math.floor(maxRows / 2) - 1) && lettersSaved >= Math.ceil(maxBudget * 0.45)) {
+  if (
+    rowsUsed <= Math.max(3, Math.floor(maxRows / 2) - 1) &&
+    lettersSaved >= Math.ceil(maxBudget * 0.45)
+  ) {
     return {
-      title: 'Master Sleuths! 🔍✨',
-      badge: 'S-RANK DETECTIVES',
-      subtitle: `Solved in just ${rowsUsed} of ${maxRows} rows with ${lettersSaved} letters saved! Legendary Freeze discipline!`,
+      title: 'Master Sleuths!',
+      badge: 'S-RANK',
+      subtitle: `Solved in ${rowsUsed}/${maxRows} rows with ${lettersSaved} letters saved.`,
     };
   }
   if (rowsUsed <= maxRows - 2 && lettersSaved >= Math.ceil(maxBudget * 0.25)) {
     return {
-      title: 'Ace Detective Club! 🕵️',
-      badge: 'A-RANK DETECTIVES',
-      subtitle: `Cracked in ${rowsUsed} rows with ${lettersSaved} letters left in the budget — sharp deductions!`,
+      title: 'Ace Detective Club!',
+      badge: 'A-RANK',
+      subtitle: `Cracked in ${rowsUsed} rows with ${lettersSaved} letters left.`,
     };
   }
   if (lettersSaved >= 4) {
     return {
-      title: 'Sharp Investigators! 🖋️',
-      badge: 'B-RANK DETECTIVES',
-      subtitle: `Solved in ${rowsUsed} rows while preserving ${lettersSaved} letters of invisible ink!`,
+      title: 'Sharp Investigators!',
+      badge: 'B-RANK',
+      subtitle: `Solved in ${rowsUsed} rows with ${lettersSaved} letters saved.`,
     };
   }
   return {
-    title: 'Case Closed Just in Time! 🔎',
+    title: 'Case Closed Just in Time!',
     badge: 'CASE SOLVED',
-    subtitle: `Solved in ${rowsUsed} of ${maxRows} rows with ${lettersSaved} letter${lettersSaved === 1 ? '' : 's'} to spare — down to the last drop of ink!`,
+    subtitle: `Solved in ${rowsUsed}/${maxRows} rows with ${lettersSaved} letter${lettersSaved === 1 ? '' : 's'} left.`,
   };
 }
 
@@ -203,12 +217,8 @@ function normalizeObjectLetters(str: string): string {
 }
 
 const MAX_ROUNDS = 8;
+const WIZARD_STEPS = ['Secret Object', 'Questions', 'Scribe Clue', 'Guess'];
 
-/**
- * Official asymmetric Bonus Letter rows (balances Sun going first):
- * - Sun Team (goes 1st): Rows 4, 6, 7
- * - Star Team (goes 2nd): Rows 3, 5, 6
- */
 const BONUS_LETTER_ROWS: Record<TeamSide, number[]> = {
   sun: [4, 6, 7],
   star: [3, 5, 6],
@@ -230,7 +240,6 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
   soundEnabled,
 }) => {
   const gameSlug = game.id || 'invisible-ink';
@@ -254,8 +263,9 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   const [secretObject, setSecretObject] = useState<string>('');
   const [customObjectInput, setCustomObjectInput] = useState('');
   const [vaultResetKey, setVaultResetKey] = useState(0);
+  const [soloPeekSecretOpen, setSoloPeekSecretOpen] = useState(false);
 
-  // Question Deck & Dual 7-Card Hands (single disjoint shuffle so Sun, Star, and deck never overlap)
+  // Question Deck & Dual 7-Card Hands
   const [initialDeal] = useState(() => {
     const shuffled = shuffle(INVISIBLE_INK_QUESTIONS);
     return {
@@ -277,7 +287,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   const [sunTurnCount, setSunTurnCount] = useState(1);
   const [starTurnCount, setStarTurnCount] = useState(1);
 
-  // Live Table Seats (memberId -> InvisibleInkSeat)
+  // Live Table Seats
   const [seatsByMemberId, setSeatsByMemberId] = useState<Record<string, InvisibleInkSeat>>({});
 
   // 2-Card Offer Flow per team
@@ -290,7 +300,6 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   const [discardedQuestions, setDiscardedQuestions] = useState<
     { team: TeamSide; question: string }[]
   >([]);
-  const [showAnsweredLog, setShowAnsweredLog] = useState(false);
 
   // Live Letter-by-Letter Clue Pad
   const [clues, setClues] = useState<ClueEntry[]>([]);
@@ -320,7 +329,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   const currentObjectCard = objectCards[objectCardIdx % objectCards.length];
   const coopConfig = COOP_DIFFICULTIES[coopDifficulty];
 
-  // Live Letter-Budget accounting for Co-op mode (Bonus Letter rows are FREE!)
+  // Live Letter-Budget accounting for Co-op mode
   const coopCommittedLetters = useMemo(
     () =>
       clues
@@ -421,7 +430,10 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       if (!cleaned) return;
       if (playMode === 'coop') {
         const letterCost = countBudgetLetters(cleaned);
-        if (letterCost > 0 && coopCommittedLetters + countBudgetLetters(liveLetters) >= coopConfig.budget) {
+        if (
+          letterCost > 0 &&
+          coopCommittedLetters + countBudgetLetters(liveLetters) >= coopConfig.budget
+        ) {
           playBuzzer(soundRef.current);
           setNextCharInput('');
           return;
@@ -521,7 +533,6 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         setGuessCharInput('');
 
         if (nextPrefix.length >= targetNormalized.length) {
-          // Completed the full Secret Object!
           setClues((prev) => [
             ...prev,
             {
@@ -543,11 +554,10 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           }
           playChime(soundRef.current);
         } else {
-          setGuessFeedback(`👏 Scribe taps the table! "${ch}" is right — spell the next letter!`);
+          setGuessFeedback(`👏 "${ch}" is right — spell the next letter!`);
           playChime(soundRef.current);
         }
       } else {
-        // Wrong letter: Scribe raises stop hand, cross out wrong letter, preserve correct prefix!
         setClues((prev) => [
           ...prev,
           {
@@ -564,10 +574,8 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         setGuessCharInput('');
         setGuessFeedback(
           playMode === 'coop'
-            ? `✋ Scribe raises a stop hand! "${ch}" was crossed out — confirmed letters stay on your pad for the next row!`
-            : `✋ Scribe raises a stop hand! "${ch}" was crossed out — turn passes to ${
-                activeTurnTeam === 'sun' ? 'Star' : 'Sun'
-              }.`
+            ? `✋ "${ch}" missed — confirmed letters stay on your pad.`
+            : `✋ "${ch}" missed — turn passes to ${activeTurnTeam === 'sun' ? 'Star' : 'Sun'}.`
         );
         playBuzzer(soundRef.current);
         advanceTurnAfterRow(activeTurnTeam);
@@ -606,10 +614,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         if (playMode === 'coop') {
           setCoopWins((w) => ({ ...w, solved: w.solved + 1 }));
         } else {
-          setWins((w) => ({
-            ...w,
-            [activeTurnTeam]: w[activeTurnTeam] + 1,
-          }));
+          setWins((w) => ({ ...w, [activeTurnTeam]: w[activeTurnTeam] + 1 }));
         }
         playChime(soundRef.current);
       } else {
@@ -658,7 +663,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     [activeTurnTeam, sunTurnCount, starTurnCount]
   );
 
-  // Host receives Guest actions
+  // Host receives Guest actions (all 11 actions preserved verbatim)
   useEffect(() => {
     if (!sync.isHost) return;
     sync.onAction((from, type, payload) => {
@@ -709,9 +714,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 ? 'star'
                 : null;
         const question = String(data.question ?? '');
-        if (team && question) {
-          toggleOfferQuestion(team, question);
-        }
+        if (team && question) toggleOfferQuestion(team, question);
         return;
       }
 
@@ -780,9 +783,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             ? senderSeat === 'sun-scribe' || senderSeat === 'star-scribe'
             : (activeTurnTeam === 'sun' && senderSeat === 'sun-scribe') ||
               (activeTurnTeam === 'star' && senderSeat === 'star-scribe');
-        if (isActiveScribe && isWritingClue) {
-          appendLetterToLiveClue(String(data.char ?? ''));
-        }
+        if (isActiveScribe && isWritingClue) appendLetterToLiveClue(String(data.char ?? ''));
         return;
       }
 
@@ -792,9 +793,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             ? senderSeat === 'sun-scribe' || senderSeat === 'star-scribe'
             : (activeTurnTeam === 'sun' && senderSeat === 'sun-scribe') ||
               (activeTurnTeam === 'star' && senderSeat === 'star-scribe');
-        if (isActiveScribe && isWritingClue) {
-          setLiveLetters((prev) => prev.slice(0, -1));
-        }
+        if (isActiveScribe && isWritingClue) setLiveLetters((prev) => prev.slice(0, -1));
         return;
       }
 
@@ -807,9 +806,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 (senderSeat === 'sun-scribe' || senderSeat === 'sun-detective')) ||
               (activeTurnTeam === 'star' &&
                 (senderSeat === 'star-scribe' || senderSeat === 'star-detective'));
-        if (isOnActiveTeam && isWritingClue) {
-          finishLiveClue(mode);
-        }
+        if (isOnActiveTeam && isWritingClue) finishLiveClue(mode);
         return;
       }
 
@@ -921,7 +918,8 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         return;
       }
       if (seat === 'sun-scribe' || seat === 'star-scribe') {
-        const team: TeamSide = playMode === 'coop' ? 'sun' : seat === 'sun-scribe' ? 'sun' : 'star';
+        const team: TeamSide =
+          playMode === 'coop' ? 'sun' : seat === 'sun-scribe' ? 'sun' : 'star';
         privateMap[m.id] = {
           role: 'scribe',
           team,
@@ -989,7 +987,6 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     if (nextMode) {
       setPlayMode(nextMode);
       if (nextMode === 'coop') {
-        // Map any Star seats cleanly into the single Co-op Detective Club
         setSeatsByMemberId((prev) => {
           const updated: Record<string, InvisibleInkSeat> = {};
           for (const [id, seat] of Object.entries(prev)) {
@@ -1001,9 +998,8 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         });
       }
     }
-    if (nextDifficulty) {
-      setCoopDifficulty(nextDifficulty);
-    }
+    if (nextDifficulty) setCoopDifficulty(nextDifficulty);
+
     const freshQ = shuffle(INVISIBLE_INK_QUESTIONS);
     setSunHand(freshQ.slice(0, 7));
     setStarHand(freshQ.slice(7, 14));
@@ -1030,13 +1026,11 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     setBonusTargetId(null);
     setWinnerBanner(null);
     setSecretObject('');
+    setSoloPeekSecretOpen(false);
     setObjectCardIdx((i) => (i + 1) % objectCards.length);
     setVaultResetKey((k) => k + 1);
-    if (resolvedMode === 'coop') {
-      playClick(soundEnabled);
-    } else {
-      playChime(soundEnabled);
-    }
+    if (resolvedMode === 'coop') playClick(soundEnabled);
+    else playChime(soundEnabled);
   };
 
   const closeCoopAsColdCase = () => {
@@ -1052,8 +1046,139 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
   const unfinishedClues = useMemo(() => clues.filter((c) => c.status === 'freeze'), [clues]);
 
+  const renderCasePadTable = (
+    isCoopPad: boolean,
+    maxRows: number,
+    bonusRows: number[],
+    padClues: PublicClueEntry[]
+  ) =>
+    isCoopPad ? (
+      <div className="space-y-1.5">
+        {Array.from({ length: maxRows }, (_, i) => i + 1).map((rowNum) => {
+          const rowClue = padClues.find((c) => c.row === rowNum);
+          const isBonus = bonusRows.includes(rowNum);
+          const isClueRow =
+            rowClue && (rowClue.status === 'freeze' || rowClue.status === 'complete');
+          const rowCost = isClueRow
+            ? Math.max(0, countBudgetLetters(rowClue.letters) - (rowClue.freeBonusLetters ?? 0))
+            : 0;
+          return (
+            <div
+              key={rowNum}
+              className="grid grid-cols-[24px_1fr] items-center gap-2 p-1 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC]"
+            >
+              <span className="text-center text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
+              <div
+                className={`px-2.5 py-1.5 rounded-lg border min-h-[32px] flex items-center justify-between gap-2 ${
+                  isBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
+                }`}
+              >
+                {rowClue ? (
+                  <span className="font-mono text-xs font-extrabold tracking-widest">
+                    {rowClue.status === 'guess-miss' ? (
+                      <>
+                        <span className="text-[#047857]">{rowClue.letters}</span>
+                        <span className="text-[#BE123C] line-through ml-0.5">
+                          {rowClue.wrongLetter || '✗'}
+                        </span>
+                      </>
+                    ) : (
+                      <span
+                        className={
+                          rowClue.status === 'guess-win' ? 'text-[#047857]' : 'text-[#1F2430]'
+                        }
+                      >
+                        {rowClue.letters}
+                        {rowClue.status === 'freeze'
+                          ? '…'
+                          : rowClue.status === 'complete'
+                            ? '.'
+                            : ''}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-[#6B7280]">—</span>
+                )}
+                <div className="flex items-center gap-1 shrink-0">
+                  {isClueRow && (
+                    <span className="px-1.5 py-0.2 rounded bg-[#EEF2FF] text-[#3730A3] text-[10px] font-extrabold tabular-nums">
+                      −{rowCost}L
+                    </span>
+                  )}
+                  {isBonus && <span className="text-[10px]">⭐</span>}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    ) : (
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-[24px_1fr_1fr] gap-2 text-[11px] font-extrabold uppercase px-1">
+          <span />
+          <span className="text-[#92400E] flex items-center gap-1">
+            <Sun className="w-3 h-3" /> Sun
+          </span>
+          <span className="text-[#3730A3] flex items-center gap-1">
+            <Star className="w-3 h-3" /> Star
+          </span>
+        </div>
+        {Array.from({ length: MAX_ROUNDS }, (_, i) => i + 1).map((rowNum) => {
+          const sunClue = padClues.find((c) => c.team === 'sun' && c.row === rowNum);
+          const starClue = padClues.find((c) => c.team === 'star' && c.row === rowNum);
+          const sunBonus = BONUS_LETTER_ROWS.sun.includes(rowNum);
+          const starBonus = BONUS_LETTER_ROWS.star.includes(rowNum);
+          const renderCell = (clue: PublicClueEntry | undefined, bonus: boolean, tone: 'sun' | 'star') => (
+            <div
+              className={`px-2 py-1.5 rounded-lg border min-h-[30px] flex items-center justify-between gap-1 ${
+                bonus
+                  ? tone === 'sun'
+                    ? 'bg-[#FFFBEB] border-[#FDE68A]'
+                    : 'bg-[#EEF2FF] border-[#C7D2FE]'
+                  : 'bg-white border-[#E5DFD3]'
+              }`}
+            >
+              {clue ? (
+                <span className="font-mono text-xs font-extrabold tracking-wider truncate">
+                  {clue.status === 'guess-miss' ? (
+                    <>
+                      <span className="text-[#047857]">{clue.letters}</span>
+                      <span className="text-[#BE123C] line-through ml-0.5">
+                        {clue.wrongLetter || '✗'}
+                      </span>
+                    </>
+                  ) : (
+                    <span
+                      className={clue.status === 'guess-win' ? 'text-[#047857]' : 'text-[#1F2430]'}
+                    >
+                      {clue.letters}
+                      {clue.status === 'freeze' ? '…' : clue.status === 'complete' ? '.' : ''}
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="text-[11px] text-[#6B7280]">—</span>
+              )}
+              {bonus && <span className="text-[10px] shrink-0">⭐</span>}
+            </div>
+          );
+          return (
+            <div
+              key={rowNum}
+              className="grid grid-cols-[24px_1fr_1fr] items-center gap-1.5 p-1 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC]"
+            >
+              <span className="text-center text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
+              {renderCell(sunClue, sunBonus, 'sun')}
+              {renderCell(starClue, starBonus, 'star')}
+            </div>
+          );
+        })}
+      </div>
+    );
+
   // ============================================================================
-  // LIVE MULTI-PHONE TABLE MODE (Shared fair-play role view for BOTH Host & Guests!)
+  // LIVE MULTI-PHONE TABLE MODE (Zero-leak fair-play preserved 100%)
   // ============================================================================
   if (sync.isLiveRoom) {
     const pub = sync.isGuest
@@ -1093,13 +1218,12 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-2">
-          <Radio className="w-8 h-8 text-[#3730A3] mx-auto animate-pulse" />
-          <h3 className="font-display text-xl font-bold text-[#1F2430]">
-            Connected to Case Room {sync.roomCode}
-          </h3>
-          <p className="text-sm text-[#525B6E]">Syncing with Host table…</p>
-        </div>
+        <StageCard title="Connecting to Case Room…" padding="normal">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#3730A3]">
+            <Radio className="w-4 h-4 animate-pulse" />
+            Room {sync.roomCode}
+          </div>
+        </StageCard>
       );
     }
 
@@ -1107,9 +1231,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     const liveCoopConfig = COOP_DIFFICULTIES[pub.coopDifficulty] ?? COOP_DIFFICULTIES.standard;
     const liveMaxRows = isLiveCoop ? pub.coopMaxRows : MAX_ROUNDS;
     const liveBudget = pub.coopLetterBudget;
-    const liveUsed = pub.coopLettersUsed;
-    const liveRemaining = Math.max(0, liveBudget - liveUsed);
-    const liveBudgetPct = liveBudget > 0 ? Math.max(0, Math.min(100, (liveRemaining / liveBudget) * 100)) : 0;
+    const liveRemaining = Math.max(0, liveBudget - pub.coopLettersUsed);
     const liveClueCost = pub.isWritingClue ? countBudgetLetters(pub.liveLetters) : 0;
 
     const myMemberId = sync.me?.id ?? '';
@@ -1232,7 +1354,8 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       pub.isWritingClue &&
       (isLiveCoop
         ? Boolean(mySeat)
-        : (pub.activeTurnTeam === 'sun' && (mySeat === 'sun-detective' || mySeat === 'sun-scribe')) ||
+        : (pub.activeTurnTeam === 'sun' &&
+            (mySeat === 'sun-detective' || mySeat === 'sun-scribe')) ||
           (pub.activeTurnTeam === 'star' &&
             (mySeat === 'star-detective' || mySeat === 'star-scribe')));
 
@@ -1248,346 +1371,194 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     const liveRowsUsed = pub.winnerBanner
       ? Math.min(liveMaxRows, pub.clues.length || activeRow)
       : Math.min(liveMaxRows, activeRow);
-    const liveCoopRank = isLiveCoop && pub.winnerBanner
-      ? getCoopCaseRank(
-          pub.winnerBanner !== 'unsolved',
-          liveRowsUsed,
-          liveMaxRows,
-          liveRemaining,
-          liveBudget
-        )
-      : null;
+    const liveCoopRank =
+      isLiveCoop && pub.winnerBanner
+        ? getCoopCaseRank(
+            pub.winnerBanner !== 'unsolved',
+            liveRowsUsed,
+            liveMaxRows,
+            liveRemaining,
+            liveBudget
+          )
+        : null;
 
     return (
-      <div className="space-y-5">
-        {/* Top Case Status, Mode Toggle & Host Controls */}
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {sync.isHost ? (
-              <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
-                <button
-                  type="button"
-                  onClick={() => startFreshCase('teams')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                    !isLiveCoop
-                      ? 'bg-[#3730A3] text-white shadow-sm'
-                      : 'text-[#525B6E] hover:text-[#1F2430]'
-                  }`}
-                >
-                  Sun vs. Star (Teams)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startFreshCase('coop')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                    isLiveCoop
-                      ? 'bg-[#3730A3] text-white shadow-sm'
-                      : 'text-[#525B6E] hover:text-[#1F2430]'
-                  }`}
-                >
-                  Co-op: Letter-Budget
-                </button>
-              </div>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
-                {isLiveCoop ? '🕵️ Co-op: Letter-Budget' : '☀️ Sun vs. Star (Teams)'}
-              </span>
-            )}
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={openScorekeeper}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-              >
-                <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
-                Scores
-              </button>
-              {sync.isHost && (
-                <button
-                  type="button"
-                  onClick={() => startFreshCase()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81]"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  New Case
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {isLiveCoop ? (
-                <>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
-                    <Search className="w-3.5 h-3.5" />
-                    Detective Club • Row {Math.min(liveMaxRows, activeRow)}/{liveMaxRows}
-                  </span>
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
-                    <span className="text-[#047857]">✓ Solved: {pub.coopWins.solved}</span>
-                    <span className="text-[#D3C9B8]">|</span>
-                    <span className="text-[#525B6E]">Cold: {pub.coopWins.unsolved}</span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border ${
-                      pub.activeTurnTeam === 'sun'
-                        ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
-                        : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]'
-                    }`}
-                  >
-                    {pub.activeTurnTeam === 'sun' ? (
-                      <Sun className="w-3.5 h-3.5 text-[#B45309]" />
-                    ) : (
-                      <Star className="w-3.5 h-3.5 text-[#4F46E5]" />
-                    )}
-                    {pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Turn • Row{' '}
-                    {Math.min(MAX_ROUNDS, activeRow)}/{MAX_ROUNDS}
-                  </span>
-
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
-                    <span className="text-[#B45309]">☀️ Sun: {pub.wins.sun}</span>
-                    <span className="text-[#D3C9B8]">|</span>
-                    <span className="text-[#3730A3]">⭐ Star: {pub.wins.star}</span>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {isLiveCoop && sync.isHost && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(Object.keys(COOP_DIFFICULTIES) as CoopDifficultyId[]).map((diffId) => {
-                  const cfg = COOP_DIFFICULTIES[diffId];
-                  const active = pub.coopDifficulty === diffId;
-                  return (
-                    <button
-                      key={diffId}
-                      type="button"
-                      onClick={() => startFreshCase('coop', diffId)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
-                        active
-                          ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                          : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                      }`}
-                    >
-                      {cfg.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Shared Letter Budget Bar (Co-op Mode Only) */}
-          {isLiveCoop && (
-            <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#3730A3]">
-                    Shared Inkwell Letter Budget
-                  </span>
-                  <p className="text-xs text-[#525B6E]">
-                    Every Scribe letter costs <strong>1</strong> — shout <strong>FREEZE!</strong> early to save letters! Bonus rows are <strong>FREE</strong>.
-                  </p>
-                </div>
-                <span
-                  className={`px-3 py-1 rounded-full text-xs font-extrabold tabular-nums border ${
-                    liveRemaining <= 5
-                      ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF]'
-                      : liveBudgetPct <= 35
-                        ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
-                        : 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                  }`}
-                >
-                  {liveRemaining} / {liveBudget} Letters Left
-                </span>
-              </div>
-              <div className="h-2.5 rounded-full bg-white border border-[#E5DFD3] overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{
-                    width: `${liveBudgetPct}%`,
-                    backgroundColor:
-                      liveRemaining <= 5
-                        ? '#BE123C'
-                        : liveBudgetPct <= 35
-                          ? '#D97706'
-                          : '#3730A3',
-                  }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Live Multi-Phone Seat Selector (Zero-Leak Role Assignment!) */}
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#3730A3]" />
-              <h3 className="font-display text-base font-bold text-[#1F2430]">
-                {isLiveCoop
-                  ? 'Choose Your Co-op Detective Club Role (Private to Your Phone)'
-                  : 'Choose Your Detective Club Seat (Private to Your Phone)'}
-              </h3>
-            </div>
-            <span className="text-xs font-semibold text-[#525B6E]">
-              {pub.secretLocked
-                ? '🔒 Secret Object Locked'
-                : isLiveCoop
-                  ? '⏳ Waiting for Club Scribe to pick Object'
-                  : '⏳ Waiting for Scribes to pick Object'}
+      <div className="space-y-3">
+        <CompactScoreStrip
+          left={`Row ${Math.min(liveMaxRows, activeRow)}/${liveMaxRows}`}
+          items={
+            isLiveCoop
+              ? [
+                  {
+                    label: 'Ink',
+                    value: `${liveRemaining}/${liveBudget}`,
+                    tone: liveRemaining <= 5 ? 'coral' : 'cobalt',
+                  },
+                  { label: 'Solved', value: pub.coopWins.solved, tone: 'emerald' },
+                ]
+              : [
+                  {
+                    label: 'Sun',
+                    value: pub.wins.sun,
+                    dotColor: '#D97706',
+                    highlight: pub.activeTurnTeam === 'sun',
+                  },
+                  {
+                    label: 'Star',
+                    value: pub.wins.star,
+                    dotColor: '#4F46E5',
+                    highlight: pub.activeTurnTeam === 'star',
+                  },
+                ]
+          }
+          right={
+            <span className="text-[11px] font-extrabold text-[#3730A3]">
+              {pub.secretLocked ? '🔒 Locked' : '⏳ Pick Word'}
             </span>
-          </div>
+          }
+        />
 
+        {sync.isHost && (
+          <OptionsDisclosure
+            summary={[
+              isLiveCoop ? `Co-op · ${liveCoopConfig.shortLabel}` : 'Sun vs Star',
+              'New Case',
+            ]}
+          >
+            <ChoicePills
+              label="Mode"
+              size="sm"
+              options={[
+                { value: 'teams' as PlayMode, label: 'Sun vs Star' },
+                { value: 'coop' as PlayMode, label: 'Co-op Letter-Budget' },
+              ]}
+              value={pub.playMode}
+              onChange={(m) => startFreshCase(m)}
+              accentColor="#3730A3"
+            />
+            {isLiveCoop && (
+              <ChoicePills
+                label="Difficulty"
+                size="sm"
+                options={(Object.keys(COOP_DIFFICULTIES) as CoopDifficultyId[]).map((id) => ({
+                  value: id,
+                  label: COOP_DIFFICULTIES[id].shortLabel,
+                }))}
+                value={pub.coopDifficulty}
+                onChange={(d) => startFreshCase('coop', d)}
+              />
+            )}
+            <SecondaryButton
+              size="sm"
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={() => startFreshCase()}
+            >
+              New Case
+            </SecondaryButton>
+          </OptionsDisclosure>
+        )}
+
+        {/* Seat Selector */}
+        <CollapsiblePanel
+          title="Your Seat"
+          badge={
+            mySeat
+              ? isLiveCoop
+                ? amScribe
+                  ? 'Club Scribe'
+                  : 'Detective'
+                : SEAT_OPTIONS.find((s) => s.id === mySeat)?.label
+              : 'Choose'
+          }
+          icon={<Users className="w-4 h-4" />}
+          defaultOpen={!mySeat}
+        >
           {isLiveCoop ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  {
-                    id: 'sun-scribe' as InvisibleInkSeat,
-                    label: '🖋️ Club Scribe (1 Player)',
-                    desc: 'Privately sees the Secret Object & writes clues letter-by-letter',
-                  },
-                  {
-                    id: 'sun-detective' as InvisibleInkSeat,
-                    label: '🔎 Club Detectives (Everyone Else)',
-                    desc: 'Shares the 7 Question Cards, shouts FREEZE! & guesses the Object',
-                  },
+                  { id: 'sun-scribe' as InvisibleInkSeat, label: '🖋️ Club Scribe' },
+                  { id: 'sun-detective' as InvisibleInkSeat, label: '🔎 Detective' },
                 ] as const
               ).map((seat) => {
-                const isMine =
-                  seat.id === 'sun-scribe' ? amScribe : amDetective;
-                const occupants = sync.members
-                  .filter((m) => {
-                    const s = pub.seatsByMemberId[m.id];
-                    return seat.id === 'sun-scribe'
-                      ? s === 'sun-scribe' || s === 'star-scribe'
-                      : s === 'sun-detective' || s === 'star-detective';
-                  })
-                  .map((m) => m.name);
+                const isMine = seat.id === 'sun-scribe' ? amScribe : amDetective;
                 return (
                   <button
                     key={seat.id}
                     type="button"
                     onClick={() => chooseMySeat(seat.id)}
-                    className={`p-3.5 rounded-xl border-2 text-left transition ${
+                    className={`p-3 rounded-xl border-2 text-left text-xs font-extrabold transition ${
                       isMine
-                        ? 'bg-[#3730A3] text-white border-[#312E81] shadow-xs'
-                        : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8] hover:bg-[#EEF2FF] hover:border-[#4F46E5]'
+                        ? 'bg-[#3730A3] text-white border-[#312E81]'
+                        : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8]'
                     }`}
                   >
-                    <div className="text-sm font-extrabold">{seat.label}</div>
-                    <div
-                      className={`text-[11px] mt-0.5 ${
-                        isMine ? 'text-white/90' : 'text-[#525B6E]'
-                      }`}
-                    >
-                      {seat.desc}
-                    </div>
-                    <div
-                      className={`text-[11px] font-bold mt-1.5 truncate ${
-                        isMine ? 'text-[#E0E7FF]' : 'text-[#3730A3]'
-                      }`}
-                    >
-                      {occupants.length > 0 ? occupants.join(', ') : 'Tap to take this role'}
-                    </div>
+                    {seat.label}
                   </button>
                 );
               })}
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {SEAT_OPTIONS.map((seat) => {
                 const isMine = mySeat === seat.id;
-                const occupants = sync.members
-                  .filter((m) => pub.seatsByMemberId[m.id] === seat.id)
-                  .map((m) => m.name);
                 const isSun = seat.team === 'sun';
                 return (
                   <button
                     key={seat.id}
                     type="button"
                     onClick={() => chooseMySeat(seat.id)}
-                    className={`p-3 rounded-xl border-2 text-left transition ${
+                    className={`p-2.5 rounded-xl border-2 text-left text-xs font-extrabold transition ${
                       isMine
                         ? isSun
                           ? 'bg-[#B45309] text-white border-[#92400E]'
                           : 'bg-[#3730A3] text-white border-[#312E81]'
-                        : isSun
-                          ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A] hover:bg-[#FEF3C7]'
-                          : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE] hover:bg-[#E0E7FF]'
+                        : 'bg-white text-[#1F2430] border-[#D3C9B8]'
                     }`}
                   >
-                    <div className="text-xs font-extrabold">{seat.label}</div>
-                    <div
-                      className={`text-[11px] mt-1 truncate ${
-                        isMine ? 'text-white/95' : 'text-[#525B6E]'
-                      }`}
-                    >
-                      {occupants.length > 0 ? occupants.join(', ') : 'Tap to sit here'}
-                    </div>
+                    {seat.label}
                   </button>
                 );
               })}
             </div>
           )}
-        </div>
+        </CollapsiblePanel>
 
-        {/* Asymmetric Bonus Letter Row Alert */}
+        {/* Bonus Row Banner */}
         {liveBonusAvailable && (
-          <div className="rounded-2xl border-2 border-[#B45309] bg-[#FFFBEB] p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#92400E] shrink-0">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="font-display font-bold text-sm sm:text-base text-[#92400E]">
-                  {isLiveCoop
-                    ? `Row ${activeRow} FREE Bonus Letter Active (+0 Budget Cost)!`
-                    : `Row ${activeRow} Bonus Letter Active for ${pub.activeTurnTeam === 'sun' ? 'Sun Team' : 'Star Team'}!`}
-                </p>
-                <p className="text-xs text-[#78350F]">
-                  {isLiveCoop
-                    ? 'Request +1 FREE extra letter on ANY frozen clue on your pad before taking this row!'
-                    : 'Request +1 extra letter on ANY unfinished clue on the board (yours or rivals\') before taking your normal turn!'}
-                </p>
-              </div>
-            </div>
-
-            {(sync.isHost || amScribe) && liveUnfinishedClues.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setBonusTargetId(`${liveUnfinishedClues[0].team}-${liveUnfinishedClues[0].row}`);
-                  playClick(soundEnabled);
-                }}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#B45309] hover:bg-[#92400E]"
-              >
-                {isLiveCoop ? 'Reveal Free Bonus Letter (+1)' : 'Reveal Bonus Letter (+1)'}
-              </button>
-            )}
-          </div>
+          <InlineTip
+            tone="warm"
+            icon={<Sparkles className="w-4 h-4" />}
+            action={
+              (sync.isHost || amScribe) && liveUnfinishedClues.length > 0 ? (
+                <PrimaryButton
+                  size="sm"
+                  tone="amber"
+                  onClick={() => {
+                    setBonusTargetId(`${liveUnfinishedClues[0].team}-${liveUnfinishedClues[0].row}`);
+                    playClick(soundEnabled);
+                  }}
+                >
+                  +1 Letter
+                </PrimaryButton>
+              ) : undefined
+            }
+          >
+            Row {activeRow} Bonus Letter active!
+          </InlineTip>
         )}
 
-        {/* Bonus Letter Adder (Host or Scribe) */}
         {(sync.isHost || amScribe) && bonusTargetId && (
-          <div className="cardstock-card rounded-2xl p-4 border-2 border-[#B45309] bg-white">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#92400E] mb-2">
-              Bonus Letter: Add 1 Scribe Letter to an Unfinished Clue
-            </p>
+          <StageCard title="Add Bonus Letter" padding="compact">
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={bonusTargetId}
                 onChange={(e) => setBonusTargetId(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold"
+                className="flex-1 min-w-[140px] px-2.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold"
               >
                 {liveUnfinishedClues.map((c) => (
                   <option key={`${c.team}-${c.row}`} value={`${c.team}-${c.row}`}>
-                    {c.team === 'sun' ? '☀️ Sun' : '⭐ Star'} Row {c.row}: &ldquo;{c.letters}…&rdquo;
+                    {c.team === 'sun' ? 'Sun' : 'Star'} R{c.row}: {c.letters}…
                   </option>
                 ))}
               </select>
@@ -1596,11 +1567,13 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 maxLength={1}
                 value={bonusExtraChar}
                 onChange={(e) => setBonusExtraChar(e.target.value.toUpperCase())}
-                placeholder="Letter"
-                className="w-20 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-extrabold text-center uppercase"
+                placeholder="A"
+                className="w-14 px-2.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-extrabold text-center uppercase"
               />
-              <button
-                type="button"
+              <PrimaryButton
+                size="sm"
+                tone="emerald"
+                disabled={!bonusExtraChar.trim()}
                 onClick={() => {
                   if (sync.isHost) applyBonusLetter(bonusTargetId, bonusExtraChar);
                   else {
@@ -1612,870 +1585,344 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                     setBonusExtraChar('');
                   }
                 }}
-                disabled={!bonusExtraChar.trim()}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-40"
               >
-                Add Letter
-              </button>
-              <button
-                type="button"
-                onClick={() => setBonusTargetId(null)}
-                className="px-3 py-2 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8]"
-              >
+                Add
+              </PrimaryButton>
+              <SecondaryButton size="sm" onClick={() => setBonusTargetId(null)}>
                 Cancel
-              </button>
+              </SecondaryButton>
             </div>
-          </div>
+          </StageCard>
         )}
 
-        {/* Victory / Co-op Case Rank Banner */}
+        {/* Victory / Cold Case Banner */}
         {pub.winnerBanner && (
-          isLiveCoop && liveCoopRank ? (
-            <div
-              className={`rounded-2xl border-2 p-5 space-y-3 ${
-                pub.winnerBanner !== 'unsolved'
-                  ? 'border-[#047857] bg-[#ECFDF5]'
-                  : 'border-[#475569] bg-[#FAF7F2]'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${
-                      pub.winnerBanner !== 'unsolved'
-                        ? 'bg-[#047857] text-white'
-                        : 'bg-[#475569] text-white'
-                    }`}
-                  >
-                    <Trophy className="w-3.5 h-3.5" />
-                    {liveCoopRank.badge}
-                  </span>
-                  <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                    {liveCoopRank.title}
-                  </h3>
-                  <p className="text-xs sm:text-sm font-semibold text-[#525B6E]">
-                    {liveCoopRank.subtitle}
-                  </p>
-                  {pub.revealedSecretObject && (
-                    <p className="text-sm font-bold text-[#047857]">
-                      Secret Object:{' '}
-                      <strong className="uppercase">{pub.revealedSecretObject}</strong>
-                    </p>
-                  )}
-                </div>
-                {sync.isHost && (
+          <RoundEndCard
+            eyebrow={isLiveCoop && liveCoopRank ? liveCoopRank.badge : 'Case Closed'}
+            title={
+              isLiveCoop && liveCoopRank
+                ? liveCoopRank.title
+                : pub.winnerBanner === 'sun'
+                  ? 'Sun Team Cracked the Case!'
+                  : pub.winnerBanner === 'star'
+                    ? 'Star Team Cracked the Case!'
+                    : 'Case Unsolved'
+            }
+            detail={
+              pub.revealedSecretObject ? `Secret Object: ${pub.revealedSecretObject.toUpperCase()}` : undefined
+            }
+            tone={pub.winnerBanner === 'unsolved' ? 'neutral' : 'emerald'}
+            icon={<Trophy className="w-5 h-5" />}
+            primaryAction={{
+              label: 'New Case',
+              onClick: () => startFreshCase(),
+              disabled: !sync.isHost,
+            }}
+          >
+            {sync.isHost && pub.winnerBanner !== 'unsolved' && players.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {players.map((p) => (
                   <button
-                    type="button"
-                    onClick={() => startFreshCase('coop')}
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81]"
-                  >
-                    Start Next Co-op Case
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <span className="px-3 py-1 rounded-lg bg-white border border-[#E5DFD3] text-xs font-extrabold text-[#1F2430]">
-                  Rows Used: {liveRowsUsed} / {liveMaxRows}
-                </span>
-                <span className="px-3 py-1 rounded-lg bg-white border border-[#E5DFD3] text-xs font-extrabold text-[#3730A3]">
-                  Letters Saved: {liveRemaining} / {liveBudget}
-                </span>
-              </div>
-
-              {sync.isHost && pub.winnerBanner !== 'unsolved' && players.length > 0 && (
-                <div className="pt-3 border-t border-[#A7F3D0] flex flex-wrap items-center gap-1.5">
-                  <button
+                    key={p.id}
                     type="button"
                     onClick={() => {
-                      players.forEach((p) =>
-                        awardPoints(p.id, 1, `Invisible Ink Co-op Solved (${liveCoopRank.badge})`)
-                      );
+                      awardPoints(p.id, 1, 'Invisible Ink Win');
                       playChime(soundEnabled);
                     }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#047857] text-white hover:bg-[#065F46] transition"
+                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#065F46] border border-[#A7F3D0]"
                   >
-                    +1 All Players
+                    +1 {p.name}
                   </button>
-                  {players.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        awardPoints(p.id, 1, `Invisible Ink Co-op Solved`);
-                        playChime(soundEnabled);
-                      }}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition"
+                ))}
+              </div>
+            )}
+          </RoundEndCard>
+        )}
+
+        {/* Live Writing / Guessing Active Stage */}
+        {pub.isWritingClue && (
+          <StageCard
+            title="Live Scribe Pad"
+            eyebrow={isLiveCoop ? `−${liveClueCost}L · ${liveRemaining}L left` : undefined}
+            accentColor="#3730A3"
+            padding="compact"
+          >
+            <div className="space-y-3">
+              <div className="whiteboard-frame rounded-xl p-4 min-h-[72px] flex flex-wrap items-center justify-center gap-1.5">
+                {pub.liveLetters.length === 0 ? (
+                  <span className="text-xs font-semibold text-[#525B6E]">
+                    {canIWriteLetters ? 'Type 1 letter at a time…' : 'Waiting for Scribe…'}
+                  </span>
+                ) : (
+                  pub.liveLetters.split('').map((ch, idx) => (
+                    <span
+                      key={idx}
+                      className="w-9 h-10 rounded-lg bg-[#FAF7F2] border-2 border-[#3730A3] flex items-center justify-center font-display text-xl font-extrabold text-[#1F2430]"
                     >
-                      +1 {p.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="rounded-2xl border-2 border-[#047857] bg-[#ECFDF5] p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-2xl font-extrabold text-[#065F46]">
-                    {pub.winnerBanner === 'sun'
-                      ? '☀️ Sun Team Cracked the Case!'
-                      : pub.winnerBanner === 'star'
-                        ? '⭐ Star Team Cracked the Case!'
-                        : '🔎 All 8 Rows Filled — Case Closes Unsolved!'}
-                  </h3>
-                  {pub.revealedSecretObject && (
-                    <p className="text-sm font-semibold text-[#047857] mt-0.5">
-                      The Secret Object was:{' '}
-                      <strong className="uppercase">{pub.revealedSecretObject}</strong>
-                    </p>
-                  )}
-                </div>
-                {sync.isHost && (
-                  <button
-                    type="button"
-                    onClick={() => startFreshCase()}
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
-                  >
-                    Start Another Case
-                  </button>
+                      {ch === ' ' ? '␣' : ch}
+                    </span>
+                  ))
                 )}
               </div>
 
-              {sync.isHost && pub.winnerBanner !== 'unsolved' && players.length > 0 && (
-                <div className="pt-3 border-t border-[#A7F3D0]">
-                  <p className="text-xs font-bold text-[#065F46] mb-2">
-                    Tap winning team members to award +1 victory point in Scorekeeper:
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {players.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          awardPoints(p.id, 1, `Invisible Ink Win (${pub.winnerBanner?.toUpperCase()})`);
-                          playChime(soundEnabled);
-                        }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition"
-                      >
-                        +1 {p.name}
-                      </button>
-                    ))}
-                  </div>
+              {canIWriteLetters && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    disabled={isLiveCoop && liveRemaining <= 0}
+                    value={nextCharInput}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val.length > 0) doAppendLetter(val.slice(-1));
+                    }}
+                    placeholder="Next letter…"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                  />
+                  <SecondaryButton size="sm" onClick={() => doAppendLetter(' ')}>
+                    Space
+                  </SecondaryButton>
+                  <SecondaryButton size="sm" onClick={doUndoLetter}>
+                    Undo
+                  </SecondaryButton>
+                </div>
+              )}
+
+              {canICallFreeze && (
+                <div className="grid grid-cols-2 gap-2">
+                  <PrimaryButton
+                    fullWidth
+                    tone="coral"
+                    icon={<Hand className="w-4 h-4" />}
+                    onClick={() => doFinishClue('freeze')}
+                  >
+                    FREEZE!
+                  </PrimaryButton>
+                  {canIWriteLetters && (
+                    <PrimaryButton
+                      fullWidth
+                      tone="emerald"
+                      icon={<Check className="w-4 h-4" />}
+                      onClick={() => doFinishClue('complete')}
+                    >
+                      Finish (.)
+                    </PrimaryButton>
+                  )}
                 </div>
               )}
             </div>
-          )
+          </StageCard>
         )}
 
-        {/* Main Split: Left = STRICTLY MY PRIVATE ROLE PANEL | Right = Shared Live Clue Board */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-6 space-y-5">
-            {!mySeat || !myPriv ? (
-              <div className="cardstock-card rounded-2xl p-8 text-center space-y-2 border-2 border-dashed border-[#D3C9B8]">
-                <Sparkles className="w-8 h-8 text-[#3730A3] mx-auto" />
-                <h3 className="font-display text-xl font-bold text-[#1F2430]">
-                  Pick Your Seat Above to Begin
-                </h3>
-                <p className="text-sm text-[#525B6E]">
-                  Scribes privately see the Secret Object; Detectives privately see ONLY their own
-                  team&apos;s 7 Question Cards!
-                </p>
-              </div>
-            ) : myPriv.role === 'scribe' ? (
-              /* SCRIBE PRIVATE CONSOLE (Sun Scribe or Star Scribe) */
-              <div className="cardstock-card rounded-2xl p-5 space-y-4 border-2 border-[#3730A3]">
-                <div className="flex items-center justify-between">
-                  <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
-                    {isLiveCoop
-                      ? '🖋️ Club Scribe — Eyes Only'
-                      : myPriv.team === 'sun'
-                        ? '☀️ Sun Scribe — Eyes Only'
-                        : '⭐ Star Scribe — Eyes Only'}
-                  </span>
-                </div>
-
-                {myPriv.secretObject ? (
-                  <div className="whiteboard-frame rounded-2xl p-5 text-center">
-                    <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#3730A3] mb-1">
-                      {isLiveCoop
-                        ? 'Secret Object (Scribe Eyes Only)'
-                        : 'Secret Object (Shared by Both Scribes)'}
-                    </p>
-                    <div className="font-display text-4xl font-extrabold text-[#1F2430]">
-                      {myPriv.secretObject}
-                    </div>
-                  </div>
+        {pub.isGuessingObject && (
+          <StageCard title="Spelling Secret Object" accentColor="#047857" padding="compact">
+            <div className="space-y-3">
+              <div className="whiteboard-frame rounded-xl p-4 min-h-[60px] flex flex-wrap items-center justify-center gap-1.5">
+                {pub.liveGuessPrefix.length === 0 ? (
+                  <span className="text-xs font-semibold text-[#525B6E]">Spell 1st letter…</span>
                 ) : (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#3730A3]">
-                        Object Card #{myPriv.objectCardId} — Tap 1 to Lock
-                      </p>
-                      <button
-                        type="button"
-                        onClick={doNewObjectCard}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                      >
-                        <Shuffle className="w-3.5 h-3.5" />
-                        New Card
-                      </button>
-                    </div>
+                  pub.liveGuessPrefix.split('').map((ch, idx) => (
+                    <span
+                      key={idx}
+                      className="w-9 h-10 rounded-lg bg-[#ECFDF5] border-2 border-[#047857] flex items-center justify-center font-display text-xl font-extrabold text-[#065F46]"
+                    >
+                      {ch}
+                    </span>
+                  ))
+                )}
+              </div>
+              {(canIGuessObject || sync.isHost) && (
+                <input
+                  type="text"
+                  value={guessCharInput}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val.length > 0) doGuessLetter(val.slice(-1));
+                  }}
+                  placeholder="Type next guess letter…"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
+                />
+              )}
+            </div>
+          </StageCard>
+        )}
+
+        {pub.guessFeedback && !pub.isWritingClue && (
+          <InlineTip tone="warm">{pub.guessFeedback}</InlineTip>
+        )}
+
+        {/* Private Role Panel (Scribe or Detective) */}
+        {mySeat && myPriv && (
+          myPriv.role === 'scribe' ? (
+            <StageCard
+              eyebrow="Scribe Eyes Only"
+              title={myPriv.secretObject || `Pick Secret Object (Card #${myPriv.objectCardId})`}
+              accentColor="#3730A3"
+              padding="compact"
+            >
+              <div className="space-y-3">
+                {!myPriv.secretObject && (
+                  <>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {myPriv.objectCardOptions.map((obj) => (
                         <button
                           key={obj}
                           type="button"
                           onClick={() => doLockObject(obj)}
-                          className="py-3 px-2.5 rounded-xl font-display font-bold text-base bg-[#FAF7F2] text-[#1F2430] border-2 border-[#D3C9B8] hover:border-[#4F46E5] hover:bg-[#EEF2FF]"
+                          className="py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-[#FAF7F2] text-[#1F2430] border-2 border-[#D3C9B8] hover:border-[#4F46E5]"
                         >
                           {obj}
                         </button>
                       ))}
                     </div>
-                    <div className="flex items-center gap-2 pt-2 border-t border-[#E5DFD3]">
+                    <div className="flex gap-2">
                       <input
                         type="text"
                         value={customObjectInput}
                         onChange={(e) => setCustomObjectInput(e.target.value)}
-                        placeholder="Or type custom Secret Object…"
-                        className="flex-1 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold"
+                        placeholder="Custom object…"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold"
                       />
-                      <button
-                        type="button"
+                      <PrimaryButton
+                        size="sm"
+                        tone="plum"
                         onClick={() => doLockObject(customObjectInput)}
-                        className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81]"
                       >
                         Lock
-                      </button>
+                      </PrimaryButton>
+                      <SecondaryButton
+                        size="sm"
+                        icon={<Shuffle className="w-3.5 h-3.5" />}
+                        onClick={doNewObjectCard}
+                      >
+                        New
+                      </SecondaryButton>
                     </div>
-                  </div>
+                  </>
                 )}
 
-                {/* Offered Questions from This Team's Detectives */}
                 {myPriv.offeredQuestions.length === 2 && (
-                  <div className="rounded-2xl border-2 border-[#4F46E5] bg-[#FAF7F2] p-4 space-y-2.5">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#3730A3]">
-                      Your Detectives Offered 2 Questions — Tap 1 to Answer!
+                  <div className="space-y-2">
+                    <p className="text-xs font-extrabold uppercase text-[#3730A3]">
+                      Pick 1 Question to Answer:
                     </p>
                     {myPriv.offeredQuestions.map((q) => (
                       <button
                         key={q}
                         type="button"
                         onClick={() => doScribePick(myPriv.team, q)}
-                        className="w-full text-left p-3.5 rounded-xl bg-white border-2 border-[#D3C9B8] hover:border-[#4F46E5] hover:bg-[#EEF2FF]"
+                        className="w-full text-left p-3 rounded-xl bg-white border-2 border-[#4F46E5] text-sm font-bold text-[#1F2430] hover:bg-[#EEF2FF]"
                       >
-                        <p className="font-display font-bold text-sm text-[#1F2430]">{q}</p>
-                        <span className="text-xs font-bold text-[#3730A3]">
-                          Answer this &amp; spell clue →
-                        </span>
+                        {q}
                       </button>
                     ))}
                   </div>
                 )}
 
                 {myPriv.activeQuestion && (
-                  <div className="rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] p-3 text-xs">
-                    <span className="font-extrabold text-[#3730A3] uppercase tracking-wider">
-                      Question You Are Answering:
-                    </span>
-                    <p className="font-bold text-[#1F2430] text-sm mt-0.5">
-                      {myPriv.activeQuestion}
-                    </p>
-                  </div>
+                  <InlineTip tone="info">Answering: {myPriv.activeQuestion}</InlineTip>
                 )}
               </div>
-            ) : (
-              /* DETECTIVE PRIVATE CONSOLE (Strictly own 7-card hand + own team's answered Qs!) */
-              <div className="cardstock-card rounded-2xl p-5 flex flex-col space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border ${
-                      isLiveCoop
-                        ? 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]'
-                        : myPriv.team === 'sun'
-                          ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
-                          : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]'
-                    }`}
-                  >
-                    {isLiveCoop
-                      ? '🔎 Co-op Detective Hand (7)'
-                      : myPriv.team === 'sun'
-                        ? '☀️ Sun Detective Hand (7)'
-                        : '⭐ Star Detective Hand (7)'}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={myPriv.mulliganUsed}
-                    onClick={() => doMulligan(myPriv.team)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] disabled:opacity-45"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    {myPriv.mulliganUsed ? 'Swap Used' : 'Swap All 7 (1×)'}
-                  </button>
-                </div>
-
-                {myPriv.activeQuestion && (
-                  <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 text-xs">
-                    <span className="font-extrabold text-[#065F46] uppercase tracking-wider">
-                      Your Scribe Chose to Answer:
-                    </span>
-                    <p className="font-bold text-[#1F2430] text-sm mt-0.5">
-                      {myPriv.activeQuestion}
-                    </p>
-                  </div>
-                )}
-
-                <p className="text-xs font-semibold text-[#525B6E]">
-                  {pub.activeTurnTeam === myPriv.team
-                    ? `Your team's turn! Pick 2 Questions to offer your Scribe (${myPriv.selectedOffers.length}/2 selected):`
-                    : `Waiting for ${pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Team — plan your next 2 Questions (${myPriv.selectedOffers.length}/2 selected):`}
-                </p>
-
-                <div className="space-y-2">
-                  {myPriv.questionHand.map((q) => {
-                    const selected = myPriv.selectedOffers.includes(q);
-                    return (
-                      <button
-                        key={q}
-                        type="button"
-                        onClick={() => doToggleOffer(myPriv.team, q)}
-                        className={`w-full text-left px-3.5 py-2.5 rounded-xl border-2 text-sm font-semibold flex items-center justify-between gap-2 transition ${
-                          selected
-                            ? myPriv.team === 'sun'
-                              ? 'bg-[#FFFBEB] border-[#B45309] text-[#92400E]'
-                              : 'bg-[#EEF2FF] border-[#4F46E5] text-[#3730A3]'
-                            : 'bg-white border-[#E5DFD3] text-[#1F2430] hover:bg-[#FAF7F2]'
-                        }`}
-                      >
-                        <span>{q}</span>
-                        {selected && <Check className="w-4 h-4 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <button
-                  type="button"
-                  disabled={
-                    myPriv.selectedOffers.length !== 2 ||
-                    pub.scribeChoosingTeam === myPriv.team ||
-                    pub.activeTurnTeam !== myPriv.team ||
-                    pub.isWritingClue ||
-                    !!pub.winnerBanner ||
-                    (isLiveCoop && liveRemaining <= 0)
-                  }
-                  onClick={() => doSendOffer(myPriv.team)}
-                  className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white shadow-xs transition disabled:opacity-40 ${
-                    isLiveCoop
-                      ? 'bg-[#3730A3] hover:bg-[#312E81]'
-                      : myPriv.team === 'sun'
-                        ? 'bg-[#B45309] hover:bg-[#92400E]'
-                        : 'bg-[#3730A3] hover:bg-[#312E81]'
-                  }`}
+            </StageCard>
+          ) : (
+            <StageCard
+              title={`Pick 2 Questions (${myPriv.selectedOffers.length}/2)`}
+              accentColor={myPriv.team === 'sun' ? '#B45309' : '#3730A3'}
+              padding="compact"
+              headerAction={
+                <SecondaryButton
+                  size="sm"
+                  disabled={myPriv.mulliganUsed}
+                  icon={<RefreshCw className="w-3 h-3" />}
+                  onClick={() => doMulligan(myPriv.team)}
                 >
-                  <span className="inline-flex items-center justify-center gap-2">
-                    <Send className="w-4 h-4" />
-                    {isLiveCoop && liveRemaining <= 0
-                      ? '0 Letters Left — Use Remaining Rows to Guess!'
-                      : pub.scribeChoosingTeam === myPriv.team
-                        ? 'Sent! Waiting for Scribe to pick 1…'
-                        : !isLiveCoop && pub.activeTurnTeam !== myPriv.team
-                          ? `Wait for ${myPriv.team === 'sun' ? 'Sun' : 'Star'} Team's Turn`
-                          : isLiveCoop
-                            ? 'Offer 2 Questions to Club Scribe'
-                            : `Offer 2 Questions to ${myPriv.team === 'sun' ? 'Sun' : 'Star'} Scribe`}
-                  </span>
-                </button>
-
-                {/* Private Team Answered-Questions Notebook (Official Step 5) */}
-                {myPriv.answeredQuestions.length > 0 && (
-                  <div className="pt-2 border-t border-[#E5DFD3]">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5 flex items-center gap-1">
-                      <BookOpen className="w-3.5 h-3.5 text-[#3730A3]" />
-                      Your Team&apos;s Private Answered Questions
-                    </p>
-                    <div className="space-y-1 max-h-32 overflow-y-auto">
-                      {myPriv.answeredQuestions.map((item) => (
-                        <div
-                          key={item.row}
-                          className="text-xs px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] flex items-center justify-between gap-2"
-                        >
-                          <span className="text-[#1F2430] font-semibold">
-                            <strong>R{item.row}:</strong> {item.question}
-                          </span>
-                          <span className="font-mono font-extrabold text-[#3730A3] shrink-0">
-                            {item.letters}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  {myPriv.mulliganUsed ? 'Swapped' : 'Swap 7'}
+                </SecondaryButton>
+              }
+              footer={
+                <>
+                  <PrimaryButton
+                    className="flex-1"
+                    tone={myPriv.team === 'sun' && !isLiveCoop ? 'amber' : 'plum'}
+                    disabled={
+                      myPriv.selectedOffers.length !== 2 ||
+                      pub.scribeChoosingTeam === myPriv.team ||
+                      pub.activeTurnTeam !== myPriv.team ||
+                      pub.isWritingClue ||
+                      !!pub.winnerBanner ||
+                      (isLiveCoop && liveRemaining <= 0)
+                    }
+                    icon={<Send className="w-4 h-4" />}
+                    onClick={() => doSendOffer(myPriv.team)}
+                  >
+                    {pub.scribeChoosingTeam === myPriv.team ? 'Waiting for Scribe…' : 'Offer 2 to Scribe'}
+                  </PrimaryButton>
+                  {(canIGuessObject || (sync.isHost && pub.secretLocked)) && !pub.isGuessingObject && (
+                    <SecondaryButton icon={<Search className="w-4 h-4" />} onClick={doStartGuess}>
+                      Guess
+                    </SecondaryButton>
+                  )}
+                </>
+              }
+            >
+              <div className="space-y-1.5">
+                {myPriv.activeQuestion && (
+                  <InlineTip tone="success">Scribe chose: {myPriv.activeQuestion}</InlineTip>
                 )}
-              </div>
-            )}
-
-            {/* Publicly Discarded Questions Feed */}
-            {pub.discardedQuestions.length > 0 && (
-              <div className="cardstock-card rounded-2xl p-4">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-2 flex items-center gap-1">
-                  <Trash2 className="w-3 h-3" />
-                  Publicly Discarded Questions (Rejected by Scribes)
-                </p>
-                <div className="space-y-1 max-h-32 overflow-y-auto">
-                  {pub.discardedQuestions.slice(0, 6).map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="text-xs px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] text-[#525B6E] border border-[#EDE7DC]"
+                {myPriv.questionHand.map((q) => {
+                  const selected = myPriv.selectedOffers.includes(q);
+                  return (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => doToggleOffer(myPriv.team, q)}
+                      className={`w-full text-left px-3 py-2 rounded-xl border-2 text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 ${
+                        selected
+                          ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#3730A3]'
+                          : 'bg-white border-[#E5DFD3] text-[#1F2430]'
+                      }`}
                     >
-                      <strong className="text-[#1F2430]">
-                        {item.team === 'sun' ? '☀️ Sun' : '⭐ Star'}:
-                      </strong>{' '}
-                      {item.question}
+                      <span>{q}</span>
+                      {selected && <Check className="w-4 h-4 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </StageCard>
+          )
+        )}
+
+        {/* Case Pad & History Collapsible */}
+        {(pub.clues.length > 0 || pub.discardedQuestions.length > 0) && (
+          <CollapsiblePanel
+            title="Case Pad & History"
+            badge={`${pub.clues.length} logged`}
+            icon={<BookOpen className="w-4 h-4" />}
+            defaultOpen={pub.clues.length > 0}
+          >
+            <div className="space-y-3">
+              {renderCasePadTable(isLiveCoop, liveMaxRows, liveCoopConfig.bonusRows, pub.clues)}
+              {pub.discardedQuestions.length > 0 && (
+                <div className="pt-2 border-t border-[#E5DFD3] space-y-1">
+                  <p className="text-[11px] font-extrabold uppercase text-[#525B6E]">
+                    Discarded Questions
+                  </p>
+                  {pub.discardedQuestions.slice(0, 6).map((item, idx) => (
+                    <div key={idx} className="text-xs text-[#525B6E]">
+                      <strong>{item.team === 'sun' ? 'Sun' : 'Star'}:</strong> {item.question}
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-          </div>
-
-          {/* RIGHT: Shared Live Letter-by-Letter Clue Pad + FREEZE! + Object Guesser */}
-          <div className="lg:col-span-6 space-y-5">
-            <div className="cardstock-card rounded-2xl p-5 space-y-4">
-              <div>
-                <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                  Live Shared Case Pad
-                </h3>
-                <p className="text-xs text-[#525B6E]">
-                  Every letter appears live across all phones — Detectives shout{' '}
-                  <strong>FREEZE!</strong> to stop their Scribe early!
-                </p>
-              </div>
-
-              {pub.guessFeedback && !pub.isWritingClue && (
-                <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2.5 text-xs font-bold text-[#92400E]">
-                  {pub.guessFeedback}
-                </div>
-              )}
-
-              {pub.isWritingClue ? (
-                <div className="space-y-4">
-                  {isLiveCoop && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] text-xs font-bold text-[#3730A3]">
-                      <span>This clue: −{liveClueCost} letter{liveClueCost === 1 ? '' : 's'}</span>
-                      <span className={liveRemaining <= 3 ? 'text-[#9F1239] font-extrabold' : ''}>
-                        {liveRemaining === 0
-                          ? 'Inkwell Empty (0 left) — FREEZE or Finish now!'
-                          : `${liveRemaining} letter${liveRemaining === 1 ? '' : 's'} left in budget`}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="whiteboard-frame rounded-2xl p-5 min-h-[88px] flex flex-wrap items-center justify-center gap-1.5">
-                    {pub.liveLetters.length === 0 ? (
-                      <span className="text-sm font-semibold text-[#525B6E]">
-                        {canIWriteLetters
-                          ? 'Type 1 letter at a time below…'
-                          : isLiveCoop
-                            ? 'Waiting for Club Scribe to write…'
-                            : `Waiting for ${pub.activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Scribe to write…`}
-                      </span>
-                    ) : (
-                      pub.liveLetters.split('').map((ch, idx) => (
-                        <span
-                          key={idx}
-                          className="w-10 h-11 rounded-lg bg-[#FAF7F2] border-2 border-[#3730A3] flex items-center justify-center font-display text-2xl font-extrabold text-[#1F2430]"
-                        >
-                          {ch === ' ' ? '␣' : ch}
-                        </span>
-                      ))
-                    )}
-                  </div>
-
-                  {canIWriteLetters && (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        disabled={isLiveCoop && liveRemaining <= 0}
-                        value={nextCharInput}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val.length > 0) doAppendLetter(val.slice(-1));
-                        }}
-                        placeholder={
-                          isLiveCoop && liveRemaining <= 0
-                            ? '0 letters left — tap FREEZE or Finish!'
-                            : 'Type next letter…'
-                        }
-                        className="flex-1 px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#4F46E5] disabled:bg-[#F5EFE6] disabled:text-[#525B6E]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => doAppendLetter(' ')}
-                        className="px-3 py-2.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                      >
-                        Space
-                      </button>
-                      <button
-                        type="button"
-                        onClick={doUndoLetter}
-                        className="px-3 py-2.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                      >
-                        Undo
-                      </button>
-                    </div>
-                  )}
-
-                  {canICallFreeze && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => doFinishClue('freeze')}
-                        className="inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl font-display font-extrabold text-base text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
-                      >
-                        <Hand className="w-5 h-5" />
-                        {isLiveCoop ? 'FREEZE! (Save Letters)' : 'FREEZE! (Stop)'}
-                      </button>
-                      {canIWriteLetters && (
-                        <button
-                          type="button"
-                          onClick={() => doFinishClue('complete')}
-                          className="inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
-                        >
-                          <Check className="w-4 h-4" />
-                          Finish Word ( . )
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : pub.isGuessingObject ? (
-                <div className="space-y-3 rounded-2xl bg-[#ECFDF5] border-2 border-[#047857] p-4">
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
-                    🔎{' '}
-                    {isLiveCoop
-                      ? 'Detective Club'
-                      : pub.activeTurnTeam === 'sun'
-                        ? 'Sun Team'
-                        : 'Star Team'}{' '}
-                    Is Spelling the Secret Object Letter-by-Letter!
-                  </p>
-                  <div className="whiteboard-frame rounded-xl p-4 min-h-[64px] flex flex-wrap items-center justify-center gap-1.5">
-                    {pub.liveGuessPrefix.length === 0 ? (
-                      <span className="text-sm font-semibold text-[#525B6E]">
-                        Spell the first letter of your guess…
-                      </span>
-                    ) : (
-                      pub.liveGuessPrefix.split('').map((ch, idx) => (
-                        <span
-                          key={idx}
-                          className="w-9 h-10 rounded-lg bg-[#ECFDF5] border-2 border-[#047857] flex items-center justify-center font-display text-xl font-extrabold text-[#065F46]"
-                        >
-                          {ch}
-                        </span>
-                      ))
-                    )}
-                  </div>
-                  {(canIGuessObject || sync.isHost) && (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={guessCharInput}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val.length > 0) doGuessLetter(val.slice(-1));
-                        }}
-                        placeholder="Type next guess letter…"
-                        className="flex-1 px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
-                      />
-                    </div>
-                  )}
-                </div>
-              ) : (
-                !pub.winnerBanner && (
-                  <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-3">
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
-                          Option B: Guess the Secret Object
-                        </p>
-                        <p className="text-xs text-[#525B6E]">
-                          Spell the object one letter at a time! Right = Scribe taps table · Wrong =
-                          stop hand (confirmed letters stay!).
-                        </p>
-                      </div>
-                      {(canIGuessObject || (sync.isHost && pub.secretLocked)) && (
-                        <button
-                          type="button"
-                          onClick={doStartGuess}
-                          className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
-                        >
-                          <Search className="w-3.5 h-3.5" />
-                          Spell Guess Letter-by-Letter
-                        </button>
-                      )}
-                    </div>
-
-                    {sync.isHost && (
-                      <div className="pt-2.5 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-[#525B6E]">
-                          Or record physical whiteboard guess:
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => recordManualGuessOutcome(true)}
-                            className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
-                          >
-                            Correct! Win
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => recordManualGuessOutcome(false)}
-                            className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239]"
-                          >
-                            Wrong Guess
-                          </button>
-                          {isLiveCoop && liveRemaining <= 0 && (
-                            <button
-                              type="button"
-                              onClick={closeCoopAsColdCase}
-                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                            >
-                              Cold Case
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )
               )}
             </div>
-
-            {/* Case Pad (Single Shared Co-op Pad OR 8-Row Sun vs. Star Pad) */}
-            {isLiveCoop ? (
-              <div className="cardstock-card rounded-2xl p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <h3 className="font-display text-base font-bold text-[#1F2430]">
-                    {liveMaxRows}-Row Co-op Detective Pad
-                  </h3>
-                  <span className="text-[11px] font-bold text-[#525B6E]">
-                    ⭐ Free Bonus Rows: #{liveCoopConfig.bonusRows.join(', #')}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5">
-                  {Array.from({ length: liveMaxRows }, (_, i) => i + 1).map((rowNum) => {
-                    const rowClue = pub.clues.find((c) => c.row === rowNum);
-                    const isBonus = liveCoopConfig.bonusRows.includes(rowNum);
-                    const isClueRow =
-                      rowClue && (rowClue.status === 'freeze' || rowClue.status === 'complete');
-                    const rowCost = isClueRow
-                      ? Math.max(
-                          0,
-                          countBudgetLetters(rowClue.letters) - (rowClue.freeBonusLetters ?? 0)
-                        )
-                      : 0;
-
-                    return (
-                      <div
-                        key={rowNum}
-                        className="grid grid-cols-[28px_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
-                      >
-                        <div className="text-center">
-                          <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
-                        </div>
-
-                        <div
-                          className={`px-3 py-1.5 rounded-lg border min-h-[36px] flex items-center justify-between gap-2 ${
-                            isBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
-                          }`}
-                        >
-                          {rowClue ? (
-                            <span className="font-mono text-xs font-extrabold tracking-widest">
-                              {rowClue.status === 'guess-miss' ? (
-                                <>
-                                  <span className="text-[#047857]">{rowClue.letters}</span>
-                                  <span className="text-[#BE123C] line-through ml-0.5">
-                                    {rowClue.wrongLetter || '✗'}
-                                  </span>
-                                </>
-                              ) : (
-                                <span
-                                  className={
-                                    rowClue.status === 'guess-win'
-                                      ? 'text-[#047857]'
-                                      : 'text-[#1F2430]'
-                                  }
-                                >
-                                  {rowClue.letters}
-                                  {rowClue.status === 'freeze'
-                                    ? '…'
-                                    : rowClue.status === 'complete'
-                                      ? '.'
-                                      : ''}
-                                </span>
-                              )}
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-[#525B6E]">—</span>
-                          )}
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {isClueRow && (
-                              <span className="px-1.5 py-0.5 rounded bg-[#EEF2FF] text-[#3730A3] text-[10px] font-extrabold tabular-nums">
-                                −{rowCost}L
-                              </span>
-                            )}
-                            {rowClue?.freeBonusLetters ? (
-                              <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] text-[10px] font-extrabold">
-                                +{rowClue.freeBonusLetters}⭐ free
-                              </span>
-                            ) : null}
-                            {isBonus && (
-                              <span className="text-[10px]" title="Free Bonus Letter Row (+0 budget)">
-                                ⭐
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <div className="cardstock-card rounded-2xl p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <h3 className="font-display text-base font-bold text-[#1F2430]">
-                    8-Row Case Pad (Sun vs. Star)
-                  </h3>
-                  <span className="text-[11px] font-bold text-[#525B6E]">
-                    ⭐ Bonus Letter: Sun #4,6,7 · Star #3,5,6
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-[28px_1fr_1fr] gap-2 text-xs font-extrabold uppercase tracking-wider mb-2 px-1">
-                  <span />
-                  <div className="text-[#92400E] flex items-center gap-1">
-                    <Sun className="w-3.5 h-3.5" /> Sun Clues
-                  </div>
-                  <div className="text-[#3730A3] flex items-center gap-1">
-                    <Star className="w-3.5 h-3.5" /> Star Clues
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  {Array.from({ length: MAX_ROUNDS }, (_, i) => i + 1).map((rowNum) => {
-                    const sunClue = pub.clues.find((c) => c.team === 'sun' && c.row === rowNum);
-                    const starClue = pub.clues.find((c) => c.team === 'star' && c.row === rowNum);
-                    const sunBonus = BONUS_LETTER_ROWS.sun.includes(rowNum);
-                    const starBonus = BONUS_LETTER_ROWS.star.includes(rowNum);
-
-                    return (
-                      <div
-                        key={rowNum}
-                        className="grid grid-cols-[28px_1fr_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
-                      >
-                        <div className="text-center">
-                          <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
-                        </div>
-
-                        <div
-                          className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
-                            sunBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
-                          }`}
-                        >
-                          {sunClue ? (
-                            <span className="font-mono text-xs font-extrabold tracking-widest">
-                              {sunClue.status === 'guess-miss' ? (
-                                <>
-                                  <span className="text-[#047857]">{sunClue.letters}</span>
-                                  <span className="text-[#BE123C] line-through ml-0.5">
-                                    {sunClue.wrongLetter || '✗'}
-                                  </span>
-                                </>
-                              ) : (
-                                <span
-                                  className={
-                                    sunClue.status === 'guess-win'
-                                      ? 'text-[#047857]'
-                                      : 'text-[#1F2430]'
-                                  }
-                                >
-                                  {sunClue.letters}
-                                  {sunClue.status === 'freeze'
-                                    ? '…'
-                                    : sunClue.status === 'complete'
-                                      ? '.'
-                                      : ''}
-                                </span>
-                              )}
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-[#525B6E]">—</span>
-                          )}
-                          {sunBonus && (
-                            <span className="text-[10px] shrink-0" title="Sun Bonus Letter Row (+1 letter)">
-                              ⭐
-                            </span>
-                          )}
-                        </div>
-
-                        <div
-                          className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
-                            starBonus ? 'bg-[#EEF2FF] border-[#C7D2FE]' : 'bg-white border-[#E5DFD3]'
-                          }`}
-                        >
-                          {starClue ? (
-                            <span className="font-mono text-xs font-extrabold tracking-widest">
-                              {starClue.status === 'guess-miss' ? (
-                                <>
-                                  <span className="text-[#047857]">{starClue.letters}</span>
-                                  <span className="text-[#BE123C] line-through ml-0.5">
-                                    {starClue.wrongLetter || '✗'}
-                                  </span>
-                                </>
-                              ) : (
-                                <span
-                                  className={
-                                    starClue.status === 'guess-win'
-                                      ? 'text-[#047857]'
-                                      : 'text-[#1F2430]'
-                                  }
-                                >
-                                  {starClue.letters}
-                                  {starClue.status === 'freeze'
-                                    ? '…'
-                                    : starClue.status === 'complete'
-                                      ? '.'
-                                      : ''}
-                                </span>
-                              )}
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-[#525B6E]">—</span>
-                          )}
-                          {starBonus && (
-                            <span className="text-[10px] shrink-0" title="Star Bonus Letter Row (+1 letter)">
-                              ⭐
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+          </CollapsiblePanel>
+        )}
       </div>
     );
   }
 
   // ============================================================================
-  // SOLO MODE (Single-device pass-and-play detective experience)
+  // SOLO MODE — STRICT 4-STEP WIZARD
+  // 1. Lock Secret Object → 2. Pick 2 Questions → 3. Scribe Writes & FREEZE! → 4. Guess
   // ============================================================================
   const isCoop = playMode === 'coop';
   const soloMaxRows = isCoop ? coopConfig.rows : MAX_ROUNDS;
@@ -2499,10 +1946,6 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
     (c) => c.team === effectiveTab && (c.status === 'freeze' || c.status === 'complete')
   );
 
-  const soloBudgetPct =
-    coopConfig.budget > 0
-      ? Math.max(0, Math.min(100, (coopLettersRemaining / coopConfig.budget) * 100))
-      : 0;
   const soloRowsUsed = winnerBanner
     ? Math.min(soloMaxRows, clues.length || currentRowForActiveTeam)
     : Math.min(soloMaxRows, currentRowForActiveTeam);
@@ -2517,1203 +1960,682 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         )
       : null;
 
+  const soloWizardStep = !secretObject
+    ? 0
+    : isGuessingObject
+      ? 3
+      : scribeChoicePhase !== null || isWritingClue
+        ? 2
+        : 1;
+
+  const lockSoloObject = (obj: string) => {
+    const cleaned = obj.trim();
+    if (!cleaned) return;
+    setSecretObject(cleaned);
+    setCustomObjectInput('');
+    setVaultResetKey((k) => k + 1);
+    playChime(soundEnabled);
+  };
+
   return (
-    <div className="space-y-5">
-      {/* Top Case Score, Mode Toggle & Status Strip */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
-            <button
-              type="button"
-              onClick={() => startFreshCase('teams')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                !isCoop
-                  ? 'bg-[#3730A3] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              Sun vs. Star (Teams)
-            </button>
-            <button
-              type="button"
-              onClick={() => startFreshCase('coop')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                isCoop
-                  ? 'bg-[#3730A3] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              Co-op: Letter-Budget
-            </button>
-          </div>
+    <div className="space-y-3">
+      {/* Compact Score Strip */}
+      <CompactScoreStrip
+        left={`Row ${Math.min(soloMaxRows, currentRowForActiveTeam)}/${soloMaxRows}`}
+        items={
+          isCoop
+            ? [
+                {
+                  label: 'Ink Left',
+                  value: `${coopLettersRemaining}/${coopConfig.budget}`,
+                  tone: coopLettersRemaining <= 5 ? 'coral' : 'cobalt',
+                },
+                { label: 'Solved', value: coopWins.solved, tone: 'emerald' },
+              ]
+            : [
+                {
+                  label: 'Sun',
+                  value: wins.sun,
+                  dotColor: '#D97706',
+                  highlight: activeTurnTeam === 'sun',
+                },
+                {
+                  label: 'Star',
+                  value: wins.star,
+                  dotColor: '#4F46E5',
+                  highlight: activeTurnTeam === 'star',
+                },
+              ]
+        }
+      />
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-            >
-              <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
-              Scores
-            </button>
-            <button
-              type="button"
-              onClick={() => startFreshCase()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81] transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              New Case
-            </button>
-          </div>
-        </div>
+      {/* 4-Step Wizard Bar */}
+      <GameStepBar
+        steps={WIZARD_STEPS}
+        currentStep={soloWizardStep}
+        onBack={
+          soloWizardStep === 3
+            ? () => {
+                setIsGuessingObject(false);
+                setLiveGuessPrefix('');
+              }
+            : soloWizardStep === 2 && scribeChoicePhase !== null && !isWritingClue
+              ? () => setScribeChoicePhase(null)
+              : undefined
+        }
+        accentColor={game.accentColor}
+      />
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {isCoop ? (
-              <>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
-                  <Search className="w-3.5 h-3.5" />
-                  Detective Club • Row {Math.min(soloMaxRows, currentRowForActiveTeam)} / {soloMaxRows}
-                </span>
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
-                  <span className="text-[#047857]">✓ Solved: {coopWins.solved}</span>
-                  <span className="text-[#D3C9B8]">|</span>
-                  <span className="text-[#525B6E]">Cold: {coopWins.unsolved}</span>
-                </div>
-              </>
-            ) : (
-              <>
-                <span
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border ${
-                    activeTurnTeam === 'sun'
-                      ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
-                      : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]'
-                  }`}
-                >
-                  {activeTurnTeam === 'sun' ? (
-                    <Sun className="w-3.5 h-3.5 text-[#B45309]" />
-                  ) : (
-                    <Star className="w-3.5 h-3.5 text-[#4F46E5]" />
-                  )}
-                  {activeTurnTeam === 'sun' ? 'Sun' : 'Star'} Turn • Row{' '}
-                  {Math.min(MAX_ROUNDS, currentRowForActiveTeam)} / {MAX_ROUNDS}
-                </span>
+      {/* Progressive Disclosure Options */}
+      <OptionsDisclosure
+        summary={[
+          isCoop ? `Co-op · ${coopConfig.shortLabel}` : 'Sun vs Star',
+          'New Case',
+        ]}
+      >
+        <ChoicePills
+          label="Mode"
+          size="sm"
+          options={[
+            { value: 'teams' as PlayMode, label: 'Sun vs Star' },
+            { value: 'coop' as PlayMode, label: 'Co-op Letter-Budget' },
+          ]}
+          value={playMode}
+          onChange={(m) => startFreshCase(m)}
+          accentColor="#3730A3"
+        />
 
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
-                  <span className="text-[#B45309]">☀️ Sun: {wins.sun}</span>
-                  <span className="text-[#D3C9B8]">|</span>
-                  <span className="text-[#3730A3]">⭐ Star: {wins.star}</span>
-                </div>
-              </>
-            )}
-          </div>
-
-          {isCoop && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(Object.keys(COOP_DIFFICULTIES) as CoopDifficultyId[]).map((diffId) => {
-                const cfg = COOP_DIFFICULTIES[diffId];
-                const active = coopDifficulty === diffId;
-                return (
-                  <button
-                    key={diffId}
-                    type="button"
-                    onClick={() => startFreshCase('coop', diffId)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
-                      active
-                        ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                    }`}
-                  >
-                    {cfg.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Shared Letter Budget Bar (Co-op Mode Only) */}
         {isCoop && (
-          <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#3730A3]">
-                  Shared Inkwell Letter Budget
-                </span>
-                <p className="text-xs text-[#525B6E]">
-                  Every letter the Scribe writes deducts <strong>1</strong> — shout{' '}
-                  <strong>FREEZE!</strong> early to save letters for future rows! Bonus Letter rows are{' '}
-                  <strong>FREE</strong>.
-                </p>
-              </div>
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-extrabold tabular-nums border ${
-                  coopLettersRemaining <= 5
-                    ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF]'
-                    : soloBudgetPct <= 35
-                      ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
-                      : 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                }`}
-              >
-                {coopLettersRemaining} / {coopConfig.budget} Letters Left
-              </span>
-            </div>
-            <div className="h-2.5 rounded-full bg-white border border-[#E5DFD3] overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{
-                  width: `${soloBudgetPct}%`,
-                  backgroundColor:
-                    coopLettersRemaining <= 5
-                      ? '#BE123C'
-                      : soloBudgetPct <= 35
-                        ? '#D97706'
-                        : '#3730A3',
-                }}
-              />
-            </div>
-          </div>
+          <ChoicePills
+            label="Co-op Difficulty"
+            size="sm"
+            options={(Object.keys(COOP_DIFFICULTIES) as CoopDifficultyId[]).map((id) => ({
+              value: id,
+              label: COOP_DIFFICULTIES[id].shortLabel,
+            }))}
+            value={coopDifficulty}
+            onChange={(d) => startFreshCase('coop', d)}
+          />
         )}
-      </div>
 
-      {/* Bonus Letter Row Reminder Banner */}
-      {isBonusRowAvailable && (
-        <div className="rounded-2xl border-2 border-[#B45309] bg-[#FFFBEB] p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#92400E] shrink-0">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="font-display font-bold text-sm sm:text-base text-[#92400E]">
-                {isCoop
-                  ? `Row ${currentRowForActiveTeam} FREE Bonus Letter Active (+0 Budget Cost)!`
-                  : `Row ${currentRowForActiveTeam} Bonus Letter Active for ${activeTurnTeam === 'sun' ? 'Sun Team' : 'Star Team'}!`}
-              </p>
-              <p className="text-xs text-[#78350F]">
-                {isCoop
-                  ? 'Before taking this row, request +1 FREE extra letter on ANY frozen clue on your pad!'
-                  : 'Before taking your normal turn, request +1 extra letter on ANY unfinished clue on the board (yours or the rival team\'s!).'}
-              </p>
-            </div>
-          </div>
-
-          {unfinishedClues.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => {
-                setBonusTargetId(`${unfinishedClues[0].team}-${unfinishedClues[0].row}`);
-                playClick(soundEnabled);
-              }}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#B45309] hover:bg-[#92400E] transition"
+        <div className="flex flex-wrap gap-2 pt-1">
+          {secretObject && (
+            <SecondaryButton
+              size="sm"
+              disabled={mulliganUsed}
+              icon={<RefreshCw className="w-3.5 h-3.5" />}
+              onClick={() => handleMulligan(effectiveTab)}
             >
-              {isCoop ? 'Use Free Bonus Letter (+1)' : 'Use Bonus Letter (+1)'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setClaimedBonusRows((prev) => ({ ...prev, [bonusKey]: true }))}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#92400E] border border-[#FDE68A] hover:bg-[#FEF3C7]"
-            >
-              Got It (No Unfinished Clues Yet)
-            </button>
+              {mulliganUsed ? 'Swap 7 Used' : 'Swap All 7 (1×)'}
+            </SecondaryButton>
           )}
-        </div>
-      )}
-
-      {/* Bonus Letter Modal Strip */}
-      {bonusTargetId && (
-        <div className="cardstock-card rounded-2xl p-4 border-2 border-[#B45309] bg-white">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#92400E] mb-2">
-            Bonus Letter: Choose an Unfinished Clue &amp; Add 1 Scribe Letter
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={bonusTargetId}
-              onChange={(e) => setBonusTargetId(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold"
+          {secretObject && (
+            <SecondaryButton
+              size="sm"
+              icon={<Eye className="w-3.5 h-3.5" />}
+              onClick={() => setSoloPeekSecretOpen((v) => !v)}
             >
-              {unfinishedClues.map((c) => (
-                <option key={`${c.team}-${c.row}`} value={`${c.team}-${c.row}`}>
-                  {c.team === 'sun' ? '☀️ Sun' : '⭐ Star'} Row {c.row}: &ldquo;{c.letters}…&rdquo;
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              maxLength={1}
-              value={bonusExtraChar}
-              onChange={(e) => setBonusExtraChar(e.target.value.toUpperCase())}
-              placeholder="Letter"
-              className="w-20 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-extrabold text-center uppercase"
-            />
-            <button
-              type="button"
-              onClick={() => applyBonusLetter(bonusTargetId, bonusExtraChar)}
-              disabled={!bonusExtraChar.trim()}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-40"
-            >
-              Add Letter
-            </button>
-            <button
-              type="button"
-              onClick={() => setBonusTargetId(null)}
-              className="px-3 py-2 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8]"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Victory / Co-op Rank Banner + Award Points */}
-      {winnerBanner && (
-        isCoop && soloCoopRank ? (
-          <div
-            className={`rounded-2xl border-2 p-5 space-y-3 ${
-              winnerBanner !== 'unsolved'
-                ? 'border-[#047857] bg-[#ECFDF5]'
-                : 'border-[#475569] bg-[#FAF7F2]'
-            }`}
+              {soloPeekSecretOpen ? 'Hide Scribe Peek' : 'Scribe: Peek Object'}
+            </SecondaryButton>
+          )}
+          <SecondaryButton
+            size="sm"
+            variant="danger"
+            icon={<RotateCcw className="w-3.5 h-3.5" />}
+            onClick={() => startFreshCase()}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${
-                    winnerBanner !== 'unsolved'
-                      ? 'bg-[#047857] text-white'
-                      : 'bg-[#475569] text-white'
-                  }`}
-                >
-                  <Trophy className="w-3.5 h-3.5" />
-                  {soloCoopRank.badge}
-                </span>
-                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                  {soloCoopRank.title}
-                </h3>
-                <p className="text-xs sm:text-sm font-semibold text-[#525B6E]">
-                  {soloCoopRank.subtitle}
-                </p>
-                {secretObject && (
-                  <p className="text-sm font-bold text-[#047857]">
-                    The Secret Object was: <strong className="uppercase">{secretObject}</strong>
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => startFreshCase('coop')}
-                className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81]"
-              >
-                Start Next Co-op Case
-              </button>
-            </div>
+            New Case
+          </SecondaryButton>
+        </div>
+      </OptionsDisclosure>
 
-            <div className="flex flex-wrap gap-2">
-              <span className="px-3 py-1 rounded-lg bg-white border border-[#E5DFD3] text-xs font-extrabold text-[#1F2430]">
-                Rows Used: {soloRowsUsed} / {soloMaxRows}
-              </span>
-              <span className="px-3 py-1 rounded-lg bg-white border border-[#E5DFD3] text-xs font-extrabold text-[#3730A3]">
-                Letters Saved: {coopLettersRemaining} / {coopConfig.budget}
-              </span>
+      {/* Optional On-Demand Scribe Re-Peek */}
+      {secretObject && soloPeekSecretOpen && (
+        <PassPhoneCard
+          mode="hold"
+          playerName="Scribes"
+          markerColorId="indigo"
+          title="Scribe Re-Peek"
+          hint="Hold to verify the locked Secret Object."
+          revealLabel="Hold to Peek Object"
+          resetKey={`repeek-${vaultResetKey}`}
+        >
+          <div className="text-center py-2">
+            <div className="font-display text-3xl font-extrabold text-[#1F2430]">
+              {secretObject}
             </div>
+          </div>
+        </PassPhoneCard>
+      )}
 
-            {winnerBanner !== 'unsolved' && players.length > 0 && (
-              <div className="pt-3 border-t border-[#A7F3D0] flex flex-wrap items-center gap-1.5">
+      {/* Victory / Cold Case Card */}
+      {winnerBanner && (
+        <RoundEndCard
+          eyebrow={isCoop && soloCoopRank ? soloCoopRank.badge : 'Case Closed'}
+          title={
+            isCoop && soloCoopRank
+              ? soloCoopRank.title
+              : winnerBanner === 'sun'
+                ? 'Sun Team Cracked the Case!'
+                : winnerBanner === 'star'
+                  ? 'Star Team Cracked the Case!'
+                  : 'All 8 Rows Filled — Unsolved'
+          }
+          detail={
+            secretObject
+              ? `Secret Object: ${secretObject.toUpperCase()}${
+                  isCoop && soloCoopRank ? ` · ${soloCoopRank.subtitle}` : ''
+                }`
+              : undefined
+          }
+          tone={winnerBanner === 'unsolved' ? 'neutral' : 'emerald'}
+          icon={<Trophy className="w-5 h-5" />}
+          primaryAction={{
+            label: isCoop ? 'Next Co-op Case' : 'Start New Case',
+            onClick: () => startFreshCase(),
+            icon: <RotateCcw className="w-4 h-4" />,
+          }}
+        >
+          {winnerBanner !== 'unsolved' && players.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {isCoop && (
                 <button
                   type="button"
                   onClick={() => {
-                    players.forEach((p) =>
-                      awardPoints(p.id, 1, `Invisible Ink Co-op Solved (${soloCoopRank.badge})`)
-                    );
+                    players.forEach((p) => awardPoints(p.id, 1, 'Invisible Ink Co-op Solved'));
                     playChime(soundEnabled);
                   }}
-                  className="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#047857] text-white hover:bg-[#065F46] transition"
+                  className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-[#047857] text-white"
                 >
-                  +1 All Players
+                  +1 All
                 </button>
-                {players.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      awardPoints(p.id, 1, `Invisible Ink Co-op Solved`);
-                      playChime(soundEnabled);
-                    }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition"
-                  >
-                    +1 {p.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="rounded-2xl border-2 border-[#047857] bg-[#ECFDF5] p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="font-display text-2xl font-extrabold text-[#065F46]">
-                  {winnerBanner === 'sun'
-                    ? '☀️ Sun Team Cracked the Case!'
-                    : winnerBanner === 'star'
-                      ? '⭐ Star Team Cracked the Case!'
-                      : '🔎 All 8 Rows Filled — Case Closes Unsolved!'}
-                </h3>
-                {secretObject && (
-                  <p className="text-sm font-semibold text-[#047857] mt-0.5">
-                    The Secret Object was: <strong className="uppercase">{secretObject}</strong>
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => startFreshCase()}
-                className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
-              >
-                Start Another Case
-              </button>
+              )}
+              {players.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    awardPoints(p.id, 1, `Invisible Ink Win`);
+                    playChime(soundEnabled);
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#065F46] border border-[#A7F3D0]"
+                >
+                  +1 {p.name}
+                </button>
+              ))}
             </div>
-
-            {winnerBanner !== 'unsolved' && players.length > 0 && (
-              <div className="pt-3 border-t border-[#A7F3D0]">
-                <p className="text-xs font-bold text-[#065F46] mb-2">
-                  Tap winning team members to award +1 victory point in Scorekeeper:
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {players.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        awardPoints(p.id, 1, `Invisible Ink Win (${winnerBanner.toUpperCase()})`);
-                        playChime(soundEnabled);
-                      }}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition"
-                    >
-                      +1 {p.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )
+          )}
+        </RoundEndCard>
       )}
 
-      {/* Scribe Vault: PrivacyCurtain */}
-      <PrivacyCurtain
-        mode="tap"
-        markerColorId="indigo"
-        title={
-          secretObject
-            ? isCoop
-              ? 'Secret Object Locked (Club Scribe Only)'
-              : 'Secret Object Locked (Scribes Only)'
-            : isCoop
-              ? 'Club Scribe: Pick the Secret Object'
-              : 'Scribes: Pick Your Secret Object'
-        }
-        subtitle={
-          secretObject
-            ? isCoop
-              ? 'Tap below ONLY if the Club Scribe needs to re-verify the Secret Object.'
-              : 'Tap below ONLY if both Scribes need to re-verify the Secret Object.'
-            : isCoop
-              ? `The 1 Club Scribe peeks privately at a 6-word Object Card (${ALL_INVISIBLE_INK_OBJECTS.length} objects) and locks in 1 Secret Object while Detectives look away.`
-              : `Both Scribes (Sun & Star) peek together at a 6-word Object Card (${ALL_INVISIBLE_INK_OBJECTS.length} objects) and lock in 1 Secret Object.`
-        }
-        revealLabel={
-          secretObject
-            ? isCoop
-              ? 'Club Scribe Only: Peek at Secret Object'
-              : 'Scribes Only: Peek at Secret Object'
-            : isCoop
-              ? 'Club Scribe Only: Choose Secret Object'
-              : 'Scribes Only: Choose Secret Object'
-        }
-        doneLabel="Hide Secret Object"
-        resetKey={vaultResetKey}
-      >
-        <div className="space-y-4">
-          {secretObject ? (
-            <div className="text-center py-2">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-[#3730A3] mb-1">
-                Locked Secret Object
-              </p>
-              <div className="font-display text-4xl font-extrabold text-[#1F2430]">
-                {secretObject}
+      {/* ==================== STEP 1: LOCK SECRET OBJECT ==================== */}
+      {!secretObject && !winnerBanner && (
+        <PassPhoneCard
+          mode="tap"
+          playerName={isCoop ? 'Club Scribe' : 'Scribes'}
+          markerColorId="indigo"
+          title={isCoop ? 'Club Scribe: Lock Secret Object' : 'Scribes: Lock Secret Object'}
+          hint="Tap 1 of 6 objects while Detectives look away."
+          revealLabel="Reveal 6-Word Card"
+          doneLabel="Hide Card"
+          resetKey={vaultResetKey}
+        >
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-extrabold uppercase text-[#3730A3]">
+                Card #{currentObjectCard.id} — Tap 1 to Lock
+              </span>
+              <div className="flex items-center gap-1.5">
+                <SecondaryButton
+                  size="sm"
+                  variant="warm"
+                  icon={<Sparkles className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    const rand =
+                      ALL_INVISIBLE_INK_OBJECTS[
+                        Math.floor(Math.random() * ALL_INVISIBLE_INK_OBJECTS.length)
+                      ];
+                    lockSoloObject(rand);
+                  }}
+                >
+                  Surprise Pick
+                </SecondaryButton>
+                <SecondaryButton
+                  size="sm"
+                  icon={<Shuffle className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    setObjectCardIdx((i) => (i + 1) % objectCards.length);
+                    playClick(soundEnabled);
+                  }}
+                >
+                  New 6
+                </SecondaryButton>
               </div>
-              <button
-                type="button"
-                onClick={() => setSecretObject('')}
-                className="mt-3 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-              >
-                Change Secret Object
-              </button>
             </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#3730A3]">
-                  Object Card #{currentObjectCard.id} — Tap 1 to Lock
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {currentObjectCard.objects.map((obj) => (
+                <button
+                  key={obj}
+                  type="button"
+                  onClick={() => lockSoloObject(obj)}
+                  className="py-3 px-2.5 rounded-xl font-display font-bold text-base bg-[#FAF7F2] text-[#1F2430] border-2 border-[#D3C9B8] hover:border-[#4F46E5] hover:bg-[#EEF2FF] transition"
+                >
+                  {obj}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex gap-2 pt-2 border-t border-[#E5DFD3]">
+              <input
+                type="text"
+                value={customObjectInput}
+                onChange={(e) => setCustomObjectInput(e.target.value)}
+                placeholder="Or type custom object…"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              />
+              <PrimaryButton
+                size="sm"
+                tone="plum"
+                disabled={!customObjectInput.trim()}
+                onClick={() => lockSoloObject(customObjectInput)}
+              >
+                Lock
+              </PrimaryButton>
+            </div>
+          </div>
+        </PassPhoneCard>
+      )}
+
+      {/* ==================== STEP 2: PICK 2 QUESTIONS ==================== */}
+      {secretObject && !winnerBanner && soloWizardStep === 1 && (
+        <div className="space-y-3">
+          {guessFeedback && <InlineTip tone="warm">{guessFeedback}</InlineTip>}
+
+          {isBonusRowAvailable && (
+            <InlineTip
+              tone="warm"
+              icon={<Sparkles className="w-4 h-4" />}
+              action={
+                unfinishedClues.length > 0 ? (
+                  <PrimaryButton
+                    size="sm"
+                    tone="amber"
                     onClick={() => {
-                      const rand =
-                        ALL_INVISIBLE_INK_OBJECTS[
-                          Math.floor(Math.random() * ALL_INVISIBLE_INK_OBJECTS.length)
-                        ];
-                      setSecretObject(rand);
-                      playChime(soundEnabled);
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE] hover:bg-[#E0E7FF]"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Surprise Pick
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setObjectCardIdx((i) => (i + 1) % objectCards.length);
+                      setBonusTargetId(`${unfinishedClues[0].team}-${unfinishedClues[0].row}`);
                       playClick(soundEnabled);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
                   >
-                    <Shuffle className="w-3.5 h-3.5" />
-                    New 6-Word Card
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {currentObjectCard.objects.map((obj) => (
-                  <button
-                    key={obj}
-                    type="button"
-                    onClick={() => {
-                      setSecretObject(obj);
-                      playChime(soundEnabled);
-                    }}
-                    className="py-3 px-3 rounded-xl font-display font-bold text-base bg-[#FAF7F2] text-[#1F2430] border-2 border-[#D3C9B8] hover:border-[#4F46E5] hover:bg-[#EEF2FF] transition"
+                    +1 Bonus Letter
+                  </PrimaryButton>
+                ) : (
+                  <SecondaryButton
+                    size="sm"
+                    onClick={() => setClaimedBonusRows((prev) => ({ ...prev, [bonusKey]: true }))}
                   >
-                    {obj}
-                  </button>
-                ))}
-              </div>
+                    Dismiss
+                  </SecondaryButton>
+                )
+              }
+            >
+              Row {currentRowForActiveTeam} Bonus Letter active!
+            </InlineTip>
+          )}
 
-              <div className="flex items-center gap-2 pt-2 border-t border-[#E5DFD3]">
+          {bonusTargetId && (
+            <StageCard title="Add 1 Bonus Letter" padding="compact">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={bonusTargetId}
+                  onChange={(e) => setBonusTargetId(e.target.value)}
+                  className="flex-1 min-w-[140px] px-2.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold"
+                >
+                  {unfinishedClues.map((c) => (
+                    <option key={`${c.team}-${c.row}`} value={`${c.team}-${c.row}`}>
+                      {c.team === 'sun' ? 'Sun' : 'Star'} R{c.row}: {c.letters}…
+                    </option>
+                  ))}
+                </select>
                 <input
                   type="text"
-                  value={customObjectInput}
-                  onChange={(e) => setCustomObjectInput(e.target.value)}
-                  placeholder="Or type your own Secret Object…"
-                  className="flex-1 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                  maxLength={1}
+                  value={bonusExtraChar}
+                  onChange={(e) => setBonusExtraChar(e.target.value.toUpperCase())}
+                  placeholder="A"
+                  className="w-14 px-2.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-extrabold text-center uppercase"
                 />
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!customObjectInput.trim()) return;
-                    setSecretObject(customObjectInput.trim());
-                    setCustomObjectInput('');
-                    playChime(soundEnabled);
+                <PrimaryButton
+                  size="sm"
+                  tone="emerald"
+                  disabled={!bonusExtraChar.trim()}
+                  onClick={() => applyBonusLetter(bonusTargetId, bonusExtraChar)}
+                >
+                  Add
+                </PrimaryButton>
+                <SecondaryButton size="sm" onClick={() => setBonusTargetId(null)}>
+                  Cancel
+                </SecondaryButton>
+              </div>
+            </StageCard>
+          )}
+
+          <StageCard
+            eyebrow={
+              isCoop
+                ? `Detective Club · Row ${Math.min(soloMaxRows, currentRowForActiveTeam)}`
+                : `${effectiveTab === 'sun' ? '☀️ Sun' : '⭐ Star'} Team Turn · Row ${Math.min(MAX_ROUNDS, currentRowForActiveTeam)}`
+            }
+            title={`Pick 2 Questions (${activeOfferList.length}/2)`}
+            accentColor={effectiveTab === 'sun' && !isCoop ? '#B45309' : '#3730A3'}
+            padding="compact"
+            headerAction={
+              !isCoop ? (
+                <ChoicePills
+                  size="sm"
+                  options={[
+                    { value: 'sun' as TeamSide, label: '☀️ Sun' },
+                    { value: 'star' as TeamSide, label: '⭐ Star' },
+                  ]}
+                  value={activeTeamTab}
+                  onChange={(t) => {
+                    setActiveTeamTab(t);
+                    playClick(soundEnabled);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#3730A3] hover:bg-[#312E81]"
-                >
-                  Lock Custom
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </PrivacyCurtain>
-
-      {/* Main Split: Left = Sun & Star 7-Card Question Hands | Right = Live Clue Pad + FREEZE! */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-6 cardstock-card rounded-2xl p-5 flex flex-col">
-          {isCoop ? (
-            <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-[#E5DFD3]">
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
-                <Search className="w-3.5 h-3.5" />
-                Detective Club Hand (7 Cards)
-              </span>
-              <span className="text-xs font-bold text-[#525B6E]">1 Shared Team</span>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 mb-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTeamTab('sun');
-                  setShowAnsweredLog(false);
-                  playClick(soundEnabled);
-                }}
-                className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${
-                  activeTeamTab === 'sun'
-                    ? 'bg-[#B45309] text-white border-[#92400E] shadow-xs'
-                    : 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A] hover:bg-[#FEF3C7]'
-                }`}
-              >
-                <Sun className="w-4 h-4" />
-                Sun Hand (7)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTeamTab('star');
-                  setShowAnsweredLog(false);
-                  playClick(soundEnabled);
-                }}
-                className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${
-                  activeTeamTab === 'star'
-                    ? 'bg-[#3730A3] text-white border-[#312E81] shadow-xs'
-                    : 'bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE] hover:bg-[#E0E7FF]'
-                }`}
-              >
-                <Star className="w-4 h-4" />
-                Star Hand (7)
-              </button>
-            </div>
-          )}
-
-          {scribeChoicePhase === effectiveTab ? (
-            <div className="rounded-2xl border-2 border-[#4F46E5] bg-[#FAF7F2] p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#3730A3]">
-                  {isCoop
-                    ? '🖋️ Club Scribe'
-                    : effectiveTab === 'sun'
-                      ? '☀️ Sun Scribe'
-                      : '⭐ Star Scribe'}
-                  : Tap the 1 Question You Will Answer
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setScribeChoicePhase(null)}
-                  className="text-xs font-bold text-[#525B6E] hover:text-[#1F2430]"
-                >
-                  Back
-                </button>
-              </div>
-              <p className="text-xs text-[#525B6E]">
-                The unselected question is automatically discarded publicly and your hand refills to 7!
-              </p>
-              <div className="space-y-2.5">
-                {activeOfferList.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => handleScribePickQuestion(effectiveTab, q)}
-                    className="w-full text-left p-4 rounded-xl bg-white border-2 border-[#D3C9B8] hover:border-[#4F46E5] hover:bg-[#EEF2FF] transition"
-                  >
-                    <p className="font-display font-bold text-base text-[#1F2430]">{q}</p>
-                    <span className="mt-1 inline-block text-xs font-bold text-[#3730A3]">
-                      Answer this &amp; start writing clue →
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <p className="text-xs font-semibold text-[#525B6E]">
-                  Pick <strong>2 Questions</strong> to offer your Scribe ({activeOfferList.length}/2
-                  selected)
-                </p>
-                <button
-                  type="button"
-                  disabled={mulliganUsed}
-                  onClick={() => handleMulligan(effectiveTab)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] disabled:opacity-45"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  {mulliganUsed ? 'Swap Used' : 'Swap All 7 (1×)'}
-                </button>
-              </div>
-
-              <div className="space-y-2 flex-1">
-                {activeHand.map((q) => {
-                  const selected = activeOfferList.includes(q);
-                  return (
-                    <button
-                      key={q}
-                      type="button"
-                      onClick={() => toggleOfferQuestion(effectiveTab, q)}
-                      className={`w-full text-left px-3.5 py-2.5 rounded-xl border-2 text-sm font-semibold flex items-center justify-between gap-2 transition ${
-                        selected
-                          ? isCoop
-                            ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#3730A3]'
-                            : effectiveTab === 'sun'
-                              ? 'bg-[#FFFBEB] border-[#B45309] text-[#92400E]'
-                              : 'bg-[#EEF2FF] border-[#4F46E5] text-[#3730A3]'
-                          : 'bg-white border-[#E5DFD3] text-[#1F2430] hover:bg-[#FAF7F2]'
-                      }`}
-                    >
-                      <span>{q}</span>
-                      {selected && <Check className="w-4 h-4 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-[#E5DFD3]">
-                <button
-                  type="button"
-                  disabled={
-                    activeOfferList.length !== 2 ||
-                    !!winnerBanner ||
-                    (isCoop && coopLettersRemaining <= 0)
-                  }
+                />
+              ) : undefined
+            }
+            footer={
+              <>
+                <PrimaryButton
+                  className="flex-1"
+                  size="lg"
+                  tone={effectiveTab === 'sun' && !isCoop ? 'amber' : 'plum'}
+                  disabled={activeOfferList.length !== 2 || (isCoop && coopLettersRemaining <= 0)}
+                  icon={<Send className="w-4 h-4" />}
                   onClick={() => {
                     setScribeChoicePhase(effectiveTab);
                     playClick(soundEnabled);
                   }}
-                  className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white shadow-xs transition disabled:opacity-40 ${
-                    isCoop
-                      ? 'bg-[#3730A3] hover:bg-[#312E81]'
-                      : effectiveTab === 'sun'
-                        ? 'bg-[#B45309] hover:bg-[#92400E]'
-                        : 'bg-[#3730A3] hover:bg-[#312E81]'
-                  }`}
                 >
-                  <span className="inline-flex items-center justify-center gap-2">
-                    <Send className="w-4 h-4" />
-                    {isCoop && coopLettersRemaining <= 0
-                      ? '0 Letters Left — Use Remaining Rows to Guess!'
-                      : isCoop
-                        ? 'Offer 2 Questions to Club Scribe'
-                        : `Offer 2 Questions to ${effectiveTab === 'sun' ? 'Sun' : 'Star'} Scribe`}
+                  {isCoop && coopLettersRemaining <= 0
+                    ? '0 Letters Left — Guess Object'
+                    : 'Offer 2 to Scribe'}
+                </PrimaryButton>
+                <SecondaryButton
+                  size="lg"
+                  icon={<Search className="w-4 h-4" />}
+                  onClick={() => {
+                    setIsGuessingObject(true);
+                    setLiveGuessPrefix('');
+                    setGuessFeedback(null);
+                    playClick(soundEnabled);
+                  }}
+                >
+                  Guess Object
+                </SecondaryButton>
+              </>
+            }
+          >
+            <div className="space-y-1.5">
+              {activeHand.map((q) => {
+                const selected = activeOfferList.includes(q);
+                return (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => toggleOfferQuestion(effectiveTab, q)}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition ${
+                      selected
+                        ? effectiveTab === 'sun' && !isCoop
+                          ? 'bg-[#FFFBEB] border-[#B45309] text-[#92400E]'
+                          : 'bg-[#EEF2FF] border-[#4F46E5] text-[#3730A3]'
+                        : 'bg-white border-[#E5DFD3] text-[#1F2430] hover:bg-[#FAF7F2]'
+                    }`}
+                  >
+                    <span>{q}</span>
+                    {selected && <Check className="w-4 h-4 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </StageCard>
+        </div>
+      )}
+
+      {/* ==================== STEP 3: SCRIBE PICKS 1 & WRITES + FREEZE! ==================== */}
+      {secretObject && !winnerBanner && soloWizardStep === 2 && (
+        scribeChoicePhase !== null && !isWritingClue ? (
+          <StageCard
+            eyebrow={
+              isCoop
+                ? 'Club Scribe'
+                : scribeChoicePhase === 'sun'
+                  ? '☀️ Sun Scribe'
+                  : '⭐ Star Scribe'
+            }
+            title="Pick 1 of 2 Questions to Answer"
+            hint="The other question is discarded publicly."
+            accentColor="#4F46E5"
+            padding="compact"
+          >
+            <div className="space-y-2.5">
+              {selectedOffers[scribeChoicePhase].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => handleScribePickQuestion(scribeChoicePhase, q)}
+                  className="w-full text-left p-4 rounded-xl bg-white border-2 border-[#D3C9B8] hover:border-[#4F46E5] hover:bg-[#EEF2FF] transition"
+                >
+                  <p className="font-display font-bold text-base text-[#1F2430]">{q}</p>
+                  <span className="mt-1 inline-block text-xs font-bold text-[#3730A3]">
+                    Answer &amp; write clue →
                   </span>
                 </button>
-              </div>
-            </>
-          )}
-
-          {/* Collapsible Team Answered Questions Peek (Official Step 5) */}
-          {activeTabAnswered.length > 0 && (
-            <div className="mt-4 pt-3 border-t border-[#E5DFD3]">
-              <button
-                type="button"
-                onClick={() => setShowAnsweredLog((v) => !v)}
-                className="w-full flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-[#3730A3]"
-              >
-                <span className="inline-flex items-center gap-1">
-                  <BookOpen className="w-3.5 h-3.5" />
-                  {isCoop
-                    ? `Peek Club's Answered Questions (${activeTabAnswered.length})`
-                    : `Peek ${activeTeamTab === 'sun' ? 'Sun' : 'Star'} Team's Answered Questions (${activeTabAnswered.length})`}
-                </span>
-                {showAnsweredLog ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
+              ))}
+            </div>
+          </StageCard>
+        ) : (
+          <StageCard
+            eyebrow={
+              isCoop
+                ? `−${coopLiveLettersCost}L · ${coopLettersRemaining}L left`
+                : `${activeTurnTeam === 'sun' ? '☀️ Sun' : '⭐ Star'} Scribe Writing`
+            }
+            title="Write Clue Letter-by-Letter"
+            hint={activeQuestion ? `Question: "${activeQuestion}"` : undefined}
+            accentColor="#3730A3"
+            padding="compact"
+          >
+            <div className="space-y-3.5">
+              <div className="whiteboard-frame rounded-2xl p-5 min-h-[84px] flex flex-wrap items-center justify-center gap-1.5">
+                {liveLetters.length === 0 ? (
+                  <span className="text-sm font-semibold text-[#525B6E]">
+                    Type 1 letter at a time below…
+                  </span>
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </button>
-              {showAnsweredLog && (
-                <div className="mt-2 space-y-1 max-h-28 overflow-y-auto">
-                  {activeTabAnswered.map((item) => (
-                    <div
-                      key={item.row}
-                      className="text-xs px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] flex items-center justify-between gap-2"
+                  liveLetters.split('').map((ch, idx) => (
+                    <span
+                      key={idx}
+                      className="w-10 h-11 rounded-lg bg-[#FAF7F2] border-2 border-[#3730A3] flex items-center justify-center font-display text-2xl font-extrabold text-[#1F2430]"
                     >
-                      <span className="text-[#1F2430] font-semibold">
-                        <strong>R{item.row}:</strong> {item.question}
-                      </span>
-                      <span className="font-mono font-extrabold text-[#3730A3] shrink-0">
-                        {item.letters}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                      {ch === ' ' ? '␣' : ch}
+                    </span>
+                  ))
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  disabled={isCoop && coopLettersRemaining <= 0}
+                  value={nextCharInput}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val.length > 0) appendLetterToLiveClue(val.slice(-1));
+                  }}
+                  placeholder={
+                    isCoop && coopLettersRemaining <= 0 ? '0 letters left' : 'Type next letter…'
+                  }
+                  className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                />
+                <SecondaryButton size="sm" onClick={() => appendLetterToLiveClue(' ')}>
+                  Space
+                </SecondaryButton>
+                <SecondaryButton
+                  size="sm"
+                  onClick={() => setLiveLetters((prev) => prev.slice(0, -1))}
+                >
+                  Undo
+                </SecondaryButton>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <PrimaryButton
+                  fullWidth
+                  size="lg"
+                  tone="coral"
+                  icon={<Hand className="w-5 h-5" />}
+                  onClick={() => finishLiveClue('freeze')}
+                >
+                  FREEZE!
+                </PrimaryButton>
+                <PrimaryButton
+                  fullWidth
+                  size="lg"
+                  tone="emerald"
+                  icon={<Check className="w-5 h-5" />}
+                  onClick={() => finishLiveClue('complete')}
+                >
+                  Finish Word
+                </PrimaryButton>
+              </div>
+            </div>
+          </StageCard>
+        )
+      )}
+
+      {/* ==================== STEP 4: GUESS SECRET OBJECT ==================== */}
+      {secretObject && !winnerBanner && soloWizardStep === 3 && (
+        <StageCard
+          eyebrow={
+            isCoop
+              ? 'Detective Club'
+              : activeTurnTeam === 'sun'
+                ? '☀️ Sun Team Guess'
+                : '⭐ Star Team Guess'
+          }
+          title="Spell the Secret Object"
+          hint="Type 1 letter at a time — right gets a tap, wrong ends the turn."
+          accentColor="#047857"
+          padding="compact"
+        >
+          <div className="space-y-3.5">
+            <div className="whiteboard-frame rounded-xl p-4 min-h-[68px] flex flex-wrap items-center justify-center gap-1.5">
+              {liveGuessPrefix.length === 0 ? (
+                <span className="text-xs font-semibold text-[#525B6E]">
+                  Spell the first letter…
+                </span>
+              ) : (
+                liveGuessPrefix.split('').map((ch, idx) => (
+                  <span
+                    key={idx}
+                    className="w-9 h-10 rounded-lg bg-[#ECFDF5] border-2 border-[#047857] flex items-center justify-center font-display text-xl font-extrabold text-[#065F46]"
+                  >
+                    {ch}
+                  </span>
+                ))
               )}
             </div>
-          )}
 
-          {discardedQuestions.length > 0 && (
-            <div className="mt-4 pt-3 border-t border-[#E5DFD3]">
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5 flex items-center gap-1">
-                <Trash2 className="w-3 h-3" />
-                Publicly Discarded Questions (Rejected by Scribes)
+            <input
+              type="text"
+              value={guessCharInput}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val.length > 0) submitGuessLetter(val.slice(-1));
+              }}
+              placeholder="Type next guess letter…"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
+            />
+
+            <div className="pt-2 border-t border-[#EDE7DC] space-y-2">
+              <p className="text-[11px] font-bold uppercase text-[#525B6E]">
+                Or log a physical whiteboard guess:
               </p>
-              <div className="space-y-1 max-h-28 overflow-y-auto">
-                {discardedQuestions.slice(0, 6).map((item, idx) => (
+              <div className="flex flex-wrap gap-2">
+                <PrimaryButton
+                  size="sm"
+                  tone="emerald"
+                  onClick={() => recordManualGuessOutcome(true)}
+                >
+                  Correct! Win
+                </PrimaryButton>
+                <PrimaryButton
+                  size="sm"
+                  tone="coral"
+                  onClick={() => recordManualGuessOutcome(false)}
+                >
+                  Wrong Guess
+                </PrimaryButton>
+                {isCoop && coopLettersRemaining <= 0 && (
+                  <SecondaryButton size="sm" onClick={closeCoopAsColdCase}>
+                    Cold Case
+                  </SecondaryButton>
+                )}
+              </div>
+            </div>
+          </div>
+        </StageCard>
+      )}
+
+      {/* Case Pad & History (Hidden while empty on Step 1!) */}
+      {(clues.length > 0 || discardedQuestions.length > 0) && (
+        <CollapsiblePanel
+          title="Case Pad & History"
+          badge={`${clues.length} logged`}
+          icon={<BookOpen className="w-4 h-4" />}
+          defaultOpen={clues.length > 0 && soloWizardStep === 1}
+        >
+          <div className="space-y-3">
+            {renderCasePadTable(isCoop, soloMaxRows, coopConfig.bonusRows, clues)}
+
+            {activeTabAnswered.length > 0 && (
+              <div className="pt-2 border-t border-[#E5DFD3] space-y-1">
+                <p className="text-[11px] font-extrabold uppercase text-[#3730A3]">
+                  Answered Questions ({activeTabAnswered.length})
+                </p>
+                {activeTabAnswered.map((item) => (
                   <div
-                    key={idx}
-                    className="text-xs px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] text-[#525B6E] border border-[#EDE7DC]"
+                    key={`${item.team}-${item.row}`}
+                    className="text-xs px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] flex items-center justify-between gap-2"
                   >
-                    <strong className="text-[#1F2430]">
-                      {item.team === 'sun' ? '☀️ Sun' : '⭐ Star'}:
-                    </strong>{' '}
-                    {item.question}
+                    <span className="font-semibold text-[#1F2430] truncate">
+                      <strong>R{item.row}:</strong> {item.question}
+                    </span>
+                    <span className="font-mono font-extrabold text-[#3730A3] shrink-0">
+                      {item.letters}
+                    </span>
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-        </div>
-
-        {/* RIGHT: Live Letter-by-Letter Clue Pad + FREEZE! + Letter-by-Letter Guesser */}
-        <div className="lg:col-span-6 space-y-5">
-          <div className="cardstock-card rounded-2xl p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                  Live Scribe Clue Pad
-                </h3>
-                <p className="text-xs text-[#525B6E]">
-                  Spell clues one letter at a time — Detectives shout <strong>FREEZE!</strong> to
-                  stop early!
-                </p>
-              </div>
-              {!isWritingClue &&
-                !isGuessingObject &&
-                !winnerBanner &&
-                (!isCoop || coopLettersRemaining > 0) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsWritingClue(true);
-                      setLiveLetters('');
-                      playClick(soundEnabled);
-                    }}
-                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                  >
-                    Open Quick Pad
-                  </button>
-                )}
-            </div>
-
-            {guessFeedback && !isWritingClue && (
-              <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2.5 text-xs font-bold text-[#92400E]">
-                {guessFeedback}
-              </div>
             )}
 
-            {isWritingClue ? (
-              <div className="space-y-4">
-                {isCoop && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] text-xs font-bold text-[#3730A3]">
-                    <span>
-                      This clue: −{coopLiveLettersCost} letter{coopLiveLettersCost === 1 ? '' : 's'}
-                    </span>
-                    <span className={coopLettersRemaining <= 3 ? 'text-[#9F1239] font-extrabold' : ''}>
-                      {coopLettersRemaining === 0
-                        ? 'Inkwell Empty (0 left) — FREEZE or Finish now!'
-                        : `${coopLettersRemaining} letter${coopLettersRemaining === 1 ? '' : 's'} left in budget`}
-                    </span>
+            {discardedQuestions.length > 0 && (
+              <div className="pt-2 border-t border-[#E5DFD3] space-y-1">
+                <p className="text-[11px] font-extrabold uppercase text-[#525B6E] flex items-center gap-1">
+                  <Trash2 className="w-3 h-3" />
+                  Discarded Questions
+                </p>
+                {discardedQuestions.slice(0, 6).map((item, idx) => (
+                  <div key={idx} className="text-xs text-[#525B6E]">
+                    <strong>{item.team === 'sun' ? 'Sun' : 'Star'}:</strong> {item.question}
                   </div>
-                )}
-
-                {activeQuestion && (
-                  <div className="px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-semibold text-[#525B6E]">
-                    Secret Question Chosen{isCoop ? '' : ' (active team only)'}:{' '}
-                    <span className="font-bold text-[#1F2430]">{activeQuestion}</span>
-                  </div>
-                )}
-
-                <div className="whiteboard-frame rounded-2xl p-5 min-h-[88px] flex flex-wrap items-center justify-center gap-1.5">
-                  {liveLetters.length === 0 ? (
-                    <span className="text-sm font-semibold text-[#525B6E]">
-                      Type 1 letter at a time below…
-                    </span>
-                  ) : (
-                    liveLetters.split('').map((ch, idx) => (
-                      <span
-                        key={idx}
-                        className="w-10 h-11 rounded-lg bg-[#FAF7F2] border-2 border-[#3730A3] flex items-center justify-center font-display text-2xl font-extrabold text-[#1F2430]"
-                      >
-                        {ch === ' ' ? '␣' : ch}
-                      </span>
-                    ))
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    disabled={isCoop && coopLettersRemaining <= 0}
-                    value={nextCharInput}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val.length > 0) {
-                        appendLetterToLiveClue(val.slice(-1));
-                      }
-                    }}
-                    placeholder={
-                      isCoop && coopLettersRemaining <= 0
-                        ? '0 letters left — tap FREEZE or Finish!'
-                        : 'Type next letter here…'
-                    }
-                    className="flex-1 px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#4F46E5] disabled:bg-[#F5EFE6] disabled:text-[#525B6E]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => appendLetterToLiveClue(' ')}
-                    className="px-3 py-2.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                  >
-                    Space
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLiveLetters((prev) => prev.slice(0, -1))}
-                    className="px-3 py-2.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                  >
-                    Undo
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => finishLiveClue('freeze')}
-                    className="inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl font-display font-extrabold text-base text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
-                  >
-                    <Hand className="w-5 h-5" />
-                    {isCoop ? 'FREEZE! (Save Letters)' : 'FREEZE! (Stop)'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => finishLiveClue('complete')}
-                    className="inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
-                  >
-                    <Check className="w-4 h-4" />
-                    Finish Word ( . )
-                  </button>
-                </div>
-              </div>
-            ) : isGuessingObject ? (
-              <div className="space-y-3 rounded-2xl bg-[#ECFDF5] border-2 border-[#047857] p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
-                    🔎 {isCoop ? 'Detective Club' : activeTurnTeam === 'sun' ? 'Sun Team' : 'Star Team'}:
-                    Spell Secret Object Letter-by-Letter
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsGuessingObject(false);
-                      setLiveGuessPrefix('');
-                    }}
-                    className="text-xs font-bold text-[#065F46] hover:underline"
-                  >
-                    Cancel
-                  </button>
-                </div>
-                <div className="whiteboard-frame rounded-xl p-4 min-h-[64px] flex flex-wrap items-center justify-center gap-1.5">
-                  {liveGuessPrefix.length === 0 ? (
-                    <span className="text-sm font-semibold text-[#525B6E]">
-                      Type 1 letter at a time — right letters get a table tap!
-                    </span>
-                  ) : (
-                    liveGuessPrefix.split('').map((ch, idx) => (
-                      <span
-                        key={idx}
-                        className="w-9 h-10 rounded-lg bg-[#ECFDF5] border-2 border-[#047857] flex items-center justify-center font-display text-xl font-extrabold text-[#065F46]"
-                      >
-                        {ch}
-                      </span>
-                    ))
-                  )}
-                </div>
-                <input
-                  type="text"
-                  value={guessCharInput}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val.length > 0) submitGuessLetter(val.slice(-1));
-                  }}
-                  placeholder="Type next guess letter…"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
-                />
-              </div>
-            ) : (
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-3">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
-                      Ready to Guess the Secret Object?
-                    </p>
-                    <p className="text-xs text-[#525B6E]">
-                      {isCoop
-                        ? 'Your Detective Club'
-                        : activeTurnTeam === 'sun'
-                          ? 'Sun Team'
-                          : 'Star Team'}{' '}
-                      can spell the Secret Object letter-by-letter (right = table tap · wrong = stop
-                      hand)!
-                    </p>
-                  </div>
-                  {secretObject && !winnerBanner && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsGuessingObject(true);
-                        setLiveGuessPrefix('');
-                        setGuessFeedback(null);
-                        playClick(soundEnabled);
-                      }}
-                      className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46]"
-                    >
-                      <Search className="w-3.5 h-3.5" />
-                      Spell Guess
-                    </button>
-                  )}
-                </div>
-
-                <div className="pt-2.5 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-[#525B6E]">
-                    Or log a physical whiteboard guess:
-                  </span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={!!winnerBanner}
-                      onClick={() => recordManualGuessOutcome(true)}
-                      className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-40"
-                    >
-                      Correct! Win
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!!winnerBanner}
-                      onClick={() => recordManualGuessOutcome(false)}
-                      className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] disabled:opacity-40"
-                    >
-                      Wrong Guess
-                    </button>
-                    {isCoop && coopLettersRemaining <= 0 && !winnerBanner && (
-                      <button
-                        type="button"
-                        onClick={closeCoopAsColdCase}
-                        className="px-3 py-2 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                      >
-                        Cold Case
-                      </button>
-                    )}
-                  </div>
-                </div>
+                ))}
               </div>
             )}
           </div>
-
-          {/* Case Pad (Single Shared Co-op Pad OR 8-Row Sun vs. Star Pad) */}
-          {isCoop ? (
-            <div className="cardstock-card rounded-2xl p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h3 className="font-display text-base font-bold text-[#1F2430]">
-                  {soloMaxRows}-Row Co-op Detective Pad
-                </h3>
-                <span className="text-[11px] font-bold text-[#525B6E]">
-                  ⭐ Free Bonus Rows: #{coopConfig.bonusRows.join(', #')}
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                {Array.from({ length: soloMaxRows }, (_, i) => i + 1).map((rowNum) => {
-                  const rowClue = clues.find((c) => c.row === rowNum);
-                  const isBonus = coopConfig.bonusRows.includes(rowNum);
-                  const isClueRow =
-                    rowClue && (rowClue.status === 'freeze' || rowClue.status === 'complete');
-                  const rowCost = isClueRow
-                    ? Math.max(
-                        0,
-                        countBudgetLetters(rowClue.letters) - (rowClue.freeBonusLetters ?? 0)
-                      )
-                    : 0;
-
-                  return (
-                    <div
-                      key={rowNum}
-                      className="grid grid-cols-[28px_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
-                    >
-                      <div className="text-center">
-                        <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
-                      </div>
-
-                      <div
-                        className={`px-3 py-1.5 rounded-lg border min-h-[36px] flex items-center justify-between gap-2 ${
-                          isBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
-                        }`}
-                      >
-                        {rowClue ? (
-                          <span className="font-mono text-xs font-extrabold tracking-widest">
-                            {rowClue.status === 'guess-miss' ? (
-                              <>
-                                <span className="text-[#047857]">{rowClue.letters}</span>
-                                <span className="text-[#BE123C] line-through ml-0.5">
-                                  {rowClue.wrongLetter || '✗'}
-                                </span>
-                              </>
-                            ) : (
-                              <span
-                                className={
-                                  rowClue.status === 'guess-win'
-                                    ? 'text-[#047857]'
-                                    : 'text-[#1F2430]'
-                                }
-                              >
-                                {rowClue.letters}
-                                {rowClue.status === 'freeze'
-                                  ? '…'
-                                  : rowClue.status === 'complete'
-                                    ? '.'
-                                    : ''}
-                              </span>
-                            )}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-[#525B6E]">—</span>
-                        )}
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {isClueRow && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#EEF2FF] text-[#3730A3] text-[10px] font-extrabold tabular-nums">
-                              −{rowCost}L
-                            </span>
-                          )}
-                          {rowClue?.freeBonusLetters ? (
-                            <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] text-[10px] font-extrabold">
-                              +{rowClue.freeBonusLetters}⭐ free
-                            </span>
-                          ) : null}
-                          {isBonus && (
-                            <span className="text-[10px]" title="Free Bonus Letter Row (+0 budget)">
-                              ⭐
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="cardstock-card rounded-2xl p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h3 className="font-display text-base font-bold text-[#1F2430]">
-                  8-Row Case Pad (Sun vs. Star)
-                </h3>
-                <span className="text-[11px] font-bold text-[#525B6E]">
-                  ⭐ Bonus Letter: Sun #4,6,7 · Star #3,5,6
-                </span>
-              </div>
-
-              <div className="grid grid-cols-[28px_1fr_1fr] gap-2 text-xs font-extrabold uppercase tracking-wider mb-2 px-1">
-                <span />
-                <div className="text-[#92400E] flex items-center gap-1">
-                  <Sun className="w-3.5 h-3.5" /> Sun Clues
-                </div>
-                <div className="text-[#3730A3] flex items-center gap-1">
-                  <Star className="w-3.5 h-3.5" /> Star Clues
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                {Array.from({ length: MAX_ROUNDS }, (_, i) => i + 1).map((rowNum) => {
-                  const sunClue = clues.find((c) => c.team === 'sun' && c.row === rowNum);
-                  const starClue = clues.find((c) => c.team === 'star' && c.row === rowNum);
-                  const sunBonus = BONUS_LETTER_ROWS.sun.includes(rowNum);
-                  const starBonus = BONUS_LETTER_ROWS.star.includes(rowNum);
-
-                  return (
-                    <div
-                      key={rowNum}
-                      className="grid grid-cols-[28px_1fr_1fr] items-center gap-2 p-1.5 rounded-xl border bg-[#FAF7F2] border-[#EDE7DC]"
-                    >
-                      <div className="text-center">
-                        <span className="text-xs font-extrabold text-[#525B6E]">{rowNum}</span>
-                      </div>
-
-                      <div
-                        className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
-                          sunBonus ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E5DFD3]'
-                        }`}
-                      >
-                        {sunClue ? (
-                          <span className="font-mono text-xs font-extrabold tracking-widest">
-                            {sunClue.status === 'guess-miss' ? (
-                              <>
-                                <span className="text-[#047857]">{sunClue.letters}</span>
-                                <span className="text-[#BE123C] line-through ml-0.5">
-                                  {sunClue.wrongLetter || '✗'}
-                                </span>
-                              </>
-                            ) : (
-                              <span
-                                className={
-                                  sunClue.status === 'guess-win'
-                                    ? 'text-[#047857]'
-                                    : 'text-[#1F2430]'
-                                }
-                              >
-                                {sunClue.letters}
-                                {sunClue.status === 'freeze'
-                                  ? '…'
-                                  : sunClue.status === 'complete'
-                                    ? '.'
-                                    : ''}
-                              </span>
-                            )}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-[#525B6E]">—</span>
-                        )}
-                        {sunBonus && (
-                          <span className="text-[10px] shrink-0" title="Sun Bonus Letter Row (+1 letter)">
-                            ⭐
-                          </span>
-                        )}
-                      </div>
-
-                      <div
-                        className={`px-2.5 py-1.5 rounded-lg border min-h-[34px] flex items-center justify-between gap-1 ${
-                          starBonus ? 'bg-[#EEF2FF] border-[#C7D2FE]' : 'bg-white border-[#E5DFD3]'
-                        }`}
-                      >
-                        {starClue ? (
-                          <span className="font-mono text-xs font-extrabold tracking-widest">
-                            {starClue.status === 'guess-miss' ? (
-                              <>
-                                <span className="text-[#047857]">{starClue.letters}</span>
-                                <span className="text-[#BE123C] line-through ml-0.5">
-                                  {starClue.wrongLetter || '✗'}
-                                </span>
-                              </>
-                            ) : (
-                              <span
-                                className={
-                                  starClue.status === 'guess-win'
-                                    ? 'text-[#047857]'
-                                    : 'text-[#1F2430]'
-                                }
-                              >
-                                {starClue.letters}
-                                {starClue.status === 'freeze'
-                                  ? '…'
-                                  : starClue.status === 'complete'
-                                    ? '.'
-                                    : ''}
-                              </span>
-                            )}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-[#525B6E]">—</span>
-                        )}
-                        {starBonus && (
-                          <span className="text-[10px] shrink-0" title="Star Bonus Letter Row (+1 letter)">
-                            ⭐
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+        </CollapsiblePanel>
+      )}
     </div>
   );
 };

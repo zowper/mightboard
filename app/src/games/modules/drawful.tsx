@@ -15,13 +15,23 @@ import {
   Send,
   Shuffle,
   Sparkles,
-  Timer,
   Trash2,
   Trophy,
   Users,
 } from 'lucide-react';
 import type { GameCompanionProps, MarkerColorId } from '../../types/game';
-import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PassPhoneCard,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor, MARKER_COLORS } from '../../utils/colors';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
@@ -81,23 +91,18 @@ interface DrawfulPublicState {
     colorId: MarkerColorId;
     score: number;
   }[];
-  /** Sketch timer */
   timerSecondsLeft: number;
   timerRunning: boolean;
-  /** Gallery progress */
   artistIndex: number;
   totalArtists: number;
   artistId: string | null;
   artistName: string;
   artistColorId: MarkerColorId;
-  /** Phase 2: who has submitted a decoy title (no text leaked!) */
   submittedBlufferIds: string[];
   expectedBluffers: number;
-  /** Phase 3 & 4: shuffled options (zero-leak during voting!) */
   options: PublicOption[];
   votedPlayerIds: string[];
   expectedVoters: number;
-  /** Phase 4 ONLY */
   revealedRealPrompt: string | null;
   revealScoreRows: RevealScoreRow[] | null;
   pointsBanked: boolean;
@@ -163,13 +168,12 @@ function buildInitialRoster(players: GameCompanionProps['players']): DrawfulPlay
 }
 
 const SKETCH_DURATION = 60;
+const WIZARD_STEPS = ['Prompts', '60s Sketch', 'Fake Titles', 'Vote & Reveal'];
 
 const DrawfulModule: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
-  openTimer,
   soundEnabled,
 }) => {
   const sync = useGameSync<DrawfulPublicState, DrawfulPrivateState>(game.id);
@@ -184,18 +188,20 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
   const [newPlayerName, setNewPlayerName] = useState('');
   const [round, setRound] = useState(1);
   const [phase, setPhase] = useState<DrawfulPhase>('prompts');
+  // Splits Solo Step 1 (Deal Prompts) from Step 2 (60s Sketch)
+  const [sketchStepActive, setSketchStepActive] = useState(false);
 
-  // Phase 1: Assigned private prompt per playerId
+  // Step 1: Assigned private prompt per playerId
   const [assignedPrompts, setAssignedPrompts] = useState<Record<string, string>>({});
   const [peekPlayerIndex, setPeekPlayerIndex] = useState(0);
   const [peekedIds, setPeekedIds] = useState<string[]>([]);
   const [hostSelfRevealed, setHostSelfRevealed] = useState(false);
 
-  // Phase 1: Built-in 60s sketch timer
+  // Step 2: Built-in 60s sketch timer
   const [timerSecondsLeft, setTimerSecondsLeft] = useState(SKETCH_DURATION);
   const [timerRunning, setTimerRunning] = useState(false);
 
-  // Phase 2..4: Gallery Spotlight state
+  // Step 3-4: Gallery Spotlight state
   const [artistIndex, setArtistIndex] = useState(0);
   const [finishedArtistIds, setFinishedArtistIds] = useState<string[]>([]);
   const [bluffsByAuthor, setBluffsByAuthor] = useState<Record<string, string>>({});
@@ -203,13 +209,13 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
   const [soloBluffText, setSoloBluffText] = useState('');
   const [hostBluffText, setHostBluffText] = useState('');
 
-  // Phase 3: Shuffled options & votes & likes
+  // Voting & likes
   const [shuffledOptions, setShuffledOptions] = useState<BluffItem[]>([]);
   const [votesByPlayer, setVotesByPlayer] = useState<Record<string, string>>({});
   const [likesByPlayer, setLikesByPlayer] = useState<Record<string, string>>({});
   const [soloActiveVoterId, setSoloActiveVoterId] = useState('');
 
-  // Phase 4: Banked flag
+  // Banked flag (auto-banked on Reveal)
   const [pointsBanked, setPointsBanked] = useState(false);
 
   // Guest local UI states
@@ -369,7 +375,6 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
         const optionId = String(data.optionId ?? '');
         const target = shuffledOptions.find((o) => o.id === optionId);
         if (!target) return;
-        // Players cannot vote for their own decoy!
         if (!target.isTruth && target.authorId === from.id) return;
         setVotesByPlayer((prev) => ({ ...prev, [from.id]: optionId }));
         playClick(soundEnabled);
@@ -402,7 +407,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
     }
   }, [sync.isGuest, guestTransitionKey, sync.publicState?.phase]);
 
-  // Host publishes Live Table state with STRICT ZERO-LEAK PRIVACY!
+  // Host publishes Live Table state with STRICT ZERO-LEAK PRIVACY
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost || !currentArtist) return;
 
@@ -411,7 +416,6 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
       phase === 'voting' || isReveal
         ? shuffledOptions.map((opt) => {
             if (!isReveal) {
-              // STRICT ZERO-LEAK: NO authorId, NO authorName, NO isTruth!
               return { id: opt.id, text: opt.text };
             }
             const voterNames = Object.entries(votesByPlayer)
@@ -510,6 +514,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
     setPeekPlayerIndex(0);
     setPeekedIds([]);
     setHostSelfRevealed(false);
+    setSketchStepActive(false);
     setTimerRunning(false);
     setTimerSecondsLeft(SKETCH_DURATION);
     setArtistIndex(0);
@@ -615,14 +620,6 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
-  const revealGalleryResults = () => {
-    setPhase('reveal');
-    if (currentArtist && !finishedArtistIds.includes(currentArtist.id)) {
-      setFinishedArtistIds((prev) => [...prev, currentArtist.id]);
-    }
-    playChime(soundEnabled);
-  };
-
   const bankRevealPoints = () => {
     if (pointsBanked) return;
     setRoster((prev) =>
@@ -644,6 +641,17 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
       }
     });
     setPointsBanked(true);
+  };
+
+  const revealGalleryResults = () => {
+    // Auto-bank points cleanly on Reveal (no extra Bank Points button needed)
+    if (!pointsBanked) {
+      bankRevealPoints();
+    }
+    setPhase('reveal');
+    if (currentArtist && !finishedArtistIds.includes(currentArtist.id)) {
+      setFinishedArtistIds((prev) => [...prev, currentArtist.id]);
+    }
     playChime(soundEnabled);
   };
 
@@ -674,171 +682,104 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Table · Room {sync.roomCode}
+        <StageCard title="Connecting to Drawful…" padding="normal">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#9F1239]">
+            <Radio className="w-4 h-4 animate-pulse" />
+            Room {sync.roomCode}
           </div>
-          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Connecting to Drawful Gallery…
-          </h3>
-        </div>
+        </StageCard>
       );
     }
 
     const amArtist = Boolean(myId && pub.artistId === myId);
-    const artistCol = getMarkerColor(pub.artistColorId);
     const pct = Math.max(0, Math.min(100, (pub.timerSecondsLeft / SKETCH_DURATION) * 100));
+    const guestStep =
+      pub.phase === 'prompts' ? 1 : pub.phase === 'bluffs' ? 2 : 3;
 
     return (
-      <div className="space-y-5">
-        {/* Guest Header Bar */}
-        <div className="cardstock-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3.5 h-3.5" />
-              Live · Round {pub.round}
-            </span>
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-              {pub.phase === 'prompts'
-                ? '1. Sketching'
-                : pub.phase === 'bluffs'
-                  ? '2. Fake Titles'
-                  : pub.phase === 'voting'
-                    ? '3. Vote!'
-                    : '4. Reveal!'}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={openScorekeeper}
-            className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            Scores
-          </button>
-        </div>
+      <div className="space-y-3">
+        <GameStepBar
+          steps={WIZARD_STEPS}
+          currentStep={guestStep}
+          accentColor={game.accentColor}
+          rightSlot={
+            <span className="text-xs font-extrabold text-[#1F2430]">Rd {pub.round}</span>
+          }
+        />
 
-        {/* GUEST PHASE 1: Secret Prompt + Live 60s Timer */}
         {pub.phase === 'prompts' && (
-          <div className="space-y-4">
-            <div className="cardstock-card rounded-2xl p-6 text-center space-y-4 border-2 border-[#7C3AED]">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-                <Lock className="w-3.5 h-3.5" />
-                Your Secret Drawing Prompt
-              </span>
-
+          <div className="space-y-3">
+            <StageCard
+              title="Your Secret Prompt"
+              hint="Draw on your whiteboard — no letters or words."
+              accentColor="#7C3AED"
+              padding="compact"
+            >
               {guestPromptVisible ? (
-                <div className="whiteboard-frame rounded-2xl p-6 space-y-3">
-                  <p className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-                    {priv?.secretPrompt ?? 'Waiting for Host to deal prompts…'}
+                <div className="whiteboard-frame rounded-xl p-5 text-center space-y-3">
+                  <p className="font-display text-2xl font-extrabold text-[#1F2430]">
+                    {priv?.secretPrompt ?? 'Waiting for Host…'}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setGuestPromptVisible(false)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#F5EFE6] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#EAE1D3]"
-                  >
+                  <SecondaryButton size="sm" variant="warm" onClick={() => setGuestPromptVisible(false)}>
                     Hide Prompt
-                  </button>
+                  </SecondaryButton>
                 </div>
               ) : (
-                <div className="rounded-2xl border-2 border-dashed border-[#D3C9B8] bg-[#FAF7F2] p-6 space-y-3">
-                  <p className="text-sm text-[#525B6E]">
-                    Make sure nobody is peeking over your shoulder!
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGuestPromptVisible(true);
-                      playClick(soundEnabled);
-                    }}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition"
-                  >
-                    <Eye className="w-4 h-4" />
-                    Tap to View My Secret Prompt
-                  </button>
-                </div>
-              )}
-
-              <p className="text-xs font-medium text-[#525B6E]">
-                Sketch this on your physical whiteboard — NO words or letters allowed!
-              </p>
-            </div>
-
-            {/* Live Synced 60s Timer */}
-            <div className="cardstock-card rounded-2xl p-5 text-center space-y-2">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                Simultaneous Whiteboard Sketch Clock
-              </p>
-              <div
-                className={`font-display text-5xl font-extrabold tabular-nums ${
-                  pub.timerSecondsLeft <= 10 && pub.timerSecondsLeft > 0
-                    ? 'text-[#BE123C]'
-                    : 'text-[#1F2430]'
-                }`}
-              >
-                0:{String(pub.timerSecondsLeft).padStart(2, '0')}
-              </div>
-              <div className="h-2.5 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
-                <div
-                  className="h-full transition-all duration-500 rounded-full"
-                  style={{
-                    width: `${pct}%`,
-                    backgroundColor: pub.timerSecondsLeft <= 10 ? '#BE123C' : '#047857',
+                <PrimaryButton
+                  fullWidth
+                  tone="plum"
+                  size="lg"
+                  icon={<Eye className="w-4 h-4" />}
+                  onClick={() => {
+                    setGuestPromptVisible(true);
+                    playClick(soundEnabled);
                   }}
-                />
+                >
+                  Tap to View Secret Prompt
+                </PrimaryButton>
+              )}
+            </StageCard>
+
+            <StageCard title="60s Sketch Clock" padding="compact">
+              <div className="text-center space-y-2">
+                <div
+                  className={`font-display text-4xl font-extrabold tabular-nums ${
+                    pub.timerSecondsLeft <= 10 && pub.timerSecondsLeft > 0
+                      ? 'text-[#BE123C]'
+                      : 'text-[#1F2430]'
+                  }`}
+                >
+                  0:{String(pub.timerSecondsLeft).padStart(2, '0')}
+                </div>
+                <div className="h-2 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
+                  <div
+                    className="h-full transition-all duration-500 rounded-full"
+                    style={{
+                      width: `${pct}%`,
+                      backgroundColor: pub.timerSecondsLeft <= 10 ? '#BE123C' : '#047857',
+                    }}
+                  />
+                </div>
               </div>
-              <p className="text-xs text-[#525B6E]">
-                {pub.timerRunning
-                  ? 'Markers down at 0:00 — draw fast!'
-                  : pub.timerSecondsLeft === 0
-                    ? 'Time’s up! Put your caps on!'
-                    : 'Waiting for Host to start the 60s clock…'}
-              </p>
-            </div>
+            </StageCard>
           </div>
         )}
 
-        {/* GUEST PHASE 2: Gallery Spotlight & Bluff Box */}
         {pub.phase === 'bluffs' && (
-          <div className="cardstock-card rounded-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <span
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border"
-                style={{
-                  backgroundColor: artistCol.softBg,
-                  color: artistCol.softText,
-                  borderColor: artistCol.borderHex,
-                }}
-              >
-                <Palette className="w-3.5 h-3.5" />
-                Artwork {pub.artistIndex + 1} of {pub.totalArtists}
-              </span>
-              <span className="text-xs font-bold text-[#525B6E]">
-                {pub.submittedBlufferIds.length} / {pub.expectedBluffers} fake titles in
-              </span>
-            </div>
-
-            <div className="whiteboard-frame rounded-2xl p-5 text-center space-y-1">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">
-                Featured Artist on Stage
-              </p>
-              <h2 className="font-display text-3xl font-extrabold text-[#1F2430]">
-                {pub.artistName}
-                {amArtist ? ' (That’s You!)' : ''}
-              </h2>
-              <p className="text-sm text-[#525B6E]">
-                {amArtist
-                  ? 'Hold your whiteboard up high! Keep a straight face while everyone invents fake titles.'
-                  : `Stare at ${pub.artistName}'s masterpiece and invent a hilariously believable fake title!`}
-              </p>
-            </div>
-
+          <StageCard
+            eyebrow={`Artwork ${pub.artistIndex + 1} of ${pub.totalArtists}`}
+            title={`${pub.artistName}${amArtist ? ' (You!)' : ''}`}
+            hint={
+              amArtist
+                ? 'Hold up your whiteboard while others invent fake titles.'
+                : 'Write a believable fake title for this drawing.'
+            }
+            accentColor={getMarkerColor(pub.artistColorId).hex}
+            padding="compact"
+          >
             {amArtist ? (
-              <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 text-center">
-                <p className="text-sm font-bold text-[#065F46]">
-                  Sit tight, Picasso! Waiting for everyone else to submit fake titles…
-                </p>
+              <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3.5 text-center text-xs font-bold text-[#065F46]">
+                {pub.submittedBlufferIds.length} / {pub.expectedBluffers} fake titles submitted
               </div>
             ) : (
               <form
@@ -850,11 +791,8 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
                   setGuestBluffSent(true);
                   playClick(soundEnabled);
                 }}
-                className="space-y-3"
+                className="space-y-2.5"
               >
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
-                  Your Convincing Fake Title
-                </label>
                 <input
                   type="text"
                   maxLength={90}
@@ -863,64 +801,48 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
                     setGuestBluffInput(e.target.value);
                     setGuestBluffSent(false);
                   }}
-                  placeholder="e.g. A penguin applying for a mortgage..."
-                  className="w-full px-4 py-3 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                  placeholder="Type a convincing fake title…"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
                 />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {priv?.mySubmittedBluff ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#047857]">
-                      <Check className="w-4 h-4" />
-                      Locked in: &ldquo;{priv.mySubmittedBluff}&rdquo;
-                    </span>
-                  ) : guestBluffSent ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#047857]">
-                      <Check className="w-4 h-4" />
-                      Sent to Gallery!
-                    </span>
-                  ) : (
-                    <span className="text-xs text-[#525B6E]">
-                      Short, punchy titles fool the most friends!
-                    </span>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={!guestBluffInput.trim()}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 shadow-sm transition"
-                  >
-                    <Send className="w-4 h-4" />
-                    {priv?.mySubmittedBluff ? 'Update Fake Title' : 'Submit Fake Title'}
-                  </button>
-                </div>
+                <PrimaryButton
+                  type="submit"
+                  fullWidth
+                  disabled={!guestBluffInput.trim()}
+                  icon={<Send className="w-4 h-4" />}
+                >
+                  {priv?.mySubmittedBluff ? 'Update Fake Title' : 'Submit Fake Title'}
+                </PrimaryButton>
+                {(priv?.mySubmittedBluff || guestBluffSent) && (
+                  <p className="text-xs font-bold text-[#047857] flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" />
+                    {priv?.mySubmittedBluff ? `Locked: "${priv.mySubmittedBluff}"` : 'Sent!'}
+                  </p>
+                )}
               </form>
             )}
-          </div>
+          </StageCard>
         )}
 
-        {/* GUEST PHASE 3: Shuffled Voting */}
         {pub.phase === 'voting' && (
-          <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
-                {amArtist
-                  ? `Watch Everyone Guess Your Prompt!`
-                  : `Which Title Is ${pub.artistName}'s REAL Prompt?`}
-              </h3>
-              <span className="text-xs font-bold text-[#525B6E]">
-                {pub.votedPlayerIds.length} / {pub.expectedVoters} voted
+          <StageCard
+            title={amArtist ? 'Everyone Is Voting!' : `Spot ${pub.artistName}'s Real Prompt`}
+            headerAction={
+              <span className="text-xs font-bold text-[#525B6E] tabular-nums">
+                {pub.votedPlayerIds.length}/{pub.expectedVoters}
               </span>
-            </div>
-
-            <div className="space-y-2.5">
+            }
+            padding="compact"
+          >
+            <div className="space-y-2">
               {pub.options.map((opt, idx) => {
                 const isMyDecoy = priv?.myDecoyOptionId === opt.id;
                 const isMyVote = priv?.myVotedOptionId === opt.id;
                 const isMyLike = priv?.myLikedOptionId === opt.id;
                 const canVote = !amArtist && !isMyDecoy;
-
                 return (
                   <div
                     key={opt.id}
-                    className={`rounded-xl border-2 p-3.5 transition ${
+                    className={`rounded-xl border-2 p-3 flex items-center gap-2.5 ${
                       isMyVote
                         ? 'bg-[#EFF6FF] border-[#1D4ED8]'
                         : isMyDecoy
@@ -928,118 +850,94 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
                           : 'bg-white border-[#E5DFD3]'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        disabled={!canVote}
-                        onClick={() => {
-                          sync.sendAction('cast-vote', { optionId: opt.id });
-                          playClick(soundEnabled);
-                        }}
-                        className="flex-1 text-left flex items-center gap-3 disabled:cursor-default"
-                      >
-                        <span
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm font-extrabold shrink-0 ${
-                            isMyVote
-                              ? 'bg-[#1D4ED8] text-white'
-                              : 'bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]'
-                          }`}
-                        >
-                          {idx + 1}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-base font-bold text-[#1F2430] break-words">
-                            {opt.text}
-                          </p>
-                          {isMyDecoy && (
-                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6D28D9]">
-                              Your Fake Title (Cannot Vote)
-                            </span>
-                          )}
-                          {isMyVote && (
-                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
-                              ✓ Your Vote Locked
-                            </span>
-                          )}
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sync.sendAction('toggle-like', { optionId: opt.id });
-                          playClick(soundEnabled);
-                        }}
-                        className={`p-2 rounded-lg border transition shrink-0 ${
-                          isMyLike
-                            ? 'bg-[#FFF1F2] border-[#BE123C] text-[#BE123C]'
-                            : 'bg-white border-[#E5DFD3] text-[#6B7280] hover:text-[#BE123C]'
+                    <button
+                      type="button"
+                      disabled={!canVote}
+                      onClick={() => {
+                        sync.sendAction('cast-vote', { optionId: opt.id });
+                        playClick(soundEnabled);
+                      }}
+                      className="flex-1 text-left flex items-center gap-2.5 disabled:cursor-default min-w-0"
+                    >
+                      <span
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${
+                          isMyVote
+                            ? 'bg-[#1D4ED8] text-white'
+                            : 'bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]'
                         }`}
-                        title="Give a Heart Like!"
                       >
-                        <Heart className={`w-4 h-4 ${isMyLike ? 'fill-current' : ''}`} />
-                      </button>
-                    </div>
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-[#1F2430] break-words">{opt.text}</p>
+                        {isMyDecoy && (
+                          <span className="text-[10px] font-extrabold uppercase text-[#6D28D9]">
+                            Your Decoy
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sync.sendAction('toggle-like', { optionId: opt.id });
+                        playClick(soundEnabled);
+                      }}
+                      className={`p-2 rounded-lg border shrink-0 ${
+                        isMyLike
+                          ? 'bg-[#FFF1F2] border-[#BE123C] text-[#BE123C]'
+                          : 'bg-white border-[#E5DFD3] text-[#6B7280]'
+                      }`}
+                      aria-label="Like title"
+                    >
+                      <Heart className={`w-4 h-4 ${isMyLike ? 'fill-current' : ''}`} />
+                    </button>
                   </div>
                 );
               })}
             </div>
-          </div>
+          </StageCard>
         )}
 
-        {/* GUEST PHASE 4: Reveal */}
         {pub.phase === 'reveal' && (
-          <div className="space-y-4">
-            <div className="cardstock-card rounded-2xl p-6 bg-[#ECFDF5] border-2 border-[#059669] text-center space-y-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-white text-[#065F46] border border-[#A7F3D0]">
-                <Sparkles className="w-3.5 h-3.5" />
-                {pub.artistName}&apos;s Real Prompt Revealed!
-              </span>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-                &ldquo;{pub.revealedRealPrompt}&rdquo;
-              </h2>
-            </div>
-
-            <div className="cardstock-card rounded-2xl p-5 space-y-2.5">
+          <StageCard
+            eyebrow={`${pub.artistName}'s Real Prompt`}
+            title={`"${pub.revealedRealPrompt}"`}
+            accentColor="#059669"
+            padding="compact"
+          >
+            <div className="space-y-2">
               {pub.options.map((opt) => (
                 <div
                   key={opt.id}
-                  className={`p-3.5 rounded-xl border-2 ${
+                  className={`p-3 rounded-xl border-2 ${
                     opt.isTruth
                       ? 'bg-[#ECFDF5] border-[#059669]'
                       : 'bg-white border-[#E5DFD3]'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-bold text-[#1F2430]">{opt.text}</p>
-                    <div className="flex items-center gap-2">
-                      {(opt.likes ?? 0) > 0 && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
-                          <Heart className="w-3 h-3 fill-current" />
-                          {opt.likes}
-                        </span>
-                      )}
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
-                          opt.isTruth
-                            ? 'bg-[#047857] text-white'
-                            : 'bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]'
-                        }`}
-                      >
-                        {opt.isTruth ? '★ REAL PROMPT' : `Decoy by ${opt.authorName}`}
-                      </span>
-                    </div>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <p className="font-bold text-sm text-[#1F2430]">{opt.text}</p>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                        opt.isTruth
+                          ? 'bg-[#047857] text-white'
+                          : 'bg-[#F5F3FF] text-[#5B21B6]'
+                      }`}
+                    >
+                      {opt.isTruth ? '★ REAL' : opt.authorName}
+                    </span>
                   </div>
                   {opt.voterNames && opt.voterNames.length > 0 && (
-                    <p className="mt-1.5 text-xs font-semibold text-[#525B6E]">
-                      {opt.isTruth ? 'Spotted by: ' : 'Fooled: '}
+                    <p className="mt-1 text-xs text-[#525B6E]">
+                      {opt.isTruth ? 'Spotted: ' : 'Fooled: '}
                       <strong className="text-[#1F2430]">{opt.voterNames.join(', ')}</strong>
                     </p>
                   )}
                 </div>
               ))}
             </div>
-          </div>
+          </StageCard>
         )}
       </div>
     );
@@ -1055,278 +953,282 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
   const sortedLeaderboard = [...roster].sort((a, b) => b.score - a.score);
   const allArtistsDone = roster.every((p) => finishedArtistIds.includes(p.id));
 
+  // Strict 4-step wizard index:
+  // 0 = Deal Prompts (Solo), 1 = 60s Sketch (Solo after deal, or Live immediate), 2 = Fake Titles, 3 = Vote & Reveal
+  const currentStepIdx =
+    phase === 'prompts'
+      ? sync.isLiveRoom || sketchStepActive
+        ? 1
+        : 0
+      : phase === 'bluffs'
+        ? 2
+        : 3;
+
+  const currentPeekPlayer = roster[peekPlayerIndex % Math.max(1, roster.length)];
+  const activePackLabel =
+    categoryFilter === 'all'
+      ? 'All Packs'
+      : (DRAWFUL_CATEGORIES.find((c) => c.id === categoryFilter)?.label ?? 'All Packs');
+
+  const handleWizardBack = () => {
+    if (phase === 'prompts' && sketchStepActive && !sync.isLiveRoom) {
+      setSketchStepActive(false);
+    } else if (phase === 'bluffs') {
+      setPhase('prompts');
+      setSketchStepActive(true);
+    } else if (phase === 'voting') {
+      setPhase('bluffs');
+    } else if (phase === 'reveal') {
+      setPhase('voting');
+    }
+    playClick(soundEnabled);
+  };
+
   return (
-    <div className="space-y-5">
-      {/* Top Control Bar & Phase Progress */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
-              Round {round}
-            </span>
-            {sync.isLiveRoom && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                <Radio className="w-3 h-3" />
-                Live Table · {sync.members.length}
-              </span>
-            )}
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-              {DRAWFUL_PROMPTS.length} Prompts Loaded
-            </span>
-          </div>
+    <div className="space-y-3">
+      {/* 4-Step Wizard Bar */}
+      <GameStepBar
+        steps={WIZARD_STEPS}
+        currentStep={currentStepIdx}
+        onBack={currentStepIdx > 0 && !(sync.isLiveRoom && currentStepIdx === 1) ? handleWizardBack : undefined}
+        accentColor={game.accentColor}
+        rightSlot={
+          <span className="text-xs font-extrabold text-[#1F2430] tabular-nums">
+            Rd {round}
+          </span>
+        }
+      />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openTimer(60, true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <Timer className="w-3.5 h-3.5 text-[#BE123C]" />
-              Popout 60s
-            </button>
-            <button
-              type="button"
-              onClick={() => dealFreshPrompts(false)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <Shuffle className="w-3.5 h-3.5" />
-              Re-Deal Prompts
-            </button>
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
-            >
-              <Trophy className="w-3.5 h-3.5" />
-              Scoreboard
-            </button>
-          </div>
-        </div>
+      {/* Compact Options Disclosure */}
+      <OptionsDisclosure
+        summary={[`${roster.length} Artists`, activePackLabel, 'Re-Deal']}
+      >
+        <ChoicePills
+          label="Prompt Pack"
+          size="sm"
+          options={[
+            { value: 'all' as 'all' | DrawfulCategory, label: 'All Packs' },
+            ...DRAWFUL_CATEGORIES.map((cat) => ({
+              value: cat.id as 'all' | DrawfulCategory,
+              label: cat.label,
+            })),
+          ]}
+          value={categoryFilter}
+          onChange={(val) => {
+            setCategoryFilter(val);
+            playClick(soundEnabled);
+          }}
+        />
 
-        {/* 4-Step Phase Breadcrumb */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5DFD3] text-[11px] font-extrabold uppercase tracking-wider">
-          {[
-            { id: 'prompts', label: '1. Secret Prompts & 60s Sketch' },
-            { id: 'bluffs', label: '2. Gallery & Fake Titles' },
-            { id: 'voting', label: '3. Shuffled Vote' },
-            { id: 'reveal', label: '4. Reveal & Points' },
-          ].map((step) => {
-            const active = phase === step.id;
-            return (
-              <span
-                key={step.id}
-                className={`px-2.5 py-1 rounded-lg border ${
-                  active
-                    ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FECDD3]'
-                    : 'bg-[#FAF7F2] text-[#6B7280] border-[#E5DFD3]'
-                }`}
+        {!sync.isLiveRoom && (
+          <div className="space-y-2">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5" />
+              Artists ({roster.length})
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {roster.map((p) => {
+                const col = getMarkerColor(p.colorId);
+                return (
+                  <span
+                    key={p.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border"
+                    style={{
+                      backgroundColor: col.softBg,
+                      color: col.softText,
+                      borderColor: col.borderHex,
+                    }}
+                  >
+                    {p.name}
+                    {roster.length > 3 && (
+                      <button
+                        type="button"
+                        onClick={() => removeLocalPlayer(p.id)}
+                        className="hover:opacity-75"
+                        title={`Remove ${p.name}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+            <form onSubmit={addLocalPlayer} className="flex gap-2">
+              <input
+                type="text"
+                value={newPlayerName}
+                onChange={(e) => setNewPlayerName(e.target.value)}
+                placeholder="Add artist name…"
+                className="flex-1 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+              />
+              <PrimaryButton
+                type="submit"
+                size="sm"
+                disabled={!newPlayerName.trim() || roster.length >= 12}
+                icon={<Plus className="w-3.5 h-3.5" />}
               >
-                {step.label}
-              </span>
-            );
-          })}
-        </div>
-      </div>
+                Add
+              </PrimaryButton>
+            </form>
+          </div>
+        )}
 
-      {/* ==================== PHASE 1: PRIVATE PROMPTS & 60s SKETCH ==================== */}
-      {phase === 'prompts' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 space-y-5">
-            {/* Category Filter */}
-            <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Prompt Pack Filter
-                </p>
-                <span className="text-xs font-semibold text-[#525B6E]">
-                  {filteredDeck.length} drawable prompts
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
+        <div className="pt-1 flex flex-wrap gap-2">
+          <SecondaryButton
+            size="sm"
+            icon={<Shuffle className="w-3.5 h-3.5" />}
+            onClick={() => dealFreshPrompts(false)}
+          >
+            Re-Deal Fresh Prompts
+          </SecondaryButton>
+        </div>
+      </OptionsDisclosure>
+
+      {/* ==================== STEP 1: DEAL SECRET PROMPTS (SOLO) ==================== */}
+      {phase === 'prompts' && !sync.isLiveRoom && !sketchStepActive && currentPeekPlayer && (
+        <div className="space-y-3">
+          <PassPhoneCard
+            mode="hold"
+            playerName={currentPeekPlayer.name}
+            stepBadge={`Artist ${(peekPlayerIndex % roster.length) + 1} of ${roster.length}`}
+            markerColorId={currentPeekPlayer.colorId}
+            resetKey={`${round}-${peekPlayerIndex}-${assignedPrompts[currentPeekPlayer.id]}`}
+            title={`Pass to ${currentPeekPlayer.name}`}
+            hint="Hold to memorize your prompt — no words or letters on your whiteboard!"
+            revealLabel={`Hold to Peek (${currentPeekPlayer.name})`}
+          >
+            <div className="text-center space-y-2 py-1">
+              <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
+                Secret Prompt
+              </span>
+              <p className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                {assignedPrompts[currentPeekPlayer.id]}
+              </p>
+            </div>
+          </PassPhoneCard>
+
+          <PrimaryButton
+            fullWidth
+            size="lg"
+            icon={<CheckCircle2 className="w-4 h-4" />}
+            onClick={() => {
+              const cur = currentPeekPlayer;
+              const nextPeeked = peekedIds.includes(cur.id) ? peekedIds : [...peekedIds, cur.id];
+              setPeekedIds(nextPeeked);
+              if (nextPeeked.length >= roster.length) {
+                setSketchStepActive(true);
+                playChime(soundEnabled);
+              } else {
+                const nextUnpeeked = roster.findIndex((p) => !nextPeeked.includes(p.id));
+                setPeekPlayerIndex(
+                  nextUnpeeked !== -1 ? nextUnpeeked : (peekPlayerIndex + 1) % roster.length
+                );
+                playClick(soundEnabled);
+              }
+            }}
+          >
+            {peekedIds.length + (peekedIds.includes(currentPeekPlayer.id) ? 0 : 1) >= roster.length
+              ? 'Got It — Start 60s Sketch!'
+              : 'Got It — Next Artist'}
+          </PrimaryButton>
+
+          {/* Compact artist peek status chips */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="flex flex-wrap gap-1.5">
+              {roster.map((p, idx) => {
+                const isActive = idx === peekPlayerIndex % roster.length;
+                const done = peekedIds.includes(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setPeekPlayerIndex(idx);
+                      playClick(soundEnabled);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                      isActive
+                        ? 'bg-[#1F2430] text-white border-[#1F2430]'
+                        : done
+                          ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                          : 'bg-white text-[#1F2430] border-[#D3C9B8]'
+                    }`}
+                  >
+                    {done && <Check className="w-3 h-3" />}
+                    {p.name}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSketchStepActive(true);
+                playClick(soundEnabled);
+              }}
+              className="text-xs font-bold text-[#525B6E] hover:text-[#1F2430] underline"
+            >
+              Skip to 60s Timer
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== STEP 2: 60s SKETCH ==================== */}
+      {phase === 'prompts' && (sync.isLiveRoom || sketchStepActive) && (
+        <div className="space-y-3">
+          {sync.isLiveRoom && (
+            <StageCard
+              title="Your Private Prompt"
+              hint={`Prompts dealt secretly to all ${sync.members.length} phones.`}
+              accentColor="#6D28D9"
+              padding="compact"
+            >
+              {hostSelfRevealed ? (
+                <div className="whiteboard-frame rounded-xl p-4 text-center space-y-2.5">
+                  <p className="font-display text-2xl font-extrabold text-[#1F2430]">
+                    {(hostId && assignedPrompts[hostId]) || 'Deal prompts to begin'}
+                  </p>
+                  <SecondaryButton size="sm" variant="warm" onClick={() => setHostSelfRevealed(false)}>
+                    Hide My Prompt
+                  </SecondaryButton>
+                </div>
+              ) : (
+                <PrimaryButton
+                  fullWidth
+                  tone="plum"
+                  icon={<Eye className="w-4 h-4" />}
                   onClick={() => {
-                    setCategoryFilter('all');
+                    setHostSelfRevealed(true);
                     playClick(soundEnabled);
                   }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                    categoryFilter === 'all'
-                      ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                  }`}
                 >
-                  All ({DRAWFUL_PROMPTS.length})
-                </button>
-                {DRAWFUL_CATEGORIES.map((cat) => {
-                  const active = categoryFilter === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        setCategoryFilter(cat.id);
-                        playClick(soundEnabled);
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                        active
-                          ? 'text-white shadow-sm'
-                          : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                      }`}
-                      style={
-                        active
-                          ? { backgroundColor: cat.buttonBg, borderColor: cat.buttonBg }
-                          : undefined
-                      }
-                    >
-                      {cat.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                  Tap to Peek at Your Prompt
+                </PrimaryButton>
+              )}
+            </StageCard>
+          )}
 
-            {/* Live Room: Host sees ONLY their own secret prompt; Solo: Pass-and-Peek PrivacyCurtain */}
-            {sync.isLiveRoom ? (
-              <div className="cardstock-card rounded-2xl p-6 space-y-4 border-2 border-[#6D28D9]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-                    <Lock className="w-3.5 h-3.5" />
-                    Private Prompts Sent to All {sync.members.length} Phones!
-                  </span>
-                </div>
-                <p className="text-sm text-[#525B6E]">
-                  Every player received their own unique secret prompt on their device. Tap below to
-                  peek at <strong>your</strong> prompt only (other players&apos; prompts stay strictly
-                  hidden!).
-                </p>
-
-                {hostSelfRevealed ? (
-                  <div className="whiteboard-frame rounded-2xl p-6 text-center space-y-3">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#6D28D9]">
-                      {sync.me?.name ?? 'Host'}&apos;s Secret Prompt
-                    </p>
-                    <p className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-                      {(hostId && assignedPrompts[hostId]) || 'Deal prompts to begin'}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setHostSelfRevealed(false)}
-                      className="px-4 py-1.5 rounded-xl text-xs font-bold bg-[#F5EFE6] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#EAE1D3]"
-                    >
-                      Hide My Prompt
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHostSelfRevealed(true);
-                      playClick(soundEnabled);
-                    }}
-                    className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition inline-flex items-center justify-center gap-2"
-                  >
-                    <Eye className="w-4 h-4" />
-                    Tap to Peek at Your Own Prompt
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {/* Pass-and-Peek Player Selector */}
-                <div className="cardstock-card rounded-2xl p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                      Pass Phone to Deal Secret Prompts ({peekedIds.length}/{roster.length} peeked)
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {roster.map((p, idx) => {
-                      const col = getMarkerColor(p.colorId);
-                      const isActive = idx === peekPlayerIndex % roster.length;
-                      const done = peekedIds.includes(p.id);
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => {
-                            setPeekPlayerIndex(idx);
-                            playClick(soundEnabled);
-                          }}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                            isActive
-                              ? 'text-white shadow-sm'
-                              : done
-                                ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                                : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                          }`}
-                          style={
-                            isActive
-                              ? { backgroundColor: col.buttonBg, borderColor: col.buttonBg }
-                              : undefined
-                          }
-                        >
-                          {done && <Check className="w-3.5 h-3.5" />}
-                          {p.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {roster[peekPlayerIndex % roster.length] && (
-                  <PrivacyCurtain
-                    mode="hold"
-                    playerName={roster[peekPlayerIndex % roster.length].name}
-                    markerColorId={roster[peekPlayerIndex % roster.length].colorId}
-                    resetKey={`${round}-${peekPlayerIndex}-${assignedPrompts[roster[peekPlayerIndex % roster.length].id]}`}
-                    title={`Pass to ${roster[peekPlayerIndex % roster.length].name}`}
-                    subtitle="Press & hold to memorize your absurd secret prompt — remember, NO words or numbers on your whiteboard!"
-                    revealLabel={`Hold to Peek (${roster[peekPlayerIndex % roster.length].name})`}
-                  >
-                    <div className="text-center space-y-3 py-2">
-                      <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
-                        Secret Drawing Prompt
-                      </span>
-                      <p className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-                        {assignedPrompts[roster[peekPlayerIndex % roster.length].id]}
-                      </p>
-                    </div>
-                  </PrivacyCurtain>
-                )}
-
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const cur = roster[peekPlayerIndex % roster.length];
-                      if (cur && !peekedIds.includes(cur.id)) {
-                        setPeekedIds((prev) => [...prev, cur.id]);
-                      }
-                      setPeekPlayerIndex((i) => (i + 1) % roster.length);
-                      playClick(soundEnabled);
-                    }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    Got It — Next Player
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: 60s Simultaneous Sketch Timer & Roster */}
-          <div className="lg:col-span-5 space-y-5">
-            <div className="cardstock-card rounded-2xl p-5 sm:p-6 text-center space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  60-Second Sketch Timer
-                </span>
-                <span className="text-xs font-bold text-[#9F1239]">No Letters / Words!</span>
-              </div>
-
+          <StageCard
+            title="60-Second Sketch"
+            hint="Draw simultaneously — no letters or words!"
+            accentColor={game.accentColor}
+            footer={
+              <PrimaryButton
+                fullWidth
+                tone="ink"
+                size="lg"
+                trailingIcon={<ArrowRight className="w-4 h-4" />}
+                onClick={() => openGalleryForArtist(0)}
+              >
+                Open Art Gallery
+              </PrimaryButton>
+            }
+          >
+            <div className="text-center space-y-4">
               <div
-                className={`font-display text-6xl font-extrabold tabular-nums transition ${
+                className={`font-display text-6xl font-extrabold tabular-nums ${
                   timerSecondsLeft <= 10 && timerSecondsLeft > 0
                     ? 'text-[#BE123C]'
                     : 'text-[#1F2430]'
@@ -1335,7 +1237,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
                 0:{String(timerSecondsLeft).padStart(2, '0')}
               </div>
 
-              <div className="h-3 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
+              <div className="h-2.5 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
                 <div
                   className="h-full transition-all duration-500 rounded-full"
                   style={{
@@ -1346,190 +1248,100 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
               </div>
 
               <div className="flex items-center justify-center gap-2">
-                <button
-                  type="button"
+                <PrimaryButton
+                  tone={timerRunning ? 'amber' : 'emerald'}
+                  size="lg"
+                  icon={timerRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                   onClick={() => {
                     if (timerSecondsLeft === 0) setTimerSecondsLeft(SKETCH_DURATION);
                     setTimerRunning((r) => !r);
                     playClick(soundEnabled);
                   }}
-                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-sm transition ${
-                    timerRunning
-                      ? 'bg-[#B45309] hover:bg-[#92400E]'
-                      : 'bg-[#047857] hover:bg-[#065F46]'
-                  }`}
                 >
-                  {timerRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                  {timerRunning ? 'Pause' : timerSecondsLeft === 60 ? 'Start 60s Sketch!' : 'Resume'}
-                </button>
-                <button
-                  type="button"
+                  {timerRunning ? 'Pause' : timerSecondsLeft === 60 ? 'Start 60s Timer' : 'Resume'}
+                </PrimaryButton>
+                <SecondaryButton
+                  icon={<RotateCcw className="w-4 h-4" />}
                   onClick={() => {
                     setTimerRunning(false);
                     setTimerSecondsLeft(SKETCH_DURATION);
                     playClick(soundEnabled);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
                 >
-                  <RotateCcw className="w-4 h-4" />
                   Reset
-                </button>
-              </div>
-
-              <div className="pt-3 border-t border-[#E5DFD3]">
-                <button
-                  type="button"
-                  onClick={() => openGalleryForArtist(0)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#1F2430] hover:bg-[#11151D] shadow-sm transition"
-                >
-                  Sketching Done — Open Art Gallery!
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                </SecondaryButton>
               </div>
             </div>
-
-            {/* Local Player Manager (Solo Mode only) */}
-            {!sync.isLiveRoom && (
-              <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    <Users className="w-3.5 h-3.5" />
-                    Artists ({roster.length})
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {roster.map((p) => {
-                    const col = getMarkerColor(p.colorId);
-                    return (
-                      <span
-                        key={p.id}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border"
-                        style={{
-                          backgroundColor: col.softBg,
-                          color: col.softText,
-                          borderColor: col.borderHex,
-                        }}
-                      >
-                        {p.name}
-                        {roster.length > 3 && (
-                          <button
-                            type="button"
-                            onClick={() => removeLocalPlayer(p.id)}
-                            className="hover:opacity-75"
-                            title={`Remove ${p.name}`}
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
-                <form onSubmit={addLocalPlayer} className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newPlayerName}
-                    onChange={(e) => setNewPlayerName(e.target.value)}
-                    placeholder="Add artist name..."
-                    className="flex-1 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!newPlayerName.trim() || roster.length >= 12}
-                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add
-                  </button>
-                </form>
-              </div>
-            )}
-          </div>
+          </StageCard>
         </div>
       )}
 
-      {/* ==================== PHASE 2: GALLERY SPOTLIGHT & BLUFF BOX ==================== */}
+      {/* ==================== STEP 3: GALLERY & FAKE TITLES ==================== */}
       {phase === 'bluffs' && currentArtist && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 space-y-5">
-            {/* Artist Switcher Strip */}
-            <div className="cardstock-card rounded-2xl p-4 space-y-2.5">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                Art Gallery Order ({finishedArtistIds.length}/{roster.length} completed)
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {roster.map((p, idx) => {
-                  const isCurrent = p.id === currentArtist.id;
-                  const done = finishedArtistIds.includes(p.id);
+        <div className="space-y-3">
+          <StageCard
+            eyebrow={`Artwork ${artistIndex + 1} of ${roster.length}`}
+            title={`${currentArtist.name}, Hold Up Your Whiteboard!`}
+            accentColor={getMarkerColor(currentArtist.colorId).hex}
+            padding="compact"
+            footer={
+              <PrimaryButton
+                fullWidth
+                size="lg"
+                tone="emerald"
+                icon={<Shuffle className="w-4 h-4" />}
+                onClick={startVotingPhase}
+              >
+                Mix Real Prompt + {Object.keys(bluffsByAuthor).length} Decoys &amp; Vote
+              </PrimaryButton>
+            }
+          >
+            <div className="space-y-3.5">
+              {/* Compact player submission chips (replaces bulky Bluff Box Status vertical list) */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {nonArtists.map((p) => {
+                  const locked = Boolean(bluffsByAuthor[p.id]);
+                  const active = !sync.isLiveRoom && soloBluffAuthorId === p.id;
                   const col = getMarkerColor(p.colorId);
                   return (
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() => openGalleryForArtist(idx)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                        isCurrent
-                          ? 'text-white shadow-sm'
-                          : done
+                      disabled={sync.isLiveRoom}
+                      onClick={() => {
+                        setSoloBluffAuthorId(p.id);
+                        setSoloBluffText('');
+                        playClick(soundEnabled);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                        active
+                          ? 'text-white shadow-2xs'
+                          : locked
                             ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                            : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                            : 'bg-white text-[#1F2430] border-[#D3C9B8]'
                       }`}
                       style={
-                        isCurrent
+                        active
                           ? { backgroundColor: col.buttonBg, borderColor: col.buttonBg }
                           : undefined
                       }
                     >
-                      {done && <Check className="w-3.5 h-3.5" />}
+                      {locked && <Check className="w-3 h-3" />}
                       {p.name}
                     </button>
                   );
                 })}
+                <span className="text-[11px] font-bold text-[#525B6E] ml-auto tabular-nums">
+                  {Object.keys(bluffsByAuthor).length}/{nonArtists.length} in
+                </span>
               </div>
-            </div>
 
-            {/* Artist Stage Callout */}
-            <div className="cardstock-card rounded-2xl p-6 text-center space-y-3">
-              <span
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border"
-                style={{
-                  backgroundColor: getMarkerColor(currentArtist.colorId).softBg,
-                  color: getMarkerColor(currentArtist.colorId).softText,
-                  borderColor: getMarkerColor(currentArtist.colorId).borderHex,
-                }}
-              >
-                <Palette className="w-3.5 h-3.5" />
-                Artwork {artistIndex + 1} of {roster.length}
-              </span>
-
-              <div className="whiteboard-frame rounded-2xl p-6 space-y-2">
-                <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                  {currentArtist.name}, Hold Up Your Whiteboard!
-                </h2>
-                <p className="text-sm text-[#525B6E] max-w-lg mx-auto">
-                  Everyone else: inspect this masterpiece and submit a hilarious fake title that
-                  could fool the table into thinking it was the real prompt!
-                </p>
-              </div>
-            </div>
-
-            {/* Bluff Entry Box */}
-            {sync.isLiveRoom ? (
-              hostIsArtist ? (
-                <div className="cardstock-card rounded-2xl p-5 bg-[#ECFDF5] border border-[#A7F3D0] text-center space-y-1">
-                  <p className="font-bold text-[#065F46]">
-                    You&apos;re the Featured Artist! Keep a straight face while friends send fake
-                    titles from their phones.
-                  </p>
-                  <p className="text-xs text-[#047857]">
-                    {Object.keys(bluffsByAuthor).length} / {nonArtists.length} fake titles received
-                  </p>
-                </div>
-              ) : (
-                <div className="cardstock-card rounded-2xl p-5 space-y-3">
-                  <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                    Submit Your Fake Title ({sync.me?.name ?? 'Host'})
-                  </h3>
+              {sync.isLiveRoom ? (
+                hostIsArtist ? (
+                  <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3.5 text-center text-xs font-bold text-[#065F46]">
+                    You’re the artist! Waiting for fake titles from other phones…
+                  </div>
+                ) : (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -1537,76 +1349,33 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
                       submitBluff(hostId, hostBluffText);
                       setHostBluffText('');
                     }}
-                    className="flex flex-col sm:flex-row gap-2"
+                    className="space-y-2"
                   >
-                    <input
-                      type="text"
-                      maxLength={90}
-                      value={hostBluffText}
-                      onChange={(e) => setHostBluffText(e.target.value)}
-                      placeholder="Type a convincing decoy title..."
-                      className="flex-1 px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!hostBluffText.trim()}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50"
-                    >
-                      <Send className="w-4 h-4" />
-                      Lock Title
-                    </button>
-                  </form>
-                  {hostId && bluffsByAuthor[hostId] && (
-                    <p className="text-xs font-bold text-[#047857]">
-                      ✓ Your decoy is locked: &ldquo;{bluffsByAuthor[hostId]}&rdquo;
-                    </p>
-                  )}
-                </div>
-              )
-            ) : (
-              <div className="cardstock-card rounded-2xl p-5 space-y-3">
-                <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                  Anonymous Bluff Box (Pass-and-Type)
-                </h3>
-                <p className="text-xs text-[#525B6E]">
-                  Pick your name, type a fake title, and lock it in — entered titles stay hidden so
-                  nobody peeks!
-                </p>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {nonArtists.map((p) => {
-                    const hasSubmitted = Boolean(bluffsByAuthor[p.id]);
-                    const active = soloBluffAuthorId === p.id;
-                    const col = getMarkerColor(p.colorId);
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setSoloBluffAuthorId(p.id);
-                          setSoloBluffText('');
-                          playClick(soundEnabled);
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                          active
-                            ? 'text-white shadow-sm'
-                            : hasSubmitted
-                              ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                              : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                        }`}
-                        style={
-                          active
-                            ? { backgroundColor: col.buttonBg, borderColor: col.buttonBg }
-                            : undefined
-                        }
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        maxLength={90}
+                        value={hostBluffText}
+                        onChange={(e) => setHostBluffText(e.target.value)}
+                        placeholder="Your fake title…"
+                        className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                      />
+                      <PrimaryButton
+                        type="submit"
+                        disabled={!hostBluffText.trim()}
+                        icon={<Send className="w-4 h-4" />}
                       >
-                        {hasSubmitted && <Check className="w-3.5 h-3.5" />}
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </div>
-
+                        Lock
+                      </PrimaryButton>
+                    </div>
+                    {hostId && bluffsByAuthor[hostId] && (
+                      <p className="text-xs font-bold text-[#047857]">
+                        ✓ Locked: &ldquo;{bluffsByAuthor[hostId]}&rdquo;
+                      </p>
+                    )}
+                  </form>
+                )
+              ) : (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -1618,304 +1387,243 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
                     );
                     if (nextPending) setSoloBluffAuthorId(nextPending.id);
                   }}
-                  className="flex flex-col sm:flex-row gap-2"
+                  className="flex gap-2"
                 >
                   <input
                     type="text"
                     maxLength={90}
                     value={soloBluffText}
                     onChange={(e) => setSoloBluffText(e.target.value)}
-                    placeholder={`Fake title by ${roster.find((r) => r.id === soloBluffAuthorId)?.name ?? 'Player'}...`}
-                    className="flex-1 px-4 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                    placeholder={`Fake title by ${roster.find((r) => r.id === soloBluffAuthorId)?.name ?? 'Player'}…`}
+                    className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
                   />
-                  <button
+                  <PrimaryButton
                     type="submit"
                     disabled={!soloBluffAuthorId || !soloBluffText.trim()}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50"
+                    icon={<Lock className="w-4 h-4" />}
                   >
-                    <Lock className="w-4 h-4" />
-                    Lock Hidden Bluff
-                  </button>
+                    Lock
+                  </PrimaryButton>
                 </form>
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: Submission Tracker & Mix Button */}
-          <div className="lg:col-span-5">
-            <div className="cardstock-card rounded-2xl p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                  Bluff Box Status
-                </h3>
-                <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-                  {Object.keys(bluffsByAuthor).length} / {nonArtists.length} Ready
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                {nonArtists.map((p) => {
-                  const locked = Boolean(bluffsByAuthor[p.id]);
-                  return (
-                    <div
-                      key={p.id}
-                      className={`px-3.5 py-2.5 rounded-xl border flex items-center justify-between text-sm font-bold ${
-                        locked
-                          ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
-                          : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#525B6E]'
-                      }`}
-                    >
-                      <span>{p.name}</span>
-                      <span className="text-xs font-extrabold">
-                        {locked ? '✓ Locked (Hidden)' : 'Writing…'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="pt-3 border-t border-[#E5DFD3] space-y-2">
-                <button
-                  type="button"
-                  onClick={startVotingPhase}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
-                >
-                  <Shuffle className="w-4 h-4" />
-                  Mix Real Prompt + {Object.keys(bluffsByAuthor).length} Decoys &amp; Vote!
-                </button>
-                <p className="text-[11px] text-center text-[#525B6E]">
-                  {currentArtist.name}&apos;s real prompt will be shuffled invisibly into the list!
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================== PHASE 3: SHUFFLED VOTING ==================== */}
-      {phase === 'voting' && currentArtist && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-8 space-y-4">
-            <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#9F1239]">
-                    {currentArtist.name}&apos;s Masterpiece — Cast Your Vote!
-                  </span>
-                  <h2 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                    Spot the Real Prompt!
-                  </h2>
-                </div>
-                <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-                  {Object.keys(votesByPlayer).length} / {nonArtists.length} Votes In
-                </span>
-              </div>
-
-              {/* Solo mode voter selector */}
-              {!sync.isLiveRoom && (
-                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 space-y-2">
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    Tap Voter → Then Tap Their Chosen Number Below:
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {nonArtists.map((p) => {
-                      const active = soloActiveVoterId === p.id;
-                      const voted = Boolean(votesByPlayer[p.id]);
-                      const col = getMarkerColor(p.colorId);
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => {
-                            setSoloActiveVoterId(p.id);
-                            playClick(soundEnabled);
-                          }}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                            active
-                              ? 'text-white shadow-sm'
-                              : voted
-                                ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                                : 'bg-white text-[#1F2430] border-[#D3C9B8]'
-                          }`}
-                          style={
-                            active
-                              ? { backgroundColor: col.buttonBg, borderColor: col.buttonBg }
-                              : undefined
-                          }
-                        >
-                          {voted && <Check className="w-3.5 h-3.5" />}
-                          {p.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
               )}
-
-              {/* Identical Typography Shuffled Options (ZERO LEAK!) */}
-              <div className="space-y-2.5">
-                {shuffledOptions.map((opt, idx) => {
-                  const activeVoterId = sync.isLiveRoom ? hostId : soloActiveVoterId;
-                  const isOwnDecoy = Boolean(
-                    activeVoterId && !opt.isTruth && opt.authorId === activeVoterId
-                  );
-                  const canVoteThis = Boolean(
-                    activeVoterId &&
-                      activeVoterId !== currentArtist.id &&
-                      !isOwnDecoy
-                  );
-                  const isSelectedByActive = Boolean(
-                    activeVoterId && votesByPlayer[activeVoterId] === opt.id
-                  );
-                  const isLikedByActive = Boolean(
-                    activeVoterId && likesByPlayer[activeVoterId] === opt.id
-                  );
-                  const totalLikes = Object.values(likesByPlayer).filter(
-                    (oid) => oid === opt.id
-                  ).length;
-
-                  return (
-                    <div
-                      key={opt.id}
-                      className={`rounded-xl border-2 p-4 transition ${
-                        isSelectedByActive
-                          ? 'bg-[#EFF6FF] border-[#1D4ED8]'
-                          : 'bg-white border-[#E5DFD3]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          disabled={!canVoteThis}
-                          onClick={() => {
-                            if (!activeVoterId || !canVoteThis) return;
-                            setVotesByPlayer((prev) => ({ ...prev, [activeVoterId]: opt.id }));
-                            if (!sync.isLiveRoom) {
-                              const nextVoter = nonArtists.find(
-                                (p) => p.id !== activeVoterId && !votesByPlayer[p.id]
-                              );
-                              if (nextVoter) setSoloActiveVoterId(nextVoter.id);
-                            }
-                            playClick(soundEnabled);
-                          }}
-                          className="flex-1 text-left flex items-center gap-3 disabled:cursor-default"
-                        >
-                          <span
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center text-base font-extrabold shrink-0 ${
-                              isSelectedByActive
-                                ? 'bg-[#1D4ED8] text-white'
-                                : 'bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]'
-                            }`}
-                          >
-                            {idx + 1}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="font-display text-lg sm:text-xl font-bold text-[#1F2430] break-words">
-                              {opt.text}
-                            </p>
-                            {sync.isLiveRoom && hostOwnDecoy?.id === opt.id && (
-                              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6D28D9]">
-                                Your Fake Title (Can&apos;t Vote)
-                              </span>
-                            )}
-                            {!sync.isLiveRoom && isOwnDecoy && (
-                              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6D28D9]">
-                                Selected Voter&apos;s Own Decoy (Blocked)
-                              </span>
-                            )}
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const likerId = activeVoterId ?? currentArtist.id;
-                            setLikesByPlayer((prev) => {
-                              if (prev[likerId] === opt.id) {
-                                const next = { ...prev };
-                                delete next[likerId];
-                                return next;
-                              }
-                              return { ...prev, [likerId]: opt.id };
-                            });
-                            playClick(soundEnabled);
-                          }}
-                          className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-bold transition shrink-0 ${
-                            isLikedByActive
-                              ? 'bg-[#FFF1F2] border-[#BE123C] text-[#BE123C]'
-                              : 'bg-white border-[#E5DFD3] text-[#6B7280] hover:text-[#BE123C]'
-                          }`}
-                          title="Heart / Like Favorite Title"
-                        >
-                          <Heart className={`w-4 h-4 ${isLikedByActive ? 'fill-current' : ''}`} />
-                          {totalLikes > 0 && <span>{totalLikes}</span>}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
             </div>
-          </div>
+          </StageCard>
 
-          {/* Right Column: Vote Status & Dramatic Reveal Trigger */}
-          <div className="lg:col-span-4 space-y-4">
-            <div className="cardstock-card rounded-2xl p-5 space-y-4">
-              <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                Voting Checklist
-              </h3>
-              <div className="space-y-2">
-                {nonArtists.map((p) => {
-                  const voted = Boolean(votesByPlayer[p.id]);
-                  return (
-                    <div
-                      key={p.id}
-                      className={`px-3 py-2 rounded-xl border flex items-center justify-between text-xs font-bold ${
-                        voted
-                          ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
-                          : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#525B6E]'
-                      }`}
-                    >
-                      <span>{p.name}</span>
-                      <span>{voted ? '✓ Voted' : 'Deciding…'}</span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={revealGalleryResults}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition"
-              >
-                <Sparkles className="w-4 h-4" />
-                Dramatic Reveal &amp; Score!
-              </button>
+          <CollapsiblePanel
+            title="Art Gallery Order"
+            badge={`${finishedArtistIds.length}/${roster.length}`}
+            icon={<Palette className="w-4 h-4" />}
+          >
+            <div className="flex flex-wrap gap-1.5">
+              {roster.map((p, idx) => {
+                const isCurrent = p.id === currentArtist.id;
+                const done = finishedArtistIds.includes(p.id);
+                const col = getMarkerColor(p.colorId);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => openGalleryForArtist(idx)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                      isCurrent
+                        ? 'text-white'
+                        : done
+                          ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                          : 'bg-white text-[#1F2430] border-[#D3C9B8]'
+                    }`}
+                    style={
+                      isCurrent
+                        ? { backgroundColor: col.buttonBg, borderColor: col.buttonBg }
+                        : undefined
+                    }
+                  >
+                    {done && <Check className="w-3.5 h-3.5" />}
+                    {p.name}
+                  </button>
+                );
+              })}
             </div>
-          </div>
+          </CollapsiblePanel>
         </div>
       )}
 
-      {/* ==================== PHASE 4: DRAMATIC REVEAL & SCORING ==================== */}
-      {phase === 'reveal' && currentArtist && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 space-y-4">
-            {/* Real Prompt Spotlight Banner */}
-            <div className="cardstock-card rounded-2xl p-6 bg-[#ECFDF5] border-2 border-[#059669] text-center space-y-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-white text-[#065F46] border border-[#A7F3D0]">
-                <Sparkles className="w-3.5 h-3.5" />
-                {currentArtist.name}&apos;s Real Secret Prompt
-              </span>
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                &ldquo;{assignedPrompts[currentArtist.id]}&rdquo;
-              </h2>
+      {/* ==================== STEP 4A: SHUFFLED VOTING ==================== */}
+      {phase === 'voting' && currentArtist && (
+        <StageCard
+          eyebrow={`${currentArtist.name}'s Artwork`}
+          title="Spot the Real Prompt!"
+          headerAction={
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] tabular-nums">
+              {Object.keys(votesByPlayer).length}/{nonArtists.length}
+            </span>
+          }
+          accentColor={game.accentColor}
+          padding="compact"
+          footer={
+            <PrimaryButton
+              fullWidth
+              size="lg"
+              tone="coral"
+              icon={<Sparkles className="w-4 h-4" />}
+              onClick={revealGalleryResults}
+            >
+              Dramatic Reveal &amp; Score
+            </PrimaryButton>
+          }
+        >
+          <div className="space-y-3">
+            {/* Compact Voter Chips */}
+            <div className="flex flex-wrap gap-1.5">
+              {nonArtists.map((p) => {
+                const active = !sync.isLiveRoom && soloActiveVoterId === p.id;
+                const voted = Boolean(votesByPlayer[p.id]);
+                const col = getMarkerColor(p.colorId);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    disabled={sync.isLiveRoom}
+                    onClick={() => {
+                      setSoloActiveVoterId(p.id);
+                      playClick(soundEnabled);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                      active
+                        ? 'text-white'
+                        : voted
+                          ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                          : 'bg-white text-[#1F2430] border-[#D3C9B8]'
+                    }`}
+                    style={
+                      active
+                        ? { backgroundColor: col.buttonBg, borderColor: col.buttonBg }
+                        : undefined
+                    }
+                  >
+                    {voted && <Check className="w-3 h-3" />}
+                    {p.name}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Full Breakdown of Options, Authors, Voters & Hearts */}
-            <div className="cardstock-card rounded-2xl p-5 space-y-3">
-              <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                Who Wrote What — And Who Got Fooled!
-              </h3>
+            {/* Shuffled Zero-Leak Options */}
+            <div className="space-y-2">
+              {shuffledOptions.map((opt, idx) => {
+                const activeVoterId = sync.isLiveRoom ? hostId : soloActiveVoterId;
+                const isOwnDecoy = Boolean(
+                  activeVoterId && !opt.isTruth && opt.authorId === activeVoterId
+                );
+                const canVoteThis = Boolean(
+                  activeVoterId && activeVoterId !== currentArtist.id && !isOwnDecoy
+                );
+                const isSelectedByActive = Boolean(
+                  activeVoterId && votesByPlayer[activeVoterId] === opt.id
+                );
+                const isLikedByActive = Boolean(
+                  activeVoterId && likesByPlayer[activeVoterId] === opt.id
+                );
+                const totalLikes = Object.values(likesByPlayer).filter(
+                  (oid) => oid === opt.id
+                ).length;
+
+                return (
+                  <div
+                    key={opt.id}
+                    className={`rounded-xl border-2 p-3 flex items-center gap-2.5 transition ${
+                      isSelectedByActive
+                        ? 'bg-[#EFF6FF] border-[#1D4ED8]'
+                        : 'bg-white border-[#E5DFD3]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      disabled={!canVoteThis}
+                      onClick={() => {
+                        if (!activeVoterId || !canVoteThis) return;
+                        setVotesByPlayer((prev) => ({ ...prev, [activeVoterId]: opt.id }));
+                        if (!sync.isLiveRoom) {
+                          const nextVoter = nonArtists.find(
+                            (p) => p.id !== activeVoterId && !votesByPlayer[p.id]
+                          );
+                          if (nextVoter) setSoloActiveVoterId(nextVoter.id);
+                        }
+                        playClick(soundEnabled);
+                      }}
+                      className="flex-1 text-left flex items-center gap-2.5 disabled:cursor-default min-w-0"
+                    >
+                      <span
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm font-extrabold shrink-0 ${
+                          isSelectedByActive
+                            ? 'bg-[#1D4ED8] text-white'
+                            : 'bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-base sm:text-lg font-bold text-[#1F2430] break-words">
+                          {opt.text}
+                        </p>
+                        {((sync.isLiveRoom && hostOwnDecoy?.id === opt.id) ||
+                          (!sync.isLiveRoom && isOwnDecoy)) && (
+                          <span className="text-[10px] font-extrabold uppercase text-[#6D28D9]">
+                            Own Decoy
+                          </span>
+                        )}
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const likerId = activeVoterId ?? currentArtist.id;
+                        setLikesByPlayer((prev) => {
+                          if (prev[likerId] === opt.id) {
+                            const next = { ...prev };
+                            delete next[likerId];
+                            return next;
+                          }
+                          return { ...prev, [likerId]: opt.id };
+                        });
+                        playClick(soundEnabled);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-xs font-bold shrink-0 ${
+                        isLikedByActive
+                          ? 'bg-[#FFF1F2] border-[#BE123C] text-[#BE123C]'
+                          : 'bg-white border-[#E5DFD3] text-[#6B7280]'
+                      }`}
+                      aria-label="Heart title"
+                    >
+                      <Heart className={`w-3.5 h-3.5 ${isLikedByActive ? 'fill-current' : ''}`} />
+                      {totalLikes > 0 && <span>{totalLikes}</span>}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </StageCard>
+      )}
+
+      {/* ==================== STEP 4B: DRAMATIC REVEAL & AUTO-BANKED SCORING ==================== */}
+      {phase === 'reveal' && currentArtist && (
+        <div className="space-y-3">
+          <RoundEndCard
+            eyebrow={`${currentArtist.name}'s Real Prompt`}
+            title={`"${assignedPrompts[currentArtist.id]}"`}
+            detail="Points automatically added to standings (+1000 Truth · +500 Artist/Fooled)."
+            tone="emerald"
+            icon={<Sparkles className="w-5 h-5" />}
+            primaryAction={{
+              label: allArtistsDone
+                ? `Deal Fresh Prompts (Round ${round + 1})`
+                : 'Next Artist’s Masterpiece',
+              onClick: advanceToNextArtist,
+              icon: <ArrowRight className="w-4 h-4" />,
+            }}
+          >
+            <div className="space-y-2">
               {shuffledOptions.map((opt) => {
                 const voters = Object.entries(votesByPlayer)
                   .filter(([, oid]) => oid === opt.id)
@@ -1925,7 +1633,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
                 return (
                   <div
                     key={opt.id}
-                    className={`p-4 rounded-xl border-2 space-y-2 ${
+                    className={`p-3 rounded-xl border-2 space-y-1 ${
                       opt.isTruth
                         ? 'bg-[#ECFDF5] border-[#059669]'
                         : voters.length > 0
@@ -1933,151 +1641,65 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
                           : 'bg-white border-[#E5DFD3]'
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-display text-lg font-extrabold text-[#1F2430]">
-                        {opt.text}
-                      </p>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <p className="font-bold text-sm text-[#1F2430]">{opt.text}</p>
                       <div className="flex items-center gap-1.5">
                         {likes > 0 && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FFF1F2] text-[#9F1239]">
                             <Heart className="w-3 h-3 fill-current" />
                             {likes}
                           </span>
                         )}
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
                             opt.isTruth
                               ? 'bg-[#047857] text-white'
                               : 'bg-[#6D28D9] text-white'
                           }`}
                         >
-                          {opt.isTruth
-                            ? `★ REAL (${currentArtist.name})`
-                            : `Fake by ${opt.authorName}`}
+                          {opt.isTruth ? `★ REAL (${currentArtist.name})` : opt.authorName}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-[#525B6E]">
-                        {voters.length > 0 ? (
-                          <>
-                            {opt.isTruth ? 'Spotted Truth (+1000 ea): ' : 'Fooled! (+500 ea): '}
-                            <strong className="text-[#1F2430]">{voters.join(', ')}</strong>
-                          </>
-                        ) : (
-                          'No votes on this title.'
-                        )}
-                      </span>
-                      {voters.length > 0 && (
-                        <span className="font-extrabold text-[#047857]">
-                          {opt.isTruth
-                            ? `${currentArtist.name} +${voters.length * 500}`
-                            : `${opt.authorName} +${voters.length * 500}`}
+                    {voters.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                        <span className="text-[#525B6E]">
+                          {opt.isTruth ? 'Spotted: ' : 'Fooled: '}
+                          <strong className="text-[#1F2430]">{voters.join(', ')}</strong>
                         </span>
-                      )}
-                    </div>
+                        <span className="font-extrabold text-[#047857]">
+                          +{voters.length * 500}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
-          </div>
+          </RoundEndCard>
 
-          {/* Right Column: Auto Payouts, Standings & Next Artist */}
-          <div className="lg:col-span-5 space-y-4">
-            <div className="cardstock-card rounded-2xl p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                  Gallery Payouts
-                </h3>
-                <span className="text-xs font-bold text-[#525B6E]">
-                  +1000 Truth · +500 Artist/Bluff
-                </span>
-              </div>
+          <CompactScoreStrip
+            items={revealScoreRows
+              .filter((r) => r.totalDelta > 0)
+              .map((r) => ({
+                label: r.playerName,
+                value: `+${r.totalDelta}`,
+                tone: 'emerald',
+                dotColor: getMarkerColor(r.colorId).hex,
+              }))}
+          />
 
-              <div className="space-y-2">
-                {revealScoreRows.map((row) => {
-                  const col = getMarkerColor(row.colorId);
-                  return (
-                    <div
-                      key={row.playerId}
-                      className="px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: col.hex }}
-                          />
-                          <span className="text-sm font-bold text-[#1F2430] truncate">
-                            {row.playerName}
-                          </span>
-                          {row.likesReceived > 0 && (
-                            <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#BE123C]">
-                              <Heart className="w-3 h-3 fill-current" />
-                              {row.likesReceived}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-[#525B6E]">
-                          {[
-                            row.truthPoints > 0 && `+${row.truthPoints} Truth`,
-                            row.artistPoints > 0 && `+${row.artistPoints} Artist`,
-                            row.bluffPoints > 0 && `+${row.bluffPoints} Fooled`,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ') || 'No points this painting'}
-                        </p>
-                      </div>
-                      <span
-                        className={`text-sm font-extrabold tabular-nums ${
-                          row.totalDelta > 0 ? 'text-[#047857]' : 'text-[#6B7280]'
-                        }`}
-                      >
-                        {row.totalDelta > 0 ? `+${row.totalDelta}` : '0'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-[#E5DFD3]">
-                <button
-                  type="button"
-                  disabled={pointsBanked}
-                  onClick={bankRevealPoints}
-                  className={`w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-sm transition ${
-                    pointsBanked
-                      ? 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]'
-                      : 'text-white bg-[#047857] hover:bg-[#065F46] shadow-sm'
-                  }`}
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  {pointsBanked ? 'Points Banked to Scoreboard!' : 'Bank Points to Scoreboard'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={advanceToNextArtist}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-sm text-white bg-[#1F2430] hover:bg-[#11151D] shadow-sm transition"
-                >
-                  {allArtistsDone
-                    ? `Deal Fresh Prompts for Round ${round + 1}!`
-                    : 'Next Artist’s Masterpiece'}
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Mini Leaderboard */}
-            <div className="cardstock-card rounded-2xl p-4 space-y-2">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                Drawful Gallery Standings
-              </p>
+          <CollapsiblePanel
+            title="Gallery Standings"
+            badge={`${sortedLeaderboard[0]?.score.toLocaleString() ?? 0} top`}
+            icon={<Trophy className="w-4 h-4" />}
+          >
+            <div className="space-y-1.5">
               {sortedLeaderboard.map((p, idx) => (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#FAF7F2]"
+                  className="flex items-center justify-between text-xs font-bold px-3 py-2 rounded-lg bg-[#FAF7F2]"
                 >
                   <span className="text-[#1F2430]">
                     #{idx + 1} {p.name}
@@ -2088,7 +1710,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
                 </div>
               ))}
             </div>
-          </div>
+          </CollapsiblePanel>
         </div>
       )}
     </div>

@@ -16,7 +16,18 @@ import {
   Users,
 } from 'lucide-react';
 import type { GameCompanionProps, MarkerColorId } from '../../types/game';
-import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PassPhoneCard,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playBuzzer, playChime, playClick } from '../../utils/audio';
@@ -97,6 +108,8 @@ interface DecryptoPrivateState {
   activeCode: DecryptoCode | null;
 }
 
+const WIZARD_STEPS = ['Keywords', 'Code', 'Log Clues', 'Tokens'];
+
 function createInitialTeams(): { white: TeamDossierState; black: TeamDossierState } {
   const words = shuffleArray(DECRYPTO_KEYWORDS);
   return {
@@ -139,64 +152,62 @@ function computeGameOverStatus(
     if (whiteNet > blackNet) {
       return {
         title: 'White Team Wins on Tiebreaker!',
-        detail: `Both teams triggered end-game! White Team leads net tokens (${whiteNet} vs ${blackNet}).`,
+        detail: `Net tokens: White ${whiteNet} vs Black ${blackNet}.`,
         tone: 'cobalt' as const,
       };
     }
     if (blackNet > whiteNet) {
       return {
         title: 'Black Team Wins on Tiebreaker!',
-        detail: `Both teams triggered end-game! Black Team leads net tokens (${blackNet} vs ${whiteNet}).`,
-        tone: 'slate' as const,
+        detail: `Net tokens: Black ${blackNet} vs White ${whiteNet}.`,
+        tone: 'neutral' as const,
       };
     }
     return {
-      title: 'DEADLOCK TIEBREAKER!',
-      detail:
-        'Net tokens are tied! Each team now guesses the opposing team’s 4 secret Keywords — most correct wins!',
+      title: 'Deadlock Tiebreaker!',
+      detail: 'Net tokens tied — guess the rival’s 4 secret keywords to win!',
       tone: 'amber' as const,
     };
   }
 
   if (whiteWinTrigger) {
     return {
-      title: 'WHITE TEAM WINS!',
+      title: 'White Team Wins!',
       detail: whiteWon
-        ? 'White Team collected 2 Interception Tokens!'
-        : 'Black Team suffered 2 Miscommunication Tokens!',
+        ? 'White Team collected 2 Interceptions.'
+        : 'Black Team suffered 2 Miscommunications.',
       tone: 'cobalt' as const,
     };
   }
 
   if (blackWinTrigger) {
     return {
-      title: 'BLACK TEAM WINS!',
+      title: 'Black Team Wins!',
       detail: blackWon
-        ? 'Black Team collected 2 Interception Tokens!'
-        : 'White Team suffered 2 Miscommunication Tokens!',
-      tone: 'slate' as const,
+        ? 'Black Team collected 2 Interceptions.'
+        : 'White Team suffered 2 Miscommunications.',
+      tone: 'neutral' as const,
     };
   }
 
   if (roundLimitReached) {
     if (whiteNet > blackNet) {
       return {
-        title: '8 Rounds Complete — White Team Wins!',
-        detail: `Net score (Interceptions − Miscommunications): White ${whiteNet} vs Black ${blackNet}.`,
+        title: 'White Team Wins (8 Rounds)',
+        detail: `Net tokens: White ${whiteNet} vs Black ${blackNet}.`,
         tone: 'cobalt' as const,
       };
     }
     if (blackNet > whiteNet) {
       return {
-        title: '8 Rounds Complete — Black Team Wins!',
-        detail: `Net score (Interceptions − Miscommunications): Black ${blackNet} vs White ${whiteNet}.`,
-        tone: 'slate' as const,
+        title: 'Black Team Wins (8 Rounds)',
+        detail: `Net tokens: Black ${blackNet} vs White ${whiteNet}.`,
+        tone: 'neutral' as const,
       };
     }
     return {
-      title: '8 Rounds Complete — Keyword Tiebreaker!',
-      detail:
-        'Net scores are tied! Each team guesses the rival’s 4 secret Keywords to break the tie!',
+      title: '8 Rounds Complete — Tiebreaker!',
+      detail: 'Net tokens tied — guess the rival’s 4 secret keywords!',
       tone: 'amber' as const,
     };
   }
@@ -208,7 +219,6 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
   soundEnabled,
 }) => {
   const sync = useGameSync<DecryptoPublicState, DecryptoPrivateState>(game.id);
@@ -216,10 +226,16 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
   const [teams, setTeams] = useState(() => createInitialTeams());
   const [round, setRound] = useState(1);
   const [activeTeamTab, setActiveTeamTab] = useState<TeamKey>('white');
+  const [wizardStep, setWizardStep] = useState(0); // 0=Keywords, 1=Code, 2=Log Clues, 3=Tokens
+  const [keywordsChecked, setKeywordsChecked] = useState<Record<TeamKey, boolean>>({
+    white: false,
+    black: false,
+  });
   const [vaultResetKey, setVaultResetKey] = useState(0);
   const [showAllKeywordsFinale, setShowAllKeywordsFinale] = useState(false);
   const [confirmEarlyKeywordReveal, setConfirmEarlyKeywordReveal] = useState(false);
   const [winAwardedToScorekeeper, setWinAwardedToScorekeeper] = useState(false);
+  const [dossierOpen, setDossierOpen] = useState(false);
 
   // Live Table team & Encryptor seat map (memberId -> { team, isEncryptor })
   const [seatMap, setSeatMap] = useState<Record<string, DecryptoSeatAssignment>>({});
@@ -246,10 +262,14 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
   const activeTeam = teams[activeTeamTab];
   const currentCode = activeTeam.codeDeck[activeTeam.codePointer % activeTeam.codeDeck.length];
 
+  // Auto-open Clue Dossier on Step 3 (index 2), auto-collapse on Steps 1-2
+  useEffect(() => {
+    setDossierOpen(wizardStep === 2);
+  }, [wizardStep]);
+
   const applySeatUpdate = (memberId: string, team: TeamKey, isEncryptor: boolean) => {
     setSeatMap((prev) => {
       const next: Record<string, DecryptoSeatAssignment> = { ...prev };
-      // If becoming Encryptor for a team, clear Encryptor flag from teammates on the same team
       if (isEncryptor) {
         Object.keys(next).forEach((id) => {
           if (id !== memberId && next[id]?.team === team && next[id]?.isEncryptor) {
@@ -272,7 +292,6 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
 
     const hasAnyClue = clues.some((c) => c.trim().length > 0);
     if (hasAnyClue) {
-      // Replace any entries for this exact round so clues can be edited/added safely after reveal
       const nextCols = {
         1: team.columns[1].filter((entry) => entry.round !== round),
         2: team.columns[2].filter((entry) => entry.round !== round),
@@ -298,7 +317,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
-  // Host listens for Guest seat changes (`set-seat`) & Guest Encryptor clue logging (`log-clues`)!
+  // Host listens for Guest seat changes (`set-seat`) & Guest Encryptor clue logging (`log-clues`)
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.onAction((from, type, payload) => {
@@ -333,7 +352,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     setGuestClueDraft(['', '', '']);
   }, [sync.isGuest, guestRoundNum]);
 
-  // Host publishes Live Table state with STRICT ZERO-LEAK PRIVACY!
+  // Host publishes Live Table state with STRICT ZERO-LEAK PRIVACY
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
 
@@ -364,7 +383,6 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
         columns: teams.black.columns,
         revealedCodeThisRound: codeRevealedThisRound.black ? blackCode : null,
       },
-      // STRICTLY null unless Host opens the End-of-Game 8-Keyword Finale!
       finaleKeywords: showAllKeywordsFinale
         ? {
             white: teams.white.keywords,
@@ -414,7 +432,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     showAllKeywordsFinale,
   ]);
 
-  // Shared Personal Espionage Vault Card (used by BOTH Host and Guests in Live Table mode!)
+  // Shared Personal Espionage Vault Card (Live Table mode)
   const renderPersonalLiveVault = (
     priv: DecryptoPrivateState | null,
     publicSeats: DecryptoPublicSeat[],
@@ -427,200 +445,201 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     const blackMembers = publicSeats.filter((s) => s.team === 'black');
 
     return (
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-4 border-2 border-[#2563EB]/40">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Users className="w-5 h-5 text-[#1D4ED8]" />
-            <div>
-              <h3 className="font-display text-base sm:text-lg font-bold text-[#1F2430] leading-tight">
-                Your Codebreaker Seat &amp; Private Team Vault
-              </h3>
-              <p className="text-xs text-[#525B6E]">
-                Join White or Black Team to unlock ONLY your team&apos;s 4 secret keywords — toggle
-                Encryptor on your turn to see the 3-digit code!
-              </p>
-            </div>
-          </div>
-          {myTeam && (
+      <StageCard
+        title="Your Team Vault"
+        hint={myTeam ? undefined : 'Join a team to see your 4 secret keywords.'}
+        accentColor="#2563EB"
+        padding="compact"
+        headerAction={
+          myTeam ? (
+            <SecondaryButton
+              size="sm"
+              variant="outline"
+              icon={hideMyVault ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              onClick={() => setHideMyVault((h) => !h)}
+            >
+              {hideMyVault ? 'Show' : 'Hide'}
+            </SecondaryButton>
+          ) : undefined
+        }
+      >
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setHideMyVault((h) => !h)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+              onClick={() => onSelectSeat('white', myTeam === 'white' ? amEncryptor : false)}
+              className={`px-3 py-2.5 rounded-xl text-xs font-extrabold border-2 transition ${
+                myTeam === 'white'
+                  ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                  : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#EFF6FF]'
+              }`}
             >
-              {hideMyVault ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              {hideMyVault ? 'Show My Vault' : 'Hide Vault'}
+              {myTeam === 'white' ? '✓ White' : 'Join White'} ({whiteMembers.length})
             </button>
-          )}
-        </div>
-
-        {/* Team + Encryptor Self-Service Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onSelectSeat('white', myTeam === 'white' ? amEncryptor : false)}
-            className={`px-4 py-2 rounded-xl text-xs font-extrabold border-2 transition ${
-              myTeam === 'white'
-                ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-sm'
-                : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#EFF6FF]'
-            }`}
-          >
-            {myTeam === 'white' ? '✓ White Team' : 'Join White Team'} ({whiteMembers.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectSeat('black', myTeam === 'black' ? amEncryptor : false)}
-            className={`px-4 py-2 rounded-xl text-xs font-extrabold border-2 transition ${
-              myTeam === 'black'
-                ? 'bg-[#1F2430] text-white border-[#1F2430] shadow-sm'
-                : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F1F5F9]'
-            }`}
-          >
-            {myTeam === 'black' ? '✓ Black Team' : 'Join Black Team'} ({blackMembers.length})
-          </button>
+            <button
+              type="button"
+              onClick={() => onSelectSeat('black', myTeam === 'black' ? amEncryptor : false)}
+              className={`px-3 py-2.5 rounded-xl text-xs font-extrabold border-2 transition ${
+                myTeam === 'black'
+                  ? 'bg-[#1F2430] text-white border-[#1F2430]'
+                  : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F1F5F9]'
+              }`}
+            >
+              {myTeam === 'black' ? '✓ Black' : 'Join Black'} ({blackMembers.length})
+            </button>
+          </div>
 
           {myTeam && (
             <button
               type="button"
               onClick={() => onSelectSeat(myTeam, !amEncryptor)}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold border-2 transition ${
+              className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border-2 transition ${
                 amEncryptor
-                  ? 'bg-[#6D28D9] text-white border-[#6D28D9] shadow-sm'
+                  ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
                   : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5F3FF]'
               }`}
             >
               <KeyRound className="w-3.5 h-3.5" />
-              {amEncryptor ? '✓ I Am Encryptor (Round ' + Math.min(currentRound, 8) + ')' : 'Become Round Encryptor'}
+              {amEncryptor
+                ? `✓ Encryptor (Round ${Math.min(currentRound, 8)})`
+                : 'Become Round Encryptor'}
             </button>
           )}
-        </div>
 
-        {/* Team Roster Chips */}
-        {publicSeats.some((s) => s.team !== null) && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-            <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-2 flex flex-wrap items-center gap-1.5">
-              <span className="font-extrabold text-[#1E40AF] uppercase mr-1">White:</span>
-              {whiteMembers.length === 0 ? (
-                <span className="text-[#6B7280] italic">No agents yet</span>
-              ) : (
-                whiteMembers.map((s) => (
+          {publicSeats.some((s) => s.team !== null) && (
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              {publicSeats
+                .filter((s) => s.team !== null)
+                .map((s) => (
                   <span
                     key={s.memberId}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#BFDBFE] font-bold text-[#1F2430]"
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-bold text-[#1F2430] ${
+                      s.team === 'white'
+                        ? 'bg-[#EFF6FF] border-[#BFDBFE]'
+                        : 'bg-[#F1F5F9] border-[#CBD5E1]'
+                    }`}
                   >
                     <span
                       className="w-2 h-2 rounded-full"
                       style={{ backgroundColor: getMarkerColor(s.colorId).hex }}
                     />
                     {s.name}
-                    {s.isEncryptor && (
-                      <span className="text-[10px] font-extrabold text-[#6D28D9]">★ENC</span>
-                    )}
+                    {s.isEncryptor && <span className="text-[#6D28D9] font-extrabold">★</span>}
                   </span>
-                ))
-              )}
+                ))}
             </div>
-            <div className="rounded-xl bg-[#F1F5F9] border border-[#CBD5E1] px-3 py-2 flex flex-wrap items-center gap-1.5">
-              <span className="font-extrabold text-[#1F2430] uppercase mr-1">Black:</span>
-              {blackMembers.length === 0 ? (
-                <span className="text-[#6B7280] italic">No agents yet</span>
-              ) : (
-                blackMembers.map((s) => (
-                  <span
-                    key={s.memberId}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#CBD5E1] font-bold text-[#1F2430]"
-                  >
-                    <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: getMarkerColor(s.colorId).hex }}
-                    />
-                    {s.name}
-                    {s.isEncryptor && (
-                      <span className="text-[10px] font-extrabold text-[#6D28D9]">★ENC</span>
-                    )}
-                  </span>
-                ))
-              )}
-            </div>
-          </div>
-        )}
+          )}
 
-        {/* Private Keywords & Encryptor Code Display */}
-        {myTeam && priv?.keywords && !hideMyVault && (
-          <div className="pt-3 border-t border-[#E5DFD3] grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div
-              className={`rounded-xl p-4 border-2 ${
-                myTeam === 'white'
-                  ? 'bg-[#EFF6FF]/70 border-[#2563EB]'
-                  : 'bg-[#F1F5F9] border-[#334155]'
-              }`}
-            >
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1F2430] mb-2.5 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5" />
-                {myTeam === 'white' ? 'White Team' : 'Black Team'} Secret Keywords (#1–#4)
-              </p>
+          {myTeam && priv?.keywords && !hideMyVault && (
+            <div className="pt-2.5 border-t border-[#E5DFD3] space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 {priv.keywords.map((word, idx) => (
                   <div
                     key={word}
-                    className="rounded-xl bg-white border border-[#E5DFD3] p-2.5 text-center"
+                    className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-2 text-center"
                   >
-                    <span className="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#1F2430] text-white mb-0.5">
+                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-[#1F2430] text-white mb-0.5">
                       #{idx + 1}
                     </span>
-                    <p className="font-display text-base sm:text-lg font-extrabold text-[#1F2430]">
+                    <p className="font-display text-sm sm:text-base font-extrabold text-[#1F2430] truncate">
                       {word}
                     </p>
                   </div>
                 ))}
               </div>
-            </div>
 
-            {amEncryptor && priv.activeCode ? (
-              <div className="rounded-xl p-4 border-2 border-[#7C3AED] bg-[#F5F3FF]/80 space-y-3 text-center flex flex-col justify-center">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#5B21B6]">
-                  Encryptor Eyes Only — Round {Math.min(currentRound, 8)} Code Card
-                </p>
-                <div className="flex items-center justify-center gap-2">
-                  {priv.activeCode.map((digit, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <span className="w-11 h-11 rounded-2xl bg-[#1F2430] text-white font-display text-2xl font-extrabold flex items-center justify-center shadow-sm">
-                        {digit}
-                      </span>
-                      {i < 2 && <span className="font-extrabold text-[#525B6E]">—</span>}
-                    </div>
-                  ))}
+              {amEncryptor && priv.activeCode && (
+                <div className="rounded-xl p-3 border-2 border-[#7C3AED] bg-[#F5F3FF] space-y-2 text-center">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                    Encryptor Code — Round {Math.min(currentRound, 8)}
+                  </p>
+                  <div className="flex items-center justify-center gap-2">
+                    {priv.activeCode.map((digit, i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <span className="w-10 h-10 rounded-xl bg-[#1F2430] text-white font-display text-xl font-extrabold flex items-center justify-center">
+                          {digit}
+                        </span>
+                        {i < 2 && <span className="font-extrabold text-[#525B6E]">—</span>}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {priv.activeCode.map((digit, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-lg bg-white border border-[#DDD6FE] px-1.5 py-1"
+                      >
+                        <p className="text-[10px] font-extrabold text-[#6B7280]">#{digit}</p>
+                        <p className="font-bold text-xs text-[#1F2430] truncate">
+                          {priv.keywords?.[digit - 1]}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {priv.activeCode.map((digit, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-lg bg-white border border-[#DDD6FE] px-2 py-1.5"
-                    >
-                      <p className="text-[10px] font-extrabold uppercase text-[#6B7280]">
-                        Clue {idx + 1} (#{digit})
-                      </p>
-                      <p className="font-bold text-xs text-[#1F2430] truncate">
-                        {priv.keywords?.[digit - 1]}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-xl p-4 border border-dashed border-[#D3C9B8] bg-[#FAF7F2] flex flex-col items-center justify-center text-center text-xs text-[#525B6E]">
-                <KeyRound className="w-6 h-6 text-[#94A3B8] mb-1.5" />
-                <p className="font-bold text-[#1F2430]">Decoder Mode</p>
-                <p className="mt-0.5">
-                  Tap <strong>Become Round Encryptor</strong> above when it&apos;s your turn to
-                  transmit this round&apos;s secret 3-digit code!
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+              )}
+            </div>
+          )}
+        </div>
+      </StageCard>
     );
   };
+
+  const renderDossierGrid = (
+    teamKey: TeamKey,
+    columns: TeamDossierState['columns'],
+    revealedCode: DecryptoCode | null,
+    roundNum: number
+  ) => (
+    <div className="space-y-2.5">
+      {revealedCode && (
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#059669] text-xs font-extrabold text-[#065F46]">
+          <Check className="w-3.5 h-3.5" />
+          R{Math.min(roundNum, 8)} Code: {formatCode(revealedCode)}
+        </div>
+      )}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {([1, 2, 3, 4] as const).map((colNum) => {
+          const entries = columns[colNum];
+          return (
+            <div
+              key={colNum}
+              className="rounded-xl bg-white border border-[#E5DFD3] overflow-hidden flex flex-col min-h-[104px]"
+            >
+              <div
+                className={`px-2.5 py-1.5 text-center font-extrabold text-[11px] uppercase tracking-wider border-b ${
+                  teamKey === 'white'
+                    ? 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]'
+                    : 'bg-[#F1F5F9] text-[#1F2430] border-[#CBD5E1]'
+                }`}
+              >
+                Keyword #{colNum}
+              </div>
+              <div className="p-2 space-y-1 flex-1">
+                {entries.length === 0 ? (
+                  <p className="text-[11px] text-[#6B7280] italic text-center pt-3">—</p>
+                ) : (
+                  entries.map((item, i) => (
+                    <div
+                      key={`${item.round}-${i}`}
+                      className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
+                    >
+                      <span className="font-bold text-[#1F2430] break-words min-w-0">
+                        {item.clue}
+                      </span>
+                      <span className="text-[10px] font-extrabold text-[#6B7280] shrink-0">
+                        R{item.round}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   // ==================== GUEST LIVE TABLE VIEW ====================
   if (sync.isGuest) {
@@ -629,15 +648,12 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Table · Room {sync.roomCode}
+        <StageCard title="Connecting to Decrypto…" padding="normal">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#1E40AF]">
+            <Radio className="w-4 h-4 animate-pulse" />
+            Room {sync.roomCode}
           </div>
-          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Establishing Encrypted Decrypto Channel…
-          </h3>
-        </div>
+        </StageCard>
       );
     }
 
@@ -645,228 +661,139 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     const viewedTeam = pub[guestDossierTab];
 
     return (
-      <div className="space-y-5">
-        {/* Top Bar */}
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3.5 h-3.5" />
-              Live · Round {Math.min(pub.round, 8)} / 8
-            </span>
-            {pub.round === 1 && (
-              <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                Round 1: No Interception Attempt!
+      <div className="space-y-3">
+        <CompactScoreStrip
+          left={`Rd ${Math.min(pub.round, 8)}/8`}
+          items={[
+            {
+              label: 'White',
+              value: `${pub.white.interceptions}I / ${pub.white.miscommunications}M`,
+              dotColor: '#2563EB',
+            },
+            {
+              label: 'Black',
+              value: `${pub.black.interceptions}I / ${pub.black.miscommunications}M`,
+              dotColor: '#1F2430',
+            },
+          ]}
+          right={
+            pub.round === 1 ? (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+                R1: No Intercept
               </span>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={openScorekeeper}
-            className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            Scoreboard
-          </button>
-        </div>
+            ) : undefined
+          }
+        />
 
-        {/* Game Over Banner */}
         {guestGameOver && (
-          <div className="cardstock-card rounded-2xl p-5 border-2 border-[#2563EB] bg-[#EFF6FF] text-center space-y-1">
-            <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-              {guestGameOver.title}
-            </h3>
-            <p className="text-sm text-[#525B6E]">{guestGameOver.detail}</p>
-          </div>
+          <StageCard title={guestGameOver.title} hint={guestGameOver.detail} accentColor="#2563EB">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E40AF]">
+              <Trophy className="w-4 h-4" />
+              Transmission Complete
+            </span>
+          </StageCard>
         )}
 
-        {/* Guest Self-Service Seat & Private Vault */}
         {renderPersonalLiveVault(priv, pub.seats, pub.round, (team, isEncryptor) => {
           sync.sendAction('set-seat', { team, isEncryptor });
           setGuestDossierTab(team);
           playClick(soundEnabled);
         })}
 
-        {/* Guest Encryptor Quick Clue Logger (stays open after reveal so blank/edited clues can still be logged!) */}
         {priv?.isEncryptor && priv.team && (
-          <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3 bg-[#FAF7F2]">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#5B21B6]">
-              {pub[priv.team].revealedCodeThisRound
-                ? `Code Revealed (${formatCode(pub[priv.team].revealedCodeThisRound!)}) — Log or Update Your 3 Clues`
-                : 'Encryptor Action: Log Your 3 Spoken Clues After Teams Guess'}
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {([0, 1, 2] as const).map((idx) => (
-                <input
-                  key={idx}
-                  type="text"
-                  value={guestClueDraft[idx]}
-                  onChange={(e) => {
-                    const next: [string, string, string] = [...guestClueDraft] as [
-                      string,
-                      string,
-                      string,
-                    ];
-                    next[idx] = e.target.value;
-                    setGuestClueDraft(next);
-                  }}
-                  placeholder={`Clue #${idx + 1}...`}
-                  className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-                />
-              ))}
+          <StageCard
+            title={
+              pub[priv.team].revealedCodeThisRound
+                ? `Code ${formatCode(pub[priv.team].revealedCodeThisRound!)} — Log Clues`
+                : 'Log Your 3 Clues'
+            }
+            padding="compact"
+          >
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {([0, 1, 2] as const).map((idx) => (
+                  <input
+                    key={idx}
+                    type="text"
+                    value={guestClueDraft[idx]}
+                    onChange={(e) => {
+                      const next: [string, string, string] = [...guestClueDraft] as [
+                        string,
+                        string,
+                        string,
+                      ];
+                      next[idx] = e.target.value;
+                      setGuestClueDraft(next);
+                    }}
+                    placeholder={`Clue #${idx + 1}`}
+                    className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                  />
+                ))}
+              </div>
+              <PrimaryButton
+                fullWidth
+                icon={<Plus className="w-4 h-4" />}
+                onClick={() =>
+                  sync.sendAction('log-clues', { team: priv.team, clues: guestClueDraft })
+                }
+              >
+                {pub[priv.team].revealedCodeThisRound
+                  ? 'Update Clues on Table'
+                  : 'Reveal Code & Log Clues'}
+              </PrimaryButton>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                sync.sendAction('log-clues', { team: priv.team, clues: guestClueDraft })
-              }
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-            >
-              <Plus className="w-4 h-4" />
-              {pub[priv.team].revealedCodeThisRound
-                ? 'Log / Update Clues on Table'
-                : 'Reveal True Code & Log Clues to Table'}
-            </button>
-          </div>
+          </StageCard>
         )}
 
-        {/* Read-Only Token Summary */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {(['white', 'black'] as const).map((tk) => {
-            const t = pub[tk];
-            return (
-              <div
-                key={tk}
-                className={`rounded-2xl border-2 p-4 flex items-center justify-between gap-2 ${
-                  tk === 'white'
-                    ? 'bg-[#EFF6FF] border-[#BFDBFE]'
-                    : 'bg-[#F1F5F9] border-[#CBD5E1]'
-                }`}
-              >
-                <span
-                  className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase ${
-                    tk === 'white' ? 'bg-[#1D4ED8] text-white' : 'bg-[#1F2430] text-white'
-                  }`}
-                >
-                  {tk === 'white' ? 'White Team' : 'Black Team'}
-                </span>
-                <div className="flex items-center gap-3 text-xs font-extrabold">
-                  <span className="text-[#065F46]">INT: {t.interceptions}/2</span>
-                  <span className="text-[#9F1239]">MIS: {t.miscommunications}/2</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Public 4-Column Clue Dossiers */}
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex p-1 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] gap-1">
-              <button
-                type="button"
-                onClick={() => setGuestDossierTab('white')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                  guestDossierTab === 'white'
-                    ? 'bg-[#1D4ED8] text-white'
-                    : 'text-[#1F2430] hover:bg-white'
-                }`}
-              >
-                White Dossier
-              </button>
-              <button
-                type="button"
-                onClick={() => setGuestDossierTab('black')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                  guestDossierTab === 'black'
-                    ? 'bg-[#1F2430] text-white'
-                    : 'text-[#1F2430] hover:bg-white'
-                }`}
-              >
-                Black Dossier
-              </button>
-            </div>
-            {viewedTeam.revealedCodeThisRound && (
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#059669] text-xs font-extrabold text-[#065F46]">
-                <Check className="w-3.5 h-3.5" />
-                R{pub.round} Code: {formatCode(viewedTeam.revealedCodeThisRound)}
-              </span>
+        <CollapsiblePanel title="Clue Dossier" icon={<Shield className="w-4 h-4" />} defaultOpen>
+          <div className="space-y-3">
+            <ChoicePills
+              size="sm"
+              options={[
+                { value: 'white' as TeamKey, label: 'White Dossier' },
+                { value: 'black' as TeamKey, label: 'Black Dossier' },
+              ]}
+              value={guestDossierTab}
+              onChange={setGuestDossierTab}
+            />
+            {renderDossierGrid(
+              guestDossierTab,
+              viewedTeam.columns,
+              viewedTeam.revealedCodeThisRound,
+              pub.round
             )}
           </div>
+        </CollapsiblePanel>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {([1, 2, 3, 4] as const).map((colNum) => {
-              const entries = viewedTeam.columns[colNum];
-              return (
+        {pub.finaleKeywords && (
+          <StageCard title="All 8 Secret Keywords" padding="compact">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(['white', 'black'] as const).map((tk) => (
                 <div
-                  key={colNum}
-                  className="rounded-xl bg-white border-2 border-[#E5DFD3] overflow-hidden flex flex-col min-h-[120px]"
+                  key={tk}
+                  className={`rounded-xl p-3 border ${
+                    tk === 'white'
+                      ? 'bg-[#EFF6FF] border-[#BFDBFE]'
+                      : 'bg-[#F1F5F9] border-[#CBD5E1]'
+                  }`}
                 >
-                  <div
-                    className={`px-3 py-2 text-center font-extrabold text-xs uppercase tracking-widest border-b ${
-                      guestDossierTab === 'white'
-                        ? 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]'
-                        : 'bg-[#F1F5F9] text-[#1F2430] border-[#CBD5E1]'
-                    }`}
-                  >
-                    Keyword #{colNum}
-                  </div>
-                  <div className="p-2.5 space-y-1.5 flex-1">
-                    {entries.length === 0 ? (
-                      <p className="text-xs text-[#525B6E] italic text-center pt-4">No clues yet</p>
-                    ) : (
-                      entries.map((item, i) => (
-                        <div
-                          key={`${item.round}-${i}`}
-                          className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
-                        >
-                          <span className="font-bold text-[#1F2430] break-words">{item.clue}</span>
-                          <span className="text-[10px] font-extrabold text-[#6B7280] shrink-0">
-                            R{item.round}
-                          </span>
-                        </div>
-                      ))
-                    )}
+                  <p className="text-[11px] font-extrabold uppercase text-[#1F2430] mb-2">
+                    {tk === 'white' ? 'White Team' : 'Black Team'}
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {pub.finaleKeywords![tk].map((w, i) => (
+                      <div
+                        key={w}
+                        className="bg-white rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-[#1F2430] border border-[#E5DFD3]"
+                      >
+                        #{i + 1}: {w}
+                      </div>
+                    ))}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* End-of-Game Finale 8-Keyword Reveal (ONLY if Host opened it) */}
-        {pub.finaleKeywords && (
-          <div className="cardstock-card rounded-2xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-3.5">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#1E40AF] mb-2">
-                White Team Keywords
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {pub.finaleKeywords.white.map((w, i) => (
-                  <div
-                    key={w}
-                    className="bg-white rounded-lg px-3 py-2 text-xs font-extrabold text-[#1F2430] border border-[#BFDBFE]"
-                  >
-                    #{i + 1}: {w}
-                  </div>
-                ))}
-              </div>
+              ))}
             </div>
-            <div className="rounded-xl bg-[#F1F5F9] border border-[#CBD5E1] p-3.5">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430] mb-2">
-                Black Team Keywords
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {pub.finaleKeywords.black.map((w, i) => (
-                  <div
-                    key={w}
-                    className="bg-white rounded-lg px-3 py-2 text-xs font-extrabold text-[#1F2430] border border-[#CBD5E1]"
-                  >
-                    #{i + 1}: {w}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          </StageCard>
         )}
       </div>
     );
@@ -878,13 +805,15 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
   const dealFreshGame = () => {
     setTeams(createInitialTeams());
     setRound(1);
+    setActiveTeamTab('white');
+    setWizardStep(0);
+    setKeywordsChecked({ white: false, black: false });
     setClueInputs({ white: ['', '', ''], black: ['', '', ''] });
     setCodeRevealedThisRound({ white: false, black: false });
     setLoggedThisRound({ white: false, black: false });
     setShowAllKeywordsFinale(false);
     setConfirmEarlyKeywordReveal(false);
     setWinAwardedToScorekeeper(false);
-    // Clear Encryptor flags while preserving White/Black team assignments for fast rematches
     setSeatMap((prev) => {
       const next: Record<string, DecryptoSeatAssignment> = {};
       Object.entries(prev).forEach(([id, seat]) => {
@@ -939,6 +868,8 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
 
   const advanceRound = () => {
     setRound((r) => r + 1);
+    setActiveTeamTab('white');
+    setWizardStep(1); // Rd 2+ starts right at Step 2: Encryptor Code (Step 1 Keywords remains clickable!)
     setTeams((prev) => ({
       white: {
         ...prev.white,
@@ -952,7 +883,6 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     setClueInputs({ white: ['', '', ''], black: ['', '', ''] });
     setCodeRevealedThisRound({ white: false, black: false });
     setLoggedThisRound({ white: false, black: false });
-    // Clear Encryptor roles so previous round's Encryptors don't peek at next round's secret code!
     setSeatMap((prev) => {
       const next: Record<string, DecryptoSeatAssignment> = {};
       Object.entries(prev).forEach(([id, seat]) => {
@@ -964,98 +894,10 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
-  const renderTokenTrackerCard = (teamKey: TeamKey) => {
-    const team = teams[teamKey];
-    const isWhite = teamKey === 'white';
-    const label = isWhite ? 'White Team' : 'Black Team';
-    const accentBg = isWhite ? 'bg-[#EFF6FF] border-[#BFDBFE]' : 'bg-[#F1F5F9] border-[#CBD5E1]';
-    const badgeBg = isWhite ? 'bg-[#1D4ED8] text-white' : 'bg-[#1F2430] text-white';
-
-    return (
-      <div className={`rounded-2xl border-2 p-4 space-y-3 ${accentBg}`}>
-        <div className="flex items-center justify-between gap-2">
-          <span
-            className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${badgeBg}`}
-          >
-            {label}
-          </span>
-          <span className="text-xs font-bold text-[#525B6E]">
-            Net:{' '}
-            <strong className="text-[#1F2430]">
-              {team.interceptions - team.miscommunications}
-            </strong>
-          </span>
-        </div>
-
-        {/* Interception Tokens (2 = Win) */}
-        <div className="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2.5 border border-[#E5DFD3]">
-          <div>
-            <p className="text-xs font-extrabold text-[#065F46]">Interceptions</p>
-            <p className="text-[11px] text-[#525B6E]">2 = Instant Win!</p>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {[1, 2].map((n) => {
-              const active = team.interceptions >= n;
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() =>
-                    adjustToken(
-                      teamKey,
-                      'interceptions',
-                      active && team.interceptions === n ? n - 1 : n
-                    )
-                  }
-                  className={`w-9 h-9 rounded-xl font-extrabold text-xs border-2 transition flex items-center justify-center ${
-                    active
-                      ? 'bg-[#047857] text-white border-[#047857] shadow-sm'
-                      : 'bg-[#FAF7F2] text-[#6B7280] border-[#D3C9B8] hover:border-[#059669]'
-                  }`}
-                  title={`Set ${label} Interceptions to ${n}`}
-                >
-                  {active ? <Check className="w-4 h-4" /> : n}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Miscommunication Tokens (2 = Lose) */}
-        <div className="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2.5 border border-[#E5DFD3]">
-          <div>
-            <p className="text-xs font-extrabold text-[#9F1239]">Miscommunications</p>
-            <p className="text-[11px] text-[#525B6E]">2 = Instant Loss!</p>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {[1, 2].map((n) => {
-              const active = team.miscommunications >= n;
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() =>
-                    adjustToken(
-                      teamKey,
-                      'miscommunications',
-                      active && team.miscommunications === n ? n - 1 : n
-                    )
-                  }
-                  className={`w-9 h-9 rounded-xl font-extrabold text-xs border-2 transition flex items-center justify-center ${
-                    active
-                      ? 'bg-[#BE123C] text-white border-[#BE123C] shadow-sm'
-                      : 'bg-[#FAF7F2] text-[#6B7280] border-[#D3C9B8] hover:border-[#E11D48]'
-                  }`}
-                  title={`Set ${label} Miscommunications to ${n}`}
-                >
-                  {active ? <AlertTriangle className="w-4 h-4" /> : n}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    );
+  const switchTeam = (nextTeam: TeamKey) => {
+    setActiveTeamTab(nextTeam);
+    setVaultResetKey((k) => k + 1);
+    playClick(soundEnabled);
   };
 
   const hostPublicSeats: DecryptoPublicSeat[] = sync.members.map((m) => ({
@@ -1066,73 +908,169 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     isEncryptor: Boolean(seatMap[m.id]?.isEncryptor),
   }));
 
+  const otherTeam: TeamKey = activeTeamTab === 'white' ? 'black' : 'white';
+  const totalLoggedCount =
+    activeTeam.columns[1].length +
+    activeTeam.columns[2].length +
+    activeTeam.columns[3].length +
+    activeTeam.columns[4].length;
+
   return (
-    <div className="space-y-5">
-      {/* Top Espionage Status Bar */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-            <Radio className="w-3.5 h-3.5" />
-            Round {Math.min(round, 8)} / 8
-          </span>
-          {sync.isLiveRoom && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3 h-3" />
-              Live · {sync.members.length} Agents
+    <div className="space-y-3">
+      {/* Compact Score Strip */}
+      <CompactScoreStrip
+        left={`Rd ${Math.min(round, 8)}/8`}
+        items={[
+          {
+            label: 'White',
+            value: `${teams.white.interceptions}I/${teams.white.miscommunications}M`,
+            dotColor: '#2563EB',
+            highlight: activeTeamTab === 'white',
+          },
+          {
+            label: 'Black',
+            value: `${teams.black.interceptions}I/${teams.black.miscommunications}M`,
+            dotColor: '#1F2430',
+            highlight: activeTeamTab === 'black',
+          },
+        ]}
+        right={
+          round === 1 ? (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+              R1: No Intercept
             </span>
-          )}
-          {round === 1 && (
-            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-              Round 1 Rule: No Interception Attempt!
-            </span>
-          )}
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3]">
-            {DECRYPTO_KEYWORDS.length}-Word Pool · 24 Code Permutations
-          </span>
-        </div>
+          ) : undefined
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={openScorekeeper}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+      {/* 4-Step Round Wizard Bar */}
+      <GameStepBar
+        steps={WIZARD_STEPS}
+        currentStep={wizardStep}
+        allowFutureJump
+        onStepClick={(idx) => {
+          setWizardStep(idx);
+          setVaultResetKey((k) => k + 1);
+          playClick(soundEnabled);
+        }}
+        onBack={() => {
+          setWizardStep((s) => Math.max(0, s - 1));
+          playClick(soundEnabled);
+        }}
+        accentColor={game.accentColor}
+        rightSlot={
+          <span
+            className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold ${
+              activeTeamTab === 'white'
+                ? 'bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]'
+                : 'bg-[#F1F5F9] text-[#1F2430] border border-[#CBD5E1]'
+            }`}
           >
-            <Trophy className="w-3.5 h-3.5 text-[#D97706]" />
-            Scorekeeper
-          </button>
-          <button
-            type="button"
+            {activeTeamTab === 'white' ? 'White' : 'Black'}
+          </span>
+        }
+      />
+
+      {/* Progressive Disclosure Options */}
+      <OptionsDisclosure
+        summary={['New Mission', showAllKeywordsFinale ? '8 Words Open' : 'Reveal All 8']}
+      >
+        <div className="flex flex-wrap gap-2">
+          <SecondaryButton
+            size="sm"
+            icon={<RefreshCw className="w-3.5 h-3.5" />}
+            onClick={() => drawNewCodeForTeam(activeTeamTab)}
+          >
+            Redraw {activeTeamTab === 'white' ? 'White' : 'Black'} Code
+          </SecondaryButton>
+
+          <SecondaryButton
+            size="sm"
+            icon={<RefreshCw className="w-3.5 h-3.5" />}
             onClick={dealFreshGame}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            New Mission (8 Fresh Keywords)
-          </button>
-        </div>
-      </div>
+            New Mission
+          </SecondaryButton>
 
-      {/* Victory / Defeat / Tiebreaker Banner */}
+          {showAllKeywordsFinale ? (
+            <SecondaryButton
+              size="sm"
+              icon={<EyeOff className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setShowAllKeywordsFinale(false);
+                setConfirmEarlyKeywordReveal(false);
+                playClick(soundEnabled);
+              }}
+            >
+              Hide All 8 Keywords
+            </SecondaryButton>
+          ) : !gameOverStatus && !confirmEarlyKeywordReveal ? (
+            <SecondaryButton
+              size="sm"
+              icon={<Eye className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setConfirmEarlyKeywordReveal(true);
+                playClick(soundEnabled);
+              }}
+            >
+              Reveal All 8 Keywords
+            </SecondaryButton>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              {!gameOverStatus && (
+                <SecondaryButton
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setConfirmEarlyKeywordReveal(false)}
+                >
+                  Cancel
+                </SecondaryButton>
+              )}
+              <SecondaryButton
+                size="sm"
+                variant={gameOverStatus ? 'outline' : 'danger'}
+                icon={<Eye className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  setShowAllKeywordsFinale(true);
+                  setConfirmEarlyKeywordReveal(false);
+                  playClick(soundEnabled);
+                }}
+              >
+                {gameOverStatus ? 'Reveal All 8' : 'Confirm Reveal'}
+              </SecondaryButton>
+            </div>
+          )}
+        </div>
+      </OptionsDisclosure>
+
+      {/* Game Over Card */}
       {gameOverStatus && (
-        <div
-          className={`cardstock-card rounded-2xl p-5 border-2 text-center space-y-2.5 ${
-            gameOverStatus.tone === 'cobalt'
-              ? 'bg-[#EFF6FF] border-[#2563EB]'
-              : gameOverStatus.tone === 'amber'
-                ? 'bg-[#FFFBEB] border-[#D97706]'
-                : 'bg-[#F1F5F9] border-[#334155]'
-          }`}
+        <RoundEndCard
+          eyebrow="Transmission Complete"
+          title={gameOverStatus.title}
+          detail={gameOverStatus.detail}
+          tone={gameOverStatus.tone}
+          primaryAction={{
+            label: 'New Mission (8 Fresh Keywords)',
+            onClick: dealFreshGame,
+            icon: <RefreshCw className="w-4 h-4" />,
+          }}
+          secondaryAction={
+            !showAllKeywordsFinale
+              ? {
+                  label: 'Reveal All 8 Keywords',
+                  onClick: () => {
+                    setShowAllKeywordsFinale(true);
+                    playClick(soundEnabled);
+                  },
+                  icon: <Eye className="w-4 h-4" />,
+                }
+              : undefined
+          }
         >
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#1F2430] text-white">
-            Transmission Complete
-          </span>
-          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-            {gameOverStatus.title}
-          </h3>
-          <p className="text-sm text-[#525B6E] max-w-xl mx-auto">{gameOverStatus.detail}</p>
           {(!codeRevealedThisRound.white || !codeRevealedThisRound.black) && round <= 8 && (
-            <p className="text-xs font-bold text-[#92400E]">
-              Reminder: finish BOTH White &amp; Black transmissions in Round {round} before
-              finalizing in case both teams trigger end-game in the same round!
+            <p className="text-xs font-bold text-[#92400E] mb-2">
+              Finish both White &amp; Black turns in Round {round} in case both teams trigger end-game.
             </p>
           )}
           {gameOverStatus.tone !== 'amber' &&
@@ -1144,8 +1082,10 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                 .filter((id) => players.some((p) => p.id === id));
               if (winnerIds.length === 0) return null;
               return !winAwardedToScorekeeper ? (
-                <button
-                  type="button"
+                <PrimaryButton
+                  size="sm"
+                  tone="emerald"
+                  icon={<Trophy className="w-3.5 h-3.5" />}
                   onClick={() => {
                     winnerIds.forEach((id) =>
                       awardPoints(
@@ -1157,157 +1097,182 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                     setWinAwardedToScorekeeper(true);
                     playChime(soundEnabled);
                   }}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
                 >
-                  <Trophy className="w-3.5 h-3.5" />
-                  Award +1 Win to {winningTeam === 'white' ? 'White' : 'Black'} Team in Scorekeeper
-                </button>
+                  Award +1 Win to {winningTeam === 'white' ? 'White' : 'Black'} Team
+                </PrimaryButton>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-xs font-bold text-[#065F46]">
                   <Check className="w-3.5 h-3.5" />
-                  Team Victory Recorded in Scorekeeper!
+                  Victory Recorded
                 </span>
               );
             })()}
-        </div>
+        </RoundEndCard>
       )}
 
-      {/* Live Table Mode: Host's OWN Fair Personal Vault (strictly zero-leak — Host NEVER sees rival secrets!) */}
+      {/* Live Table Mode: Host's Own Fair Personal Vault */}
       {sync.isLiveRoom &&
         sync.me &&
         renderPersonalLiveVault(sync.myPrivate, hostPublicSeats, round, (team, isEncryptor) => {
           applySeatUpdate(sync.me!.id, team, isEncryptor);
         })}
 
-      {/* Token Trackers: White Team vs. Black Team */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {renderTokenTrackerCard('white')}
-        {renderTokenTrackerCard('black')}
-      </div>
+      {/* STEP 1: SECRET KEYWORDS */}
+      {wizardStep === 0 && (
+        <div className="space-y-3">
+          {!sync.isLiveRoom ? (
+            <>
+              <StageCard
+                title="Team Secret Keywords"
+                hint="Each team memorizes their 4 fixed words privately."
+                accentColor={game.accentColor}
+                padding="compact"
+              >
+                <ChoicePills
+                  options={[
+                    {
+                      value: 'white' as TeamKey,
+                      label: 'White Team',
+                      badge: keywordsChecked.white ? '✓' : undefined,
+                    },
+                    {
+                      value: 'black' as TeamKey,
+                      label: 'Black Team',
+                      badge: keywordsChecked.black ? '✓' : undefined,
+                    },
+                  ]}
+                  value={activeTeamTab}
+                  onChange={switchTeam}
+                  accentColor={activeTeamTab === 'white' ? '#1D4ED8' : '#1F2430'}
+                />
+              </StageCard>
 
-      {/* Active Team Console Switcher */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E5DFD3]">
-          <div className="inline-flex p-1 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTeamTab('white');
-                setVaultResetKey((k) => k + 1);
-                playClick(soundEnabled);
-              }}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition ${
-                activeTeamTab === 'white'
-                  ? 'bg-[#1D4ED8] text-white shadow-sm'
-                  : 'text-[#1F2430] hover:bg-white'
-              }`}
-            >
-              White Team Console
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTeamTab('black');
-                setVaultResetKey((k) => k + 1);
-                playClick(soundEnabled);
-              }}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition ${
-                activeTeamTab === 'black'
-                  ? 'bg-[#1F2430] text-white shadow-sm'
-                  : 'text-[#1F2430] hover:bg-white'
-              }`}
-            >
-              Black Team Console
-            </button>
-          </div>
+              <PassPhoneCard
+                mode="tap"
+                playerName={activeTeamTab === 'white' ? 'White Team' : 'Black Team'}
+                markerColorId={activeTeamTab === 'white' ? 'cobalt' : 'slate'}
+                resetKey={`kw-${activeTeamTab}-${vaultResetKey}`}
+                title={`${activeTeamTab === 'white' ? 'White' : 'Black'} Team Keywords`}
+                hint="Only this team should look."
+                revealLabel={`Reveal ${activeTeamTab === 'white' ? 'White' : 'Black'} Team's 4 Keywords`}
+                doneLabel={
+                  !keywordsChecked[otherTeam]
+                    ? `Hide & Pass to ${otherTeam === 'white' ? 'White' : 'Black'} Team`
+                    : 'Hide & Continue to Code'
+                }
+                onDone={() => {
+                  const nextChecked = { ...keywordsChecked, [activeTeamTab]: true };
+                  setKeywordsChecked(nextChecked);
+                  if (!nextChecked[otherTeam]) {
+                    setActiveTeamTab(otherTeam);
+                    setVaultResetKey((k) => k + 1);
+                  } else {
+                    setActiveTeamTab('white');
+                    setWizardStep(1);
+                    setVaultResetKey((k) => k + 1);
+                  }
+                  playClick(soundEnabled);
+                }}
+              >
+                <div className="grid grid-cols-2 gap-2.5">
+                  {activeTeam.keywords.map((word, idx) => (
+                    <div
+                      key={word}
+                      className="rounded-xl bg-[#FAF7F2] border-2 border-[#E5DFD3] p-3 text-center"
+                    >
+                      <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-[#1F2430] text-white mb-1">
+                        #{idx + 1}
+                      </span>
+                      <p className="font-display text-lg sm:text-xl font-extrabold text-[#1F2430]">
+                        {word}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </PassPhoneCard>
 
-          <button
-            type="button"
-            onClick={advanceRound}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
+              <SecondaryButton
+                fullWidth
+                variant="warm"
+                trailingIcon={<ArrowRight className="w-4 h-4" />}
+                onClick={() => {
+                  setWizardStep(1);
+                  playClick(soundEnabled);
+                }}
+              >
+                Skip to Round {Math.min(round, 8)} Encryptor Code
+              </SecondaryButton>
+            </>
+          ) : (
+            <StageCard
+              title="Teams Ready?"
+              hint="Everyone joins White or Black above to see their 4 keywords privately."
+              padding="compact"
+            >
+              <PrimaryButton
+                fullWidth
+                trailingIcon={<ArrowRight className="w-4 h-4" />}
+                onClick={() => {
+                  setWizardStep(1);
+                  playClick(soundEnabled);
+                }}
+              >
+                Start Round {Math.min(round, 8)} — Encryptor Code
+              </PrimaryButton>
+            </StageCard>
+          )}
+        </div>
+      )}
+
+      {/* STEP 2: ENCRYPTOR 3-DIGIT CODE */}
+      {wizardStep === 1 && (
+        <div className="space-y-3">
+          <StageCard
+            title={`Round ${Math.min(round, 8)} Encryptor`}
+            accentColor={game.accentColor}
+            padding="compact"
           >
-            Finish Round {Math.min(round, 8)} → Next Round
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
+            <ChoicePills
+              options={[
+                {
+                  value: 'white' as TeamKey,
+                  label: 'White Turn',
+                  badge: codeRevealedThisRound.white ? '✓' : undefined,
+                },
+                {
+                  value: 'black' as TeamKey,
+                  label: 'Black Turn',
+                  badge: codeRevealedThisRound.black ? '✓' : undefined,
+                },
+              ]}
+              value={activeTeamTab}
+              onChange={switchTeam}
+              accentColor={activeTeamTab === 'white' ? '#1D4ED8' : '#1F2430'}
+            />
+          </StageCard>
 
-        {/* Official 4-Step Round Flow Strip */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider">
-          {[
-            '1. Encryptor Draws Code',
-            round === 1 ? '2. Skip Interception (R1)' : '2. Rival Intercepts First',
-            '3. Own Team Decodes',
-            '4. Reveal & Log #1–#4',
-          ].map((label, idx) => (
-            <span
-              key={label}
-              className={`px-2.5 py-1 rounded-lg border ${
-                idx === 1 && round === 1
-                  ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
-                  : idx === 3 && codeRevealedThisRound[activeTeamTab]
-                    ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                    : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3]'
-              }`}
-            >
-              {label}
-            </span>
-          ))}
-        </div>
-
-        {/* Solo Mode Guarded Vaults (In Live Table mode, each team views secrets privately in their own Personal Vault above!) */}
-        {!sync.isLiveRoom && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {/* 1. Team 4 Secret Keywords Vault */}
-            <PrivacyCurtain
-              mode="tap"
-              playerName={activeTeamTab === 'white' ? 'White Team' : 'Black Team'}
-              markerColorId={activeTeamTab === 'white' ? 'cobalt' : 'slate'}
-              resetKey={`kw-${activeTeamTab}-${vaultResetKey}`}
-              title={`${activeTeamTab === 'white' ? 'White Team' : 'Black Team'} — 4 Secret Keywords`}
-              subtitle={`ONLY ${activeTeamTab === 'white' ? 'White Team' : 'Black Team'} members may look! These 4 numbered words stay fixed for the entire game.`}
-              revealLabel={`Reveal ${activeTeamTab === 'white' ? 'White' : 'Black'} Team Keywords`}
-              doneLabel="Lock Keyword Vault"
-            >
-              <div className="grid grid-cols-2 gap-2.5 py-1">
-                {activeTeam.keywords.map((word, idx) => (
-                  <div
-                    key={word}
-                    className="rounded-xl bg-[#FAF7F2] border-2 border-[#E5DFD3] p-3 text-center"
-                  >
-                    <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-[#1F2430] text-white mb-1">
-                      #{idx + 1}
-                    </span>
-                    <p className="font-display text-lg sm:text-xl font-extrabold text-[#1F2430] tracking-wide">
-                      {word}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </PrivacyCurtain>
-
-            {/* 2. Encryptor 3-Digit Code Card Vault */}
-            <PrivacyCurtain
+          {!sync.isLiveRoom ? (
+            <PassPhoneCard
               mode="hold"
               playerName={`${activeTeamTab === 'white' ? 'White' : 'Black'} Encryptor`}
               markerColorId={activeTeamTab === 'white' ? 'indigo' : 'plum'}
               resetKey={`code-${activeTeamTab}-${vaultResetKey}`}
-              title={`Round ${Math.min(round, 8)} Encryptor Code Card`}
-              subtitle="Press & hold privately to see your secret 3-digit code and the matching keywords in exact order!"
+              title={`${activeTeamTab === 'white' ? 'White' : 'Black'} Encryptor Code`}
+              hint="Hold privately to see your 3-digit code."
               revealLabel="Hold to Peek 3-Digit Code"
             >
-              <div className="space-y-3 text-center py-1">
+              <div className="space-y-3 text-center">
                 <div className="flex items-center justify-center gap-2">
                   {currentCode.map((digit, i) => (
                     <div key={i} className="flex items-center gap-2">
-                      <span className="w-12 h-12 rounded-2xl bg-[#1F2430] text-white font-display text-2xl font-extrabold flex items-center justify-center shadow-sm">
+                      <span className="w-12 h-12 rounded-2xl bg-[#1F2430] text-white font-display text-2xl font-extrabold flex items-center justify-center">
                         {digit}
                       </span>
                       {i < 2 && <span className="font-extrabold text-[#525B6E]">—</span>}
                     </div>
                   ))}
                 </div>
-
-                <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="grid grid-cols-3 gap-2">
                   {currentCode.map((digit, idx) => (
                     <div
                       key={idx}
@@ -1323,237 +1288,320 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                   ))}
                 </div>
               </div>
-            </PrivacyCurtain>
-          </div>
-        )}
-
-        {/* Round Clue Logger & Code Reveal */}
-        <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-[#1D4ED8]" />
-              <h3 className="font-display text-base font-bold text-[#1F2430]">
-                Round {Math.min(round, 8)} Clues —{' '}
-                {activeTeamTab === 'white' ? 'White Team' : 'Black Team'} Transmission
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={() => drawNewCodeForTeam(activeTeamTab)}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#525B6E] hover:text-[#1F2430] underline"
+            </PassPhoneCard>
+          ) : (
+            <StageCard
+              title={`${activeTeamTab === 'white' ? 'White' : 'Black'} Encryptor Transmitting`}
+              hint="Encryptor toggles Become Round Encryptor in their Vault above to view the code privately."
+              padding="compact"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Draw Different Code Card
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {([0, 1, 2] as const).map((slotIdx) => (
-              <div key={slotIdx}>
-                <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1">
-                  Clue {slotIdx + 1}
-                </label>
-                <input
-                  type="text"
-                  value={clueInputs[activeTeamTab][slotIdx]}
-                  onChange={(e) => updateClueDraft(activeTeamTab, slotIdx, e.target.value)}
-                  placeholder={`Spoken clue #${slotIdx + 1}...`}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-                />
+              <div className="flex items-center gap-2 text-xs font-bold text-[#525B6E]">
+                <Users className="w-4 h-4 text-[#6D28D9]" />
+                {hostPublicSeats.find((s) => s.team === activeTeamTab && s.isEncryptor)?.name
+                  ? `Active Encryptor: ${hostPublicSeats.find((s) => s.team === activeTeamTab && s.isEncryptor)?.name}`
+                  : 'Waiting for an Encryptor to claim the seat…'}
               </div>
-            ))}
-          </div>
+            </StageCard>
+          )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[#525B6E]">
-              {round === 1
-                ? 'Round 1: Own team decodes first — no opponent Interception yet!'
-                : 'Round 2+: Rival team guesses Interception FIRST, then own team decodes!'}
-            </p>
+          <PrimaryButton
+            fullWidth
+            size="lg"
+            trailingIcon={<ArrowRight className="w-4 h-4" />}
+            onClick={() => {
+              setWizardStep(2);
+              playClick(soundEnabled);
+            }}
+          >
+            Next: Guess &amp; Log Clues
+          </PrimaryButton>
+        </div>
+      )}
 
-            <div className="flex flex-wrap items-center gap-2">
+      {/* STEP 3: GUESS & LOG CLUES */}
+      {wizardStep === 2 && (
+        <StageCard
+          title={`${activeTeamTab === 'white' ? 'White' : 'Black'} Team Clues (Rd ${Math.min(round, 8)})`}
+          hint={
+            round === 1
+              ? 'Own team decodes (no interception in Round 1).'
+              : 'Rivals intercept first, then own team decodes.'
+          }
+          accentColor={game.accentColor}
+          padding="compact"
+          footer={
+            <>
+              <PrimaryButton
+                fullWidth={!codeRevealedThisRound[activeTeamTab]}
+                className={codeRevealedThisRound[activeTeamTab] ? 'flex-1' : ''}
+                icon={<Plus className="w-4 h-4" />}
+                onClick={() => logCluesForTeam(activeTeamTab, clueInputs[activeTeamTab])}
+              >
+                {loggedThisRound[activeTeamTab]
+                  ? `Update Clues (${formatCode(currentCode)})`
+                  : codeRevealedThisRound[activeTeamTab]
+                    ? `Log Clues (${formatCode(currentCode)})`
+                    : 'Reveal Code & Log Clues'}
+              </PrimaryButton>
               {codeRevealedThisRound[activeTeamTab] && (
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ECFDF5] border border-[#059669] text-xs font-extrabold text-[#065F46]">
+                <SecondaryButton
+                  variant="warm"
+                  trailingIcon={<ArrowRight className="w-4 h-4" />}
+                  onClick={() => {
+                    if (!codeRevealedThisRound[otherTeam]) {
+                      setActiveTeamTab(otherTeam);
+                      setWizardStep(1);
+                      setVaultResetKey((k) => k + 1);
+                    } else {
+                      setWizardStep(3);
+                    }
+                    playClick(soundEnabled);
+                  }}
+                >
+                  {!codeRevealedThisRound[otherTeam]
+                    ? `Next: ${otherTeam === 'white' ? 'White' : 'Black'} Turn`
+                    : 'Score Tokens'}
+                </SecondaryButton>
+              )}
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <ChoicePills
+              size="sm"
+              options={[
+                {
+                  value: 'white' as TeamKey,
+                  label: 'White',
+                  badge: codeRevealedThisRound.white ? '✓' : undefined,
+                },
+                {
+                  value: 'black' as TeamKey,
+                  label: 'Black',
+                  badge: codeRevealedThisRound.black ? '✓' : undefined,
+                },
+              ]}
+              value={activeTeamTab}
+              onChange={switchTeam}
+              accentColor={activeTeamTab === 'white' ? '#1D4ED8' : '#1F2430'}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {([0, 1, 2] as const).map((slotIdx) => (
+                <div key={slotIdx}>
+                  <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1">
+                    Clue {slotIdx + 1}
+                  </label>
+                  <input
+                    type="text"
+                    value={clueInputs[activeTeamTab][slotIdx]}
+                    onChange={(e) => updateClueDraft(activeTeamTab, slotIdx, e.target.value)}
+                    placeholder={`Spoken clue #${slotIdx + 1}`}
+                    className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                  />
+                </div>
+              ))}
+            </div>
+
+            {codeRevealedThisRound[activeTeamTab] && (
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-[#ECFDF5] border border-[#059669] px-3.5 py-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#065F46]">
                   <Check className="w-4 h-4" />
                   True Code: {formatCode(currentCode)}
                 </span>
-              )}
-              <button
-                type="button"
-                onClick={() => logCluesForTeam(activeTeamTab, clueInputs[activeTeamTab])}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-              >
-                <Plus className="w-4 h-4" />
-                {loggedThisRound[activeTeamTab]
-                  ? `Update Logged Clues (${formatCode(currentCode)})`
-                  : codeRevealedThisRound[activeTeamTab]
-                    ? `Log Clues to #1–#4 (${formatCode(currentCode)})`
-                    : 'Reveal True Code & Log to #1–#4'}
-              </button>
-            </div>
+                <span className="text-[11px] font-bold text-[#065F46]">
+                  {currentCode.map((d) => `#${d}`).join(' · ')}
+                </span>
+              </div>
+            )}
           </div>
-        </div>
+        </StageCard>
+      )}
 
-        {/* 4-Column Clue History Dossier for Active Team */}
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h4 className="font-display text-base font-bold text-[#1F2430] flex items-center gap-2">
-              <Shield className="w-4 h-4 text-[#1D4ED8]" />
-              {activeTeamTab === 'white' ? 'White Team' : 'Black Team'} Public Clue Dossier (#1–#4)
-            </h4>
-            <span className="text-xs text-[#525B6E]">
-              Rivals study these columns to intercept future codes!
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {([1, 2, 3, 4] as const).map((colNum) => {
-              const entries = activeTeam.columns[colNum];
+      {/* STEP 4: TOKENS & NEXT ROUND */}
+      {wizardStep === 3 && (
+        <StageCard
+          title={`Round ${Math.min(round, 8)} Tokens`}
+          hint="Tap tokens earned this round (2 Interceptions = Win, 2 Miscommunications = Loss)."
+          accentColor={game.accentColor}
+          padding="compact"
+          footer={
+            <PrimaryButton
+              fullWidth
+              size="lg"
+              tone="emerald"
+              trailingIcon={<ArrowRight className="w-4 h-4" />}
+              onClick={advanceRound}
+            >
+              Finish Round {Math.min(round, 8)} → Next Round
+            </PrimaryButton>
+          }
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {(['white', 'black'] as const).map((teamKey) => {
+              const team = teams[teamKey];
+              const isWhite = teamKey === 'white';
               return (
                 <div
-                  key={colNum}
-                  className="rounded-xl bg-white border-2 border-[#E5DFD3] overflow-hidden flex flex-col min-h-[140px]"
+                  key={teamKey}
+                  className={`rounded-xl border p-3 space-y-2.5 ${
+                    isWhite
+                      ? 'bg-[#EFF6FF]/70 border-[#BFDBFE]'
+                      : 'bg-[#F1F5F9] border-[#CBD5E1]'
+                  }`}
                 >
-                  <div
-                    className={`px-3 py-2 text-center font-extrabold text-xs uppercase tracking-widest border-b ${
-                      activeTeamTab === 'white'
-                        ? 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]'
-                        : 'bg-[#F1F5F9] text-[#1F2430] border-[#CBD5E1]'
-                    }`}
-                  >
-                    Keyword #{colNum}
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${
+                        isWhite ? 'bg-[#1D4ED8] text-white' : 'bg-[#1F2430] text-white'
+                      }`}
+                    >
+                      {isWhite ? 'White Team' : 'Black Team'}
+                    </span>
+                    <span className="text-xs font-bold text-[#525B6E]">
+                      Net {team.interceptions - team.miscommunications}
+                    </span>
                   </div>
-                  <div className="p-2.5 space-y-1.5 flex-1">
-                    {entries.length === 0 ? (
-                      <p className="text-xs text-[#525B6E] italic text-center pt-5">
-                        No clues logged yet
-                      </p>
-                    ) : (
-                      entries.map((item, i) => (
-                        <div
-                          key={`${item.round}-${i}`}
-                          className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
-                        >
-                          <span className="font-bold text-[#1F2430] break-words">
-                            {item.clue}
-                          </span>
-                          <span className="text-[10px] font-extrabold text-[#6B7280] shrink-0">
-                            R{item.round}
-                          </span>
-                        </div>
-                      ))
-                    )}
+
+                  <div className="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-2 border border-[#E5DFD3]">
+                    <span className="text-xs font-extrabold text-[#065F46]">Interceptions</span>
+                    <div className="flex items-center gap-1.5">
+                      {[1, 2].map((n) => {
+                        const active = team.interceptions >= n;
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() =>
+                              adjustToken(
+                                teamKey,
+                                'interceptions',
+                                active && team.interceptions === n ? n - 1 : n
+                              )
+                            }
+                            className={`w-8 h-8 rounded-lg font-extrabold text-xs border-2 transition flex items-center justify-center ${
+                              active
+                                ? 'bg-[#047857] text-white border-[#047857]'
+                                : 'bg-[#FAF7F2] text-[#525B6E] border-[#D3C9B8]'
+                            }`}
+                          >
+                            {active ? <Check className="w-3.5 h-3.5" /> : n}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-2 border border-[#E5DFD3]">
+                    <span className="text-xs font-extrabold text-[#9F1239]">Miscomms</span>
+                    <div className="flex items-center gap-1.5">
+                      {[1, 2].map((n) => {
+                        const active = team.miscommunications >= n;
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() =>
+                              adjustToken(
+                                teamKey,
+                                'miscommunications',
+                                active && team.miscommunications === n ? n - 1 : n
+                              )
+                            }
+                            className={`w-8 h-8 rounded-lg font-extrabold text-xs border-2 transition flex items-center justify-center ${
+                              active
+                                ? 'bg-[#BE123C] text-white border-[#BE123C]'
+                                : 'bg-[#FAF7F2] text-[#525B6E] border-[#D3C9B8]'
+                            }`}
+                          >
+                            {active ? <AlertTriangle className="w-3.5 h-3.5" /> : n}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               );
             })}
           </div>
-        </div>
-      </div>
+        </StageCard>
+      )}
 
-      {/* End-of-Game / Tiebreaker Full 8-Keyword Reveal Drawer */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Lock className="w-4 h-4 text-[#525B6E]" />
-            <div>
-              <h4 className="font-display text-sm font-bold text-[#1F2430]">
-                End-of-Game / Tiebreaker Keyword Reveal
-              </h4>
-              <p className="text-xs text-[#525B6E]">
-                Only open once the game is completely over to verify all 8 secret keywords!
-              </p>
-            </div>
-          </div>
-          {showAllKeywordsFinale ? (
-            <button
-              type="button"
-              onClick={() => {
-                setShowAllKeywordsFinale(false);
-                setConfirmEarlyKeywordReveal(false);
-                playClick(soundEnabled);
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <EyeOff className="w-3.5 h-3.5" /> Hide All Keywords
-            </button>
-          ) : !gameOverStatus && !confirmEarlyKeywordReveal ? (
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmEarlyKeywordReveal(true);
-                playClick(soundEnabled);
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <Eye className="w-3.5 h-3.5" /> Reveal All 8 Keywords
-            </button>
-          ) : (
-            <div className="flex items-center gap-2">
-              {!gameOverStatus && (
-                <button
-                  type="button"
-                  onClick={() => setConfirmEarlyKeywordReveal(false)}
-                  className="px-3 py-2 rounded-xl text-xs font-bold text-[#525B6E] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                >
-                  Cancel
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAllKeywordsFinale(true);
-                  setConfirmEarlyKeywordReveal(false);
-                  playClick(soundEnabled);
-                }}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition ${
-                  gameOverStatus
-                    ? 'text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                    : 'text-white bg-[#BE123C] hover:bg-[#9F1239]'
-                }`}
-              >
-                <Eye className="w-3.5 h-3.5" />
-                {gameOverStatus ? 'Reveal All 8 Keywords' : 'Confirm: Reveal Early'}
-              </button>
-            </div>
+      {/* 4-Column Clue Dossier (Collapsed on Steps 1-2, Auto-Open on Step 3) */}
+      <CollapsiblePanel
+        title={`${activeTeamTab === 'white' ? 'White' : 'Black'} Clue Dossier`}
+        badge={totalLoggedCount > 0 ? `${totalLoggedCount} clues` : undefined}
+        icon={<Shield className="w-4 h-4" />}
+        open={dossierOpen}
+        onOpenChange={setDossierOpen}
+      >
+        <div className="space-y-3">
+          <ChoicePills
+            size="sm"
+            options={[
+              { value: 'white' as TeamKey, label: 'White' },
+              { value: 'black' as TeamKey, label: 'Black' },
+            ]}
+            value={activeTeamTab}
+            onChange={switchTeam}
+            accentColor={activeTeamTab === 'white' ? '#1D4ED8' : '#1F2430'}
+          />
+          {renderDossierGrid(
+            activeTeamTab,
+            activeTeam.columns,
+            codeRevealedThisRound[activeTeamTab] ? currentCode : null,
+            round
           )}
         </div>
+      </CollapsiblePanel>
 
-        {showAllKeywordsFinale && (
-          <div className="mt-4 pt-4 border-t border-[#E5DFD3] grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-3.5">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#1E40AF] mb-2">
-                White Team Keywords
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {teams.white.keywords.map((w, i) => (
-                  <div
-                    key={w}
-                    className="bg-white rounded-lg px-3 py-2 text-xs font-extrabold text-[#1F2430] border border-[#BFDBFE]"
-                  >
-                    #{i + 1}: {w}
-                  </div>
-                ))}
+      {/* End-of-Game 8-Keyword Reveal (shown ONLY when toggled open) */}
+      {showAllKeywordsFinale && (
+        <StageCard
+          title="All 8 Secret Keywords"
+          padding="compact"
+          headerAction={
+            <SecondaryButton
+              size="sm"
+              icon={<EyeOff className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setShowAllKeywordsFinale(false);
+                playClick(soundEnabled);
+              }}
+            >
+              Hide
+            </SecondaryButton>
+          }
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {(['white', 'black'] as const).map((tk) => (
+              <div
+                key={tk}
+                className={`rounded-xl p-3 border ${
+                  tk === 'white'
+                    ? 'bg-[#EFF6FF] border-[#BFDBFE]'
+                    : 'bg-[#F1F5F9] border-[#CBD5E1]'
+                }`}
+              >
+                <p className="text-[11px] font-extrabold uppercase text-[#1F2430] mb-2 flex items-center gap-1">
+                  <Lock className="w-3 h-3" />
+                  {tk === 'white' ? 'White Team' : 'Black Team'}
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {teams[tk].keywords.map((w, i) => (
+                    <div
+                      key={w}
+                      className="bg-white rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-[#1F2430] border border-[#E5DFD3]"
+                    >
+                      #{i + 1}: {w}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-            <div className="rounded-xl bg-[#F1F5F9] border border-[#CBD5E1] p-3.5">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430] mb-2">
-                Black Team Keywords
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {teams.black.keywords.map((w, i) => (
-                  <div
-                    key={w}
-                    className="bg-white rounded-lg px-3 py-2 text-xs font-extrabold text-[#1F2430] border border-[#CBD5E1]"
-                  >
-                    #{i + 1}: {w}
-                  </div>
-                ))}
-              </div>
-            </div>
+            ))}
           </div>
-        )}
-      </div>
+        </StageCard>
+      )}
     </div>
   );
 };

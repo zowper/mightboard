@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   Award,
   BookmarkCheck,
   CheckCircle2,
@@ -10,7 +11,6 @@ import {
   Pause,
   Play,
   Plus,
-  Radio,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
@@ -22,7 +22,19 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
-import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  InlineTip,
+  OptionsDisclosure,
+  PassPhoneCard,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { TimerWidget, formatTimerClock } from '../../components/TimerWidget';
 import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
@@ -47,7 +59,7 @@ interface ClueChip {
 interface RoundRowState {
   round: number;
   clues: ClueChip[];
-  hotCount: number | null; // null = not scored yet; 0..7
+  hotCount: number | null;
 }
 
 interface SolutionAttempt {
@@ -127,34 +139,9 @@ function createInitialTimer(durationSeconds = ROUND_TIMER_SECONDS): SyncedInline
   };
 }
 
-const TIER_STYLES: Record<
-  MasterWordTier,
-  { bg: string; text: string; border: string; activeBg: string }
-> = {
-  Easy: {
-    bg: '#ECFDF5',
-    text: '#065F46',
-    border: '#A7F3D0',
-    activeBg: '#047857',
-  },
-  Medium: {
-    bg: '#FFFBEB',
-    text: '#92400E',
-    border: '#FDE68A',
-    activeBg: '#B45309',
-  },
-  Hard: {
-    bg: '#EEF2FF',
-    text: '#3730A3',
-    border: '#C7D2FE',
-    activeBg: '#4338CA',
-  },
-};
-
 const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   game,
   players,
-  openTimer,
   soundEnabled,
 }) => {
   const sync = useGameSync<MasterWordPublicState, MasterWordPrivateState>(game.id);
@@ -172,6 +159,9 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   const [hideGuideSecret, setHideGuideSecret] = useState(false);
   const [timerPresetSec, setTimerPresetSec] = useState<60 | 90>(90);
   const [savedToLeaderboard, setSavedToLeaderboard] = useState(false);
+
+  // 3-Step Round Loop: 0 = Guide Peek, 1 = Active Round N Clues & Hot Count, 2 = Solution Guess (Rd 2+)
+  const [wizardStep, setWizardStep] = useState<0 | 1 | 2>(0);
 
   // 7-round deduction log state
   const [activeRound, setActiveRound] = useState(1);
@@ -203,7 +193,6 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   const currentWord = deck[deckIndex % deck.length];
   const guidePlayer = players.find((p) => p.id === guideId) ?? null;
 
-  // Resolve active Guide in Live Table mode (defaults to Host)
   const effectiveLiveGuide = useMemo(() => {
     if (!sync.isLiveRoom || sync.members.length === 0) return null;
     const found = sync.members.find((m) => m.id === guideMemberId);
@@ -211,12 +200,17 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   }, [sync.isLiveRoom, sync.members, guideMemberId]);
 
   useEffect(() => {
-    if (sync.isLiveRoom && sync.isHost && effectiveLiveGuide && effectiveLiveGuide.id !== guideMemberId) {
+    if (
+      sync.isLiveRoom &&
+      sync.isHost &&
+      effectiveLiveGuide &&
+      effectiveLiveGuide.id !== guideMemberId
+    ) {
       setGuideMemberId(effectiveLiveGuide.id);
     }
   }, [sync.isLiveRoom, sync.isHost, effectiveLiveGuide, guideMemberId]);
 
-  // Host inline synced timer tick (pure state updates; side effects outside updater)
+  // Host inline synced timer tick
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost || !liveTimer.running || !liveTimer.endAtMs) return;
     const endAt = liveTimer.endAtMs;
@@ -329,7 +323,6 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
         });
         playChime(soundRef.current);
       } else {
-        // Official Rule: An incorrect Solution Card is treated as a normal Clue in that round's row!
         setRows((prev) =>
           prev.map((row) =>
             row.round === activeRound
@@ -349,6 +342,8 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
         );
         if (nextSolutions.length >= MAX_SOLUTIONS) {
           setOutcome({ status: 'lost', reason: 'out-of-solutions' });
+        } else {
+          setWizardStep(1);
         }
         playBuzzer(soundRef.current);
       }
@@ -356,7 +351,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     [outcome.status, solutions, currentWord.word, activeRound]
   );
 
-  // Host: Listen for Guest actions (Seekers adding clues; Guest Guide tapping Hot Clues / Joker / Solutions / Timer!)
+  // Host listens for Guest actions
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.onAction((from, type, payload) => {
@@ -373,13 +368,10 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
       };
 
       if (type === 'add-clue' && typeof data.round === 'number' && typeof data.text === 'string') {
-        if (outcome.status === 'playing') {
-          applyAddClue(data.round, data.text);
-        }
+        if (outcome.status === 'playing') applyAddClue(data.round, data.text);
         return;
       }
 
-      // Only the designated Guide may score hot clues, use Joker, resolve solutions, or control Guide timer
       const isAuthorizedGuide = from.id === effectiveLiveGuide?.id;
       if (!isAuthorizedGuide || outcome.status !== 'playing') return;
 
@@ -402,7 +394,8 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
           playChime(soundRef.current);
         }
       } else if (type === 'timer-reset') {
-        const secs = data.durationSeconds === 60 ? 60 : data.durationSeconds === 90 ? 90 : timerPresetSec;
+        const secs =
+          data.durationSeconds === 60 ? 60 : data.durationSeconds === 90 ? 90 : timerPresetSec;
         if (data.durationSeconds === 60 || data.durationSeconds === 90) {
           setTimerPresetSec(data.durationSeconds);
         }
@@ -447,7 +440,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     liveTimer.totalSeconds,
   ]);
 
-  // Host: Publish strictly isolated publicState + privateByMemberId
+  // Host publishes strictly isolated publicState + privateByMemberId
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     const activeGuideId = effectiveLiveGuide?.id ?? null;
@@ -464,7 +457,6 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
       jokerRoundFallback,
       solutions,
       outcome,
-      // STRICT ZERO-LEAK: Secret word NEVER enters publicState until solved or game lost!
       revealedSecretWord: outcome.status !== 'playing' ? currentWord.word : null,
       wordIndex: deckIndex,
       deckLength: deck.length,
@@ -526,8 +518,6 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     : outcome.status !== 'playing'
       ? currentWord.word
       : null;
-  const viewWordIndex = sync.isGuest ? sync.publicState?.wordIndex ?? 0 : deckIndex;
-  const viewDeckLength = sync.isGuest ? sync.publicState?.deckLength ?? deck.length : deck.length;
   const viewGuideName = sync.isLiveRoom
     ? sync.isGuest
       ? sync.publicState?.guideName ?? 'Guide'
@@ -540,11 +530,8 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
 
   const solutionsRemaining = Math.max(0, MAX_SOLUTIONS - viewSolutions.length);
   const isPlaying = viewOutcome.status === 'playing';
-  const tierStyle = TIER_STYLES[viewTier];
-
   const myLivePrivate = sync.myPrivate;
   const amLiveGuide = sync.isLiveRoom && myLivePrivate?.role === 'guide';
-  // Can operate Guide controls: Solo mode, OR Live Table when I am the designated Guide (even if I'm a Guest!)
   const canOperateGuideControls = !sync.isLiveRoom || amLiveGuide;
   const effectivePlayerCount = sync.isLiveRoom ? sync.members.length : players.length;
   const isThreePlayerRule = effectivePlayerCount === 3;
@@ -554,6 +541,15 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   const victoryRank = useMemo(
     () => (viewOutcome.status === 'won' ? getMasterWordRank(viewOutcome.roundSolved) : null),
     [viewOutcome]
+  );
+
+  // If Guest Seeker in Live Room, default directly to Step 1 (Clues) so they don't sit on Guide Peek
+  const effectiveStep: 0 | 1 | 2 =
+    sync.isLiveRoom && !amLiveGuide && wizardStep === 0 ? 1 : wizardStep;
+
+  const activeRowObj = viewRows[viewActiveRound - 1] ?? viewRows[0];
+  const previousRounds = viewRows.filter(
+    (r) => r.round !== viewActiveRound && (r.hotCount !== null || r.clues.length > 0)
   );
 
   const resetBoardForNewWord = (nextDeck?: MasterWordEntry[], nextIdx?: number) => {
@@ -571,6 +567,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     setOutcome({ status: 'playing' });
     setSavedToLeaderboard(false);
     setLiveTimer(createInitialTimer(timerPresetSec));
+    setWizardStep(0);
   };
 
   const handleSaveToLeaderboard = () => {
@@ -749,7 +746,9 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const handleSolutionAction = (isCorrect: boolean) => {
-    if (!isPlaying || solutionsRemaining <= 0 || !canOperateGuideControls || !solutionsUnlocked) return;
+    if (!isPlaying || solutionsRemaining <= 0 || !canOperateGuideControls || !solutionsUnlocked) {
+      return;
+    }
     if (sync.isGuest) {
       sync.sendAction('resolve-solution', {
         correct: isCorrect,
@@ -775,399 +774,348 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Top Difficulty & Guide Bar */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        {sync.isGuest ? (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span
-              className="px-3 py-1 rounded-xl text-xs font-extrabold border"
-              style={{
-                backgroundColor: tierStyle.bg,
-                color: tierStyle.text,
-                borderColor: tierStyle.border,
-              }}
-            >
-              {viewTier} Tier
+    <div className="space-y-3">
+      {/* Compact Score Strip */}
+      <CompactScoreStrip
+        left={`Rd ${viewActiveRound}/${MAX_ROUNDS}`}
+        items={[
+          {
+            label: 'Solutions',
+            value: `${solutionsRemaining}/${MAX_SOLUTIONS}`,
+            tone: solutionsRemaining === 1 ? 'coral' : 'cobalt',
+          },
+          { label: 'Tier', value: viewTier },
+        ]}
+        right={
+          sync.isLiveRoom && viewTimer.running ? (
+            <span className="px-2 py-0.5 rounded-full text-xs font-extrabold bg-[#4338CA] text-white tabular-nums">
+              {formatTimerClock(viewTimerSeconds)}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3.5 h-3.5 animate-pulse" />
-              {amLiveGuide ? 'You Are the Guide' : `Guide: ${viewGuideName}`}
-            </span>
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(['All', 'Easy', 'Medium', 'Hard'] as const).map((tier) => {
-                const active = tierFilter === tier;
-                const activeBg =
-                  tier === 'All' ? '#4338CA' : TIER_STYLES[tier].activeBg;
-                return (
-                  <button
-                    key={tier}
-                    type="button"
-                    onClick={() => handleSelectTier(tier)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                      active
-                        ? 'text-white border-transparent shadow-xs'
-                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                    }`}
-                    style={active ? { backgroundColor: activeBg } : undefined}
-                  >
-                    {tier === 'All' ? 'All Tiers' : tier}
-                  </button>
-                );
-              })}
-            </div>
+          ) : undefined
+        }
+      />
 
-            <div className="flex flex-wrap items-center gap-2">
+      {/* 3-Step Round Loop Bar */}
+      {isPlaying && (
+        <GameStepBar
+          steps={[
+            'Guide Peek',
+            `Round ${viewActiveRound}`,
+            solutionsUnlocked ? 'Solution' : 'Solution (Rd 2+)',
+          ]}
+          currentStep={effectiveStep}
+          allowFutureJump
+          onStepClick={(idx) => {
+            if (idx === 2 && !solutionsUnlocked) return;
+            if (idx === 0 && sync.isLiveRoom && !amLiveGuide) return;
+            setWizardStep(idx as 0 | 1 | 2);
+            playClick(soundEnabled);
+          }}
+          onBack={
+            effectiveStep > (sync.isLiveRoom && !amLiveGuide ? 1 : 0)
+              ? () => setWizardStep((s) => (s > 0 ? ((s - 1) as 0 | 1 | 2) : 0))
+              : undefined
+          }
+          accentColor={game.accentColor}
+        />
+      )}
+
+      {/* Progressive Disclosure Options */}
+      {(!sync.isGuest || amLiveGuide) && (
+        <OptionsDisclosure
+          summary={[
+            tierFilter === 'All' ? 'All Tiers' : tierFilter,
+            `Guide: ${viewGuideName}`,
+            'New Word',
+          ]}
+        >
+          {!sync.isGuest && (
+            <ChoicePills
+              label="Difficulty Tier"
+              size="sm"
+              options={(['All', 'Easy', 'Medium', 'Hard'] as const).map((t) => ({
+                value: t as MasterWordTier | 'All',
+                label: t === 'All' ? 'All Tiers' : t,
+              }))}
+              value={tierFilter}
+              onChange={handleSelectTier}
+              accentColor="#4338CA"
+            />
+          )}
+
+          {!sync.isGuest && (sync.isLiveRoom || players.length > 0) && (
+            <label className="flex items-center justify-between gap-2 text-xs font-bold text-[#1F2430]">
+              <span>Guide:</span>
               {sync.isLiveRoom ? (
-                <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[#525B6E]">
-                  <span>Guide:</span>
-                  <select
-                    value={effectiveLiveGuide?.id ?? ''}
-                    onChange={(e) => {
-                      setGuideMemberId(e.target.value);
-                      playClick(soundEnabled);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#4338CA]"
-                  >
-                    {sync.members.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} {m.isHost ? '(Host)' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                players.length > 0 && (
-                  <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[#525B6E]">
-                    <span>Guide:</span>
-                    <select
-                      value={guideId}
-                      onChange={(e) => setGuideId(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#4338CA]"
-                    >
-                      <option value="">Any Player</option>
-                      {players.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )
-              )}
-
-              <button
-                type="button"
-                onClick={() => openTimer(90, true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-              >
-                <Timer className="w-3.5 h-3.5 text-[#4338CA]" />
-                90s Drawer
-              </button>
-
-              {!sync.isLiveRoom && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowInlineTimer((v) => !v);
+                <select
+                  value={effectiveLiveGuide?.id ?? ''}
+                  onChange={(e) => {
+                    setGuideMemberId(e.target.value);
                     playClick(soundEnabled);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                    showInlineTimer
-                      ? 'bg-[#4338CA] text-white border-[#4338CA]'
-                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                  }`}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold"
                 >
-                  <Timer className="w-3.5 h-3.5" />
-                  {showInlineTimer ? 'Hide Timer' : 'Inline Timer'}
-                </button>
+                  {sync.members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} {m.isHost ? '(Host)' : ''}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <select
+                  value={guideId}
+                  onChange={(e) => setGuideId(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold"
+                >
+                  <option value="">Any Player</option>
+                  {players.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
               )}
+            </label>
+          )}
 
-              <button
-                type="button"
-                onClick={dealNewSecretWord}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#4338CA] hover:bg-[#3730A3] transition"
+          {!sync.isLiveRoom && (
+            <ChoicePills
+              label="Peek Mode"
+              size="sm"
+              options={[
+                { value: 'hold' as 'hold' | 'tap', label: 'Hold to Peek' },
+                { value: 'tap' as 'hold' | 'tap', label: 'Tap to Toggle' },
+              ]}
+              value={curtainMode}
+              onChange={(m) => {
+                setCurtainMode(m);
+                playClick(soundEnabled);
+              }}
+              accentColor="#4338CA"
+            />
+          )}
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            {!sync.isLiveRoom ? (
+              <SecondaryButton
+                size="sm"
+                icon={<Timer className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  setShowInlineTimer((v) => !v);
+                  playClick(soundEnabled);
+                }}
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                New Secret Word
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Victory / Defeat Final Reveal Banner */}
-      {viewOutcome.status !== 'playing' && (
-        <div
-          className="rounded-2xl border-2 p-6 text-center"
-          style={
-            viewOutcome.status === 'won' && victoryRank
-              ? {
-                  backgroundColor: victoryRank.badgeBg,
-                  borderColor: victoryRank.borderHex,
-                }
-              : {
-                  backgroundColor: '#FFF1F2',
-                  borderColor: '#FECDD3',
-                }
-          }
-        >
-          <div className="w-14 h-14 rounded-2xl bg-white border border-[#E5DFD3] flex items-center justify-center mx-auto mb-3 shadow-xs">
-            {viewOutcome.status === 'won' ? (
-              <Award
-                className="w-7 h-7"
-                style={{ color: victoryRank?.badgeText ?? '#065F46' }}
-              />
+                {showInlineTimer ? 'Hide 90s Timer' : 'Show Inline Timer'}
+              </SecondaryButton>
             ) : (
-              <AlertTriangle className="w-7 h-7 text-[#BE123C]" />
+              <div className="flex items-center gap-1.5">
+                {([90, 60] as const).map((sec) => (
+                  <SecondaryButton
+                    key={sec}
+                    size="sm"
+                    variant={viewTimer.totalSeconds === sec ? 'warm' : 'outline'}
+                    onClick={() => resetLiveTimer(sec)}
+                  >
+                    {sec}s
+                  </SecondaryButton>
+                ))}
+              </div>
+            )}
+
+            {!sync.isGuest && (
+              <SecondaryButton
+                size="sm"
+                icon={<RefreshCw className="w-3.5 h-3.5" />}
+                onClick={dealNewSecretWord}
+              >
+                New Secret Word
+              </SecondaryButton>
+            )}
+
+            {isPlaying && canOperateGuideControls && (
+              <>
+                <SecondaryButton
+                  size="sm"
+                  variant="danger"
+                  onClick={() => handleTriggerDefeat('clue-trap')}
+                >
+                  Trap! Clue Match
+                </SecondaryButton>
+                <SecondaryButton
+                  size="sm"
+                  variant="danger"
+                  icon={<Eye className="w-3.5 h-3.5" />}
+                  onClick={() => handleTriggerDefeat('out-of-rounds')}
+                >
+                  Give Up &amp; Reveal
+                </SecondaryButton>
+              </>
             )}
           </div>
+        </OptionsDisclosure>
+      )}
 
-          <span
-            className="text-xs font-extrabold uppercase tracking-wider"
-            style={{
-              color:
-                viewOutcome.status === 'won'
-                  ? victoryRank?.badgeText ?? '#065F46'
-                  : '#9F1239',
-            }}
-          >
-            {viewOutcome.status === 'won'
-              ? `Victory! Rank: ${victoryRank?.title}`
+      {/* ==================== VICTORY / DEFEAT ==================== */}
+      {!isPlaying && (
+        <RoundEndCard
+          eyebrow={
+            viewOutcome.status === 'won'
+              ? `Solved Rd ${viewOutcome.roundSolved} · ${victoryRank?.title}`
               : viewOutcome.reason === 'clue-trap'
-                ? 'Instant Defeat — Master Word Written as a Regular Clue!'
+                ? 'Clue Trap Defeat'
                 : viewOutcome.reason === 'out-of-solutions'
-                  ? 'Defeat — All 3 Solution Attempts Spent'
-                  : 'Defeat — Round 7 Ended Unsolved'}
-          </span>
-
-          <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] mt-1">
-            Secret Master Word:{' '}
-            <span className="text-[#4338CA]">{viewRevealedSecretWord ?? '—'}</span>
-          </h3>
-
-          <p className="text-sm text-[#525B6E] mt-1 mb-5">
-            {viewOutcome.status === 'won'
+                  ? '3 Solutions Spent'
+                  : 'Unsolved'
+          }
+          title={`Secret Word: ${viewRevealedSecretWord ?? '—'}`}
+          detail={
+            viewOutcome.status === 'won'
               ? victoryRank?.subtitle
-              : `Category Hint was "${viewHint}" (${viewTier}). Shuffle a new word and try again!`}
-          </p>
+              : `Category Hint: "${viewHint}" (${viewTier})`
+          }
+          tone={viewOutcome.status === 'won' ? 'emerald' : 'coral'}
+          icon={
+            viewOutcome.status === 'won' ? (
+              <Award className="w-5 h-5" />
+            ) : (
+              <AlertTriangle className="w-5 h-5" />
+            )
+          }
+          primaryAction={{
+            label: 'Deal Next Master Word',
+            onClick: dealNewSecretWord,
+            icon: <Sparkles className="w-4 h-4" />,
+            disabled: sync.isGuest,
+          }}
+          secondaryAction={
+            !sync.isGuest
+              ? {
+                  label: savedToLeaderboard ? 'Saved' : 'Save Score',
+                  onClick: handleSaveToLeaderboard,
+                  icon: <BookmarkCheck className="w-4 h-4" />,
+                  disabled: savedToLeaderboard,
+                }
+              : undefined
+          }
+        />
+      )}
 
-          {!sync.isGuest && (
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={handleSaveToLeaderboard}
-                disabled={savedToLeaderboard}
-                className={`inline-flex items-center gap-1.5 px-5 py-3 rounded-xl font-bold text-sm transition ${
-                  savedToLeaderboard
-                    ? 'bg-white text-[#065F46] border border-[#A7F3D0] cursor-default'
-                    : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-sm'
-                }`}
+      {/* ==================== STEP 1: PUBLIC HINT & GUIDE PEEK ==================== */}
+      {isPlaying && effectiveStep === 0 && (
+        <div className="space-y-3">
+          <StageCard
+            eyebrow={`Public Category Hint · ${viewTier}`}
+            accentColor={game.accentColor}
+            padding="compact"
+          >
+            <div className="whiteboard-frame rounded-xl py-6 px-4 text-center">
+              <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
+                {viewHint}
+              </div>
+            </div>
+            {isThreePlayerRule && (
+              <InlineTip tone="warm" icon={<Info className="w-3.5 h-3.5" />} className="mt-2.5">
+                3-Player Rule: each Seeker writes 2 clues per round.
+              </InlineTip>
+            )}
+          </StageCard>
+
+          {sync.isLiveRoom ? (
+            amLiveGuide && myLivePrivate?.role === 'guide' ? (
+              <StageCard
+                eyebrow="Guide Eyes Only"
+                accentColor="#4338CA"
+                padding="compact"
+                headerAction={
+                  <SecondaryButton
+                    size="sm"
+                    icon={hideGuideSecret ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    onClick={() => setHideGuideSecret((v) => !v)}
+                  >
+                    {hideGuideSecret ? 'Show' : 'Hide'}
+                  </SecondaryButton>
+                }
+                footer={
+                  <PrimaryButton
+                    fullWidth
+                    size="lg"
+                    tone="plum"
+                    trailingIcon={<ArrowRight className="w-4 h-4" />}
+                    onClick={() => {
+                      setWizardStep(1);
+                      playClick(soundEnabled);
+                    }}
+                  >
+                    Start Round {viewActiveRound}
+                  </PrimaryButton>
+                }
               >
-                <BookmarkCheck className="w-4 h-4" />
-                {savedToLeaderboard ? 'Saved to Leaderboard' : 'Save to Leaderboard'}
-              </button>
-              <button
-                type="button"
-                onClick={dealNewSecretWord}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-[#4338CA] hover:bg-[#3730A3] shadow-sm transition"
+                {hideGuideSecret ? (
+                  <p className="text-xs font-bold text-[#525B6E] text-center py-3">
+                    Secret Master Word shielded.
+                  </p>
+                ) : (
+                  <div className="text-center py-2">
+                    <div className="font-display text-4xl font-extrabold text-[#1F2430]">
+                      {myLivePrivate.secretWord}
+                    </div>
+                  </div>
+                )}
+              </StageCard>
+            ) : null
+          ) : (
+            <div className="space-y-3">
+              <PassPhoneCard
+                mode={curtainMode}
+                markerColorId="indigo"
+                playerName={viewGuideName}
+                title="Guide: Peek Secret Word"
+                hint="Seekers look away!"
+                revealLabel="Guide: Peek Secret Word"
+                doneLabel={`Hide & Start Round ${viewActiveRound}`}
+                onDone={() => {
+                  setWizardStep(1);
+                  playClick(soundEnabled);
+                }}
+                resetKey={currentWord.id}
               >
-                <Sparkles className="w-4 h-4" />
-                Deal Next Master Word
-              </button>
+                <div className="text-center py-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#4338CA]">
+                    {currentWord.hint}
+                  </span>
+                  <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] mt-1">
+                    {currentWord.word}
+                  </div>
+                </div>
+              </PassPhoneCard>
+
+              <PrimaryButton
+                fullWidth
+                size="lg"
+                tone="plum"
+                trailingIcon={<ArrowRight className="w-4 h-4" />}
+                onClick={() => {
+                  setWizardStep(1);
+                  playClick(soundEnabled);
+                }}
+              >
+                Start Round {viewActiveRound}
+              </PrimaryButton>
             </div>
           )}
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Left Column: Public Hint + Role/Vault + Final Solution Attempts + Synced Timer */}
-        <div className="xl:col-span-5 space-y-4">
-          {/* Public Seeker Hint Card */}
-          <div className="cardstock-card rounded-2xl overflow-hidden">
-            <div className="h-2 w-full bg-[#4338CA]" />
-            <div className="p-5 text-center">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Public Seeker Hint
-                </span>
-                <span
-                  className="px-2.5 py-0.5 rounded-full text-xs font-extrabold border"
-                  style={{
-                    backgroundColor: tierStyle.bg,
-                    color: tierStyle.text,
-                    borderColor: tierStyle.border,
-                  }}
-                >
-                  {viewTier}
-                </span>
-              </div>
-
-              <div className="whiteboard-frame rounded-xl py-5 px-4">
-                <span className="text-[11px] font-bold uppercase tracking-widest text-[#525B6E]">
-                  Category
-                </span>
-                <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] mt-1">
-                  {viewHint}
-                </div>
-              </div>
-              <p className="text-xs text-[#525B6E] mt-3">
-                Round <strong className="text-[#1F2430]">{viewActiveRound} of {MAX_ROUNDS}</strong> • Word{' '}
-                {viewWordIndex + 1} of {viewDeckLength}
-              </p>
-              {isThreePlayerRule && (
-                <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                  <Info className="w-3 h-3" />
-                  3-Player Rule: Each Seeker writes 2 clues per round!
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Guide Secret Word Vault (Live Table Role Isolation vs Solo PrivacyCurtain) */}
-          {sync.isLiveRoom ? (
-            amLiveGuide && myLivePrivate?.role === 'guide' ? (
-              <div className="cardstock-card rounded-2xl overflow-hidden border-2 border-[#C7D2FE]">
-                <div className="h-2 w-full bg-[#4338CA]" />
-                <div className="p-5 text-center">
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
-                      <ShieldAlert className="w-3.5 h-3.5" />
-                      Guide Eyes Only
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setHideGuideSecret((v) => !v)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#525B6E] hover:text-[#1F2430]"
-                    >
-                      {hideGuideSecret ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                      {hideGuideSecret ? 'Show' : 'Shield'}
-                    </button>
-                  </div>
-
-                  {hideGuideSecret ? (
-                    <div className="rounded-xl border-2 border-dashed border-[#D3C9B8] bg-[#FAF7F2] py-6 px-4">
-                      <p className="text-xs font-bold text-[#525B6E] mb-2.5">
-                        Secret Master Word shielded
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setHideGuideSecret(false)}
-                        className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#4338CA] hover:bg-[#3730A3] transition"
-                      >
-                        Show Secret Word
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <span className="text-xs font-extrabold uppercase tracking-widest text-[#4338CA]">
-                        Secret Master Word ({myLivePrivate.hint})
-                      </span>
-                      <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] mt-2">
-                        {myLivePrivate.secretWord}
-                      </div>
-                      <p className="mt-2.5 text-xs text-[#525B6E]">
-                        Only your phone sees this word. Tap Hot Clues (0–4+) on each round!
-                      </p>
-                    </>
-                  )}
-                </div>
-              </div>
-            ) : (
-              /* SEEKER PHONE (including Host when a Guest is Guide!): Zero Secret Word Leak! */
-              <div className="cardstock-card rounded-2xl p-5 bg-[#EEF2FF]/50 border border-[#C7D2FE] text-center">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#4338CA] text-white mb-2">
-                  Seeker View
-                </span>
-                <p className="font-display text-lg font-extrabold text-[#1F2430]">
-                  Deduce {viewGuideName}&apos;s Secret Word!
-                </p>
-                <p className="text-xs text-[#525B6E] mt-1">
-                  Coordinate clues about <strong>{viewHint}</strong> and watch the thumbs-up totals appear live.
-                </p>
-              </div>
-            )
-          ) : (
-            /* SOLO MODE: Classic Guide PrivacyCurtain */
-            <div className="space-y-2">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Guide Vault (Secret Word)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCurtainMode((m) => (m === 'hold' ? 'tap' : 'hold'))}
-                  className="text-xs font-bold text-[#4338CA] hover:underline"
-                >
-                  Mode: {curtainMode === 'hold' ? 'Hold to Peek' : 'Tap to Toggle'}
-                </button>
-              </div>
-
-              <PrivacyCurtain
-                mode={curtainMode}
-                markerColorId="indigo"
-                playerName={guidePlayer?.name ?? 'Guide'}
-                title="Guide Eyes Only"
-                subtitle="Hold or tap to view the secret Master Word. Seekers must NOT peek!"
-                revealLabel="Peek Secret Master Word"
-                doneLabel="Hide Secret Word"
-                resetKey={currentWord.id}
-              >
-                <div className="text-center py-2">
-                  <span className="text-xs font-extrabold uppercase tracking-widest text-[#4338CA]">
-                    Secret Master Word ({currentWord.hint})
-                  </span>
-                  <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] mt-2">
-                    {currentWord.word}
-                  </div>
-                  <p className="mt-3 text-xs text-[#525B6E] max-w-xs mx-auto">
-                    Award thumbs-up tokens for helpful clues (total count only — never reveal which clues!).
-                  </p>
-                </div>
-              </PrivacyCurtain>
-            </div>
-          )}
-
-          {/* Synchronized Seeker Timer in Live Table Mode (Host OR Guest Guide can operate!) */}
+      {/* ==================== STEP 2: ACTIVE ROUND N CLUES & HOT COUNT ==================== */}
+      {isPlaying && effectiveStep === 1 && (
+        <div className="space-y-3">
+          {/* Compact Inline Timer (Solo toggle or Live Synced) */}
           {sync.isLiveRoom && (
-            <div className="cardstock-card rounded-2xl p-4 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  <Timer className="w-4 h-4 text-[#4338CA]" />
-                  Synced Seeker Timer ({viewTimer.totalSeconds}s)
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {(sync.isHost || amLiveGuide) && (
-                    <div className="inline-flex rounded-lg border border-[#D3C9B8] bg-white p-0.5 text-[11px] font-extrabold">
-                      {([90, 60] as const).map((sec) => (
-                        <button
-                          key={sec}
-                          type="button"
-                          onClick={() => resetLiveTimer(sec)}
-                          className={`px-2 py-0.5 rounded-md transition ${
-                            viewTimer.totalSeconds === sec
-                              ? 'bg-[#4338CA] text-white'
-                              : 'text-[#525B6E] hover:text-[#1F2430]'
-                          }`}
-                        >
-                          {sec}s
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3730A3]">
-                    <Radio className="w-3 h-3 animate-pulse" />
-                    {viewTimer.running ? 'Running' : viewTimer.finished ? "Time's Up!" : 'Ready'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 whiteboard-frame rounded-xl px-4 py-3">
+            <div className="cardstock-card rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Timer className="w-4 h-4 text-[#4338CA]" />
                 <span
-                  className={`font-display text-3xl font-extrabold tabular-nums ${
+                  className={`font-display text-xl font-extrabold tabular-nums ${
                     viewTimer.finished || (viewTimerSeconds > 0 && viewTimerSeconds <= 10)
                       ? 'text-[#BE123C]'
                       : 'text-[#1F2430]'
@@ -1175,463 +1123,369 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                 >
                   {formatTimerClock(viewTimerSeconds)}
                 </span>
-
-                {(sync.isHost || amLiveGuide) && (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={toggleLiveTimer}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white transition ${
-                        viewTimer.running
-                          ? 'bg-[#B45309] hover:bg-[#92400E]'
-                          : 'bg-[#4338CA] hover:bg-[#3730A3]'
-                      }`}
-                    >
-                      {viewTimer.running ? (
-                        <>
-                          <Pause className="w-3.5 h-3.5 fill-current" />
-                          Pause
-                        </>
-                      ) : (
-                        <>
-                          <Play className="w-3.5 h-3.5 fill-current" />
-                          Start
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => resetLiveTimer()}
-                      className="p-2 rounded-xl text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                      title="Reset Seeker timer"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
               </div>
+              {(sync.isHost || amLiveGuide) && (
+                <div className="flex items-center gap-1.5">
+                  <PrimaryButton
+                    size="sm"
+                    tone={viewTimer.running ? 'amber' : 'plum'}
+                    icon={
+                      viewTimer.running ? (
+                        <Pause className="w-3.5 h-3.5" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5" />
+                      )
+                    }
+                    onClick={toggleLiveTimer}
+                  >
+                    {viewTimer.running ? 'Pause' : 'Start'}
+                  </PrimaryButton>
+                  <SecondaryButton
+                    size="sm"
+                    icon={<RotateCcw className="w-3.5 h-3.5" />}
+                    onClick={() => resetLiveTimer()}
+                    aria-label="Reset timer"
+                  >
+                    Reset
+                  </SecondaryButton>
+                </div>
+              )}
             </div>
           )}
-
-          {/* 3-Attempt Final Solution Reveal Panel */}
-          <div className="cardstock-card rounded-2xl p-5">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <div>
-                <h3 className="font-display text-lg font-bold text-[#1F2430] flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-[#BE123C]" />
-                  Final Solution Attempts
-                </h3>
-                <p className="text-xs text-[#525B6E]">
-                  Seekers get 3 total guesses (official rules: starting Round 2+).
-                </p>
-              </div>
-              <div
-                className="flex items-center gap-1.5"
-                aria-label={`${solutionsRemaining} attempts left`}
-              >
-                {[0, 1, 2].map((slot) => {
-                  const attempt = viewSolutions[slot];
-                  const isUsed = Boolean(attempt);
-                  return (
-                    <span
-                      key={slot}
-                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold border-2 ${
-                        !isUsed
-                          ? 'bg-[#FFF1F2] border-[#E11D48] text-[#BE123C]'
-                          : attempt.correct
-                            ? 'bg-[#047857] border-[#047857] text-white'
-                            : 'bg-[#E5DFD3] border-[#D3C9B8] text-[#525B6E] line-through'
-                      }`}
-                    >
-                      {!isUsed ? slot + 1 : attempt.correct ? '✓' : '✕'}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-
-            {isPlaying && canOperateGuideControls && (
-              <div className="space-y-2.5">
-                {!solutionsUnlocked && (
-                  <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 text-xs font-bold text-[#92400E]">
-                    Round 1 is Clues Only — Solution Cards unlock in Round 2 (score Round 1&apos;s Hot Clues first).
-                  </div>
-                )}
-                <input
-                  type="text"
-                  value={solutionDraft}
-                  disabled={!solutionsUnlocked}
-                  onChange={(e) => setSolutionDraft(e.target.value)}
-                  placeholder={
-                    solutionsUnlocked
-                      ? "Type Seekers' Solution guess (optional)..."
-                      : 'Unlocks in Round 2...'
-                  }
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#4338CA] disabled:opacity-60"
-                />
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={!solutionsUnlocked}
-                    onClick={() => handleSolutionAction(true)}
-                    className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-bold text-xs text-white bg-[#047857] hover:bg-[#065F46] shadow-xs transition disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    Correct! Solved!
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!solutionsUnlocked}
-                    onClick={() => handleSolutionAction(false)}
-                    className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-bold text-xs text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-xs transition disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    Wrong ({solutionsRemaining - 1} left)
-                  </button>
-                </div>
-
-                <div className="pt-2 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerDefeat('clue-trap')}
-                    className="text-xs font-bold text-[#BE123C] hover:underline"
-                    title="Official Trap Rule: writing the exact Master Word as a regular clue ends the game immediately!"
-                  >
-                    Trap! Written as Regular Clue
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerDefeat('out-of-rounds')}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#525B6E] hover:text-[#1F2430] underline"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    Give Up &amp; Reveal
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {viewSolutions.length > 0 && (
-              <div className="mt-3 pt-3 border-t border-[#E5DFD3] space-y-1.5">
-                {viewSolutions.map((sol, i) => (
-                  <div
-                    key={sol.id}
-                    className="flex items-center justify-between text-xs px-3 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC]"
-                  >
-                    <span className="font-bold text-[#1F2430]">
-                      #{i + 1} (R{sol.round}): {sol.guess}
-                    </span>
-                    <span
-                      className={`font-extrabold ${
-                        sol.correct ? 'text-[#047857]' : 'text-[#BE123C]'
-                      }`}
-                    >
-                      {sol.correct ? 'SOLVED!' : 'Missed'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
 
           {!sync.isLiveRoom && showInlineTimer && (
             <TimerWidget
               initialSeconds={90}
               soundEnabled={soundEnabled}
               compact
-              label="Seeker Phase Timer (90s)"
+              label="Seeker Timer (90s)"
             />
           )}
-        </div>
 
-        {/* Right Column: 7-Round Interactive Clue Log & Thumbs-Up Token Tracker */}
-        <div className="xl:col-span-7 cardstock-card rounded-2xl p-5 flex flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div>
-              <h3 className="font-display text-xl font-bold text-[#1F2430]">
-                7-Round Clue &amp; Hot-Token Log
-              </h3>
-              <p className="text-xs text-[#525B6E]">
-                {canOperateGuideControls
-                  ? "Log Seekers' clues (optional) and tap how many thumbs-up tokens earn credit each round."
-                  : 'Watch live clues & thumbs-up token counts from the Guide, or add your own clue below!'}
-              </p>
-            </div>
-
-            {/* Guide Joker Tracker (1x per game) */}
-            {canOperateGuideControls ? (
-              <button
-                type="button"
-                onClick={handleToggleJokerMode}
-                disabled={!isPlaying}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 transition disabled:opacity-50 ${
-                  viewJokerUsed
-                    ? 'bg-[#FFFBEB] text-[#92400E] border-[#F59E0B]'
-                    : jokerSelecting
-                      ? 'bg-[#B45309] text-white border-[#B45309] shadow-xs'
-                      : 'bg-white text-[#92400E] border-[#FDE68A] hover:bg-[#FFFBEB]'
-                }`}
-                title="1x per game: Guide may confirm ONE specific clue that earned a thumbs-up token"
-              >
-                <Star className={`w-4 h-4 ${viewJokerUsed || jokerSelecting ? 'fill-current' : ''}`} />
-                {viewJokerUsed
-                  ? viewJokerRoundFallback
-                    ? `Joker Used (R${viewJokerRoundFallback}) • Reset`
-                    : 'Joker Used • Reset'
-                  : jokerSelecting
-                    ? 'Tap Any Clue Chip Below!'
-                    : 'Guide Joker (1× Ready)'}
-              </button>
-            ) : (
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border ${
-                  viewJokerUsed
-                    ? 'bg-[#FFFBEB] text-[#92400E] border-[#F59E0B]'
-                    : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3]'
-                }`}
-              >
-                <Star className={`w-3.5 h-3.5 ${viewJokerUsed ? 'fill-current text-[#D97706]' : ''}`} />
-                {viewJokerUsed
-                  ? viewJokerRoundFallback
-                    ? `Guide Joker Used (R${viewJokerRoundFallback})`
-                    : 'Guide Joker Used'
-                  : 'Guide Joker Unused'}
-              </span>
-            )}
-          </div>
-
-          {jokerSelecting && (
-            <div className="mb-3 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2.5 text-xs font-bold text-[#92400E] flex items-center justify-between gap-2">
-              <span>
-                Tap any clue chip in any round to crown it with the Guide&apos;s Joker Star!
-              </span>
-              <button
-                type="button"
-                onClick={() => setJokerSelecting(false)}
-                className="underline font-extrabold"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
-
-          {/* 7-Row Ladder */}
-          <div className="space-y-2.5 flex-1">
-            {viewRows.map((row) => {
-              const isActive = isPlaying && row.round === viewActiveRound;
-              const isScored = row.hotCount !== null;
-
-              return (
-                <div
-                  key={row.round}
-                  onClick={() => !sync.isGuest && isPlaying && setActiveRound(row.round)}
-                  className={`rounded-xl p-3.5 border-2 transition ${
-                    isActive
-                      ? 'bg-[#EEF2FF]/65 border-[#4338CA] shadow-xs'
-                      : isScored
-                        ? 'bg-white border-[#E5DFD3]'
-                        : 'bg-[#FAF7F2] border-[#EDE7DC]'
+          <StageCard
+            eyebrow={`Category: ${viewHint} · ${viewTier}`}
+            title={`Round ${viewActiveRound} of ${MAX_ROUNDS}`}
+            accentColor="#4338CA"
+            padding="compact"
+            headerAction={
+              canOperateGuideControls ? (
+                <button
+                  type="button"
+                  onClick={handleToggleJokerMode}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                    viewJokerUsed
+                      ? 'bg-[#FFFBEB] text-[#92400E] border-[#F59E0B]'
+                      : jokerSelecting
+                        ? 'bg-[#B45309] text-white border-[#B45309]'
+                        : 'bg-white text-[#92400E] border-[#FDE68A]'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${
-                          isActive
-                            ? 'bg-[#4338CA] text-white'
-                            : isScored
-                              ? 'bg-[#1F2430] text-white'
-                              : 'bg-white border border-[#D3C9B8] text-[#525B6E]'
+                  <Star className={`w-3.5 h-3.5 ${viewJokerUsed || jokerSelecting ? 'fill-current' : ''}`} />
+                  {viewJokerUsed ? 'Joker Used' : jokerSelecting ? 'Tap Clue' : 'Joker (1×)'}
+                </button>
+              ) : undefined
+            }
+            footer={
+              solutionsUnlocked ? (
+                <PrimaryButton
+                  fullWidth
+                  tone="coral"
+                  icon={<ShieldAlert className="w-4 h-4" />}
+                  onClick={() => {
+                    setWizardStep(2);
+                    playClick(soundEnabled);
+                  }}
+                >
+                  Guess Solution ({solutionsRemaining} Left)
+                </PrimaryButton>
+              ) : undefined
+            }
+          >
+            <div className="space-y-3.5">
+              {jokerSelecting && (
+                <InlineTip
+                  tone="warm"
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setJokerSelecting(false)}
+                      className="underline font-extrabold"
+                    >
+                      Cancel
+                    </button>
+                  }
+                >
+                  Tap any clue chip to mark with the Guide Joker Star.
+                </InlineTip>
+              )}
+
+              {/* Active Round Clue Input */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleAddClueSubmit(viewActiveRound);
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  value={clueDraft}
+                  onChange={(e) => setClueDraft(e.target.value)}
+                  placeholder={`Log Round ${viewActiveRound} clue (optional)…`}
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#4338CA]"
+                />
+                <PrimaryButton
+                  type="submit"
+                  size="sm"
+                  tone="plum"
+                  disabled={!clueDraft.trim()}
+                  icon={<Plus className="w-4 h-4" />}
+                >
+                  Add
+                </PrimaryButton>
+              </form>
+
+              {/* Active Round Clue Chips */}
+              {activeRowObj && activeRowObj.clues.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {activeRowObj.clues.map((clue) => {
+                    const isJokerTarget = viewJokerClueId === clue.id;
+                    return (
+                      <div
+                        key={clue.id}
+                        onClick={() => handleClueChipClick(clue.id)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
+                          isJokerTarget
+                            ? 'bg-[#FFFBEB] text-[#92400E] border-2 border-[#D97706]'
+                            : clue.isMissedSolution
+                              ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF]'
+                              : jokerSelecting
+                                ? 'bg-white text-[#1F2430] border-[#D97706] cursor-pointer'
+                                : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8]'
                         }`}
                       >
-                        R{row.round}
-                      </span>
-                      <span className="text-xs font-extrabold text-[#1F2430]">
-                        Round {row.round}
-                        {row.round === 1 && (
-                          <span className="ml-1.5 font-semibold text-[#525B6E]">
-                            (Clues only)
-                          </span>
+                        {isJokerTarget && (
+                          <Star className="w-3 h-3 text-[#D97706] fill-current" />
                         )}
-                        {row.round === 7 && (
-                          <span className="ml-1.5 font-semibold text-[#B45309]">
-                            (Final Round!)
-                          </span>
-                        )}
-                      </span>
-                    </div>
-
-                    {/* Guide Thumbs-Up Token Selector (Guide) OR Read-only Badge (Seekers) */}
-                    {canOperateGuideControls ? (
-                      <div
-                        className="flex flex-wrap items-center gap-1"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <span className="text-[11px] font-bold text-[#525B6E] mr-1 hidden sm:inline">
-                          Hot Clues:
-                        </span>
-                        {Array.from(
-                          { length: Math.max(6, Math.min(8, row.clues.length + 1)) },
-                          (_, c) => c
-                        ).map((count) => {
-                          const selected = row.hotCount === count;
-                          const label = String(count);
-                          return (
-                            <button
-                              key={count}
-                              type="button"
-                              disabled={!isPlaying}
-                              onClick={() => handleSetHotCount(row.round, count)}
-                              className={`inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg text-xs font-extrabold border transition disabled:opacity-60 ${
-                                selected
-                                  ? count === 0
-                                    ? 'bg-[#475569] text-white border-[#475569]'
-                                    : 'bg-[#B45309] text-white border-[#B45309] shadow-xs'
-                                  : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#FFFBEB]'
-                              }`}
-                              title={`Award ${label} thumbs-up token${count === 1 ? '' : 's'} for Round ${row.round}`}
-                            >
-                              {count > 0 && <ThumbsUp className="w-3 h-3" />}
-                              {label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      row.hotCount !== null && (
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold ${
-                            row.hotCount === 0
-                              ? 'bg-[#475569] text-white'
-                              : 'bg-[#B45309] text-white'
-                          }`}
-                        >
-                          {row.hotCount > 0 && <ThumbsUp className="w-3 h-3" />}
-                          {row.hotCount} Hot
-                        </span>
-                      )
-                    )}
-                  </div>
-
-                  {/* Clue Chips */}
-                  {row.clues.length > 0 && (
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {row.clues.map((clue) => {
-                        const isJokerTarget = viewJokerClueId === clue.id;
-                        return (
-                          <div
-                            key={clue.id}
+                        <span>{clue.text}</span>
+                        {!sync.isGuest && !jokerSelecting && (
+                          <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleClueChipClick(clue.id);
+                              removeClue(viewActiveRound, clue.id);
                             }}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border transition ${
-                              isJokerTarget
-                                ? 'bg-[#FFFBEB] text-[#92400E] border-2 border-[#D97706] shadow-xs'
-                                : clue.isMissedSolution
-                                  ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF]'
-                                  : jokerSelecting
-                                    ? 'bg-white text-[#1F2430] border-[#D97706] cursor-pointer hover:bg-[#FFFBEB]'
-                                    : 'bg-white text-[#1F2430] border-[#D3C9B8]'
-                            }`}
+                            className="text-[#525B6E] hover:text-[#BE123C]"
+                            aria-label={`Remove ${clue.text}`}
                           >
-                            {isJokerTarget && (
-                              <Star className="w-3.5 h-3.5 text-[#D97706] fill-current" />
-                            )}
-                            <span>{clue.text}</span>
-                            {clue.isMissedSolution && (
-                              <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.2 rounded-full bg-[#BE123C] text-white">
-                                Sol
-                              </span>
-                            )}
-                            {!sync.isGuest && isPlaying && !jokerSelecting && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  removeClue(row.round, clue.id);
-                                }}
-                                className="text-[#525B6E] hover:text-[#BE123C]"
-                                aria-label={`Remove clue ${clue.text}`}
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
-                  {/* Add Clue Input on Active Row (works for both Host and Guest Seekers!) */}
-                  {isActive && (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        handleAddClueSubmit(row.round);
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="mt-2.5 flex items-center gap-2"
+              {/* Single Row of Hot Clues (0–5+) for Active Round ONLY */}
+              {canOperateGuideControls && activeRowObj && (
+                <div className="space-y-1.5 pt-2 border-t border-[#EDE7DC]">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                    Hot Clues (Thumbs-Up Count for Round {viewActiveRound})
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Array.from(
+                      { length: Math.max(6, Math.min(8, activeRowObj.clues.length + 1)) },
+                      (_, c) => c
+                    ).map((count) => {
+                      const selected = activeRowObj.hotCount === count;
+                      return (
+                        <button
+                          key={count}
+                          type="button"
+                          onClick={() => handleSetHotCount(viewActiveRound, count)}
+                          className={`inline-flex items-center justify-center gap-1 min-w-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border-2 transition ${
+                            selected
+                              ? count === 0
+                                ? 'bg-[#475569] text-white border-[#475569]'
+                                : 'bg-[#B45309] text-white border-[#B45309]'
+                              : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#FFFBEB]'
+                          }`}
+                        >
+                          {count > 0 && <ThumbsUp className="w-3 h-3" />}
+                          {count}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {round7Scored && canOperateGuideControls && (
+                <InlineTip
+                  tone="danger"
+                  icon={<AlertTriangle className="w-4 h-4" />}
+                  action={
+                    <PrimaryButton
+                      size="sm"
+                      tone="coral"
+                      onClick={() => handleTriggerDefeat('out-of-rounds')}
                     >
-                      <input
-                        type="text"
-                        value={clueDraft}
-                        onChange={(e) => setClueDraft(e.target.value)}
-                        placeholder={`Add Round ${row.round} clue (e.g. Mammal, Stripes)...`}
-                        className="flex-1 px-3 py-1.5 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#4338CA]"
-                      />
+                      End Unsolved
+                    </PrimaryButton>
+                  }
+                >
+                  Round 7 scored! Guess Solution or end game.
+                </InlineTip>
+              )}
+            </div>
+          </StageCard>
+        </div>
+      )}
+
+      {/* ==================== STEP 3: FINAL SOLUTION ATTEMPT (RD 2+) ==================== */}
+      {isPlaying && effectiveStep === 2 && solutionsUnlocked && (
+        <StageCard
+          eyebrow={`Category: ${viewHint} · ${solutionsRemaining} of ${MAX_SOLUTIONS} Left`}
+          title="Final Solution Attempt"
+          accentColor="#BE123C"
+          padding="compact"
+          headerAction={
+            <div className="flex items-center gap-1">
+              {[0, 1, 2].map((slot) => {
+                const attempt = viewSolutions[slot];
+                return (
+                  <span
+                    key={slot}
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold border-2 ${
+                      !attempt
+                        ? 'bg-[#FFF1F2] border-[#E11D48] text-[#BE123C]'
+                        : attempt.correct
+                          ? 'bg-[#047857] border-[#047857] text-white'
+                          : 'bg-[#E5DFD3] border-[#D3C9B8] text-[#525B6E]'
+                    }`}
+                  >
+                    {!attempt ? slot + 1 : attempt.correct ? '✓' : '✕'}
+                  </span>
+                );
+              })}
+            </div>
+          }
+        >
+          <div className="space-y-3">
+            {canOperateGuideControls ? (
+              <>
+                <input
+                  type="text"
+                  value={solutionDraft}
+                  onChange={(e) => setSolutionDraft(e.target.value)}
+                  placeholder="Seekers' Solution guess (optional)…"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#4338CA]"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <PrimaryButton
+                    fullWidth
+                    size="lg"
+                    tone="emerald"
+                    icon={<CheckCircle2 className="w-4 h-4" />}
+                    onClick={() => handleSolutionAction(true)}
+                  >
+                    Correct! Solved
+                  </PrimaryButton>
+                  <PrimaryButton
+                    fullWidth
+                    size="lg"
+                    tone="coral"
+                    icon={<XCircle className="w-4 h-4" />}
+                    onClick={() => handleSolutionAction(false)}
+                  >
+                    Wrong ({solutionsRemaining - 1} left)
+                  </PrimaryButton>
+                </div>
+              </>
+            ) : (
+              <p className="text-xs font-semibold text-[#525B6E]">
+                Guide verifies your Solution guess.
+              </p>
+            )}
+
+            {viewSolutions.length > 0 && (
+              <div className="pt-2 border-t border-[#EDE7DC] space-y-1">
+                {viewSolutions.map((sol, i) => (
+                  <div
+                    key={sol.id}
+                    className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-[#FAF7F2]"
+                  >
+                    <span className="font-bold text-[#1F2430]">
+                      #{i + 1} (R{sol.round}): {sol.guess}
+                    </span>
+                    <span className="font-extrabold text-[#BE123C]">Missed</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </StageCard>
+      )}
+
+      {/* Previous Rounds Collapsible Panel */}
+      {previousRounds.length > 0 && (
+        <CollapsiblePanel
+          title="Previous Rounds"
+          badge={`${previousRounds.length} logged`}
+          icon={<ThumbsUp className="w-4 h-4" />}
+        >
+          <div className="space-y-1.5">
+            {previousRounds.map((row) => (
+              <div
+                key={row.round}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
+              >
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span className="font-extrabold text-[#1F2430]">R{row.round}</span>
+                  {row.clues.map((c) => {
+                    const isJokerTarget = viewJokerClueId === c.id;
+                    return (
                       <button
-                        type="submit"
-                        disabled={!clueDraft.trim()}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-[#4338CA] hover:bg-[#3730A3] disabled:opacity-40 transition"
+                        key={c.id}
+                        type="button"
+                        disabled={!jokerSelecting}
+                        onClick={() => handleClueChipClick(c.id)}
+                        className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                          isJokerTarget
+                            ? 'bg-[#FFFBEB] text-[#92400E] border-[#D97706]'
+                            : c.isMissedSolution
+                              ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF]'
+                              : 'bg-white text-[#1F2430] border-[#D3C9B8]'
+                        }`}
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        Add
+                        {isJokerTarget && <Star className="w-2.5 h-2.5 fill-current" />}
+                        {c.text}
                       </button>
-                    </form>
+                    );
+                  })}
+                  {viewJokerRoundFallback === row.round && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#FFFBEB] text-[#92400E] text-[10px] font-extrabold">
+                      <Star className="w-2.5 h-2.5 fill-current" /> Joker
+                    </span>
                   )}
                 </div>
-              );
-            })}
-          </div>
-
-          {/* Round 7 Completion Alert */}
-          {isPlaying && round7Scored && canOperateGuideControls && (
-            <div className="mt-3 rounded-xl bg-[#FFF1F2] border-2 border-[#FECDD3] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#9F1239]">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>
-                  Round 7 complete! Did Seekers solve it on a Solution Card, or did Round 7 end unsolved?
-                </span>
+                {row.hotCount !== null && (
+                  <span
+                    className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold shrink-0 ${
+                      row.hotCount === 0
+                        ? 'bg-[#475569] text-white'
+                        : 'bg-[#B45309] text-white'
+                    }`}
+                  >
+                    {row.hotCount} Hot
+                  </span>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => handleTriggerDefeat('out-of-rounds')}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-white bg-[#BE123C] hover:bg-[#9F1239] transition shrink-0"
-              >
-                End Game (Round 7 Unsolved)
-              </button>
-            </div>
-          )}
-
-          {/* Rank Legend Footer */}
-          <div className="mt-4 pt-3.5 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2 text-xs text-[#525B6E]">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-extrabold text-[#1F2430]">Victory Ranks:</span>
-              <span className="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] font-bold">
-                R1–4 Master Fox
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1E40AF] font-bold">
-                R5–6 Bloodhound
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#FFFBEB] text-[#92400E] font-bold">
-                R7 Eagle Eye
-              </span>
-            </div>
+            ))}
           </div>
-        </div>
-      </div>
+        </CollapsiblePanel>
+      )}
     </div>
   );
 };

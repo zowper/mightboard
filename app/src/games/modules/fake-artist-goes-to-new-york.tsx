@@ -18,7 +18,17 @@ import {
   Vote,
 } from 'lucide-react';
 import type { GameCompanionProps, MarkerColorId } from '../../types/game';
-import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import {
+  ChoicePills,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PassPhoneCard,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 import { getMarkerColor, MARKER_COLORS } from '../../utils/colors';
@@ -51,11 +61,8 @@ interface FakeArtistPublicState {
   strokeRound: 1 | 2;
   strokeTurnIndex: number;
   voteCountdown: number | null;
-  /** Populated ONLY once Fake Artist is caught in 'final-guess' or 'round-over' */
   caughtFakeName: string | null;
-  /** Strictly null until phase === 'round-over'! */
   revealedWord: string | null;
-  /** Strictly null until phase === 'round-over'! */
   revealedFakeName: string | null;
   accusedName: string | null;
   roundSummary: {
@@ -73,6 +80,8 @@ interface FakeArtistPrivateState {
   /** Strictly omitted for role === 'fake'! */
   word?: string;
 }
+
+const WIZARD_STEPS = ['Setup', 'Deal Roles', 'Drawing', 'Vote', 'Result'];
 
 function buildInitialRoster(players: GameCompanionProps['players']): ArtistSlot[] {
   if (players.length >= 5) {
@@ -110,10 +119,7 @@ function buildInitialRoster(players: GameCompanionProps['players']): ArtistSlot[
   return base;
 }
 
-function pickRandomPrompt(
-  categoryFilter: string,
-  usedIds: Set<string>
-): FakeArtistPrompt {
+function pickRandomPrompt(categoryFilter: string, usedIds: Set<string>): FakeArtistPrompt {
   const pool =
     categoryFilter === 'All'
       ? FAKE_ARTIST_WORDS
@@ -127,7 +133,6 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
   soundEnabled,
 }) => {
   const sync = useGameSync<FakeArtistPublicState, FakeArtistPrivateState>(game.id);
@@ -166,10 +171,10 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
     winners: 'fake' | 'artists';
   } | null>(null);
 
-  // Live phone local privacy toggle for own role card (defaults hidden on each new round to prevent shoulder-peeking!)
+  // Live phone local privacy toggle for own role card (defaults hidden on each new round)
   const [myCardRevealed, setMyCardRevealed] = useState<boolean>(false);
 
-  // Auto-populate artist roster from connected sync.members when Hosting a Live Table!
+  // Auto-populate artist roster from connected sync.members when Hosting a Live Table
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost || sync.members.length === 0) return;
     setRoster((prev) => {
@@ -210,7 +215,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
     return winners.sort((a, b) => b.points - a.points)[0];
   }, [roster]);
 
-  // Host publishes Live Room public state + strictly private per-member role cards!
+  // Host publishes Live Room public state + strictly private per-member role cards
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     const fakePlayer = dealOrder.find((p) => p.id === fakeArtistId);
@@ -226,12 +231,16 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
       qmMemberId: currentQm?.id ?? null,
       qmName: currentQm?.name ?? null,
       roster: roster.map((r) => ({ id: r.id, name: r.name, colorId: r.colorId, points: r.points })),
-      dealOrder: dealOrder.map((d) => ({ id: d.id, name: d.name, colorId: d.colorId, points: d.points })),
+      dealOrder: dealOrder.map((d) => ({
+        id: d.id,
+        name: d.name,
+        colorId: d.colorId,
+        points: d.points,
+      })),
       strokeRound,
       strokeTurnIndex,
       voteCountdown,
       caughtFakeName: isFinalGuess || isRevealed ? (fakePlayer?.name ?? null) : null,
-      // STRICT ZERO-LEAK: secretWord & fakeArtistName are ONLY published once round-over!
       revealedWord: isRevealed ? activePrompt.word : null,
       revealedFakeName: isRevealed ? (fakePlayer?.name ?? null) : null,
       accusedName: isRevealed ? (accusedPlayer?.name ?? null) : null,
@@ -254,7 +263,6 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
             word: activePrompt.word,
           };
         } else if (m.id === fakeArtistId) {
-          // NEVER include word for the Fake Artist!
           privateMap[m.id] = {
             role: 'fake',
             category: activePrompt.category,
@@ -294,7 +302,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
     gameWinner,
   ]);
 
-  // Allow active Guest artist to tap "Stroke Done" right from their own phone!
+  // Allow active Guest artist to tap "Stroke Done" from their phone
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.onAction((from, type) => {
@@ -385,7 +393,6 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
     setRoundSummary(null);
     setMyCardRevealed(false);
     setQmNeedsSoloPeek(!sync.isLiveRoom && roleMode === 'classic-qm');
-    // ZERO PHONE PASSING in Live Room: jump straight to 'drawing' while each phone gets its private card!
     setPhase(sync.isLiveRoom ? 'drawing' : 'dealing');
     playChime(soundEnabled);
   };
@@ -461,10 +468,10 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
       setAccusedId(null);
       awardRoundWinners(
         'fake',
-        `Vote Tied — ${fakePlayer?.name ?? 'Fake Artist'} Escapes!`,
-        `A tie spares the Fake Artist! ${fakePlayer?.name ?? 'Fake Artist'}${
+        `Tie Vote — ${fakePlayer?.name ?? 'Fake Artist'} Escapes!`,
+        `A tie spares the Fake Artist. ${fakePlayer?.name ?? 'Fake Artist'}${
           currentQm ? ` & QM ${currentQm.name}` : ''
-        } score +2 points!`
+        } score +2.`
       );
       return;
     }
@@ -477,10 +484,10 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
       const innocent = dealOrder.find((p) => p.id === selectedId);
       awardRoundWinners(
         'fake',
-        `Wrong Accusation! ${innocent?.name ?? 'Innocent Artist'} Was Real!`,
-        `${fakePlayer?.name ?? 'The Fake Artist'} blended right in and scores +2 points${
+        `Wrong Guess — ${innocent?.name ?? 'Artist'} Was Real!`,
+        `${fakePlayer?.name ?? 'Fake Artist'} scores +2${
           currentQm ? ` alongside QM ${currentQm.name}` : ''
-        }!`
+        }.`
       );
     }
   };
@@ -490,16 +497,16 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
     if (guessedCorrectly) {
       awardRoundWinners(
         'fake',
-        `HEIST COMPLETE! ${fakePlayer?.name ?? 'Fake Artist'} Guessed “${activePrompt.word}”!`,
-        `Even after getting caught, the Fake Artist nailed the word! +2 points to ${
-          fakePlayer?.name ?? 'Fake Artist'
-        }${currentQm ? ` & QM ${currentQm.name}` : ''}!`
+        `Heist Complete! ${fakePlayer?.name ?? 'Fake Artist'} Guessed "${activePrompt.word}"`,
+        `+2 points to ${fakePlayer?.name ?? 'Fake Artist'}${
+          currentQm ? ` & QM ${currentQm.name}` : ''
+        }.`
       );
     } else {
       awardRoundWinners(
         'artists',
-        `REAL ARTISTS WIN! Fake Artist Caught & Stumped!`,
-        `Every Real Artist earns +1 point! The secret word was “${activePrompt.word}”.`
+        'Real Artists Win!',
+        `Every Real Artist earns +1. Secret word: "${activePrompt.word}".`
       );
     }
   };
@@ -535,6 +542,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
       setMyCardRevealed(false);
     }
   }, [viewRoundNumber, sync.isLiveRoom]);
+
   const viewPhase: GamePhase = sync.isGuest ? (ps?.phase ?? 'setup') : phase;
   const viewCategory = sync.isGuest ? (ps?.category ?? '') : activePrompt.category;
   const viewQmId = sync.isGuest ? (ps?.qmMemberId ?? null) : (currentQm?.id ?? null);
@@ -573,354 +581,316 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
     sync.me &&
     currentStrokePlayer.id === sync.me.id;
 
+  const stepIndex =
+    viewPhase === 'setup'
+      ? 0
+      : viewPhase === 'dealing'
+        ? 1
+        : viewPhase === 'drawing'
+          ? 2
+          : viewPhase === 'voting'
+            ? 3
+            : 4;
+
+  const showScoreStrip = viewRoundNumber > 1 || viewRoster.some((p) => p.points > 0);
+
   if (sync.isGuest && !ps) {
     return (
-      <div className="cardstock-card rounded-3xl p-8 text-center space-y-2">
-        <Radio className="w-8 h-8 text-[#DC2626] mx-auto animate-pulse" />
-        <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-          Syncing Fake Artist Gallery…
-        </h3>
-        <p className="text-sm text-[#525B6E]">
-          Connected to Live Table <span className="font-mono font-bold">{sync.roomCode}</span>. Waiting for Host to deal roles!
-        </p>
-      </div>
+      <StageCard title="Syncing Fake Artist…" padding="normal">
+        <div className="flex items-center gap-2 text-xs font-bold text-[#DC2626]">
+          <Radio className="w-4 h-4 animate-pulse" />
+          Room {sync.roomCode}
+        </div>
+      </StageCard>
     );
   }
 
   return (
-    <div className="space-y-5">
-      {/* LIVE ROOM PRIVATE ROLE CARD (Displayed strictly from sync.myPrivate on EVERY phone, including Host!) */}
+    <div className="space-y-3">
+      {/* 5-Step Wizard Progress Bar */}
+      <GameStepBar
+        steps={WIZARD_STEPS}
+        currentStep={stepIndex}
+        accentColor={game.accentColor}
+        rightSlot={
+          <span className="text-xs font-extrabold text-[#1F2430] tabular-nums">
+            Rd {viewRoundNumber}
+          </span>
+        }
+      />
+
+      {/* Compact Score Strip — Hidden on Round 1 when everyone is 0/5 */}
+      {showScoreStrip && (
+        <CompactScoreStrip
+          left="To 5"
+          items={viewRoster.map((p) => ({
+            label: viewQmId === p.id ? `${p.name} (QM)` : p.name,
+            value: `${p.points}/5`,
+            dotColor: getMarkerColor(p.colorId).hex,
+            tone: p.points >= 5 ? 'coral' : 'neutral',
+          }))}
+        />
+      )}
+
+      {/* LIVE ROOM PRIVATE ROLE CARD (Strictly from sync.myPrivate on every phone) */}
       {sync.isLiveRoom && myPrivate && viewPhase !== 'setup' && viewPhase !== 'round-over' && (
-        <div
-          className={`cardstock-card rounded-3xl overflow-hidden border-2 ${
+        <StageCard
+          title={`Your Role (${sync.me?.name})`}
+          accentColor={
             myPrivate.role === 'fake'
-              ? 'border-[#DC2626] bg-[#FEF2F2]/60'
+              ? '#DC2626'
               : myPrivate.role === 'qm'
-                ? 'border-[#D97706] bg-[#FFFBEB]/60'
-                : 'border-[#059669] bg-[#ECFDF5]/60'
-          }`}
-        >
-          <div className="px-4 py-3 bg-white/90 border-b border-[#E5DFD3] flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
-              <Radio className="w-3.5 h-3.5 text-[#DC2626]" />
-              Your Private Role Card ({sync.me?.name})
-            </span>
-            <button
-              type="button"
+                ? '#D97706'
+                : '#059669'
+          }
+          padding="compact"
+          headerAction={
+            <SecondaryButton
+              size="sm"
+              variant="warm"
+              icon={myCardRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               onClick={() => {
                 setMyCardRevealed((r) => !r);
                 playClick(soundEnabled);
               }}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold bg-[#FAF7F2] border border-[#D3C9B8] text-[#1F2430] hover:bg-[#EAE1D3]"
             >
-              {myCardRevealed ? (
-                <>
-                  <EyeOff className="w-3.5 h-3.5" /> Hide Screen
-                </>
-              ) : (
-                <>
-                  <Eye className="w-3.5 h-3.5" /> Peek My Role
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="p-5 text-center">
-            {!myCardRevealed ? (
-              <p className="text-xs font-bold text-[#525B6E] py-2">
-                Role hidden to prevent shoulder-peeking. Tap <strong>Peek My Role</strong> anytime!
+              {myCardRevealed ? 'Hide' : 'Peek Role'}
+            </SecondaryButton>
+          }
+        >
+          {!myCardRevealed ? (
+            <p className="text-xs font-semibold text-[#525B6E] text-center py-1">
+              Hidden — tap <strong>Peek Role</strong> to check privately.
+            </p>
+          ) : myPrivate.role === 'fake' ? (
+            <div className="text-center space-y-1 py-1">
+              <div className="mx-auto w-12 h-12 rounded-xl bg-[#FEF2F2] border-2 border-[#DC2626] flex items-center justify-center font-display text-2xl font-extrabold text-[#DC2626]">
+                X
+              </div>
+              <div className="font-display text-xl font-extrabold text-[#B91C1C]">
+                FAKE ARTIST
+              </div>
+              <p className="text-xs text-[#525B6E]">
+                Category: <strong>{myPrivate.category}</strong> — blend in and deduce the word!
               </p>
-            ) : myPrivate.role === 'fake' ? (
-              <div className="space-y-1.5">
-                <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FEF2F2] border-2 border-[#DC2626] flex items-center justify-center font-display text-3xl font-extrabold text-[#DC2626]">
-                  X
-                </div>
-                <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#B91C1C]">
-                  YOU ARE THE FAKE ARTIST!
-                </div>
-                <p className="text-xs sm:text-sm text-[#525B6E] max-w-md mx-auto">
-                  Category: <strong>{myPrivate.category}</strong>. Watch the strokes carefully, blend in, and deduce the word!
-                </p>
+            </div>
+          ) : myPrivate.role === 'qm' ? (
+            <div className="text-center space-y-1 py-1">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FEF3C7] text-[#92400E]">
+                <Crown className="w-3 h-3" /> Question Master · {myPrivate.category}
+              </span>
+              <div className="font-display text-2xl font-extrabold text-[#1F2430]">
+                {myPrivate.word}
               </div>
-            ) : myPrivate.role === 'qm' ? (
-              <div className="space-y-1.5">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FEF3C7] text-[#92400E]">
-                  <Crown className="w-3.5 h-3.5" /> Question Master
-                </span>
-                <div className="font-display text-3xl font-extrabold text-[#1F2430]">
-                  {myPrivate.word}
-                </div>
-                <p className="text-xs text-[#525B6E]">
-                  Category: <strong>{myPrivate.category}</strong>. Root for the Fake Artist — you both score +2 if they survive or guess it!
-                </p>
+            </div>
+          ) : (
+            <div className="text-center space-y-1 py-1">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#ECFDF5] text-[#065F46]">
+                <PenTool className="w-3 h-3" /> Real Artist · {myPrivate.category}
+              </span>
+              <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                {myPrivate.word}
               </div>
-            ) : (
-              <div className="space-y-1.5">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#ECFDF5] text-[#065F46]">
-                  <PenTool className="w-3.5 h-3.5" /> Real Artist • {myPrivate.category}
-                </span>
-                <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                  {myPrivate.word}
-                </div>
-                <p className="text-xs text-[#525B6E]">
-                  Prove you know the word with 2 clever strokes without giving it away to the Fake Artist!
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </StageCard>
       )}
-
-      {/* Top Scoreboard & Mode Bar */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
-              Round {viewRoundNumber} • Race to 5 pts
-            </span>
-            <span className="text-xs font-semibold text-[#525B6E]">
-              {viewRoster.length} Players {sync.isLiveRoom ? `(Room ${sync.roomCode})` : ''}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="text-xs font-bold text-[#1D4ED8] hover:underline"
-            >
-              Global Scorekeeper
-            </button>
-            {sync.isHost && (
-              <button
-                type="button"
-                onClick={resetMatch}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6]"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Reset Scores
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* First-to-5 Artist Score Pills */}
-        <div className="flex flex-wrap gap-2">
-          {viewRoster.map((p) => {
-            const col = getMarkerColor(p.colorId);
-            const isQm = viewQmId === p.id;
-            return (
-              <div
-                key={p.id}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border bg-white text-xs font-bold text-[#1F2430]"
-                style={{ borderColor: col.borderHex }}
-              >
-                <span
-                  className="w-3 h-3 rounded-full shrink-0"
-                  style={{ backgroundColor: col.hex }}
-                  title={`${col.name} marker`}
-                />
-                <span>{p.name}</span>
-                {isQm && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] text-[10px] font-extrabold">
-                    QM
-                  </span>
-                )}
-                <span className="font-display text-sm font-extrabold text-[#DC2626] tabular-nums">
-                  {p.points}/5
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
 
       {/* Match Winner Celebration */}
       {viewGameWinner && viewPhase === 'round-over' && (
-        <div className="rounded-2xl bg-[#FEF2F2] border-2 border-[#DC2626] p-5 text-center shadow-sm">
-          <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-[#991B1B] mb-1">
-            <Trophy className="w-4 h-4" />
-            New York Gallery Champion!
-          </div>
-          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-            {viewGameWinner.name} Reaches {viewGameWinner.points} Points &amp; Wins!
-          </h3>
-          {sync.isHost && (
-            <button
-              type="button"
-              onClick={resetMatch}
-              className="mt-3 inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-extrabold text-sm text-white bg-[#B91C1C] hover:bg-[#991B1B] transition"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Play a Fresh Match
-            </button>
-          )}
-        </div>
+        <RoundEndCard
+          eyebrow="Gallery Champion"
+          title={`${viewGameWinner.name} Wins with ${viewGameWinner.points} Points!`}
+          tone="coral"
+          icon={<Trophy className="w-5 h-5" />}
+          primaryAction={{
+            label: 'Play a Fresh Match',
+            onClick: resetMatch,
+            icon: <RefreshCw className="w-4 h-4" />,
+            disabled: !sync.isHost,
+          }}
+        />
       )}
 
-      {/* PHASE 1: SETUP & ROSTER */}
-      {viewPhase === 'setup' && (
-        sync.isGuest ? (
-          <div className="cardstock-card rounded-3xl p-8 text-center space-y-3">
-            <Palette className="w-10 h-10 text-[#DC2626] mx-auto" />
-            <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-              Grab Your Colored Marker!
-            </h3>
-            <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-              Waiting for Host to deal Round {viewRoundNumber} secretly to all {viewRoster.length} phones — zero phone passing!
-            </p>
-          </div>
+      {/* ==================== STEP 1: SETUP ==================== */}
+      {viewPhase === 'setup' &&
+        (sync.isGuest ? (
+          <StageCard
+            title="Grab Your Colored Marker"
+            hint={`Waiting for Host to deal Round ${viewRoundNumber} to ${viewRoster.length} phones.`}
+            accentColor={game.accentColor}
+          >
+            <div className="flex flex-wrap gap-1.5">
+              {viewRoster.map((p) => (
+                <span
+                  key={p.id}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] border border-[#E5DFD3] text-[#1F2430]"
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: getMarkerColor(p.colorId).hex }}
+                  />
+                  {p.name}
+                </span>
+              ))}
+            </div>
+          </StageCard>
         ) : (
-          <div className="space-y-4">
-            <div className="cardstock-card rounded-2xl p-5 space-y-5">
-              {sync.isLiveRoom && (
-                <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3.5 text-xs font-bold text-[#065F46] flex items-center gap-2">
-                  <Radio className="w-4 h-4 shrink-0" />
-                  Live Multi-Phone Mode active! Roles &amp; Secret Words deal privately to all {sync.members.length} connected phones simultaneously — even you play fairly!
-                </div>
-              )}
-
-              {/* Role Mode Selector */}
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-2">
-                  Question Master Mode
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRoleMode('auto-qm');
-                      playClick(soundEnabled);
-                    }}
-                    className={`p-3.5 rounded-xl border-2 text-left transition ${
-                      roleMode === 'auto-qm'
-                        ? 'bg-[#FEF2F2] border-[#DC2626]'
-                        : 'bg-[#FAF7F2] border-[#E5DFD3] hover:bg-white'
-                    }`}
-                  >
-                    <div className="font-extrabold text-sm text-[#1F2430]">
-                      Auto-QM (Everyone Draws!)
-                    </div>
-                    <p className="text-xs text-[#525B6E] mt-0.5">
-                      App secretly picks the word &amp; Fake Artist so every single player gets a marker!
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRoleMode('classic-qm');
-                      playClick(soundEnabled);
-                    }}
-                    className={`p-3.5 rounded-xl border-2 text-left transition ${
-                      roleMode === 'classic-qm'
-                        ? 'bg-[#FEF2F2] border-[#DC2626]'
-                        : 'bg-[#FAF7F2] border-[#E5DFD3] hover:bg-white'
-                    }`}
-                  >
-                    <div className="font-extrabold text-sm text-[#1F2430]">
-                      Classic Question Master ({roster[qmIndex % roster.length]?.name ?? 'QM'})
-                    </div>
-                    <p className="text-xs text-[#525B6E] mt-0.5">
-                      1 rotating QM picks/enters the word and teams up with the Fake Artist (+2 pts each!).
-                    </p>
-                  </button>
-                </div>
-              </div>
-
-              {/* Category Deck Picker OR Classic QM Custom Word */}
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-2">
-                  Drawing Word Category ({FAKE_ARTIST_WORDS.length} Curated Words)
-                </p>
+          <div className="space-y-3">
+            <StageCard
+              title={`Ready to Draw (${drawingArtists.length} Artists)`}
+              hint={
+                sync.isLiveRoom
+                  ? `Live roles deal privately to all ${sync.members.length} phones.`
+                  : 'Grab unique colored markers and deal secret roles.'
+              }
+              accentColor={game.accentColor}
+              footer={
+                <PrimaryButton
+                  fullWidth
+                  size="lg"
+                  tone="coral"
+                  disabled={drawingArtists.length < minArtistsRequired}
+                  icon={<Sparkles className="w-5 h-5" />}
+                  onClick={startDealingRound}
+                >
+                  {sync.isLiveRoom
+                    ? `Deal Secret Roles (${drawingArtists.length} Phones)`
+                    : `Deal Secret Roles (${drawingArtists.length} Artists)`}
+                </PrimaryButton>
+              }
+            >
+              <div className="space-y-3">
+                {/* Compact Artist Chips */}
                 <div className="flex flex-wrap gap-1.5">
-                  {['All', ...FAKE_ARTIST_CATEGORIES].map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => {
-                        setCategoryFilter(cat);
-                        playClick(soundEnabled);
-                      }}
-                      className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
-                        categoryFilter === cat
-                          ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                          : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-
-                {roleMode === 'classic-qm' && (
-                  <div className="mt-4 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#92400E]">
-                      <Crown className="w-4 h-4 text-[#D97706]" />
-                      Optional: {currentQm?.name} Can Type a Custom Category &amp; Secret Word (leave blank for random)
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <input
-                        type="text"
-                        value={customCategory}
-                        onChange={(e) => setCustomCategory(e.target.value)}
-                        placeholder="Custom Category (e.g. Movie)"
-                        className="px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
-                      />
-                      <div className="relative flex items-center">
-                        <input
-                          type={showCustomWord ? 'text' : 'password'}
-                          value={customWord}
-                          onChange={(e) => setCustomWord(e.target.value)}
-                          placeholder="Secret Word (hidden from bystanders)"
-                          className="w-full px-3 py-2 pr-16 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowCustomWord((v) => !v)}
-                          className="absolute right-2 px-2 py-1 rounded-lg text-[11px] font-bold bg-[#FAF7F2] border border-[#D3C9B8] text-[#1F2430] hover:bg-[#EAE1D3]"
-                        >
-                          {showCustomWord ? 'Hide' : 'Show'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Artist Roster & Unique Marker Colors */}
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] flex items-center gap-1.5">
-                    <Palette className="w-4 h-4 text-[#DC2626]" />
-                    {sync.isLiveRoom
-                      ? 'Connected Live Table Artists (Synced automatically)'
-                      : 'Artists & Unique Dry-Erase Marker Colors (Tap dot to change color)'}
-                  </p>
-                  <span className="text-xs font-bold text-[#525B6E]">5–12 players ideal</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
                   {roster.map((p) => {
                     const col = getMarkerColor(p.colorId);
                     const isQm = currentQm?.id === p.id;
                     return (
-                      <div
+                      <span
                         key={p.id}
-                        className="flex items-center gap-2 p-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3]"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border bg-[#FAF7F2] text-xs font-bold text-[#1F2430]"
+                        style={{ borderColor: col.borderHex }}
                       >
-                        <button
-                          type="button"
-                          onClick={() => !sync.isLiveRoom && cycleArtistColor(p.id)}
-                          className="w-7 h-7 rounded-full shrink-0 border-2 border-white shadow-sm transition hover:scale-105"
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
                           style={{ backgroundColor: col.hex }}
-                          title={`Marker: ${col.name}`}
-                          aria-label={`Change marker color for ${p.name}`}
                         />
-                        {sync.isLiveRoom ? (
-                          <span className="flex-1 text-sm font-bold text-[#1F2430] truncate px-1">
-                            {p.name}
+                        {p.name}
+                        {isQm && (
+                          <span className="px-1 rounded bg-[#FEF3C7] text-[#92400E] text-[10px] font-extrabold">
+                            QM
                           </span>
-                        ) : (
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+
+                {drawingArtists.length < minArtistsRequired && (
+                  <p className="text-xs font-bold text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-3 py-2">
+                    Need at least {minArtistsRequired} drawing artists — add a player or use Auto-QM.
+                  </p>
+                )}
+              </div>
+            </StageCard>
+
+            {/* Progressive Disclosure: Mode, Categories, Custom Word & Artist Editor */}
+            <OptionsDisclosure
+              summary={[
+                roleMode === 'auto-qm' ? 'Auto-QM' : 'Classic QM',
+                categoryFilter,
+                'Edit Artists',
+              ]}
+            >
+              <ChoicePills
+                label="Question Master"
+                size="sm"
+                options={[
+                  { value: 'auto-qm' as RoleMode, label: 'Auto-QM (All Draw)' },
+                  {
+                    value: 'classic-qm' as RoleMode,
+                    label: `Classic QM (${roster[qmIndex % roster.length]?.name ?? 'QM'})`,
+                  },
+                ]}
+                value={roleMode}
+                onChange={(v) => {
+                  setRoleMode(v);
+                  playClick(soundEnabled);
+                }}
+                accentColor="#DC2626"
+              />
+
+              <ChoicePills
+                label="Category"
+                size="sm"
+                options={['All', ...FAKE_ARTIST_CATEGORIES].map((cat) => ({
+                  value: cat,
+                  label: cat,
+                }))}
+                value={categoryFilter}
+                onChange={(cat) => {
+                  setCategoryFilter(cat);
+                  playClick(soundEnabled);
+                }}
+              />
+
+              {roleMode === 'classic-qm' && (
+                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 space-y-2">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#92400E] flex items-center gap-1">
+                    <Crown className="w-3.5 h-3.5 text-[#D97706]" />
+                    Optional Custom Word ({currentQm?.name})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={customCategory}
+                      onChange={(e) => setCustomCategory(e.target.value)}
+                      placeholder="Custom Category"
+                      className="px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
+                    />
+                    <div className="relative flex items-center">
+                      <input
+                        type={showCustomWord ? 'text' : 'password'}
+                        value={customWord}
+                        onChange={(e) => setCustomWord(e.target.value)}
+                        placeholder="Secret Word"
+                        className="w-full px-3 py-2 pr-14 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCustomWord((v) => !v)}
+                        className="absolute right-1.5 px-2 py-1 rounded-lg text-[10px] font-bold bg-[#FAF7F2] border border-[#D3C9B8] text-[#1F2430]"
+                      >
+                        {showCustomWord ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Artist Editor */}
+              {!sync.isLiveRoom && (
+                <div className="space-y-2">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] flex items-center gap-1.5">
+                    <Palette className="w-3.5 h-3.5 text-[#DC2626]" />
+                    Artists &amp; Marker Colors
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {roster.map((p) => {
+                      const col = getMarkerColor(p.colorId);
+                      return (
+                        <div
+                          key={p.id}
+                          className="flex items-center gap-2 p-1.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => cycleArtistColor(p.id)}
+                            className="w-6 h-6 rounded-full shrink-0 border-2 border-white shadow-xs"
+                            style={{ backgroundColor: col.hex }}
+                            aria-label={`Change marker color for ${p.name}`}
+                          />
                           <input
                             type="text"
                             value={p.name}
@@ -931,301 +901,235 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
                               );
                             }}
                             aria-label="Artist name"
-                            className="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
+                            className="flex-1 min-w-0 px-2 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
                           />
-                        )}
-                        <span className="text-[10px] font-bold text-[#525B6E] hidden sm:inline">
-                          {isQm ? 'QM' : col.name.split(' ')[0]}
-                        </span>
-                        {!sync.isLiveRoom && roster.length > 4 && (
-                          <button
-                            type="button"
-                            onClick={() => removeArtist(p.id)}
-                            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#BE123C] hover:bg-white transition"
-                            title="Remove artist"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {!sync.isLiveRoom && roster.length < 12 && (
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newPlayerName}
-                      onChange={(e) => setNewPlayerName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') addArtist();
-                      }}
-                      placeholder="Add another artist (up to 12)…"
-                      className="flex-1 px-3.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
-                    />
-                    <button
-                      type="button"
-                      onClick={addArtist}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs text-white bg-[#1F2430] hover:bg-[#11151D] transition"
-                    >
-                      <Plus className="w-4 h-4" />
-                      Add
-                    </button>
+                          {roster.length > 4 && (
+                            <button
+                              type="button"
+                              onClick={() => removeArtist(p.id)}
+                              className="p-1 rounded-lg text-[#64748B] hover:text-[#BE123C]"
+                              title="Remove artist"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                )}
-              </div>
 
-              {drawingArtists.length < minArtistsRequired && (
-                <p className="text-xs font-bold text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-3.5 py-2 text-center">
-                  Need at least {minArtistsRequired} drawing artists to start — add another player or switch to Auto-QM!
-                </p>
+                  {roster.length < 12 && (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={newPlayerName}
+                        onChange={(e) => setNewPlayerName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') addArtist();
+                        }}
+                        placeholder="Add artist…"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
+                      />
+                      <PrimaryButton
+                        size="sm"
+                        tone="ink"
+                        icon={<Plus className="w-3.5 h-3.5" />}
+                        onClick={addArtist}
+                      >
+                        Add
+                      </PrimaryButton>
+                    </div>
+                  )}
+                </div>
               )}
 
-              <button
-                type="button"
-                disabled={drawingArtists.length < minArtistsRequired}
-                onClick={startDealingRound}
-                className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl font-extrabold text-base text-white bg-[#B91C1C] hover:bg-[#991B1B] disabled:bg-[#94A3B8] shadow-md transition"
-              >
-                <Sparkles className="w-5 h-5" />
-                {sync.isLiveRoom
-                  ? `Deal Secret Roles to ${drawingArtists.length} Connected Phones`
-                  : `Deal Secret Roles to ${drawingArtists.length} Artists`}
-              </button>
-            </div>
+              {showScoreStrip && (
+                <div className="pt-1">
+                  <SecondaryButton
+                    size="sm"
+                    variant="danger"
+                    icon={<RefreshCw className="w-3.5 h-3.5" />}
+                    onClick={resetMatch}
+                  >
+                    Reset Match Scores
+                  </SecondaryButton>
+                </div>
+              )}
+            </OptionsDisclosure>
           </div>
-        )
-      )}
+        ))}
 
-      {/* PHASE 2: SOLO MODE PASS-THE-PHONE PRIVACY CURTAIN ROLE DEALER */}
+      {/* ==================== STEP 2: DEAL ROLES (SOLO PASS-THE-PHONE) ==================== */}
       {!sync.isLiveRoom && phase === 'dealing' && qmNeedsSoloPeek && currentQm && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
-              Question Master Brief (Before Artist 1)
+        <PassPhoneCard
+          mode="tap"
+          playerName={currentQm.name}
+          stepBadge="Question Master"
+          markerColorId={currentQm.colorId}
+          title={`Pass to QM: ${currentQm.name}`}
+          hint="Announce ONLY the category aloud."
+          revealLabel={`Reveal Word (${currentQm.name})`}
+          doneLabel={`Hide & Pass to ${dealOrder[0]?.name ?? 'Artist 1'}`}
+          onDone={() => {
+            playClick(soundEnabled);
+            setQmNeedsSoloPeek(false);
+          }}
+          resetKey={`fa-qm-${roundNumber}`}
+        >
+          <div className="text-center py-2 space-y-2">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] text-xs font-extrabold">
+              <Crown className="w-3.5 h-3.5" /> Category: {activePrompt.category}
             </span>
-            <span className="text-xs font-bold text-[#525B6E]">
-              Announce ONLY the Category aloud!
-            </span>
-          </div>
-
-          <PrivacyCurtain
-            mode="tap"
-            playerName={currentQm.name}
-            markerColorId={currentQm.colorId}
-            title={`Hand Phone to Question Master: ${currentQm.name}`}
-            subtitle="Peek privately at this round’s Category and Secret Word so you can announce the Category and verify the Fake Artist’s guess!"
-            revealLabel={`Reveal Secret Word for QM ${currentQm.name}`}
-            doneLabel={`Hide & Pass to ${dealOrder[0]?.name ?? 'Artist 1'}`}
-            onDone={() => {
-              playClick(soundEnabled);
-              setQmNeedsSoloPeek(false);
-            }}
-            resetKey={`fa-qm-${roundNumber}`}
-          >
-            <div className="text-center py-2 min-h-[220px] flex flex-col items-center justify-center">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] text-xs font-extrabold uppercase tracking-wider mb-3">
-                <Crown className="w-3.5 h-3.5" /> Question Master • Category: {activePrompt.category}
-              </span>
-              <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                {activePrompt.word}
-              </div>
-              <p className="text-xs sm:text-sm text-[#525B6E] max-w-sm mx-auto mt-2">
-                Announce ONLY <strong>“{activePrompt.category}”</strong> aloud! You team up with the hidden Fake Artist for +2 points each if they survive or guess the word!
-              </p>
+            <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
+              {activePrompt.word}
             </div>
-          </PrivacyCurtain>
-        </div>
+          </div>
+        </PassPhoneCard>
       )}
 
       {!sync.isLiveRoom && phase === 'dealing' && !qmNeedsSoloPeek && currentDealingPlayer && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-              Dealing Artist {dealIndex + 1} of {dealOrder.length}
-            </span>
-            <span className="text-xs font-bold text-[#991B1B]">
-              1 Fake Artist is hidden among {dealOrder.length} cards
-            </span>
-          </div>
-
-          <PrivacyCurtain
-            mode="tap"
-            playerName={currentDealingPlayer.name}
-            markerColorId={currentDealingPlayer.colorId}
-            title={`Hand Phone to ${currentDealingPlayer.name}`}
-            subtitle="Make sure nobody else can see the screen! Tap below to view your secret gallery assignment."
-            revealLabel={`Reveal ${currentDealingPlayer.name}’s Role`}
-            doneLabel={
-              dealIndex + 1 < dealOrder.length
-                ? `Hide & Pass to ${dealOrder[dealIndex + 1].name}`
-                : 'Hide & Start Drawing!'
-            }
-            onDone={advanceDeal}
-            resetKey={`fa-deal-${roundNumber}-${dealIndex}`}
-          >
-            <div className="text-center py-2 min-h-[220px] flex flex-col items-center justify-center">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-3">
-                Category: <span className="text-[#1F2430]">{activePrompt.category}</span>
-              </div>
-
-              {currentDealingPlayer.id === fakeArtistId ? (
-                <div className="space-y-2">
-                  <div className="mx-auto w-16 h-16 rounded-2xl bg-[#FEF2F2] border-2 border-[#DC2626] flex items-center justify-center font-display text-4xl font-extrabold text-[#DC2626]">
-                    X
-                  </div>
-                  <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#B91C1C]">
-                    YOU ARE THE FAKE ARTIST!
-                  </div>
-                  <p className="text-xs sm:text-sm text-[#525B6E] max-w-sm mx-auto">
-                    You only know the category ({activePrompt.category}). Watch the strokes, blend in, and figure out what they’re drawing!
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="mx-auto w-16 h-16 rounded-2xl bg-[#ECFDF5] border-2 border-[#059669] flex items-center justify-center text-[#047857]">
-                    <PenTool className="w-8 h-8" />
-                  </div>
-                  <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                    {activePrompt.word}
-                  </div>
-                  <p className="text-xs sm:text-sm text-[#525B6E] max-w-sm mx-auto">
-                    You are a Real Artist! Prove you know the word without making it too easy for the Fake Artist to guess.
-                  </p>
-                </div>
-              )}
-
-              <div className="mt-4 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
-                <span
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: getMarkerColor(currentDealingPlayer.colorId).hex }}
-                />
-                Use your {getMarkerColor(currentDealingPlayer.colorId).name} marker!
-              </div>
+        <PassPhoneCard
+          mode="tap"
+          playerName={currentDealingPlayer.name}
+          stepBadge={`Artist ${dealIndex + 1} of ${dealOrder.length}`}
+          markerColorId={currentDealingPlayer.colorId}
+          title={`Pass to ${currentDealingPlayer.name}`}
+          hint="1 Fake Artist is hidden among the group."
+          revealLabel={`Reveal ${currentDealingPlayer.name}’s Role`}
+          doneLabel={
+            dealIndex + 1 < dealOrder.length
+              ? `Hide & Pass to ${dealOrder[dealIndex + 1].name}`
+              : 'Hide & Start Drawing'
+          }
+          onDone={advanceDeal}
+          resetKey={`fa-deal-${roundNumber}-${dealIndex}`}
+        >
+          <div className="text-center py-2 space-y-2.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-extrabold text-[#525B6E]">
+              Category: <span className="text-[#1F2430]">{activePrompt.category}</span>
             </div>
-          </PrivacyCurtain>
-        </div>
+
+            {currentDealingPlayer.id === fakeArtistId ? (
+              <div className="space-y-1.5">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FEF2F2] border-2 border-[#DC2626] flex items-center justify-center font-display text-3xl font-extrabold text-[#DC2626]">
+                  X
+                </div>
+                <div className="font-display text-2xl font-extrabold text-[#B91C1C]">
+                  YOU ARE THE FAKE ARTIST!
+                </div>
+                <p className="text-xs text-[#525B6E]">Blend in and deduce the secret word!</p>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="mx-auto w-12 h-12 rounded-2xl bg-[#ECFDF5] border-2 border-[#059669] flex items-center justify-center text-[#047857]">
+                  <PenTool className="w-6 h-6" />
+                </div>
+                <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
+                  {activePrompt.word}
+                </div>
+                <p className="text-xs text-[#525B6E]">Real Artist — prove it in 2 subtle strokes.</p>
+              </div>
+            )}
+
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#E5DFD3] text-xs font-bold text-[#1F2430]">
+              <span
+                className="w-2.5 h-2.5 rounded-full"
+                style={{ backgroundColor: getMarkerColor(currentDealingPlayer.colorId).hex }}
+              />
+              {getMarkerColor(currentDealingPlayer.colorId).name} marker
+            </div>
+          </div>
+        </PassPhoneCard>
       )}
 
-      {/* PHASE 3: 2-ROUND ONE-STROKE TURN TRACKER */}
+      {/* ==================== STEP 3: 2-ROUND ONE-STROKE DRAWING ==================== */}
       {viewPhase === 'drawing' && currentStrokePlayer && (
-        <div className="cardstock-card rounded-3xl overflow-hidden">
-          <div className="bg-[#FEF2F2] border-b border-[#FECACA] px-5 py-4 text-center">
-            <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#991B1B]">
-              Announced Category
-            </span>
-            <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-              {viewCategory}
-            </div>
-          </div>
-
-          <div className="p-5 sm:p-6 space-y-5">
-            {/* Round 1 vs Round 2 Progress */}
-            <div className="flex items-center justify-center gap-3">
-              <span
-                className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold border ${
-                  viewStrokeRound === 1
-                    ? 'bg-[#DC2626] text-white border-[#DC2626]'
-                    : 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                }`}
-              >
-                {viewStrokeRound === 1 ? '● Stroke Round 1 of 2' : '✓ Round 1 Done'}
-              </span>
-              <span
-                className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold border ${
-                  viewStrokeRound === 2
-                    ? 'bg-[#DC2626] text-white border-[#DC2626]'
-                    : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3]'
-                }`}
-              >
-                Stroke Round 2 of 2
-              </span>
-            </div>
-
-            {/* Active Artist Spotlight */}
+        <StageCard
+          eyebrow={`Category · Stroke Round ${viewStrokeRound} of 2`}
+          title={viewCategory}
+          accentColor={getMarkerColor(currentStrokePlayer.colorId).hex}
+          padding="compact"
+        >
+          <div className="space-y-4">
             <div
-              className="rounded-2xl border-2 p-5 text-center"
+              className="rounded-2xl border-2 p-4 text-center space-y-2"
               style={{
                 backgroundColor: getMarkerColor(currentStrokePlayer.colorId).softBg,
                 borderColor: getMarkerColor(currentStrokePlayer.colorId).hex,
               }}
             >
-              <div className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                {isMyTurnToDraw ? 'IT’S YOUR TURN AT THE WHITEBOARD!' : 'Up to the Whiteboard Now'}
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                {isMyTurnToDraw ? 'Your Turn at the Whiteboard' : 'Up to Draw Now'}
               </div>
-              <div className="mt-1 flex items-center justify-center gap-2.5">
+              <div className="flex items-center justify-center gap-2">
                 <span
-                  className="w-5 h-5 rounded-full border-2 border-white shadow"
+                  className="w-4 h-4 rounded-full border-2 border-white shadow-xs"
                   style={{ backgroundColor: getMarkerColor(currentStrokePlayer.colorId).hex }}
                 />
-                <span className="font-display text-3xl font-extrabold text-[#1F2430]">
+                <span className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
                   {currentStrokePlayer.name}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm font-semibold text-[#525B6E] mt-2">
-                Add <strong>ONE single continuous line</strong> in{' '}
-                <strong>{getMarkerColor(currentStrokePlayer.colorId).name}</strong> without lifting your marker!
+              <p className="text-xs font-semibold text-[#525B6E]">
+                1 continuous line in {getMarkerColor(currentStrokePlayer.colorId).name}.
               </p>
 
               {(sync.isHost || isMyTurnToDraw) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (sync.isGuest) {
-                      sync.sendAction('advance-stroke');
-                      playClick(soundEnabled);
-                    } else {
-                      advanceStroke();
-                    }
-                  }}
-                  className="mt-4 inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-extrabold text-sm text-white shadow-sm transition hover:brightness-95"
-                  style={{ backgroundColor: getMarkerColor(currentStrokePlayer.colorId).buttonBg }}
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  {viewStrokeRound === 2 && viewStrokeTurnIndex === viewDealOrder.length - 1
-                    ? 'Finish Drawing → Time to Vote!'
-                    : 'Stroke Done → Next Artist'}
-                </button>
+                <div className="pt-2">
+                  <PrimaryButton
+                    fullWidth
+                    size="lg"
+                    accentColor={getMarkerColor(currentStrokePlayer.colorId).buttonBg}
+                    icon={<CheckCircle2 className="w-4 h-4" />}
+                    onClick={() => {
+                      if (sync.isGuest) {
+                        sync.sendAction('advance-stroke');
+                        playClick(soundEnabled);
+                      } else {
+                        advanceStroke();
+                      }
+                    }}
+                  >
+                    {viewStrokeRound === 2 && viewStrokeTurnIndex === viewDealOrder.length - 1
+                      ? 'Finish Drawing → Vote'
+                      : 'Stroke Done → Next Artist'}
+                  </PrimaryButton>
+                </div>
               )}
             </div>
 
-            {/* Artist Turn Queue Pills */}
-            <div className="flex flex-wrap justify-center gap-2">
+            {/* Compact Artist Queue */}
+            <div className="flex flex-wrap justify-center gap-1.5">
               {viewDealOrder.map((a, i) => {
                 const col = getMarkerColor(a.colorId);
                 const doneThisRound = i < viewStrokeTurnIndex;
                 const active = i === viewStrokeTurnIndex;
                 return (
-                  <div
+                  <span
                     key={a.id}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${
                       active
-                        ? 'scale-105 shadow-sm'
+                        ? 'shadow-2xs'
                         : doneThisRound
-                          ? 'opacity-65 bg-[#FAF7F2] border-[#E5DFD3]'
+                          ? 'opacity-60 bg-[#FAF7F2] border-[#E5DFD3]'
                           : 'bg-white border-[#E5DFD3]'
                     }`}
                     style={
                       active
-                        ? {
-                            backgroundColor: col.softBg,
-                            borderColor: col.hex,
-                            color: col.softText,
-                          }
+                        ? { backgroundColor: col.softBg, borderColor: col.hex, color: col.softText }
                         : undefined
                     }
                   >
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: col.hex }} />
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: col.hex }} />
                     {a.name}
                     {doneThisRound && ' ✓'}
-                  </div>
+                  </span>
                 );
               })}
             </div>
 
             {sync.isHost && (
-              <div className="text-center pt-2 border-t border-[#E5DFD3]">
+              <div className="text-center">
                 <button
                   type="button"
                   onClick={() => {
@@ -1234,198 +1138,179 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
                   }}
                   className="text-xs font-bold text-[#525B6E] hover:text-[#1F2430] underline"
                 >
-                  Skip straight to Voting
+                  Skip to Voting
                 </button>
               </div>
             )}
           </div>
-        </div>
+        </StageCard>
       )}
 
-      {/* PHASE 4: 3-2-1 VOTE-OUT */}
+      {/* ==================== STEP 4: 3-2-1 VOTE ==================== */}
       {viewPhase === 'voting' && (
-        <div className="cardstock-card rounded-3xl p-5 sm:p-6 space-y-5">
-          <div className="text-center">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] mb-2">
-              <Vote className="w-3.5 h-3.5" />
-              Gallery Accusation
-            </span>
-            <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-              Who Is the Fake Artist?
-            </h3>
-            <p className="text-sm text-[#525B6E] mt-1">
-              Debate suspicious strokes, point simultaneously on 3-2-1, and {sync.isHost ? 'tap the accused player!' : 'Host will record the vote!'}
-            </p>
-          </div>
-
-          {viewVoteCountdown !== null && (
-            <div className="text-center">
-              <span className="inline-block px-6 py-3 rounded-2xl font-display text-2xl font-extrabold text-white bg-[#DC2626] shadow-md">
-                {viewVoteCountdown === 0 ? 'POINT NOW!!' : `${viewVoteCountdown}…`}
-              </span>
-            </div>
-          )}
-
-          {sync.isHost && (
-            <>
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={() => setVoteCountdown(3)}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl font-extrabold text-sm text-white bg-[#1F2430] hover:bg-[#11151D] shadow-sm transition"
-                >
-                  Start 3… 2… 1… POINT! Countdown
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {dealOrder.map((p) => {
-                  const col = getMarkerColor(p.colorId);
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => handleVoteSelection(p.id)}
-                      className="flex items-center justify-center gap-2 p-3.5 rounded-2xl border-2 bg-white hover:bg-[#FEF2F2] hover:border-[#DC2626] transition font-extrabold text-sm text-[#1F2430]"
-                      style={{ borderColor: col.borderHex }}
-                    >
-                      <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: col.hex }} />
-                      {p.name}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => handleVoteSelection('tie')}
-                className="w-full py-3 rounded-xl font-bold text-xs text-[#525B6E] bg-[#FAF7F2] border border-[#D3C9B8] hover:bg-[#EAE1D3] transition"
-              >
-                Votes Tied (Official Rule: Fake Artist Escapes &amp; Scores +2!)
-              </button>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* PHASE 5: FAKE ARTIST CAUGHT -> FINAL GUESS REDEMPTION! */}
-      {viewPhase === 'final-guess' && (
-        <div className="cardstock-card rounded-3xl p-6 text-center border-2 border-[#D97706] space-y-4">
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FFFBEB] border-2 border-[#D97706] text-[#B45309] flex items-center justify-center">
-            <AlertTriangle className="w-7 h-7" />
-          </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FEF3C7] text-[#92400E]">
-            CAUGHT RED-HANDED!
-          </span>
-          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-            {viewCaughtFakeName} WAS the Fake Artist!
-          </h3>
-          <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-            <strong>Final Chance Redemption:</strong> {viewCaughtFakeName} gets{' '}
-            <strong>ONE last guess</strong> at the Secret Word (Category:{' '}
-            <strong>{viewCategory}</strong>) to steal the victory!
-          </p>
-
-          {/* ZERO-LEAK: Only show word confirmation if NOT the Fake Artist! */}
-          {sync.isLiveRoom && myPrivate?.role === 'fake' ? (
-            <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3.5 max-w-sm mx-auto text-xs font-bold text-[#991B1B]">
-              You are the Fake Artist! State your final guess aloud and let the Real Artists confirm whether you nailed it!
-            </div>
-          ) : (
-            (!sync.isLiveRoom || (myPrivate && myPrivate.role !== 'fake' && myPrivate.word)) && (
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 max-w-sm mx-auto">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Secret Word Confirmation (Don’t say aloud until they guess!)
-                </div>
-                <details className="mt-1">
-                  <summary className="cursor-pointer text-xs font-extrabold text-[#1D4ED8] inline-flex items-center gap-1">
-                    <Eye className="w-3.5 h-3.5" /> Tap to Confirm Secret Word
-                  </summary>
-                  <div className="font-display text-2xl font-extrabold text-[#1F2430] mt-2">
-                    {sync.isLiveRoom ? myPrivate?.word : activePrompt.word}
-                  </div>
-                </details>
-              </div>
-            )
-          )}
-
-          {sync.isHost && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg mx-auto pt-2">
-              <button
-                type="button"
-                onClick={() => handleFinalGuessResolution(true)}
-                className="py-3.5 px-4 rounded-xl font-extrabold text-sm text-white bg-[#B91C1C] hover:bg-[#991B1B] shadow-sm transition"
-              >
-                They Guessed Right! (Fake{viewQmName ? ' & QM' : ''} +2)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleFinalGuessResolution(false)}
-                className="py-3.5 px-4 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
-              >
-                They Missed! (Real Artists +1 Each)
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* PHASE 6: ROUND OVER SUMMARY */}
-      {viewPhase === 'round-over' && viewRoundSummary && (
-        <div
-          className={`cardstock-card rounded-3xl p-6 text-center border-2 space-y-4 ${
-            viewRoundSummary.winners === 'artists' ? 'border-[#059669]' : 'border-[#DC2626]'
-          }`}
+        <StageCard
+          eyebrow="Gallery Accusation"
+          title="Who Is the Fake Artist?"
+          hint={
+            sync.isHost
+              ? 'Point on 3-2-1, then tap who got the most votes.'
+              : 'Point on 3-2-1 — Host records the vote.'
+          }
+          accentColor="#DC2626"
+          padding="compact"
         >
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${
-              viewRoundSummary.winners === 'artists'
-                ? 'bg-[#ECFDF5] text-[#065F46]'
-                : 'bg-[#FEF2F2] text-[#991B1B]'
-            }`}
-          >
-            {viewRoundSummary.winners === 'artists' ? (
-              <CheckCircle2 className="w-4 h-4" />
-            ) : (
-              <ShieldAlert className="w-4 h-4" />
+          <div className="space-y-3.5">
+            {viewVoteCountdown !== null && (
+              <div className="text-center">
+                <span className="inline-block px-6 py-2.5 rounded-2xl font-display text-2xl font-extrabold text-white bg-[#DC2626] shadow-sm">
+                  {viewVoteCountdown === 0 ? 'POINT NOW!!' : `${viewVoteCountdown}…`}
+                </span>
+              </div>
             )}
-            Round {viewRoundNumber} Result
-          </span>
 
-          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-            {viewRoundSummary.headline}
-          </h3>
-          <p className="text-sm text-[#525B6E] max-w-lg mx-auto">{viewRoundSummary.detail}</p>
-
-          <div className="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-2.5 rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold">
-            <span className="text-[#525B6E]">
-              Word: <strong className="text-[#1F2430]">{viewRevealedWord}</strong> ({viewCategory})
-            </span>
-            <span className="text-[#525B6E]">•</span>
-            <span className="text-[#991B1B]">
-              Fake Artist: <strong>{viewRevealedFakeName}</strong>
-            </span>
-            {viewAccusedName && (
+            {sync.isHost && (
               <>
-                <span className="text-[#525B6E]">•</span>
-                <span className="text-[#525B6E]">Accused: {viewAccusedName}</span>
+                <PrimaryButton
+                  fullWidth
+                  tone="ink"
+                  icon={<Vote className="w-4 h-4" />}
+                  onClick={() => setVoteCountdown(3)}
+                >
+                  Start 3… 2… 1… POINT!
+                </PrimaryButton>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {dealOrder.map((p) => {
+                    const col = getMarkerColor(p.colorId);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => handleVoteSelection(p.id)}
+                        className="flex items-center justify-center gap-2 p-3 rounded-xl border-2 bg-white hover:bg-[#FEF2F2] hover:border-[#DC2626] transition font-extrabold text-sm text-[#1F2430]"
+                        style={{ borderColor: col.borderHex }}
+                      >
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0"
+                          style={{ backgroundColor: col.hex }}
+                        />
+                        <span className="truncate">{p.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <SecondaryButton
+                  fullWidth
+                  variant="warm"
+                  size="sm"
+                  onClick={() => handleVoteSelection('tie')}
+                >
+                  Votes Tied (Fake Artist Escapes +2)
+                </SecondaryButton>
               </>
             )}
           </div>
+        </StageCard>
+      )}
 
-          {sync.isHost && (
-            <div className="pt-2 flex flex-wrap justify-center gap-3">
-              <button
-                type="button"
-                onClick={startNextRound}
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-              >
-                <Users className="w-4 h-4" />
-                Next Round (Fresh Word &amp; New Fake!)
-              </button>
-            </div>
-          )}
-        </div>
+      {/* ==================== STEP 5A: FINAL GUESS REDEMPTION ==================== */}
+      {viewPhase === 'final-guess' && (
+        <StageCard
+          eyebrow="Caught Red-Handed!"
+          title={`${viewCaughtFakeName} Was the Fake Artist!`}
+          hint={`One final guess at the "${viewCategory}" secret word to steal the round.`}
+          accentColor="#D97706"
+          padding="compact"
+        >
+          <div className="space-y-3.5">
+            {sync.isLiveRoom && myPrivate?.role === 'fake' ? (
+              <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3 text-xs font-bold text-[#991B1B] text-center">
+                Say your final guess aloud!
+              </div>
+            ) : (
+              (!sync.isLiveRoom || (myPrivate && myPrivate.role !== 'fake' && myPrivate.word)) && (
+                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 text-center">
+                  <details>
+                    <summary className="cursor-pointer text-xs font-extrabold text-[#1D4ED8] inline-flex items-center gap-1">
+                      <Eye className="w-3.5 h-3.5" /> Confirm Secret Word
+                    </summary>
+                    <div className="font-display text-2xl font-extrabold text-[#1F2430] mt-1.5">
+                      {sync.isLiveRoom ? myPrivate?.word : activePrompt.word}
+                    </div>
+                  </details>
+                </div>
+              )
+            )}
+
+            {sync.isHost && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <PrimaryButton
+                  fullWidth
+                  tone="coral"
+                  icon={<AlertTriangle className="w-4 h-4" />}
+                  onClick={() => handleFinalGuessResolution(true)}
+                >
+                  Guessed Right! (Fake{viewQmName ? ' & QM' : ''} +2)
+                </PrimaryButton>
+                <PrimaryButton
+                  fullWidth
+                  tone="emerald"
+                  icon={<CheckCircle2 className="w-4 h-4" />}
+                  onClick={() => handleFinalGuessResolution(false)}
+                >
+                  Missed! (Real Artists +1)
+                </PrimaryButton>
+              </div>
+            )}
+          </div>
+        </StageCard>
+      )}
+
+      {/* ==================== STEP 5B: ROUND OVER ==================== */}
+      {viewPhase === 'round-over' && viewRoundSummary && (
+        <RoundEndCard
+          eyebrow={`Round ${viewRoundNumber} Result`}
+          title={viewRoundSummary.headline}
+          detail={viewRoundSummary.detail}
+          tone={viewRoundSummary.winners === 'artists' ? 'emerald' : 'coral'}
+          icon={
+            viewRoundSummary.winners === 'artists' ? (
+              <CheckCircle2 className="w-5 h-5" />
+            ) : (
+              <ShieldAlert className="w-5 h-5" />
+            )
+          }
+          primaryAction={{
+            label: 'Next Round',
+            onClick: startNextRound,
+            icon: <Users className="w-4 h-4" />,
+            disabled: !sync.isHost,
+          }}
+          secondaryAction={
+            sync.isHost
+              ? {
+                  label: 'Reset Match',
+                  onClick: resetMatch,
+                  icon: <RefreshCw className="w-4 h-4" />,
+                }
+              : undefined
+          }
+        >
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+            <span className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] border border-[#E5DFD3] text-[#1F2430]">
+              Word: {viewRevealedWord} ({viewCategory})
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B]">
+              Fake: {viewRevealedFakeName}
+            </span>
+            {viewAccusedName && (
+              <span className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] border border-[#E5DFD3] text-[#525B6E]">
+                Accused: {viewAccusedName}
+              </span>
+            )}
+          </div>
+        </RoundEndCard>
       )}
     </div>
   );

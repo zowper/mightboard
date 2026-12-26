@@ -2,7 +2,6 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
-  Crown,
   DoorOpen,
   Eye,
   EyeOff,
@@ -13,13 +12,21 @@ import {
   Send,
   Shield,
   Shuffle,
-  Sparkles,
   Target,
   Trophy,
-  Users,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
-import { PrivacyCurtain } from '../../components/PrivacyCurtain';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  OptionsDisclosure,
+  PassPhoneCard,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playBuzzer, playChime, playClick } from '../../utils/audio';
@@ -98,7 +105,6 @@ function createBoard(
       'trapdoor',
     ];
   } else {
-    // Co-op Mode: 9 Emerald Targets, 14 Neutral, 2 Trapdoors in 6 Turns
     rawRoles = [
       ...Array<TileRole>(9).fill('emerald'),
       ...Array<TileRole>(14).fill('neutral'),
@@ -132,7 +138,6 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
   soundEnabled,
 }) => {
   const sync = useGameSync<CodenamesPublicState, CodenamesPrivateState>(game.id);
@@ -146,13 +151,11 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
   const [outcome, setOutcome] = useState<WinOutcome>(null);
   const [awardedPlayerIds, setAwardedPlayerIds] = useState<string[]>([]);
 
-  // Spymaster & Live Table settings
   const [spymasterIds, setSpymasterIds] = useState<string[]>([]);
   const [guestsCanTapTiles, setGuestsCanTapTiles] = useState(true);
   const [showKeyOverlayOnGrid, setShowKeyOverlayOnGrid] = useState(true);
   const [curtainKey, setCurtainKey] = useState(0);
 
-  // Clue input state (shared for Host & Guest Spymasters)
   const [clueWord, setClueWord] = useState('');
   const [clueCount, setClueCount] = useState<string>('2');
 
@@ -215,7 +218,6 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
           setActiveTeam((prev) => (prev === 'red' ? 'blue' : 'red'));
         }
       } else {
-        // Co-op Team Mode
         if (tileRole === 'trapdoor') {
           setOutcome({ winner: 'none', reason: 'trapdoor' });
           playBuzzer(soundEnabled);
@@ -235,7 +237,6 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
         if (tileRole === 'emerald') {
           playChime(soundEnabled);
         } else {
-          // Neutral ends the turn and consumes 1 turn
           playClick(soundEnabled);
           setCoopTurnsLeft((prev) => {
             const nextTurns = Math.max(0, prev - 1);
@@ -299,7 +300,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
     [soundEnabled]
   );
 
-  // Host receives guest actions (claim Spymaster, submit clue, tap tile if Operative)
+  // Host receives guest actions
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.onAction((from, type, payload) => {
@@ -371,7 +372,6 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
     guestsCanTapTiles,
   ]);
 
-  // Derived remaining counters for Host/Solo
   const hostCounts = useMemo(() => {
     const redLeft = board.roles.filter((r, i) => r === 'red' && !revealed[i]).length;
     const blueLeft = board.roles.filter((r, i) => r === 'blue' && !revealed[i]).length;
@@ -380,8 +380,8 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
   }, [board.roles, revealed]);
 
   const renderMiniKeycard = (roles: TileRole[], revealedFlags: boolean[], curMode: CodenamesMode) => (
-    <div className="space-y-3">
-      <div className="grid grid-cols-5 gap-1.5 max-w-[260px] mx-auto">
+    <div className="space-y-2.5">
+      <div className="grid grid-cols-5 gap-1.5 max-w-[240px] mx-auto">
         {roles.map((role, i) => {
           const style = ROLE_KEY_STYLE[role];
           const isRev = revealedFlags[i];
@@ -409,32 +409,32 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
         })}
       </div>
 
-      {/* Legend */}
-      <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold">
+      <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold">
         {curMode === 'teams' ? (
           <>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#B91C1C]" /> Red
+              <span className="w-2 h-2 rounded-sm bg-[#B91C1C]" /> Red
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#1D4ED8]" /> Blue
+              <span className="w-2 h-2 rounded-sm bg-[#1D4ED8]" /> Blue
             </span>
           </>
         ) : (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#047857]" /> Emerald Target
+            <span className="w-2 h-2 rounded-sm bg-[#047857]" /> Target
           </span>
         )}
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F5EFE6] text-[#525B6E] border border-[#D3C9B8]">
-          <span className="w-2.5 h-2.5 rounded-sm bg-[#E7DFD1] border border-[#C9BFA9]" /> Neutral
+          <span className="w-2 h-2 rounded-sm bg-[#E7DFD1] border border-[#C9BFA9]" /> Neutral
         </span>
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F3F4F6] text-[#1F2430] border border-[#D1D5DB]">
-          <span className="w-2.5 h-2.5 rounded-sm bg-[#1F2430]" /> Trapdoor
+          <span className="w-2 h-2 rounded-sm bg-[#1F2430]" /> Trapdoor
         </span>
       </div>
     </div>
   );
 
+  // Mobile-safe 5x5 word grid: prevents long words (WATERMELON, MUSTACHE, etc.) from overflowing at 390px!
   const renderWordGrid = (params: {
     words: string[];
     revealedFlags: boolean[];
@@ -448,20 +448,21 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
       params;
 
     return (
-      <div className="cardstock-card rounded-2xl p-3 sm:p-4">
-        <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+      <div className="cardstock-card rounded-2xl p-2 sm:p-4">
+        <div className="grid grid-cols-5 gap-1 sm:gap-2">
           {words.map((word, idx) => {
             const isRev = revealedFlags[idx];
             const revRole = visibleRoles[idx];
             const spyRole =
               !isRev && showKeyOverlayOnGrid && spymasterKeycard ? spymasterKeycard[idx] : null;
+            const isLongWord = word.length >= 9;
 
             if (isRev && revRole) {
               const style = ROLE_KEY_STYLE[revRole];
               return (
                 <div
                   key={`${word}-${idx}`}
-                  className="min-h-[60px] sm:min-h-[78px] rounded-xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center text-center shadow-inner transition"
+                  className="min-w-0 overflow-hidden min-h-[54px] sm:min-h-[76px] rounded-lg sm:rounded-xl border-2 px-1 py-1 sm:p-2 flex flex-col items-center justify-center text-center shadow-inner transition"
                   style={{
                     backgroundColor: style.bg,
                     borderColor: style.border,
@@ -469,44 +470,48 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
                   }}
                 >
                   {revRole === 'trapdoor' ? (
-                    <DoorOpen className="w-4 h-4 mb-0.5 opacity-95" />
+                    <DoorOpen className="w-3.5 h-3.5 mb-0.5 shrink-0" />
                   ) : revRole === 'emerald' ? (
-                    <Target className="w-3.5 h-3.5 mb-0.5 opacity-90" />
+                    <Target className="w-3 h-3 mb-0.5 shrink-0" />
                   ) : null}
-                  <span className="font-extrabold text-[10px] sm:text-xs md:text-sm tracking-wide leading-tight break-words uppercase">
+                  <span
+                    className={`w-full font-extrabold leading-[1.1] uppercase break-words [overflow-wrap:anywhere] ${
+                      isLongWord
+                        ? 'text-[8.5px] min-[400px]:text-[9.5px] sm:text-xs'
+                        : 'text-[9.5px] min-[400px]:text-[10.5px] sm:text-xs md:text-sm'
+                    }`}
+                  >
                     {word}
-                  </span>
-                  <span className="text-[9px] font-bold uppercase tracking-wider opacity-85 mt-0.5">
-                    {style.label}
                   </span>
                 </div>
               );
             }
 
-            // End of game reveal of remaining unrevealed tiles (faded preview)
             if (gameOver && revRole) {
               const style = ROLE_KEY_STYLE[revRole];
               return (
                 <div
                   key={`${word}-${idx}`}
-                  className="min-h-[60px] sm:min-h-[78px] rounded-xl border-2 border-dashed p-1.5 sm:p-2 flex flex-col items-center justify-center text-center opacity-70"
+                  className="min-w-0 overflow-hidden min-h-[54px] sm:min-h-[76px] rounded-lg sm:rounded-xl border-2 border-dashed px-1 py-1 sm:p-2 flex flex-col items-center justify-center text-center opacity-70"
                   style={{
                     backgroundColor: style.bg,
                     borderColor: style.border,
                     color: style.text,
                   }}
                 >
-                  <span className="font-extrabold text-[10px] sm:text-xs md:text-sm tracking-wide leading-tight break-words uppercase">
+                  <span
+                    className={`w-full font-extrabold leading-[1.1] uppercase break-words [overflow-wrap:anywhere] ${
+                      isLongWord
+                        ? 'text-[8.5px] min-[400px]:text-[9.5px] sm:text-xs'
+                        : 'text-[9.5px] min-[400px]:text-[10.5px] sm:text-xs md:text-sm'
+                    }`}
+                  >
                     {word}
-                  </span>
-                  <span className="text-[9px] font-bold uppercase tracking-wider opacity-85 mt-0.5">
-                    {style.label}
                   </span>
                 </div>
               );
             }
 
-            // Unrevealed active tile (optionally ringed with Spymaster hint border)
             const spyStyle = spyRole ? ROLE_KEY_STYLE[spyRole] : null;
             return (
               <button
@@ -514,9 +519,9 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
                 type="button"
                 disabled={!canTap}
                 onClick={() => onTap(idx)}
-                className={`min-h-[60px] sm:min-h-[78px] rounded-xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center text-center transition relative ${
+                className={`min-w-0 overflow-hidden min-h-[54px] sm:min-h-[76px] rounded-lg sm:rounded-xl border-2 px-1 py-1 sm:p-2 flex flex-col items-center justify-center text-center transition relative ${
                   canTap
-                    ? 'bg-[#FAF7F2] hover:bg-white hover:shadow-md active:scale-[0.98]'
+                    ? 'bg-[#FAF7F2] hover:bg-white hover:shadow-sm active:scale-[0.97]'
                     : 'bg-[#FAF7F2] cursor-default'
                 }`}
                 style={{
@@ -526,12 +531,18 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
               >
                 {spyStyle && (
                   <span
-                    className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full border border-white"
+                    className="absolute top-1 right-1 w-2 h-2 rounded-full border border-white"
                     style={{ backgroundColor: spyStyle.bg }}
                     title={`Spymaster Key: ${spyStyle.label}`}
                   />
                 )}
-                <span className="font-extrabold text-[10px] sm:text-xs md:text-sm tracking-wide text-[#1F2430] leading-tight break-words uppercase">
+                <span
+                  className={`w-full font-extrabold text-[#1F2430] leading-[1.1] uppercase break-words [overflow-wrap:anywhere] ${
+                    isLongWord
+                      ? 'text-[8.5px] min-[400px]:text-[9.5px] sm:text-xs'
+                      : 'text-[9.5px] min-[400px]:text-[10.5px] sm:text-xs md:text-sm'
+                  }`}
+                >
                   {word}
                 </span>
               </button>
@@ -554,142 +565,105 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
     const isRedWin = curOutcome.winner === 'red';
     const isBlueWin = curOutcome.winner === 'blue';
 
-    const bannerBg = isRedWin
-      ? '#FEF2F2'
-      : isBlueWin
-        ? '#EFF6FF'
-        : isCoopWin
-          ? '#ECFDF5'
-          : '#F3F4F6';
-    const bannerBorder = isRedWin
-      ? '#B91C1C'
-      : isBlueWin
-        ? '#1D4ED8'
-        : isCoopWin
-          ? '#047857'
-          : '#1F2430';
-
     const headline =
       curMode === 'teams'
         ? isTrapdoorLoss
-          ? `TRAPDOOR OPENED! ${isRedWin ? 'Red' : 'Blue'} Team Wins!`
-          : `${isRedWin ? 'Red' : 'Blue'} Team Found All Agents!`
+          ? `Trapdoor! ${isRedWin ? 'Red' : 'Blue'} Team Wins!`
+          : `${isRedWin ? 'Red' : 'Blue'} Team Wins!`
         : isCoopWin
-          ? 'Mission Accomplished! All 9 Emerald Targets Found!'
+          ? 'All 9 Targets Found!'
           : isTrapdoorLoss
-            ? 'TRAPDOOR OPENED! Mission Failed!'
-            : 'Out of Turns! Try Another Grid!';
+            ? 'Trapdoor Opened — Mission Failed'
+            : 'Out of Turns!';
 
     return (
-      <div
-        className="cardstock-card rounded-2xl p-5 sm:p-6 border-2 text-center space-y-3"
-        style={{ backgroundColor: bannerBg, borderColor: bannerBorder }}
+      <RoundEndCard
+        eyebrow={isTrapdoorLoss ? 'Trapdoor Triggered' : 'Board Complete'}
+        title={headline}
+        tone={isRedWin ? 'coral' : isBlueWin ? 'cobalt' : isCoopWin ? 'emerald' : 'neutral'}
+        icon={isTrapdoorLoss ? <DoorOpen className="w-5 h-5" /> : <Trophy className="w-5 h-5" />}
+        primaryAction={
+          showHostControls
+            ? {
+                label: 'Deal Fresh 5×5 Grid',
+                onClick: () => startNewBoard(mode),
+                icon: <Shuffle className="w-4 h-4" />,
+              }
+            : { label: 'Waiting for Host…', onClick: () => {}, disabled: true }
+        }
       >
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#1F2430] text-white">
-          {isTrapdoorLoss ? (
-            <DoorOpen className="w-4 h-4" />
-          ) : (
-            <Trophy className="w-4 h-4 text-[#FBBF24]" />
-          )}
-          {isTrapdoorLoss ? 'Trapdoor Triggered' : 'Board Complete'}
-        </div>
-        <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-          {headline}
-        </h3>
-
-        {showHostControls && (
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
-            {players.length > 0 && curOutcome.winner !== 'none' && (
-              <div className="w-full space-y-2 pb-2">
-                <p className="text-xs font-bold text-[#525B6E]">
-                  Award +3 victory points in Scorekeeper:
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                  {curMode === 'coop' ? (
+        {showHostControls && players.length > 0 && curOutcome.winner !== 'none' && (
+          <div className="space-y-2">
+            <p className="text-xs font-bold text-[#525B6E]">Award +3 victory pts:</p>
+            <div className="flex flex-wrap gap-1.5">
+              {curMode === 'coop' ? (
+                <PrimaryButton
+                  size="sm"
+                  tone="emerald"
+                  disabled={awardedPlayerIds.length >= players.length}
+                  icon={
+                    awardedPlayerIds.length >= players.length ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : (
+                      <Trophy className="w-3.5 h-3.5" />
+                    )
+                  }
+                  onClick={() => {
+                    players.forEach((p) => {
+                      if (!awardedPlayerIds.includes(p.id)) {
+                        awardPoints(p.id, 3, 'Codenames Co-op Victory');
+                      }
+                    });
+                    setAwardedPlayerIds(players.map((p) => p.id));
+                    playChime(soundEnabled);
+                  }}
+                >
+                  {awardedPlayerIds.length >= players.length
+                    ? 'Awarded +3 to All'
+                    : '+3 to All Players'}
+                </PrimaryButton>
+              ) : (
+                players.map((p) => {
+                  const col = getMarkerColor(p.colorId);
+                  const done = awardedPlayerIds.includes(p.id);
+                  return (
                     <button
+                      key={p.id}
                       type="button"
-                      disabled={awardedPlayerIds.length >= players.length}
+                      disabled={done}
                       onClick={() => {
-                        players.forEach((p) => {
-                          if (!awardedPlayerIds.includes(p.id)) {
-                            awardPoints(p.id, 3, 'Codenames Co-op Victory');
-                          }
-                        });
-                        setAwardedPlayerIds(players.map((p) => p.id));
-                        playChime(soundEnabled);
+                        awardPoints(
+                          p.id,
+                          3,
+                          `Codenames ${isRedWin ? 'Red' : 'Blue'} Team Win`
+                        );
+                        setAwardedPlayerIds((prev) => [...prev, p.id]);
+                        playClick(soundEnabled);
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-60 transition"
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                        done
+                          ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                          : 'bg-white text-[#1F2430] hover:bg-[#FAF7F2]'
+                      }`}
+                      style={done ? undefined : { borderColor: col.borderHex }}
                     >
-                      {awardedPlayerIds.length >= players.length ? (
-                        <Check className="w-3.5 h-3.5" />
+                      {done ? (
+                        <Check className="w-3.5 h-3.5 text-[#047857]" />
                       ) : (
-                        <Trophy className="w-3.5 h-3.5" />
+                        <span
+                          className="w-2.5 h-2.5 rounded-full"
+                          style={{ backgroundColor: col.hex }}
+                        />
                       )}
-                      {awardedPlayerIds.length >= players.length
-                        ? 'Awarded +3 pts to All Players!'
-                        : 'Award +3 pts to All Players'}
+                      {done ? `${p.name} (+3)` : `+3 ${p.name}`}
                     </button>
-                  ) : (
-                    players.map((p) => {
-                      const col = getMarkerColor(p.colorId);
-                      const done = awardedPlayerIds.includes(p.id);
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          disabled={done}
-                          onClick={() => {
-                            awardPoints(
-                              p.id,
-                              3,
-                              `Codenames ${isRedWin ? 'Red' : 'Blue'} Team Win`
-                            );
-                            setAwardedPlayerIds((prev) => [...prev, p.id]);
-                            playClick(soundEnabled);
-                          }}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                            done
-                              ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                              : 'bg-white text-[#1F2430] hover:bg-[#FAF7F2]'
-                          }`}
-                          style={done ? undefined : { borderColor: col.borderHex }}
-                        >
-                          {done ? (
-                            <Check className="w-3.5 h-3.5 text-[#047857]" />
-                          ) : (
-                            <span
-                              className="w-2.5 h-2.5 rounded-full"
-                              style={{ backgroundColor: col.hex }}
-                            />
-                          )}
-                          {done ? `${p.name} (+3)` : `+3 ${p.name}`}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => startNewBoard(mode)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-            >
-              <Shuffle className="w-4 h-4" />
-              Deal Fresh 5×5 Grid
-            </button>
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <Trophy className="w-4 h-4 text-[#B45309]" />
-              Scoreboard
-            </button>
+                  );
+                })
+              )}
+            </div>
           </div>
         )}
-      </div>
+      </RoundEndCard>
     );
   };
 
@@ -700,15 +674,15 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Table · Room {sync.roomCode}
+        <StageCard accentColor={game.accentColor}>
+          <div className="py-6 text-center space-y-2">
+            <Radio className="w-7 h-7 text-[#1D4ED8] mx-auto animate-pulse" />
+            <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
+              Syncing Codenames Grid…
+            </h3>
+            <p className="text-xs text-[#525B6E]">Room {sync.roomCode}</p>
           </div>
-          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Syncing Codenames 5×5 Grid…
-          </h3>
-        </div>
+        </StageCard>
       );
     }
 
@@ -730,175 +704,162 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
     };
 
     return (
-      <div className="space-y-5">
-        {/* Guest Top Bar */}
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3.5 h-3.5" />
-              Live · {pub.mode === 'teams' ? 'Teams' : 'Co-op'}
-            </span>
-            {pub.mode === 'teams' ? (
-              <>
-                <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
-                  Red Left: {Math.max(0, totalRed - redFound)}
-                </span>
-                <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-                  Blue Left: {Math.max(0, totalBlue - blueFound)}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                  Targets Left: {Math.max(0, 9 - emeraldFound)}
-                </span>
-                <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                  Turns Left: {pub.coopTurnsLeft}
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => sync.sendAction('toggle-spymaster')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
-                amSpymaster
-                  ? 'bg-[#6D28D9] text-white hover:bg-[#5B21B6]'
-                  : 'bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              {amSpymaster ? 'Spymaster Active (Switch to Operative)' : 'Claim Spymaster Keycard'}
-            </button>
-          </div>
-        </div>
-
-        {/* Turn Banner */}
-        {!pub.outcome && (
-          <div
-            className="rounded-2xl px-4 py-3 border-2 flex flex-wrap items-center justify-between gap-2"
-            style={{
-              backgroundColor:
-                pub.activeTeam === 'red'
-                  ? '#FEF2F2'
-                  : pub.activeTeam === 'blue'
-                    ? '#EFF6FF'
-                    : '#ECFDF5',
-              borderColor:
-                pub.activeTeam === 'red'
-                  ? '#B91C1C'
-                  : pub.activeTeam === 'blue'
-                    ? '#1D4ED8'
-                    : '#047857',
-            }}
-          >
-            <span className="text-sm font-extrabold text-[#1F2430]">
-              {pub.mode === 'teams'
-                ? `${pub.activeTeam === 'red' ? 'Red' : 'Blue'} Team's Turn`
-                : `Co-op Turn · ${pub.coopTurnsLeft} Turns Remaining`}
-              {pub.clues[0]
-                ? ` · Latest Clue: ${pub.clues[0].word} — ${pub.clues[0].count}`
-                : ''}
-            </span>
-            {pub.guestsCanTapTiles && !amSpymaster && (
-              <button
-                type="button"
+      <div className="space-y-3">
+        <CompactScoreStrip
+          items={
+            pub.mode === 'teams'
+              ? [
+                  {
+                    label: 'Red',
+                    value: Math.max(0, totalRed - redFound),
+                    dotColor: '#B91C1C',
+                    tone: pub.activeTeam === 'red' && !pub.outcome ? 'coral' : 'neutral',
+                  },
+                  {
+                    label: 'Blue',
+                    value: Math.max(0, totalBlue - blueFound),
+                    dotColor: '#1D4ED8',
+                    tone: pub.activeTeam === 'blue' && !pub.outcome ? 'cobalt' : 'neutral',
+                  },
+                ]
+              : [
+                  {
+                    label: 'Targets',
+                    value: Math.max(0, 9 - emeraldFound),
+                    tone: 'emerald',
+                  },
+                  { label: 'Turns', value: pub.coopTurnsLeft, tone: 'amber' },
+                ]
+          }
+          right={
+            !pub.outcome && pub.guestsCanTapTiles && !amSpymaster ? (
+              <SecondaryButton
+                size="sm"
+                icon={<Flag className="w-3.5 h-3.5" />}
                 onClick={() => sync.sendAction('pass-turn')}
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
               >
-                <Flag className="w-3.5 h-3.5" />
                 End Turn
-              </button>
-            )}
+              </SecondaryButton>
+            ) : undefined
+          }
+        />
+
+        {pub.clues[0] && !pub.outcome && (
+          <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] px-3 py-2 text-xs font-extrabold text-[#1F2430] flex items-center justify-between">
+            <span>
+              Latest Clue: {pub.clues[0].word} — {pub.clues[0].count}
+            </span>
+            <span className="text-[#525B6E]">
+              {pub.activeTeam === 'red'
+                ? 'Red Turn'
+                : pub.activeTeam === 'blue'
+                  ? 'Blue Turn'
+                  : 'Co-op'}
+            </span>
           </div>
         )}
 
         {renderOutcomeBanner(pub.outcome, pub.mode, false)}
-
-        {/* Guest Spymaster Private Keycard */}
-        {amSpymaster && priv?.keycard && (
-          <div className="cardstock-card rounded-2xl p-4 sm:p-5 border-2 border-[#6D28D9] space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[#6D28D9]" />
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#5B21B6]">
-                  Private Spymaster Keycard (Only on Your Phone)
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowKeyOverlayOnGrid((v) => !v)}
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE] hover:bg-[#EDE9FE] transition"
-              >
-                {showKeyOverlayOnGrid ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                {showKeyOverlayOnGrid ? 'Hide Grid Hints' : 'Show Grid Hints'}
-              </button>
-            </div>
-
-            {renderMiniKeycard(priv.keycard, pub.revealed, pub.mode)}
-
-            {/* Spymaster Clue Submission */}
-            {!pub.outcome && (
-              <form
-                onSubmit={handleGuestClueSubmit}
-                className="pt-3 border-t border-[#E5DFD3] flex flex-wrap items-center gap-2"
-              >
-                <input
-                  type="text"
-                  value={clueWord}
-                  onChange={(e) => setClueWord(e.target.value)}
-                  placeholder="Enter 1-word clue..."
-                  className="flex-1 min-w-[140px] px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#6D28D9]"
-                />
-                <select
-                  value={clueCount}
-                  onChange={(e) => setClueCount(e.target.value)}
-                  aria-label="Clue number"
-                  className="px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold"
-                >
-                  {CLUE_COUNTS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="submit"
-                  disabled={!clueWord.trim()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-50 transition"
-                >
-                  <Send className="w-4 h-4" />
-                  Post Clue
-                </button>
-              </form>
-            )}
-          </div>
-        )}
 
         {/* 5x5 Word Grid */}
         {renderWordGrid({
           words: pub.words,
           revealedFlags: pub.revealed,
           visibleRoles: pub.revealedRoles,
-          spymasterKeycard: amSpymaster ? priv?.keycard ?? null : null,
+          spymasterKeycard: amSpymaster ? (priv?.keycard ?? null) : null,
           canTap: Boolean(pub.guestsCanTapTiles && !amSpymaster && !pub.outcome),
           onTap: (idx) => sync.sendAction('reveal-tile', { idx }),
           gameOver: pub.outcome !== null,
         })}
 
-        {/* Clue Log */}
+        {/* Spymaster Keycard or Claim Button */}
+        {amSpymaster && priv?.keycard ? (
+          <StageCard
+            eyebrow="Private Spymaster Keycard"
+            accentColor="#6D28D9"
+            headerAction={
+              <div className="flex items-center gap-1.5">
+                <SecondaryButton
+                  size="sm"
+                  icon={
+                    showKeyOverlayOnGrid ? (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )
+                  }
+                  onClick={() => setShowKeyOverlayOnGrid((v) => !v)}
+                >
+                  {showKeyOverlayOnGrid ? 'Hide Hints' : 'Grid Hints'}
+                </SecondaryButton>
+                <SecondaryButton
+                  size="sm"
+                  variant="warm"
+                  onClick={() => sync.sendAction('toggle-spymaster')}
+                >
+                  Operative
+                </SecondaryButton>
+              </div>
+            }
+          >
+            <div className="space-y-3">
+              {renderMiniKeycard(priv.keycard, pub.revealed, pub.mode)}
+
+              {!pub.outcome && (
+                <form
+                  onSubmit={handleGuestClueSubmit}
+                  className="pt-3 border-t border-[#EDE7DC] flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={clueWord}
+                    onChange={(e) => setClueWord(e.target.value)}
+                    placeholder="1-WORD CLUE"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#6D28D9]"
+                  />
+                  <select
+                    value={clueCount}
+                    onChange={(e) => setClueCount(e.target.value)}
+                    aria-label="Clue number"
+                    className="px-2.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold"
+                  >
+                    {CLUE_COUNTS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <PrimaryButton
+                    type="submit"
+                    tone="plum"
+                    size="sm"
+                    disabled={!clueWord.trim()}
+                    icon={<Send className="w-3.5 h-3.5" />}
+                  >
+                    Post
+                  </PrimaryButton>
+                </form>
+              )}
+            </div>
+          </StageCard>
+        ) : (
+          <PrimaryButton
+            fullWidth
+            tone="plum"
+            icon={<KeyRound className="w-4 h-4" />}
+            onClick={() => sync.sendAction('toggle-spymaster')}
+          >
+            Claim Spymaster Keycard
+          </PrimaryButton>
+        )}
+
         {pub.clues.length > 0 && (
-          <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-2.5">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-              Clue History
-            </h4>
-            <div className="flex flex-wrap gap-2">
+          <CollapsiblePanel title="Clue Log" badge={pub.clues.length}>
+            <div className="flex flex-wrap gap-1.5">
               {pub.clues.map((c) => (
                 <span
                   key={c.id}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-extrabold border"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold border"
                   style={{
                     backgroundColor:
                       c.team === 'red' ? '#FEF2F2' : c.team === 'blue' ? '#EFF6FF' : '#ECFDF5',
@@ -909,11 +870,10 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
                   }}
                 >
                   {c.word} — {c.count}
-                  {c.byName ? <span className="font-semibold opacity-75">({c.byName})</span> : null}
                 </span>
               ))}
             </div>
-          </div>
+          </CollapsiblePanel>
         )}
       </div>
     );
@@ -931,138 +891,84 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Top Mode & Controls Bar */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Mode Toggle */}
-          <div className="inline-flex rounded-xl p-1 bg-[#F5EFE6] border border-[#E5DFD3]">
-            <button
-              type="button"
-              onClick={() => {
-                if (mode !== 'teams') startNewBoard('teams');
-              }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                mode === 'teams'
-                  ? 'bg-[#1D4ED8] text-white shadow-sm'
-                  : 'text-[#1F2430] hover:bg-white/70'
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              Teams (Red vs Blue)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (mode !== 'coop') startNewBoard('coop');
-              }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                mode === 'coop'
-                  ? 'bg-[#047857] text-white shadow-sm'
-                  : 'text-[#1F2430] hover:bg-white/70'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Co-op (9 in 6 Turns)
-            </button>
-          </div>
-
-          {/* Right Action Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => startNewBoard(mode)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <Shuffle className="w-3.5 h-3.5" />
-              New 5×5 Grid
-            </button>
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE] transition"
-            >
-              <Trophy className="w-3.5 h-3.5" />
-              Scoreboard
-            </button>
-          </div>
-        </div>
-
-        {/* Remaining Counters & Active Turn Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5DFD3]">
-          <div className="flex flex-wrap items-center gap-2">
-            {mode === 'teams' ? (
-              <>
-                <span
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${
-                    activeTeam === 'red' && !outcome
-                      ? 'bg-[#B91C1C] text-white border-[#991B1B] shadow-sm'
-                      : 'bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]'
-                  }`}
-                >
-                  {activeTeam === 'red' && !outcome && <Crown className="w-3.5 h-3.5" />}
-                  Red Remaining: {hostCounts.redLeft}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition ${
-                    activeTeam === 'blue' && !outcome
-                      ? 'bg-[#1D4ED8] text-white border-[#1E40AF] shadow-sm'
-                      : 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]'
-                  }`}
-                >
-                  {activeTeam === 'blue' && !outcome && <Crown className="w-3.5 h-3.5" />}
-                  Blue Remaining: {hostCounts.blueLeft}
-                </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3]">
-                  <DoorOpen className="w-3.5 h-3.5 text-[#1F2430]" />1 Trapdoor
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#047857] text-white shadow-sm">
-                  <Target className="w-3.5 h-3.5" />
-                  Emerald Targets Left: {hostCounts.emeraldLeft} / 9
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                  Turns Remaining: {coopTurnsLeft} / 6
-                </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3]">
-                  <DoorOpen className="w-3.5 h-3.5 text-[#1F2430]" />2 Trapdoors
-                </span>
-              </>
-            )}
-          </div>
-
-          {!outcome && (
-            <button
-              type="button"
+    <div className="space-y-3">
+      {/* Compact Score Strip + Pass Turn */}
+      <CompactScoreStrip
+        items={
+          mode === 'teams'
+            ? [
+                {
+                  label: 'Red',
+                  value: hostCounts.redLeft,
+                  dotColor: '#B91C1C',
+                  tone: activeTeam === 'red' && !outcome ? 'coral' : 'neutral',
+                },
+                {
+                  label: 'Blue',
+                  value: hostCounts.blueLeft,
+                  dotColor: '#1D4ED8',
+                  tone: activeTeam === 'blue' && !outcome ? 'cobalt' : 'neutral',
+                },
+              ]
+            : [
+                { label: 'Targets', value: `${hostCounts.emeraldLeft}/9`, tone: 'emerald' },
+                { label: 'Turns', value: `${coopTurnsLeft}/6`, tone: 'amber' },
+              ]
+        }
+        right={
+          !outcome ? (
+            <PrimaryButton
+              size="sm"
+              tone={
+                mode === 'teams' ? (activeTeam === 'red' ? 'coral' : 'cobalt') : 'amber'
+              }
+              icon={<Flag className="w-3.5 h-3.5" />}
               onClick={passTurn}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-extrabold text-white bg-[#B45309] hover:bg-[#92400E] shadow-sm transition"
             >
-              <Flag className="w-3.5 h-3.5" />
               {mode === 'teams'
-                ? `Pass Turn to ${activeTeam === 'red' ? 'Blue' : 'Red'}`
-                : 'End Co-op Turn (-1 Turn)'}
-            </button>
-          )}
-        </div>
+                ? `${activeTeam === 'red' ? 'Red' : 'Blue'} · Pass`
+                : 'End Turn'}
+            </PrimaryButton>
+          ) : undefined
+        }
+      />
 
-        {/* Live Room Spymaster Seat Assignment */}
+      {/* Options Disclosure */}
+      <OptionsDisclosure
+        summary={[
+          mode === 'teams' ? 'Teams' : 'Co-op',
+          'New Grid',
+          clues.length > 0 ? `${clues.length} Clues` : 'Clue Log',
+        ]}
+      >
+        <ChoicePills
+          label="Game Mode"
+          value={mode}
+          onChange={(next) => {
+            if (next !== mode) startNewBoard(next);
+          }}
+          accentColor={game.accentColor}
+          size="sm"
+          options={[
+            { value: 'teams', label: 'Teams (Red vs Blue)' },
+            { value: 'coop', label: 'Co-op (9 in 6 Turns)' },
+          ]}
+        />
+
         {sync.isLiveRoom && (
-          <div className="pt-2 border-t border-[#E5DFD3] space-y-2">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#5B21B6]">
-                <KeyRound className="w-3.5 h-3.5" />
-                Live Spymaster Seats (Tap to Send Private Keycard):
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                Live Spymaster Seats
               </span>
-              <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[#525B6E] cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1F2430] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={guestsCanTapTiles}
                   onChange={(e) => setGuestsCanTapTiles(e.target.checked)}
                   className="rounded border-[#D3C9B8]"
                 />
-                Operatives can tap tiles
+                Operatives tap tiles
               </label>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -1073,7 +979,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
                     key={m.id}
                     type="button"
                     onClick={() => toggleSpymasterMember(m.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border transition ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
                       isSpy
                         ? 'bg-[#6D28D9] text-white border-[#5B21B6]'
                         : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
@@ -1081,19 +987,46 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
                   >
                     <Shield className="w-3 h-3" />
                     {m.name}
-                    {isSpy ? ' · Spymaster' : ''}
+                    {isSpy ? ' · Spy' : ''}
                   </button>
                 );
               })}
             </div>
           </div>
         )}
-      </div>
 
-      {/* Victory / Trapdoor Banner */}
+        <div className="flex flex-wrap gap-2">
+          <SecondaryButton
+            size="sm"
+            icon={<Shuffle className="w-3.5 h-3.5" />}
+            onClick={() => startNewBoard(mode)}
+          >
+            New 5×5 Grid
+          </SecondaryButton>
+
+          {revealed.some(Boolean) && !outcome && (
+            <SecondaryButton
+              size="sm"
+              variant="danger"
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setRevealed(Array<boolean>(25).fill(false));
+                setActiveTeam(mode === 'teams' ? board.startingTeam : 'coop');
+                setCoopTurnsLeft(6);
+                setClues([]);
+                playClick(soundEnabled);
+              }}
+            >
+              Reset Reveals
+            </SecondaryButton>
+          )}
+        </div>
+      </OptionsDisclosure>
+
+      {/* Victory / Trapdoor Card */}
       {renderOutcomeBanner(outcome, mode, true)}
 
-      {/* Main 5×5 Grid */}
+      {/* 5×5 Word Grid Immediately Above the Fold */}
       {renderWordGrid({
         words: board.words,
         revealedFlags: revealed,
@@ -1104,32 +1037,87 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
         gameOver: outcome !== null,
       })}
 
-      {/* Clue Input & History + Spymaster Keycard Drawer */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Clue Log Panel */}
-        <div className="lg:col-span-7 cardstock-card rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-lg font-bold text-[#1F2430]">Clue Log</h3>
-            <span className="text-xs font-bold text-[#525B6E]">
-              {clues.length} clue{clues.length === 1 ? '' : 's'} logged
-            </span>
-          </div>
+      {/* Spymaster Keycard Sheet */}
+      {sync.isLiveRoom ? (
+        hostIsSpymaster ? (
+          <StageCard
+            eyebrow="Your Spymaster Keycard"
+            accentColor="#6D28D9"
+            headerAction={
+              <div className="flex items-center gap-1.5">
+                <SecondaryButton
+                  size="sm"
+                  icon={
+                    showKeyOverlayOnGrid ? (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )
+                  }
+                  onClick={() => setShowKeyOverlayOnGrid((v) => !v)}
+                >
+                  {showKeyOverlayOnGrid ? 'Hide Hints' : 'Grid Hints'}
+                </SecondaryButton>
+                <SecondaryButton
+                  size="sm"
+                  variant="warm"
+                  onClick={() => toggleSpymasterMember(hostId)}
+                >
+                  Operative
+                </SecondaryButton>
+              </div>
+            }
+          >
+            {renderMiniKeycard(board.roles, revealed, mode)}
+          </StageCard>
+        ) : (
+          <PrimaryButton
+            fullWidth
+            tone="plum"
+            icon={<KeyRound className="w-4 h-4" />}
+            onClick={() => toggleSpymasterMember(hostId)}
+          >
+            Claim Spymaster Keycard
+          </PrimaryButton>
+        )
+      ) : (
+        <PassPhoneCard
+          mode="hold"
+          markerColorId="plum"
+          resetKey={curtainKey}
+          title="Spymaster Keycard"
+          hint={
+            mode === 'teams'
+              ? `${board.startingTeam === 'red' ? 'Red' : 'Blue'} starts (9 words). Hold to peek.`
+              : 'Co-op · 9 Emerald Targets. Hold to peek.'
+          }
+          revealLabel="Spymaster Keycard (Hold to Peek)"
+        >
+          {renderMiniKeycard(board.roles, revealed, mode)}
+        </PassPhoneCard>
+      )}
 
-          <form onSubmit={handleHostClueSubmit} className="flex flex-wrap items-center gap-2">
+      {/* Collapsible Clue Log */}
+      <CollapsiblePanel
+        title="Clue Log"
+        badge={clues.length > 0 ? clues.length : undefined}
+      >
+        <div className="space-y-3">
+          <form onSubmit={handleHostClueSubmit} className="flex items-center gap-2">
             <input
               type="text"
               value={clueWord}
               onChange={(e) => setClueWord(e.target.value)}
               disabled={outcome !== null}
               placeholder="ONE-WORD CLUE"
-              className="flex-1 min-w-[160px] px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+              className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
             />
             <select
               value={clueCount}
               onChange={(e) => setClueCount(e.target.value)}
               disabled={outcome !== null}
               aria-label="Clue count"
-              className="px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold"
+              className="px-2.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold"
             >
               {CLUE_COUNTS.map((c) => (
                 <option key={c} value={c}>
@@ -1137,27 +1125,23 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
                 </option>
               ))}
             </select>
-            <button
+            <PrimaryButton
               type="submit"
+              tone="cobalt"
+              size="sm"
               disabled={!clueWord.trim() || outcome !== null}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 shadow-sm transition"
+              icon={<Send className="w-3.5 h-3.5" />}
             >
-              <Send className="w-4 h-4" />
-              Log Clue
-            </button>
+              Log
+            </PrimaryButton>
           </form>
 
-          {clues.length === 0 ? (
-            <p className="text-xs text-[#525B6E] bg-[#FAF7F2] border border-[#E5DFD3] rounded-xl p-3">
-              Spymasters give a <strong>one-word clue + number</strong> (e.g.{' '}
-              <strong>OCEAN — 3</strong>). Operatives tap tiles above to reveal!
-            </p>
-          ) : (
-            <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+          {clues.length > 0 && (
+            <div className="space-y-1.5 max-h-44 overflow-y-auto">
               {clues.map((c) => (
                 <div
                   key={c.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-bold"
+                  className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold"
                   style={{
                     backgroundColor:
                       c.team === 'red' ? '#FEF2F2' : c.team === 'blue' ? '#EFF6FF' : '#ECFDF5',
@@ -1167,7 +1151,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
                       c.team === 'red' ? '#991B1B' : c.team === 'blue' ? '#1E40AF' : '#065F46',
                   }}
                 >
-                  <span className="font-extrabold tracking-wide">
+                  <span className="font-extrabold">
                     {c.team === 'red' ? 'RED' : c.team === 'blue' ? 'BLUE' : 'CO-OP'} · {c.word} —{' '}
                     {c.count}
                   </span>
@@ -1177,93 +1161,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
             </div>
           )}
         </div>
-
-        {/* Spymaster Keycard Panel */}
-        <div className="lg:col-span-5">
-          {sync.isLiveRoom ? (
-            hostIsSpymaster ? (
-              <div className="cardstock-card rounded-2xl p-5 border-2 border-[#6D28D9] space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#5B21B6]">
-                    <KeyRound className="w-4 h-4" />
-                    Your Spymaster Keycard
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowKeyOverlayOnGrid((v) => !v)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]"
-                  >
-                    {showKeyOverlayOnGrid ? (
-                      <EyeOff className="w-3.5 h-3.5" />
-                    ) : (
-                      <Eye className="w-3.5 h-3.5" />
-                    )}
-                    {showKeyOverlayOnGrid ? 'Hide Grid Hints' : 'Show Grid Hints'}
-                  </button>
-                </div>
-                {renderMiniKeycard(board.roles, revealed, mode)}
-              </div>
-            ) : (
-              <div className="cardstock-card rounded-2xl p-5 bg-[#FAF7F2] text-center space-y-3">
-                <KeyRound className="w-7 h-7 text-[#6D28D9] mx-auto" />
-                <h4 className="font-display text-lg font-bold text-[#1F2430]">
-                  Operative View Active
-                </h4>
-                <p className="text-xs text-[#525B6E]">
-                  Your keycard is hidden so you can guess fairly! Tap your name above to become a
-                  Spymaster if you&apos;re giving clues this round.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => toggleSpymasterMember(hostId)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] transition"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  Switch to Spymaster View
-                </button>
-              </div>
-            )
-          ) : (
-            <PrivacyCurtain
-              mode="hold"
-              markerColorId="plum"
-              resetKey={curtainKey}
-              title="Spymaster 5×5 Keycard"
-              subtitle="Spymasters press & hold to privately peek at the color map — release anytime to lock instantly!"
-              revealLabel="Hold to Peek Keycard"
-            >
-              <div className="space-y-3">
-                <p className="text-center text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  {mode === 'teams'
-                    ? `${board.startingTeam === 'red' ? 'Red' : 'Blue'} Starts (9 words)`
-                    : 'Co-op Keycard · 9 Emerald Targets · 2 Trapdoors'}
-                </p>
-                {renderMiniKeycard(board.roles, revealed, mode)}
-              </div>
-            </PrivacyCurtain>
-          )}
-        </div>
-      </div>
-
-      {/* Reset Board Helper Footer */}
-      {revealed.some(Boolean) && !outcome && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => {
-              setRevealed(Array<boolean>(25).fill(false));
-              setActiveTeam(mode === 'teams' ? board.startingTeam : 'coop');
-              setCoopTurnsLeft(6);
-              setClues([]);
-              playClick(soundEnabled);
-            }}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#525B6E] hover:text-[#1F2430] transition"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset Reveals on Current Grid
-          </button>
-        </div>
-      )}
+      </CollapsiblePanel>
     </div>
   );
 };

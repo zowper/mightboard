@@ -4,7 +4,6 @@ import {
   Check,
   Clock,
   Eye,
-  Fish,
   Play,
   Plus,
   Radio,
@@ -18,6 +17,17 @@ import {
   Wand2,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playBuzzer, playChime, playClick, playTick, unlockAudio } from '../../utils/audio';
@@ -72,29 +82,31 @@ const ROUND_META: Record<
 > = {
   1: {
     title: 'Round 1: Describe It',
-    badge: 'Taboo Style',
-    rule: 'Use any words to describe the slip — no saying any part of the prompt, rhyming, or spelling!',
+    badge: 'Taboo',
+    rule: 'Describe with any words — no saying parts of the slip, rhyming, or spelling.',
     accent: '#BE123C',
     softBg: '#FFF1F2',
     border: '#FECDD3',
   },
   2: {
     title: 'Round 2: Charades',
-    badge: 'Acting Only!',
-    rule: 'Zero words, zero sounds! Act out the exact same slips from Round 1 using only gestures & faces!',
+    badge: 'Charades',
+    rule: 'Zero words, zero sounds — act out the exact same slips!',
     accent: '#047857',
     softBg: '#ECFDF5',
     border: '#A7F3D0',
   },
   3: {
-    title: 'Round 3: One Word Only!',
-    badge: 'Single Word!',
-    rule: 'Say strictly ONE single word per slip! Lean on the hilarious inside jokes from Rounds 1 & 2!',
+    title: 'Round 3: One Word',
+    badge: '1 Word',
+    rule: 'Say strictly ONE single word per slip.',
     accent: '#6D28D9',
     softBg: '#F5F3FF',
     border: '#DDD6FE',
   },
 };
+
+const WIZARD_STEPS = ['Fill Bowl', 'Play Turn', 'Transition'];
 
 function shuffleArray<T>(arr: readonly T[]): T[] {
   const copy = [...arr];
@@ -130,14 +142,14 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
   soundEnabled,
 }) => {
   const sync = useGameSync<FishbowlPublicState, FishbowlPrivateState>(game.id);
 
-  // Master bowl (EXACT SAME slips reused across Round 1, Round 2, and Round 3!)
+  // Master bowl (exact same slips reused across Rounds 1, 2, 3)
   const [masterBowl, setMasterBowl] = useState<BowlSlip[]>([]);
   const [remainingBowl, setRemainingBowl] = useState<BowlSlip[]>([]);
+  const [quickFillSize, setQuickFillSize] = useState<20 | 30 | 40>(30);
   const [phase, setPhase] = useState<FishbowlPhase>('builder');
   const [round, setRound] = useState<RoundNumber>(1);
   const [activeTeam, setActiveTeam] = useState<TeamId>('coral');
@@ -211,45 +223,39 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
     sync.members.find((m) => m.id === effectiveClueGiverId)?.name ??
     (activeTeam === 'coral' ? 'Team Coral Player' : 'Team Cobalt Player');
 
-  const addSlipToBowl = useCallback(
-    (rawText: string, authorId?: string) => {
-      const clean = rawText.trim();
-      if (!clean) return false;
-      setMasterBowl((prev) => [
-        ...prev,
-        {
-          id: `slip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          text: clean,
-          authorId,
-        },
-      ]);
-      playClick(soundRef.current);
-      return true;
-    },
-    []
-  );
+  const addSlipToBowl = useCallback((rawText: string, authorId?: string) => {
+    const clean = rawText.trim();
+    if (!clean) return false;
+    setMasterBowl((prev) => [
+      ...prev,
+      {
+        id: `slip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        text: clean,
+        authorId,
+      },
+    ]);
+    playClick(soundRef.current);
+    return true;
+  }, []);
 
-  const autoFillBowlTo = (targetCount: number) => {
-    setMasterBowl((prev) => {
-      const existingLower = new Set(prev.map((s) => s.text.toLowerCase()));
-      const needed = Math.max(0, targetCount - prev.length);
-      if (needed === 0) return prev;
-      const curatedPool = shuffleArray(FISHBOWL_PROMPTS).filter(
-        (p) => !existingLower.has(p.text.toLowerCase())
-      );
-      const additions: BowlSlip[] = curatedPool.slice(0, needed).map((p) => ({
-        id: `curated-${p.id}-${Date.now()}`,
-        text: p.text,
-      }));
-      return [...prev, ...additions];
-    });
-    setJustAddedToast(`Bowl topped up to ${targetCount} slips!`);
-    playChime(soundEnabled);
+  const buildToppedUpBowl = (current: BowlSlip[], targetCount: number): BowlSlip[] => {
+    const existingLower = new Set(current.map((s) => s.text.toLowerCase()));
+    const needed = Math.max(0, targetCount - current.length);
+    if (needed === 0) return current;
+    const curatedPool = shuffleArray(FISHBOWL_PROMPTS).filter(
+      (p) => !existingLower.has(p.text.toLowerCase())
+    );
+    const additions: BowlSlip[] = curatedPool.slice(0, needed).map((p) => ({
+      id: `curated-${p.id}-${Date.now()}`,
+      text: p.text,
+    }));
+    return [...current, ...additions];
   };
 
-  const sealBowlAndStartRound1 = () => {
-    if (masterBowl.length < 4) return;
-    setRemainingBowl(shuffleArray(masterBowl));
+  const startWithBowl = (bowl: BowlSlip[]) => {
+    if (bowl.length < 4) return;
+    setMasterBowl(bowl);
+    setRemainingBowl(shuffleArray(bowl));
     setRound(1);
     setActiveTeam('coral');
     setScores({ coral: [0, 0, 0], cobalt: [0, 0, 0] });
@@ -263,10 +269,14 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
+  const quickStartBowl = (targetCount: number) => {
+    const filled = buildToppedUpBowl(masterBowl, targetCount);
+    startWithBowl(filled);
+  };
+
   const startTurn = (secondsOverride?: number) => {
     unlockAudio();
     const secs = secondsOverride ?? (carryOverSeconds > 0 ? carryOverSeconds : 60);
-    // Shuffle remaining slips at start of turn so order stays surprising
     setRemainingBowl((prev) => shuffleArray(prev));
     setRemainingSeconds(secs);
     setTimerEndAtMs(Date.now() + secs * 1000);
@@ -303,29 +313,24 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
       return;
     }
 
-    // LAST SLIP OF THE ROUND GUESSED!
     const secsLeftNow = timerEndAtMs
       ? Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000))
       : remainingSeconds;
     setTimerEndAtMs(null);
 
     if (round < 3) {
-      // Refill & reshuffle the EXACT SAME masterBowl for the next round!
       const nextRound = (round + 1) as RoundNumber;
       setRound(nextRound);
       setRemainingBowl(shuffleArray(masterBowl));
       setRemainingSeconds(secsLeftNow);
       if (secsLeftNow > 0) {
-        // Authentic Carry-Over Seconds: active team keeps remaining seconds into the next round!
         setCarryOverSeconds(secsLeftNow);
         setPhase('carryover');
       } else {
-        // 0s left right as they got the last slip -> switch team with fresh 60s
         setCarryOverSeconds(0);
         setPhase('turn-over');
       }
     } else {
-      // Round 3 cleared -> Grand Finale!
       setRemainingBowl([]);
       setCarryOverSeconds(0);
       setPhase('finished');
@@ -334,7 +339,6 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
 
   const handleSkip = useCallback(() => {
     if (phase !== 'playing' || remainingBowl.length <= 1) return;
-    // Put skipped slip back into the remaining bowl at a random non-front slot!
     const [skipped, ...others] = remainingBowl;
     const insertAt = Math.max(1, Math.floor(Math.random() * (others.length + 1)));
     const nextBowl = [...others.slice(0, insertAt), skipped, ...others.slice(insertAt)];
@@ -368,7 +372,7 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
-  // Host receives Guest actions (Bowl Builder slip submission, Claim Clue-Giver, Got It, Skip)
+  // Host receives Guest actions
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.onAction((from, type, payload) => {
@@ -448,54 +452,44 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
 
   const guestClockSecs = useSyncedSeconds(sync.publicState?.clock);
 
-  const renderScoreboardTable = (curScores: TeamRoundScores, curActiveTeam: TeamId, curRound: RoundNumber) => {
-    const coralTotal = curScores.coral[0] + curScores.coral[1] + curScores.coral[2];
-    const cobaltTotal = curScores.cobalt[0] + curScores.cobalt[1] + curScores.cobalt[2];
+  const renderRoundBreakdown = (
+    curScores: TeamRoundScores,
+    curActiveTeam: TeamId,
+    curRound: RoundNumber
+  ) => {
+    const cTotal = curScores.coral[0] + curScores.coral[1] + curScores.coral[2];
+    const bTotal = curScores.cobalt[0] + curScores.cobalt[1] + curScores.cobalt[2];
 
     return (
-      <div className="cardstock-card rounded-2xl overflow-hidden">
-        <div className="grid grid-cols-5 bg-[#FAF7F2] border-b border-[#E5DFD3] text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] px-4 py-2.5 text-center">
+      <div className="rounded-xl border border-[#E5DFD3] overflow-hidden">
+        <div className="grid grid-cols-5 bg-[#FAF7F2] border-b border-[#E5DFD3] text-[11px] font-extrabold uppercase text-[#525B6E] px-3 py-2 text-center">
           <div className="text-left">Team</div>
           <div className={curRound === 1 ? 'text-[#BE123C]' : ''}>R1</div>
           <div className={curRound === 2 ? 'text-[#047857]' : ''}>R2</div>
           <div className={curRound === 3 ? 'text-[#6D28D9]' : ''}>R3</div>
-          <div className="text-[#1F2430]">Total</div>
+          <div className="text-[#1F2430]">Tot</div>
         </div>
-
-        {/* Team Coral */}
         <div
-          className={`grid grid-cols-5 items-center px-4 py-3 text-center border-b border-[#E5DFD3] transition ${
+          className={`grid grid-cols-5 items-center px-3 py-2 text-center border-b border-[#E5DFD3] text-xs ${
             curActiveTeam === 'coral' ? 'bg-[#FFF1F2]' : 'bg-white'
           }`}
         >
-          <div className="text-left flex items-center gap-2 font-extrabold text-sm text-[#9F1239]">
-            <span className="w-3 h-3 rounded-full bg-[#E11D48] shrink-0" />
-            <span>Team Coral</span>
-          </div>
-          <div className="font-bold text-sm text-[#1F2430] tabular-nums">{curScores.coral[0]}</div>
-          <div className="font-bold text-sm text-[#1F2430] tabular-nums">{curScores.coral[1]}</div>
-          <div className="font-bold text-sm text-[#1F2430] tabular-nums">{curScores.coral[2]}</div>
-          <div className="font-display text-2xl font-extrabold text-[#BE123C] tabular-nums">
-            {coralTotal}
-          </div>
+          <div className="text-left font-extrabold text-[#9F1239]">Coral</div>
+          <div className="font-bold tabular-nums">{curScores.coral[0]}</div>
+          <div className="font-bold tabular-nums">{curScores.coral[1]}</div>
+          <div className="font-bold tabular-nums">{curScores.coral[2]}</div>
+          <div className="font-extrabold text-[#BE123C] tabular-nums">{cTotal}</div>
         </div>
-
-        {/* Team Cobalt */}
         <div
-          className={`grid grid-cols-5 items-center px-4 py-3 text-center transition ${
+          className={`grid grid-cols-5 items-center px-3 py-2 text-center text-xs ${
             curActiveTeam === 'cobalt' ? 'bg-[#EFF6FF]' : 'bg-white'
           }`}
         >
-          <div className="text-left flex items-center gap-2 font-extrabold text-sm text-[#1E40AF]">
-            <span className="w-3 h-3 rounded-full bg-[#2563EB] shrink-0" />
-            <span>Team Cobalt</span>
-          </div>
-          <div className="font-bold text-sm text-[#1F2430] tabular-nums">{curScores.cobalt[0]}</div>
-          <div className="font-bold text-sm text-[#1F2430] tabular-nums">{curScores.cobalt[1]}</div>
-          <div className="font-bold text-sm text-[#1F2430] tabular-nums">{curScores.cobalt[2]}</div>
-          <div className="font-display text-2xl font-extrabold text-[#1D4ED8] tabular-nums">
-            {cobaltTotal}
-          </div>
+          <div className="text-left font-extrabold text-[#1E40AF]">Cobalt</div>
+          <div className="font-bold tabular-nums">{curScores.cobalt[0]}</div>
+          <div className="font-bold tabular-nums">{curScores.cobalt[1]}</div>
+          <div className="font-bold tabular-nums">{curScores.cobalt[2]}</div>
+          <div className="font-extrabold text-[#1D4ED8] tabular-nums">{bTotal}</div>
         </div>
       </div>
     );
@@ -508,20 +502,19 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFEFF] text-[#155E75] border border-[#A5F3FC]">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Table · Room {sync.roomCode}
+        <StageCard title="Connecting to Fishbowl…" padding="normal">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#155E75]">
+            <Radio className="w-4 h-4 animate-pulse" />
+            Room {sync.roomCode}
           </div>
-          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Connecting to the Fishbowl…
-          </h3>
-        </div>
+        </StageCard>
       );
     }
 
     const rMeta = ROUND_META[pub.round];
     const amGiver = Boolean(priv?.isActiveClueGiver);
+    const gCoral = pub.scores.coral[0] + pub.scores.coral[1] + pub.scores.coral[2];
+    const gCobalt = pub.scores.cobalt[0] + pub.scores.cobalt[1] + pub.scores.cobalt[2];
 
     const handleGuestSlipSubmit = (e: React.FormEvent) => {
       e.preventDefault();
@@ -533,192 +526,165 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
     };
 
     return (
-      <div className="space-y-5">
-        {pub.phase !== 'builder' && renderScoreboardTable(pub.scores, pub.activeTeam, pub.round)}
+      <div className="space-y-3">
+        {pub.phase !== 'builder' && (
+          <CompactScoreStrip
+            left={`R${pub.round} · ${pub.remainingBowlCount} Left`}
+            items={[
+              {
+                label: 'Coral',
+                value: gCoral,
+                dotColor: '#E11D48',
+                highlight: pub.activeTeam === 'coral',
+              },
+              {
+                label: 'Cobalt',
+                value: gCobalt,
+                dotColor: '#2563EB',
+                highlight: pub.activeTeam === 'cobalt',
+              },
+            ]}
+          />
+        )}
 
-        {/* Guest Bowl Builder */}
         {pub.phase === 'builder' && (
-          <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFEFF] text-[#155E75] border border-[#A5F3FC]">
-                <Fish className="w-3.5 h-3.5" />
-                Bowl Builder · {pub.totalBowlCount} Slips in Bowl
-              </span>
-              <span className="text-xs font-bold text-[#047857]">
-                You added: {priv?.mySubmittedCount ?? 0}
-              </span>
-            </div>
-
-            <div>
-              <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                Toss Secret Slips Into the Fishbowl!
-              </h3>
-              <p className="text-xs text-[#525B6E] mt-1">
-                Add funny people, characters, animals, objects, or moments (1–3 words work best for
-                all 3 rounds!). Nobody sees your slips until they&apos;re drawn!
-              </p>
-            </div>
-
-            <form onSubmit={handleGuestSlipSubmit} className="flex flex-wrap gap-2">
+          <StageCard
+            title="Toss Secret Slips Into the Bowl"
+            hint={`${pub.totalBowlCount} slips in bowl · You added ${priv?.mySubmittedCount ?? 0}`}
+            accentColor={game.accentColor}
+            padding="compact"
+          >
+            <form onSubmit={handleGuestSlipSubmit} className="flex gap-2">
               <input
                 type="text"
                 value={guestPromptInput}
                 onChange={(e) => setGuestPromptInput(e.target.value)}
-                placeholder="e.g. T-Rex Making a Bed, Soggy Waffle..."
-                className="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0E7490]"
+                placeholder="1–3 word prompt…"
+                className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0E7490]"
               />
-              <button
+              <PrimaryButton
                 type="submit"
+                tone="teal"
                 disabled={!guestPromptInput.trim()}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#0E7490] hover:bg-[#155E75] disabled:opacity-50 shadow-sm transition"
+                icon={<Send className="w-4 h-4" />}
               >
-                <Send className="w-4 h-4" />
-                Toss Into Bowl
-              </button>
+                Toss
+              </PrimaryButton>
             </form>
-          </div>
+          </StageCard>
         )}
 
-        {/* Guest Active Rounds */}
-        {pub.phase !== 'builder' && (
-          <div className="cardstock-card rounded-2xl p-5 sm:p-6 text-center space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        {pub.phase === 'ready' && (
+          <StageCard
+            eyebrow={rMeta.title}
+            title={`${pub.activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'} Is Up`}
+            hint={rMeta.rule}
+            accentColor={rMeta.accent}
+            padding="compact"
+          >
+            <PrimaryButton
+              fullWidth
+              tone={amGiver ? 'emerald' : 'cobalt'}
+              icon={<Sparkles className="w-4 h-4" />}
+              onClick={() => sync.sendAction('claim-clue-giver')}
+            >
+              {amGiver ? '✓ You Are the Clue-Giver' : 'I’m Giving Clues'}
+            </PrimaryButton>
+          </StageCard>
+        )}
+
+        {pub.phase === 'playing' && (
+          <StageCard
+            eyebrow={`${rMeta.title} · ${pub.slipsGuessedThisTurn} guessed`}
+            accentColor={rMeta.accent}
+            padding="compact"
+            headerAction={
               <span
-                className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border"
-                style={{
-                  backgroundColor: rMeta.softBg,
-                  color: rMeta.accent,
-                  borderColor: rMeta.border,
-                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-display text-lg font-extrabold tabular-nums ${
+                  guestClockSecs <= 10 ? 'bg-[#B91C1C] text-white animate-pulse' : 'bg-[#1F2430] text-white'
+                }`}
               >
-                {rMeta.title} · {rMeta.badge}
+                <Timer className="w-4 h-4" />
+                {guestClockSecs}s
               </span>
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-                {pub.remainingBowlCount} / {pub.totalBowlCount} Slips Left
-              </span>
-            </div>
-
-            {pub.phase === 'ready' && (
-              <div className="py-4 space-y-3">
-                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                  {pub.activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'} Is Up!
-                </h3>
-                <p className="text-xs text-[#525B6E] max-w-md mx-auto">{rMeta.rule}</p>
-                <button
-                  type="button"
-                  onClick={() => sync.sendAction('claim-clue-giver')}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition ${
-                    amGiver
-                      ? 'bg-[#047857] text-white'
-                      : 'bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                  }`}
-                >
-                  <Sparkles className="w-4 h-4" />
-                  {amGiver ? 'You Are the Clue-Giver!' : 'Tap Here If You Are Giving Clues'}
-                </button>
-              </div>
-            )}
-
-            {pub.phase === 'playing' && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-center gap-3">
-                  <span
-                    className={`inline-flex items-center gap-2 px-5 py-2 rounded-full font-display text-2xl font-extrabold tabular-nums ${
-                      guestClockSecs <= 10
-                        ? 'bg-[#B91C1C] text-white animate-pulse'
-                        : 'bg-[#1F2430] text-white'
-                    }`}
-                  >
-                    <Timer className="w-5 h-5" />
-                    {guestClockSecs}s
-                  </span>
-                </div>
-
-                {pub.lastGuessedText && (
-                  <p className="text-xs font-extrabold text-[#047857]">
-                    Just Guessed: &ldquo;{pub.lastGuessedText}&rdquo; (+1!)
-                  </p>
-                )}
-
-                {amGiver && priv?.activeSlipText ? (
-                  <div className="space-y-4">
-                    <div className="whiteboard-frame rounded-2xl p-7">
-                      <p className="text-xs font-bold uppercase tracking-widest text-[#6B7280] mb-1">
-                        {rMeta.badge} — Your Secret Slip
-                      </p>
-                      <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] break-words">
-                        {priv.activeSlipText}
-                      </h2>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => sync.sendAction('got-it')}
-                        className="sm:col-span-2 py-4 px-6 rounded-2xl font-display text-xl font-extrabold text-white bg-[#047857] hover:bg-[#065F46] active:scale-[0.98] shadow-md transition flex items-center justify-center gap-2"
-                      >
-                        <Check className="w-6 h-6" />
-                        GOT IT! (+1)
-                      </button>
-                      <button
-                        type="button"
-                        disabled={pub.remainingBowlCount <= 1}
-                        onClick={() => sync.sendAction('skip')}
-                        className="py-4 px-5 rounded-2xl font-bold text-base text-[#1F2430] bg-white border-2 border-[#D3C9B8] hover:bg-[#F5EFE6] disabled:opacity-40 transition flex items-center justify-center gap-2"
-                      >
-                        <SkipForward className="w-5 h-5" />
-                        Put Back
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-2xl bg-[#FAF7F2] border-2 border-dashed border-[#D3C9B8] p-6 space-y-2">
-                    <Eye className="w-8 h-8 text-[#0E7490] mx-auto" />
-                    <h4 className="font-display text-xl font-extrabold text-[#1F2430]">
-                      {pub.activeClueGiverName} Is Up — Shout Out Guesses!
-                    </h4>
-                    <p className="text-xs text-[#525B6E]">
-                      Slips guessed this turn: <strong>{pub.slipsGuessedThisTurn}</strong>
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {pub.phase === 'carryover' && (
-              <div className="rounded-2xl bg-[#FFFBEB] border-2 border-[#D97706] p-6 space-y-2">
-                <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-[#B45309] text-white">
-                  Bowl Cleared! Carry-Over Time: {pub.carryOverSeconds}s!
-                </span>
-                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                  Moving Into {rMeta.title}!
-                </h3>
-                <p className="text-xs text-[#525B6E]">
-                  Exact same {pub.totalBowlCount} slips are back in the bowl —{' '}
-                  <strong>{pub.activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'}</strong> keeps
-                  their remaining <strong>{pub.carryOverSeconds}s</strong>!
+            }
+          >
+            <div className="space-y-3 text-center">
+              {pub.lastGuessedText && (
+                <p className="text-xs font-extrabold text-[#047857]">
+                  ✓ &ldquo;{pub.lastGuessedText}&rdquo; (+1)
                 </p>
-              </div>
-            )}
+              )}
 
-            {pub.phase === 'turn-over' && (
-              <div className="py-4 space-y-2">
-                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                  Time&apos;s Up! ({pub.slipsGuessedThisTurn} Guessed)
-                </h3>
-                <p className="text-xs text-[#525B6E]">Waiting for Host to pass to the next team…</p>
-              </div>
-            )}
+              {amGiver && priv?.activeSlipText ? (
+                <div className="space-y-3">
+                  <div className="whiteboard-frame rounded-2xl p-6">
+                    <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] break-words">
+                      {priv.activeSlipText}
+                    </h2>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <PrimaryButton
+                      className="col-span-2"
+                      size="lg"
+                      tone="emerald"
+                      icon={<Check className="w-5 h-5" />}
+                      onClick={() => sync.sendAction('got-it')}
+                    >
+                      GOT IT! (+1)
+                    </PrimaryButton>
+                    <SecondaryButton
+                      size="lg"
+                      disabled={pub.remainingBowlCount <= 1}
+                      icon={<SkipForward className="w-4 h-4" />}
+                      onClick={() => sync.sendAction('skip')}
+                    >
+                      Skip
+                    </SecondaryButton>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-[#FAF7F2] border border-dashed border-[#D3C9B8] p-5 space-y-1">
+                  <Eye className="w-6 h-6 text-[#0E7490] mx-auto" />
+                  <p className="font-display text-lg font-extrabold text-[#1F2430]">
+                    {pub.activeClueGiverName} Is Up — Guess!
+                  </p>
+                </div>
+              )}
+            </div>
+          </StageCard>
+        )}
 
-            {pub.phase === 'finished' && (
-              <div className="rounded-2xl bg-[#ECFDF5] border-2 border-[#047857] p-6 space-y-2">
-                <Trophy className="w-10 h-10 text-[#B45309] mx-auto" />
-                <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
-                  Fishbowl Complete!
-                </h3>
-              </div>
-            )}
-          </div>
+        {pub.phase === 'carryover' && (
+          <StageCard
+            eyebrow={`Carry-Over: ${pub.carryOverSeconds}s`}
+            title={`Bowl Refilled for ${rMeta.title}`}
+            hint={rMeta.rule}
+            accentColor="#D97706"
+            padding="compact"
+          >
+            <p className="text-xs font-bold text-[#92400E]">
+              {pub.activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'} keeps {pub.carryOverSeconds}s!
+            </p>
+          </StageCard>
+        )}
+
+        {pub.phase === 'turn-over' && (
+          <StageCard
+            title={`Time's Up! (${pub.slipsGuessedThisTurn} Guessed)`}
+            hint="Waiting for Host to start the next team."
+            padding="compact"
+          >
+            <span className="text-xs font-bold text-[#525B6E]">
+              {pub.remainingBowlCount} slips remaining
+            </span>
+          </StageCard>
+        )}
+
+        {pub.phase === 'finished' && (
+          <StageCard title="Fishbowl Complete!" accentColor="#047857" padding="compact">
+            {renderRoundBreakdown(pub.scores, pub.activeTeam, pub.round)}
+          </StageCard>
         )}
       </div>
     );
@@ -730,395 +696,354 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
   const cobaltTotal = scores.cobalt[0] + scores.cobalt[1] + scores.cobalt[2];
   const hostIsClueGiver = !sync.isLiveRoom || sync.me?.id === effectiveClueGiverId;
 
+  const stepIndex =
+    phase === 'builder' ? 0 : phase === 'ready' || phase === 'playing' ? 1 : 2;
+
   const handleHostAddSlip = (e: React.FormEvent) => {
     e.preventDefault();
     if (addSlipToBowl(customPromptInput, sync.me?.id)) {
       setCustomPromptInput('');
-      setJustAddedToast('Secret slip tossed into the Fishbowl!');
+      setJustAddedToast('Added secret slip to bowl!');
     }
   };
 
   return (
-    <div className="space-y-5">
-      {/* Phase 1: Bowl Builder */}
+    <div className="space-y-3">
+      {/* 3-Step Wizard Bar */}
+      <GameStepBar
+        steps={WIZARD_STEPS}
+        currentStep={stepIndex}
+        accentColor={phase === 'builder' ? game.accentColor : rMeta.accent}
+        rightSlot={
+          phase === 'builder' ? (
+            <span className="text-xs font-extrabold text-[#1F2430] tabular-nums">
+              {masterBowl.length} Slips
+            </span>
+          ) : (
+            <span className="text-xs font-extrabold text-[#1F2430] tabular-nums">
+              R{round} · {remainingBowl.length} Left
+            </span>
+          )
+        }
+      />
+
+      {/* ==================== STEP 1: FILL BOWL ==================== */}
       {phase === 'builder' && (
-        <div className="space-y-5">
-          <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFEFF] text-[#155E75] border border-[#A5F3FC]">
-                  <Fish className="w-3.5 h-3.5" />
-                  Phase 1 · Bowl Builder
-                </span>
-                {sync.isLiveRoom && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                    <Radio className="w-3 h-3" />
-                    Guests Can Toss Slips From Their Phones!
-                  </span>
-                )}
-              </div>
-
-              <span className="px-3.5 py-1 rounded-full text-xs font-extrabold bg-[#1F2430] text-white tabular-nums">
-                {masterBowl.length} Slip{masterBowl.length === 1 ? '' : 's'} in Bowl
-              </span>
-            </div>
-
-            <div className="space-y-1">
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-                Fill the Fishbowl for All 3 Rounds
-              </h2>
-              <p className="text-sm text-[#525B6E]">
-                Add your own family inside jokes (kept completely secret!), or 1-tap auto-fill with
-                curated actable prompts. You&apos;ll reuse the <strong>exact same bowl</strong> for
-                Describe It → Charades → One Word!
-              </p>
-            </div>
-
-            {/* Custom Slip Input */}
-            <form onSubmit={handleHostAddSlip} className="flex flex-wrap gap-2">
-              <input
-                type="text"
-                value={customPromptInput}
-                onChange={(e) => {
-                  setCustomPromptInput(e.target.value);
+        <div className="space-y-3">
+          <OptionsDisclosure
+            summary={[
+              `${quickFillSize} Slips`,
+              masterBowl.length > 0 ? `${masterBowl.length} Added` : 'Empty Bowl',
+            ]}
+          >
+            <ChoicePills
+              label="Quick-Start Bowl Size"
+              size="sm"
+              options={[
+                { value: 20 as 20 | 30 | 40, label: '20 Slips' },
+                { value: 30 as 20 | 30 | 40, label: '30 Slips' },
+                { value: 40 as 20 | 30 | 40, label: '40 Slips' },
+              ]}
+              value={quickFillSize}
+              onChange={(sz) => {
+                setQuickFillSize(sz);
+                playClick(soundEnabled);
+              }}
+              accentColor="#6D28D9"
+            />
+            {masterBowl.length > 0 && (
+              <SecondaryButton
+                size="sm"
+                variant="danger"
+                icon={<Trash2 className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  setMasterBowl([]);
                   setJustAddedToast(null);
+                  playClick(soundEnabled);
                 }}
-                placeholder="Type a secret prompt (e.g. T-Rex, Brain Freeze, Flamingo)..."
-                className="flex-1 min-w-[220px] px-4 py-3 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0E7490]"
-              />
-              <button
-                type="submit"
-                disabled={!customPromptInput.trim()}
-                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl text-sm font-extrabold text-white bg-[#0E7490] hover:bg-[#155E75] disabled:opacity-50 shadow-sm transition"
               >
-                <Plus className="w-4 h-4" />
-                Toss Into Bowl
-              </button>
-            </form>
-
-            {justAddedToast && (
-              <p className="text-xs font-bold text-[#047857] flex items-center gap-1.5">
-                <Check className="w-4 h-4" />
-                {justAddedToast}
-              </p>
+                Empty Bowl ({masterBowl.length})
+              </SecondaryButton>
             )}
+          </OptionsDisclosure>
 
-            {/* 1-Tap Auto-Fill Curated Bowl */}
-            <div className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                <Wand2 className="w-4 h-4 text-[#6D28D9]" />
-                1-Tap Auto-Fill Curated Bowl ({FISHBOWL_PROMPTS.length} Prompts Available)
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {[20, 30, 40].map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    onClick={() => autoFillBowlTo(size)}
-                    className="px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-sm transition"
+          <StageCard
+            title="Fill the Fishbowl"
+            hint={
+              sync.isLiveRoom
+                ? 'Quick-start with curated slips or let guests toss secret slips.'
+                : 'Same bowl for Describe It → Charades → One Word.'
+            }
+            accentColor={game.accentColor}
+          >
+            <div className="space-y-4">
+              {/* 1-Tap Quick Start Primary CTA right above the fold */}
+              {masterBowl.length < 4 ? (
+                <PrimaryButton
+                  fullWidth
+                  size="lg"
+                  tone="emerald"
+                  icon={<Wand2 className="w-5 h-5" />}
+                  onClick={() => quickStartBowl(quickFillSize)}
+                >
+                  Quick Start ({quickFillSize} Curated Slips)
+                </PrimaryButton>
+              ) : (
+                <div className="space-y-2">
+                  <PrimaryButton
+                    fullWidth
+                    size="lg"
+                    tone="emerald"
+                    icon={<Play className="w-5 h-5 fill-current" />}
+                    onClick={() => startWithBowl(masterBowl)}
                   >
-                    Auto-Fill to {size} Slips
-                  </button>
-                ))}
-                {masterBowl.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMasterBowl([]);
+                    Start Round 1 ({masterBowl.length} Slips)
+                  </PrimaryButton>
+                  {masterBowl.length < quickFillSize && (
+                    <SecondaryButton
+                      fullWidth
+                      size="sm"
+                      variant="warm"
+                      icon={<Wand2 className="w-3.5 h-3.5" />}
+                      onClick={() => quickStartBowl(quickFillSize)}
+                    >
+                      Top Up to {quickFillSize} &amp; Start
+                    </SecondaryButton>
+                  )}
+                </div>
+              )}
+
+              {/* Compact Custom Slip Input */}
+              <div className="pt-3 border-t border-[#EDE7DC] space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                  <span>Add Custom Slip</span>
+                  {sync.isLiveRoom && (
+                    <span className="inline-flex items-center gap-1 text-[#065F46]">
+                      <Radio className="w-3 h-3" /> Live Guests Can Add
+                    </span>
+                  )}
+                </div>
+                <form onSubmit={handleHostAddSlip} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={customPromptInput}
+                    onChange={(e) => {
+                      setCustomPromptInput(e.target.value);
                       setJustAddedToast(null);
-                      playClick(soundEnabled);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-[#B91C1C] bg-white border border-[#FECACA] hover:bg-[#FEF2F2] transition ml-auto"
+                    placeholder="e.g. T-Rex, Brain Freeze, Flamingo…"
+                    className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0E7490]"
+                  />
+                  <PrimaryButton
+                    type="submit"
+                    tone="teal"
+                    disabled={!customPromptInput.trim()}
+                    icon={<Plus className="w-4 h-4" />}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Empty Bowl
-                  </button>
+                    Add
+                  </PrimaryButton>
+                </form>
+                {justAddedToast && (
+                  <p className="text-xs font-bold text-[#047857] flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" />
+                    {justAddedToast} ({masterBowl.length} in bowl)
+                  </p>
                 )}
               </div>
             </div>
-
-            {/* Start Round 1 Button */}
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-[#525B6E]">
-                {masterBowl.length < 4
-                  ? `Add at least ${4 - masterBowl.length} more slip${4 - masterBowl.length === 1 ? '' : 's'} (or tap Auto-Fill above) to start!`
-                  : `Ready to play 3 escalating rounds with ${masterBowl.length} slips!`}
-              </p>
-              <button
-                type="button"
-                disabled={masterBowl.length < 4}
-                onClick={sealBowlAndStartRound1}
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-display text-lg font-extrabold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-45 shadow-md transition"
-              >
-                <Play className="w-5 h-5 fill-current" />
-                Seal Bowl &amp; Start Round 1
-              </button>
-            </div>
-          </div>
+          </StageCard>
         </div>
       )}
 
-      {/* Phase 2: 3 Escalating Rounds */}
+      {/* ==================== STEP 2 & 3: PLAY & TRANSITIONS ==================== */}
       {phase !== 'builder' && (
         <>
-          {/* Team Coral vs Team Cobalt R1/R2/R3 + Total Scoreboard */}
-          {renderScoreboardTable(scores, activeTeam, round)}
-
-          {/* Round Stepper & Live Clue-Giver Picker */}
-          <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {([1, 2, 3] as RoundNumber[]).map((r) => {
-                  const meta = ROUND_META[r];
-                  const active = round === r;
-                  return (
-                    <span
-                      key={r}
-                      className="px-3 py-1 rounded-xl text-xs font-extrabold border"
-                      style={
-                        active
-                          ? { backgroundColor: meta.accent, color: '#FFFFFF', borderColor: meta.accent }
-                          : { backgroundColor: '#FAF7F2', color: '#6B7280', borderColor: '#E5DFD3' }
-                      }
-                    >
-                      R{r}: {meta.badge}
-                    </span>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#ECFEFF] text-[#155E75] border border-[#A5F3FC] tabular-nums">
-                  {remainingBowl.length} / {masterBowl.length} Slips Left
-                </span>
-                <button
-                  type="button"
-                  onClick={openScorekeeper}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-                >
-                  <Trophy className="w-3.5 h-3.5" />
-                  Scoreboard
-                </button>
-              </div>
-            </div>
-
-            {sync.isLiveRoom && phase !== 'finished' && (
-              <div className="pt-2 border-t border-[#E5DFD3] flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-extrabold text-[#1F2430]">Active Clue-Giver Phone:</span>
-                <select
-                  value={effectiveClueGiverId ?? ''}
-                  onChange={(e) => setActiveClueGiverId(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] font-bold text-xs"
-                >
-                  {sync.members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
+          <CompactScoreStrip
+            left={`R${round} · ${rMeta.badge}`}
+            items={[
+              {
+                label: 'Coral',
+                value: coralTotal,
+                dotColor: '#E11D48',
+                highlight: activeTeam === 'coral',
+              },
+              {
+                label: 'Cobalt',
+                value: cobaltTotal,
+                dotColor: '#2563EB',
+                highlight: activeTeam === 'cobalt',
+              },
+              {
+                label: 'Left',
+                value: remainingBowl.length,
+                tone: 'neutral',
+              },
+            ]}
+          />
 
           {/* Ready State */}
           {phase === 'ready' && (
-            <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center space-y-5">
-              <div className="flex flex-wrap justify-center gap-2">
-                <span
-                  className="px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider text-white"
-                  style={{ backgroundColor: activeTeam === 'coral' ? '#BE123C' : '#1D4ED8' }}
-                >
-                  {activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'}&apos;s Turn
-                </span>
-                <span
-                  className="px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border"
-                  style={{
-                    backgroundColor: rMeta.softBg,
-                    color: rMeta.accent,
-                    borderColor: rMeta.border,
-                  }}
-                >
-                  {rMeta.title}
-                </span>
-              </div>
+            <StageCard
+              eyebrow={`${activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'}'s Turn`}
+              title={rMeta.title}
+              hint={rMeta.rule}
+              accentColor={activeTeam === 'coral' ? '#BE123C' : '#1D4ED8'}
+            >
+              <div className="space-y-4">
+                {sync.isLiveRoom && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] px-3 py-2 text-xs">
+                    <span className="font-extrabold text-[#1F2430]">Clue-Giver Phone:</span>
+                    <select
+                      value={effectiveClueGiverId ?? ''}
+                      onChange={(e) => setActiveClueGiverId(e.target.value)}
+                      className="px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] font-bold text-xs"
+                    >
+                      {sync.members.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                {rMeta.title} ({rMeta.badge})
-              </h2>
-              <p className="text-sm text-[#525B6E] max-w-md mx-auto">{rMeta.rule}</p>
-
-              <div className="flex flex-wrap justify-center gap-3">
-                <button
-                  type="button"
+                <PrimaryButton
+                  fullWidth
+                  size="lg"
+                  tone="emerald"
+                  icon={<Play className="w-5 h-5 fill-current" />}
                   onClick={() => startTurn(60)}
-                  className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl font-display text-xl font-extrabold text-white bg-[#047857] hover:bg-[#065F46] active:scale-[0.98] shadow-md transition"
                 >
-                  <Play className="w-6 h-6 fill-current" />
                   START 60s TURN
-                </button>
+                </PrimaryButton>
               </div>
-            </div>
+            </StageCard>
           )}
 
           {/* Active Playing State */}
           {phase === 'playing' && (
-            <div className="cardstock-card rounded-2xl p-6 sm:p-7 text-center space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <StageCard
+              eyebrow={`${activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'} · ${slipsGuessedThisTurn} Guessed`}
+              accentColor={rMeta.accent}
+              padding="compact"
+              headerAction={
                 <span
-                  className="px-3 py-1 rounded-full text-xs font-extrabold uppercase text-white"
-                  style={{ backgroundColor: activeTeam === 'coral' ? '#BE123C' : '#1D4ED8' }}
-                >
-                  {activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'} · {rMeta.badge}
-                </span>
-
-                <span
-                  className={`inline-flex items-center gap-2 px-5 py-1.5 rounded-full font-display text-2xl font-extrabold tabular-nums ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full font-display text-xl font-extrabold tabular-nums ${
                     remainingSeconds <= 10
                       ? 'bg-[#B91C1C] text-white animate-pulse'
                       : 'bg-[#1F2430] text-white'
                   }`}
                 >
-                  <Timer className="w-5 h-5" />
+                  <Timer className="w-4 h-4" />
                   {remainingSeconds}s
                 </span>
-
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3]">
-                  Turn Guesses: {slipsGuessedThisTurn}
-                </span>
-              </div>
-
-              {lastGuessedText && (
-                <p className="text-xs font-extrabold text-[#047857]">
-                  Just Guessed: &ldquo;{lastGuessedText}&rdquo; (+1!)
-                </p>
-              )}
-
-              {hostIsClueGiver && activeSlip ? (
-                <div className="space-y-5">
-                  <div className="whiteboard-frame rounded-2xl p-8 sm:p-10">
-                    <p className="text-xs font-extrabold uppercase tracking-widest text-[#6B7280] mb-2">
-                      {rMeta.title}
-                    </p>
-                    <h2 className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] tracking-tight break-words">
-                      {activeSlip.text}
-                    </h2>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <button
-                      type="button"
-                      onClick={handleGotIt}
-                      className="sm:col-span-2 py-5 px-6 rounded-2xl font-display text-2xl font-extrabold text-white bg-[#047857] hover:bg-[#065F46] active:scale-[0.98] shadow-md transition flex items-center justify-center gap-2.5"
-                    >
-                      <Check className="w-7 h-7" />
-                      GOT IT! (+1)
-                    </button>
-                    <button
-                      type="button"
-                      disabled={remainingBowl.length <= 1}
-                      onClick={handleSkip}
-                      className="py-5 px-5 rounded-2xl font-bold text-lg text-[#1F2430] bg-white border-2 border-[#D3C9B8] hover:bg-[#F5EFE6] disabled:opacity-40 transition flex items-center justify-center gap-2"
-                    >
-                      <SkipForward className="w-6 h-6" />
-                      Put Back
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-2xl bg-[#FAF7F2] border-2 border-dashed border-[#D3C9B8] p-8 space-y-2">
-                  <Eye className="w-9 h-9 text-[#0E7490] mx-auto" />
-                  <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                    {activeClueGiverName} Has the Secret Slip!
-                  </h3>
-                  <p className="text-xs text-[#525B6E]">
-                    The slip is hidden on your screen so you can guess fairly!
+              }
+            >
+              <div className="space-y-4 text-center">
+                {lastGuessedText && (
+                  <p className="text-xs font-extrabold text-[#047857]">
+                    ✓ &ldquo;{lastGuessedText}&rdquo; (+1)
                   </p>
-                </div>
-              )}
-            </div>
-          )}
+                )}
 
-          {/* Round Complete with Carry-Over Seconds! */}
-          {phase === 'carryover' && (
-            <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center space-y-5 border-2 border-[#D97706] bg-[#FFFBEB]/60">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#B45309] text-white">
-                <Clock className="w-4 h-4" />
-                Round {round - 1} Cleared · {carryOverSeconds}s Carry-Over Time!
+                {hostIsClueGiver && activeSlip ? (
+                  <div className="space-y-4">
+                    <div className="whiteboard-frame rounded-2xl p-7 sm:p-9">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280] mb-1">
+                        {rMeta.title}
+                      </p>
+                      <h2 className="font-display text-3xl sm:text-5xl font-extrabold text-[#1F2430] break-words">
+                        {activeSlip.text}
+                      </h2>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleGotIt}
+                        className="col-span-2 py-4 px-5 rounded-2xl font-display text-xl sm:text-2xl font-extrabold text-white bg-[#047857] hover:bg-[#065F46] active:scale-[0.98] shadow-sm transition flex items-center justify-center gap-2"
+                      >
+                        <Check className="w-6 h-6" />
+                        GOT IT! (+1)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={remainingBowl.length <= 1}
+                        onClick={handleSkip}
+                        className="py-4 px-3 rounded-2xl font-bold text-sm sm:text-base text-[#1F2430] bg-white border-2 border-[#D3C9B8] hover:bg-[#F5EFE6] disabled:opacity-40 transition flex items-center justify-center gap-1.5"
+                      >
+                        <SkipForward className="w-5 h-5" />
+                        Skip
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-[#FAF7F2] border border-dashed border-[#D3C9B8] p-6 space-y-1.5">
+                    <Eye className="w-7 h-7 text-[#0E7490] mx-auto" />
+                    <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
+                      {activeClueGiverName} Has the Secret Slip
+                    </h3>
+                    <p className="text-xs text-[#525B6E]">Hidden so you can guess fairly!</p>
+                  </div>
+                )}
               </div>
-
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                Bowl Refilled for {rMeta.title}!
-              </h2>
-
-              <p className="text-sm text-[#525B6E] max-w-lg mx-auto">
-                All <strong>{masterBowl.length}</strong> slips are back in the Fishbowl!{' '}
-                <strong>{activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'}</strong> keeps their
-                remaining <strong>{carryOverSeconds} seconds</strong> to jump right into{' '}
-                <strong>{rMeta.badge}</strong>!
-              </p>
-
-              <p className="text-xs font-bold text-[#1F2430] bg-white border border-[#E5DFD3] rounded-xl p-3 max-w-md mx-auto">
-                {rMeta.rule}
-              </p>
-
-              <button
-                type="button"
-                onClick={() => startTurn(carryOverSeconds)}
-                className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl font-display text-xl font-extrabold text-white bg-[#B45309] hover:bg-[#92400E] shadow-md transition"
-              >
-                <Play className="w-6 h-6 fill-current" />
-                Continue with {carryOverSeconds}s Left in Round {round}!
-              </button>
-            </div>
+            </StageCard>
           )}
 
-          {/* Turn Over State */}
+          {/* Carry-Over Round Transition */}
+          {phase === 'carryover' && (
+            <RoundEndCard
+              eyebrow={`Round ${round - 1} Cleared · ${carryOverSeconds}s Left`}
+              title={`Bowl Refilled for ${rMeta.title}`}
+              detail={`${activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'} keeps ${carryOverSeconds}s! ${rMeta.rule}`}
+              tone="amber"
+              icon={<Clock className="w-5 h-5" />}
+              primaryAction={{
+                label: `Continue with ${carryOverSeconds}s Left`,
+                onClick: () => startTurn(carryOverSeconds),
+                icon: <Play className="w-4 h-4 fill-current" />,
+              }}
+            />
+          )}
+
+          {/* Turn Over */}
           {phase === 'turn-over' && (
-            <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center space-y-5">
-              <span className="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
-                Time&apos;s Up!
-              </span>
-              <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
-                {activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'} Got {slipsGuessedThisTurn}{' '}
-                Slip{slipsGuessedThisTurn === 1 ? '' : 's'}!
-              </h3>
-              <p className="text-sm text-[#525B6E]">
-                {remainingBowl.length} slip{remainingBowl.length === 1 ? '' : 's'} left in{' '}
-                <strong>{rMeta.title}</strong>. Pass the Fishbowl to{' '}
-                <strong>{activeTeam === 'coral' ? 'Team Cobalt' : 'Team Coral'}</strong>!
-              </p>
-              <button
-                type="button"
-                onClick={switchToNextTeam}
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-display text-lg font-extrabold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-md transition"
-              >
-                Next Turn: {activeTeam === 'coral' ? 'Team Cobalt' : 'Team Coral'} (60s)
-              </button>
-            </div>
+            <RoundEndCard
+              eyebrow="Time's Up!"
+              title={`${activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'} Got ${slipsGuessedThisTurn}`}
+              detail={`${remainingBowl.length} slip${remainingBowl.length === 1 ? '' : 's'} left in ${rMeta.title}.`}
+              tone={activeTeam === 'coral' ? 'cobalt' : 'coral'}
+              primaryAction={{
+                label: `Next Turn: ${activeTeam === 'coral' ? 'Team Cobalt' : 'Team Coral'} (60s)`,
+                onClick: switchToNextTeam,
+              }}
+            />
           )}
 
           {/* Grand Finale */}
           {phase === 'finished' && (
-            <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center space-y-4 border-2 border-[#047857] bg-[#ECFDF5]/40">
-              <Trophy className="w-11 h-11 text-[#B45309] mx-auto" />
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-                {coralTotal === cobaltTotal
-                  ? "It's an Epic Tie!"
+            <RoundEndCard
+              eyebrow="All 3 Rounds Complete"
+              title={
+                coralTotal === cobaltTotal
+                  ? "It's a Tie!"
                   : coralTotal > cobaltTotal
-                    ? 'Team Coral Wins Fishbowl!'
-                    : 'Team Cobalt Wins Fishbowl!'}
-              </h2>
-              <p className="text-sm font-bold text-[#525B6E]">
-                Grand Total: Team Coral {coralTotal} — {cobaltTotal} Team Cobalt across all 3
-                rounds!
-              </p>
-
+                    ? 'Team Coral Wins!'
+                    : 'Team Cobalt Wins!'
+              }
+              detail={`Final: Coral ${coralTotal} — ${cobaltTotal} Cobalt`}
+              tone="emerald"
+              icon={<Trophy className="w-5 h-5" />}
+              primaryAction={{
+                label: 'Build a New Fishbowl',
+                onClick: resetEntireGame,
+                icon: <RotateCcw className="w-4 h-4" />,
+              }}
+            >
               {players.length > 0 && (
-                <div className="pt-2 space-y-2">
-                  <p className="text-xs font-bold text-[#525B6E]">
-                    Tap winning players to award +3 pts in Scorekeeper:
-                  </p>
-                  <div className="flex flex-wrap justify-center gap-1.5">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-bold text-[#525B6E]">Award +3 pts to winners:</p>
+                  <div className="flex flex-wrap gap-1.5">
                     {players.map((p) => {
                       const col = getMarkerColor(p.colorId);
                       const done = awardedPlayerIds.includes(p.id);
@@ -1132,18 +1057,18 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
                             setAwardedPlayerIds((prev) => [...prev, p.id]);
                             playClick(soundEnabled);
                           }}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${
                             done
                               ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                              : 'bg-white text-[#1F2430] hover:bg-[#FAF7F2]'
+                              : 'bg-white text-[#1F2430]'
                           }`}
                           style={done ? undefined : { borderColor: col.borderHex }}
                         >
                           {done ? (
-                            <Check className="w-3.5 h-3.5 text-[#047857]" />
+                            <Check className="w-3 h-3 text-[#047857]" />
                           ) : (
                             <span
-                              className="w-2.5 h-2.5 rounded-full"
+                              className="w-2 h-2 rounded-full"
                               style={{ backgroundColor: col.hex }}
                             />
                           )}
@@ -1154,41 +1079,27 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
                   </div>
                 </div>
               )}
-
-              <div className="flex flex-wrap justify-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={resetEntireGame}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white bg-[#0E7490] hover:bg-[#155E75] shadow-sm transition"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Build a New Fishbowl
-                </button>
-                <button
-                  type="button"
-                  onClick={openScorekeeper}
-                  className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                >
-                  <Trophy className="w-4 h-4 text-[#B45309]" />
-                  Scoreboard
-                </button>
-              </div>
-            </div>
+            </RoundEndCard>
           )}
 
-          {/* Subtle Reset Link */}
-          {phase !== 'finished' && (
-            <div className="flex justify-end">
-              <button
-                type="button"
+          {/* Expandable Round Breakdown & Reset */}
+          <CollapsiblePanel
+            title="Round Breakdown"
+            badge={`${coralTotal} – ${cobaltTotal}`}
+            icon={<Trophy className="w-4 h-4" />}
+          >
+            <div className="space-y-3">
+              {renderRoundBreakdown(scores, activeTeam, round)}
+              <SecondaryButton
+                size="sm"
+                variant="danger"
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
                 onClick={resetEntireGame}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#525B6E] hover:text-[#1F2430]"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
                 Back to Bowl Builder
-              </button>
+              </SecondaryButton>
             </div>
-          )}
+          </CollapsiblePanel>
         </>
       )}
     </div>

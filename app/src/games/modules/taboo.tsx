@@ -17,6 +17,16 @@ import {
   UserCheck,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
+import {
+  ChoicePills,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playBuzzer, playChime, playClick, playTick, unlockAudio } from '../../utils/audio';
@@ -139,11 +149,22 @@ function useSyncedSeconds(clock: SyncedClock | null | undefined): number {
   return secs;
 }
 
+const TIMER_OPTIONS = [
+  { value: 45, label: '45s' },
+  { value: 60, label: '60s' },
+  { value: 90, label: '90s' },
+];
+
+const GOAL_OPTIONS = [
+  { value: 15, label: '15 pts' },
+  { value: 25, label: '25 pts' },
+  { value: 35, label: '35 pts' },
+];
+
 const TabooModule: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
   soundEnabled,
 }) => {
   const sync = useGameSync<TabooPublicState, TabooPrivateState>(game.id);
@@ -152,8 +173,8 @@ const TabooModule: React.FC<GameCompanionProps> = ({
   const [deckIdx, setDeckIdx] = useState(0);
 
   // Teams & Scoreboard (Race to 25)
-  const [teamAName, setTeamAName] = useState('Team A (Coral)');
-  const [teamBName, setTeamBName] = useState('Team B (Cobalt)');
+  const [teamAName, setTeamAName] = useState('Team A');
+  const [teamBName, setTeamBName] = useState('Team B');
   const [scoreA, setScoreA] = useState(0);
   const [scoreB, setScoreB] = useState(0);
   const [targetScore, setTargetScore] = useState(25);
@@ -185,8 +206,10 @@ const TabooModule: React.FC<GameCompanionProps> = ({
 
   const currentCard = deck[deckIdx % deck.length];
   const rivalTeam: TeamKey = activeTeam === 'A' ? 'B' : 'A';
+  const activeTeamName = activeTeam === 'A' ? teamAName : teamBName;
+  const rivalTeamName = rivalTeam === 'A' ? teamAName : teamBName;
 
-  // Authoritative 60s countdown timer (Host / Solo)
+  // Authoritative countdown timer (Host / Solo)
   useEffect(() => {
     if (sync.isGuest) return;
     if (turnPhase !== 'active' || !timerEndAtMs) {
@@ -231,7 +254,7 @@ const TabooModule: React.FC<GameCompanionProps> = ({
     sync.members.find((m) => m.id === effectiveClueGiverId)?.name ??
     (activeTeam === 'A' ? `${teamAName} Clue-Giver` : `${teamBName} Clue-Giver`);
   const watchdogName =
-    sync.members.find((m) => m.id === effectiveWatchdogId)?.name ?? 'Opposing Watchdog';
+    sync.members.find((m) => m.id === effectiveWatchdogId)?.name ?? 'Watchdog';
 
   const recordCardAction = useCallback(
     (outcome: OutcomeKind, actorName?: string) => {
@@ -449,7 +472,7 @@ const TabooModule: React.FC<GameCompanionProps> = ({
   const renderTabooCard = (card: TabooCard, roleBadge?: string) => (
     <div className="cardstock-card rounded-2xl overflow-hidden max-w-md mx-auto border-2 border-[#D3C9B8]">
       {/* Target Word Header */}
-      <div className="bg-[#1F2430] text-white px-6 py-5 text-center space-y-1">
+      <div className="bg-[#1F2430] text-white px-5 py-4 text-center space-y-1">
         <div className="flex items-center justify-center gap-2">
           <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#FDE68A]">
             {card.category}
@@ -466,16 +489,16 @@ const TabooModule: React.FC<GameCompanionProps> = ({
       </div>
 
       {/* 5 Forbidden Words */}
-      <div className="bg-white p-5 space-y-2">
-        <p className="text-center text-[11px] font-extrabold uppercase tracking-widest text-[#B91C1C] mb-2">
-          DO NOT SAY THESE 5 FORBIDDEN WORDS
+      <div className="bg-white p-3.5 sm:p-4 space-y-1.5">
+        <p className="text-center text-[10px] font-extrabold uppercase tracking-widest text-[#B91C1C] mb-1">
+          Forbidden Words
         </p>
         {card.forbidden.map((word) => (
           <div
             key={word}
-            className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] font-extrabold text-base sm:text-lg tracking-wide"
+            className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] font-extrabold text-sm sm:text-base tracking-wide"
           >
-            <Ban className="w-4 h-4 text-[#B91C1C] shrink-0" />
+            <Ban className="w-3.5 h-3.5 text-[#B91C1C] shrink-0" />
             <span>{word}</span>
           </div>
         ))}
@@ -490,100 +513,92 @@ const TabooModule: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Table · Room {sync.roomCode}
+        <StageCard padding="normal">
+          <div className="py-4 text-center space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
+              <Radio className="w-3.5 h-3.5 animate-pulse" />
+              Room {sync.roomCode}
+            </span>
+            <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
+              Connecting to Taboo…
+            </h3>
           </div>
-          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Connecting to Taboo Table…
-          </h3>
-        </div>
+        </StageCard>
       );
     }
 
     const myRole = priv?.role ?? 'guesser';
 
     return (
-      <div className="space-y-5">
-        {/* Guest Scoreboard */}
-        <div className="grid grid-cols-2 gap-3">
-          <div
-            className={`cardstock-card rounded-2xl p-4 text-center border-2 ${
-              pub.activeTeam === 'A' ? 'border-[#BE123C] bg-[#FFF1F2]' : 'border-[#E5DFD3]'
-            }`}
-          >
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#9F1239]">
-              {pub.teamAName}
-            </p>
-            <p className="font-display text-4xl font-extrabold text-[#1F2430] tabular-nums">
-              {pub.scoreA}{' '}
-              <span className="text-sm font-bold text-[#6B7280]">/ {pub.targetScore}</span>
-            </p>
-          </div>
-          <div
-            className={`cardstock-card rounded-2xl p-4 text-center border-2 ${
-              pub.activeTeam === 'B' ? 'border-[#1D4ED8] bg-[#EFF6FF]' : 'border-[#E5DFD3]'
-            }`}
-          >
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#1E40AF]">
-              {pub.teamBName}
-            </p>
-            <p className="font-display text-4xl font-extrabold text-[#1F2430] tabular-nums">
-              {pub.scoreB}{' '}
-              <span className="text-sm font-bold text-[#6B7280]">/ {pub.targetScore}</span>
-            </p>
-          </div>
-        </div>
+      <div className="space-y-3">
+        <CompactScoreStrip
+          items={[
+            {
+              label: pub.teamAName,
+              value: `${pub.scoreA}`,
+              dotColor: '#BE123C',
+              highlight: pub.activeTeam === 'A',
+            },
+            {
+              label: pub.teamBName,
+              value: `${pub.scoreB}`,
+              dotColor: '#1D4ED8',
+              highlight: pub.activeTeam === 'B',
+            },
+          ]}
+          right={
+            <span className="text-[11px] font-extrabold text-[#525B6E] tabular-nums">
+              Goal {pub.targetScore}
+            </span>
+          }
+        />
 
         {/* Role Selector Strip for Guests */}
-        <div className="cardstock-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs text-[#525B6E]">
-            Clue-Giver: <strong className="text-[#1F2430]">{pub.clueGiverName}</strong> · Watchdog:{' '}
+        <div className="cardstock-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs text-[#525B6E] truncate">
+            Clues: <strong className="text-[#1F2430]">{pub.clueGiverName}</strong> · Watchdog:{' '}
             <strong className="text-[#B91C1C]">{pub.watchdogName}</strong>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
               onClick={() => sync.sendAction('claim-clue-giver')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
                 myRole === 'clue-giver'
-                  ? 'bg-[#1D4ED8] text-white'
-                  : 'bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                  ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                  : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
               }`}
             >
               <UserCheck className="w-3.5 h-3.5" />
-              {myRole === 'clue-giver' ? 'You Are Clue-Giver' : 'Be Clue-Giver'}
+              {myRole === 'clue-giver' ? 'Clue-Giver ✓' : 'Clue-Giver'}
             </button>
             <button
               type="button"
               onClick={() => sync.sendAction('claim-watchdog')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
                 myRole === 'watchdog'
-                  ? 'bg-[#B91C1C] text-white'
-                  : 'bg-white text-[#991B1B] border border-[#FECACA] hover:bg-[#FEF2F2]'
+                  ? 'bg-[#B91C1C] text-white border-[#B91C1C]'
+                  : 'bg-white text-[#991B1B] border-[#FECACA] hover:bg-[#FEF2F2]'
               }`}
             >
               <ShieldAlert className="w-3.5 h-3.5" />
-              {myRole === 'watchdog' ? 'You Are Watchdog!' : 'Be Watchdog (Buzzer!)'}
+              {myRole === 'watchdog' ? 'Watchdog ✓' : 'Watchdog'}
             </button>
           </div>
         </div>
 
-        {/* Buzz Alert Flash */}
         {pub.lastBuzzBanner && pub.turnPhase === 'active' && (
-          <div className="rounded-2xl bg-[#FEF2F2] border-2 border-[#B91C1C] px-4 py-3 text-center font-extrabold text-sm text-[#991B1B]">
+          <div className="rounded-xl bg-[#FEF2F2] border-2 border-[#B91C1C] px-3 py-2 text-center font-extrabold text-xs text-[#991B1B]">
             BUZZED BY {pub.lastBuzzBanner.byName.toUpperCase()} on &ldquo;{pub.lastBuzzBanner.word}
-            &rdquo;! (+1 Rival Team)
+            &rdquo; (+1 Rival)
           </div>
         )}
 
-        {/* Active Turn Display */}
         {pub.turnPhase === 'active' && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="flex items-center justify-center">
               <span
-                className={`inline-flex items-center gap-2 px-5 py-2 rounded-full font-display text-2xl font-extrabold tabular-nums ${
+                className={`inline-flex items-center gap-2 px-5 py-1.5 rounded-full font-display text-2xl font-extrabold tabular-nums ${
                   guestClockSecs <= 10
                     ? 'bg-[#B91C1C] text-white animate-pulse'
                     : 'bg-[#1F2430] text-white'
@@ -598,7 +613,7 @@ const TabooModule: React.FC<GameCompanionProps> = ({
               <>
                 {renderTabooCard(
                   priv.activeCard,
-                  myRole === 'watchdog' ? 'WATCHDOG VIEW' : 'CLUE-GIVER VIEW'
+                  myRole === 'watchdog' ? 'WATCHDOG' : 'CLUE-GIVER'
                 )}
 
                 {myRole === 'watchdog' ? (
@@ -609,25 +624,25 @@ const TabooModule: React.FC<GameCompanionProps> = ({
                       playTabooHarshBuzz(soundEnabled);
                       sync.sendAction('buzz');
                     }}
-                    className="w-full py-6 px-6 rounded-2xl font-display text-3xl font-extrabold text-white bg-[#B91C1C] hover:bg-[#991B1B] active:scale-[0.97] shadow-lg transition flex items-center justify-center gap-3"
+                    className="w-full py-5 px-6 rounded-2xl font-display text-2xl sm:text-3xl font-extrabold text-white bg-[#B91C1C] hover:bg-[#991B1B] active:scale-[0.97] shadow-lg transition flex items-center justify-center gap-3"
                   >
-                    <AlertOctagon className="w-9 h-9" />
+                    <AlertOctagon className="w-8 h-8" />
                     BUZZ! (+1 RIVAL)
                   </button>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md mx-auto">
+                  <div className="grid grid-cols-2 gap-2.5 max-w-md mx-auto">
                     <button
                       type="button"
                       onClick={() => sync.sendAction('got-it')}
-                      className="py-4 px-5 rounded-2xl font-display text-xl font-extrabold text-white bg-[#047857] hover:bg-[#065F46] active:scale-[0.98] shadow-md transition flex items-center justify-center gap-2"
+                      className="py-4 px-4 rounded-2xl font-display text-lg sm:text-xl font-extrabold text-white bg-[#047857] hover:bg-[#065F46] active:scale-[0.98] shadow-md transition flex items-center justify-center gap-2"
                     >
-                      <Check className="w-6 h-6" />
+                      <Check className="w-5 h-5" />
                       GOT IT (+1)
                     </button>
                     <button
                       type="button"
                       onClick={() => sync.sendAction('pass')}
-                      className="py-4 px-5 rounded-2xl font-bold text-base text-white bg-[#B45309] hover:bg-[#92400E] active:scale-[0.98] shadow-md transition flex items-center justify-center gap-2"
+                      className="py-4 px-4 rounded-2xl font-bold text-base text-white bg-[#B45309] hover:bg-[#92400E] active:scale-[0.98] shadow-md transition flex items-center justify-center gap-2"
                     >
                       <SkipForward className="w-5 h-5" />
                       PASS (+1 Rival)
@@ -636,41 +651,41 @@ const TabooModule: React.FC<GameCompanionProps> = ({
                 )}
               </>
             ) : (
-              <div className="cardstock-card rounded-2xl p-8 text-center space-y-2">
-                <Eye className="w-9 h-9 text-[#1D4ED8] mx-auto" />
-                <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                  Guessing Mode — Shout Out Answers!
-                </h3>
-                <p className="text-xs text-[#525B6E]">
-                  The active Taboo card is strictly hidden from Guessers so you can play fair!
-                </p>
-              </div>
+              <StageCard>
+                <div className="py-4 text-center space-y-2">
+                  <Eye className="w-8 h-8 text-[#1D4ED8] mx-auto" />
+                  <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
+                    Guessing Mode — Shout Answers!
+                  </h3>
+                  <p className="text-xs text-[#525B6E]">Card hidden on Guesser phones.</p>
+                </div>
+              </StageCard>
             )}
           </div>
         )}
 
         {pub.turnPhase === 'ready' && (
-          <div className="cardstock-card rounded-2xl p-6 text-center space-y-2">
-            <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-              Turn {pub.turnNumber}: {pub.activeTeam === 'A' ? pub.teamAName : pub.teamBName} Up
-              Next!
-            </h3>
+          <StageCard
+            eyebrow={`Turn ${pub.turnNumber}`}
+            title={`${pub.activeTeam === 'A' ? pub.teamAName : pub.teamBName} Up Next`}
+            hint="Waiting for Host to start the turn."
+          >
             <p className="text-xs text-[#525B6E]">
-              Claim <strong>Watchdog</strong> above if you&apos;re on the opposing team to watch the
-              card and smash the remote BUZZ! button!
+              Tap <strong>Clue-Giver</strong> or <strong>Watchdog</strong> above to claim your role.
             </p>
-          </div>
+          </StageCard>
         )}
 
         {(pub.turnPhase === 'summary' || pub.turnPhase === 'finished') && (
-          <div className="cardstock-card rounded-2xl p-5 space-y-3">
-            <h3 className="font-display text-2xl font-extrabold text-[#1F2430] text-center">
-              {pub.turnPhase === 'finished'
-                ? `${pub.scoreA >= pub.targetScore ? pub.teamAName : pub.teamBName} Wins Taboo!`
-                : `Turn ${pub.turnNumber} Complete!`}
-            </h3>
-            {pub.turnLog.length > 0 && (
-              <div className="space-y-1.5">
+          <StageCard
+            title={
+              pub.turnPhase === 'finished'
+                ? `${pub.scoreA >= pub.targetScore ? pub.teamAName : pub.teamBName} Wins!`
+                : `Turn ${pub.turnNumber} Recap`
+            }
+          >
+            {pub.turnLog.length > 0 ? (
+              <div className="space-y-1.5 max-h-56 overflow-y-auto">
                 {pub.turnLog.map((entry) => (
                   <div
                     key={entry.id}
@@ -689,14 +704,16 @@ const TabooModule: React.FC<GameCompanionProps> = ({
                       {entry.outcome === 'got-it'
                         ? 'GOT IT (+1)'
                         : entry.outcome === 'buzz'
-                          ? 'BUZZED (+1 Rival)'
-                          : 'PASSED (+1 Rival)'}
+                          ? 'BUZZ (+1 Rival)'
+                          : 'PASS (+1 Rival)'}
                     </span>
                   </div>
                 ))}
               </div>
+            ) : (
+              <p className="text-xs text-[#525B6E]">No cards logged this turn.</p>
             )}
-          </div>
+          </StageCard>
         )}
       </div>
     );
@@ -711,235 +728,116 @@ const TabooModule: React.FC<GameCompanionProps> = ({
         ? 'watchdog'
         : 'guesser';
 
+  const currentStepIdx =
+    turnPhase === 'ready' ? 0 : turnPhase === 'active' ? 1 : 2;
+
   return (
-    <div className="space-y-5">
-      {/* Team A vs Team B Scoreboard (Race to 25) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div
-          className={`cardstock-card rounded-2xl p-4 border-2 transition ${
-            activeTeam === 'A' ? 'border-[#BE123C] bg-[#FFF1F2] shadow-sm' : 'border-[#E5DFD3]'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <input
-              type="text"
-              value={teamAName}
-              onChange={(e) => setTeamAName(e.target.value)}
-              aria-label="Team A Name"
-              className="w-40 px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#9F1239] text-xs font-extrabold uppercase tracking-wider"
-            />
-            {activeTeam === 'A' && turnPhase !== 'finished' && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#BE123C] text-white">
-                ACTIVE TURN
-              </span>
-            )}
-          </div>
-          <div className="mt-2 flex items-end justify-between">
-            <p className="font-display text-4xl font-extrabold text-[#1F2430] tabular-nums">
-              {scoreA}
-              <span className="text-sm font-bold text-[#6B7280]"> / {targetScore}</span>
-            </p>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setScoreA((s) => Math.max(0, s - 1))}
-                className="w-8 h-8 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] font-bold hover:bg-[#F5EFE6]"
-                aria-label="Decrease Team A Score"
-              >
-                -
-              </button>
-              <button
-                type="button"
-                onClick={() => setScoreA((s) => s + 1)}
-                className="w-8 h-8 rounded-lg bg-[#BE123C] text-white font-bold hover:bg-[#9F1239]"
-                aria-label="Increase Team A Score"
-              >
-                +
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div
-          className={`cardstock-card rounded-2xl p-4 border-2 transition ${
-            activeTeam === 'B' ? 'border-[#1D4ED8] bg-[#EFF6FF] shadow-sm' : 'border-[#E5DFD3]'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <input
-              type="text"
-              value={teamBName}
-              onChange={(e) => setTeamBName(e.target.value)}
-              aria-label="Team B Name"
-              className="w-40 px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1E40AF] text-xs font-extrabold uppercase tracking-wider"
-            />
-            {activeTeam === 'B' && turnPhase !== 'finished' && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#1D4ED8] text-white">
-                ACTIVE TURN
-              </span>
-            )}
-          </div>
-          <div className="mt-2 flex items-end justify-between">
-            <p className="font-display text-4xl font-extrabold text-[#1F2430] tabular-nums">
-              {scoreB}
-              <span className="text-sm font-bold text-[#6B7280]"> / {targetScore}</span>
-            </p>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setScoreB((s) => Math.max(0, s - 1))}
-                className="w-8 h-8 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] font-bold hover:bg-[#F5EFE6]"
-                aria-label="Decrease Team B Score"
-              >
-                -
-              </button>
-              <button
-                type="button"
-                onClick={() => setScoreB((s) => s + 1)}
-                className="w-8 h-8 rounded-lg bg-[#1D4ED8] text-white font-bold hover:bg-[#1E40AF]"
-                aria-label="Increase Team B Score"
-              >
-                +
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Settings & Live Role Bar */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-            <span className="px-3 py-1 rounded-full bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-              Turn {turnNumber} · {TABOO_CARDS.length} Cards
-            </span>
-            <label className="inline-flex items-center gap-1.5 text-[#525B6E]">
-              Timer:
-              <select
-                value={turnDuration}
-                disabled={turnPhase === 'active'}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setTurnDuration(v);
-                  setRemainingSeconds(v);
-                }}
-                className="px-2 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] font-bold text-xs"
-              >
-                <option value={45}>45s</option>
-                <option value={60}>60s</option>
-                <option value={90}>90s</option>
-              </select>
-            </label>
-            <label className="inline-flex items-center gap-1.5 text-[#525B6E]">
-              Goal:
-              <select
-                value={targetScore}
-                onChange={(e) => setTargetScore(Number(e.target.value))}
-                className="px-2 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] font-bold text-xs"
-              >
-                <option value={15}>15 pts</option>
-                <option value={25}>25 pts</option>
-                <option value={35}>35 pts</option>
-              </select>
-            </label>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setDeck(shuffleCards(TABOO_CARDS));
-                setDeckIdx(0);
-                playChime(soundEnabled);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-            >
-              <Shuffle className="w-3.5 h-3.5" />
-              Shuffle Deck
-            </button>
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-            >
-              <Trophy className="w-3.5 h-3.5" />
-              Scoreboard
-            </button>
-          </div>
-        </div>
-
-        {/* Live Table Clue-Giver & Watchdog Assigner */}
-        {sync.isLiveRoom && (
-          <div className="pt-2 border-t border-[#E5DFD3] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-[#1E40AF] shrink-0">Clue-Giver:</span>
-              <select
-                value={effectiveClueGiverId ?? ''}
-                onChange={(e) => setClueGiverId(e.target.value)}
-                className="flex-1 px-2.5 py-1.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] font-bold text-xs"
-              >
-                {sync.members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-[#991B1B] shrink-0">Watchdog (Buzzer):</span>
-              <select
-                value={effectiveWatchdogId ?? ''}
-                onChange={(e) => setWatchdogId(e.target.value)}
-                className="flex-1 px-2.5 py-1.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] font-bold text-xs"
-              >
-                <option value="">None (Same Phone)</option>
-                {sync.members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Main Turn Area */}
-      {turnPhase === 'ready' && (
-        <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center space-y-5">
-          <span
-            className="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider text-white"
-            style={{ backgroundColor: activeTeam === 'A' ? '#BE123C' : '#1D4ED8' }}
-          >
-            {activeTeam === 'A' ? teamAName : teamBName}&apos;s Turn
+    <div className="space-y-3">
+      {/* Compact 1-Line Team Score Strip */}
+      <CompactScoreStrip
+        items={[
+          {
+            label: teamAName,
+            value: scoreA,
+            dotColor: '#BE123C',
+            highlight: activeTeam === 'A' && turnPhase !== 'finished',
+          },
+          {
+            label: teamBName,
+            value: scoreB,
+            dotColor: '#1D4ED8',
+            highlight: activeTeam === 'B' && turnPhase !== 'finished',
+          },
+        ]}
+        right={
+          <span className="text-[11px] font-extrabold text-[#525B6E] tabular-nums">
+            Goal {targetScore}
           </span>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-            Ready for {turnDuration} Seconds of Taboo?
-          </h2>
-          <p className="text-sm text-[#525B6E] max-w-md mx-auto">
-            Clue-Giver describes the bold word without saying any of the 5 forbidden words. An
-            opposing Watchdog looks over your shoulder (or on their synced phone) ready to smash{' '}
-            <strong className="text-[#B91C1C]">BUZZ!</strong>
-          </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={startTurn}
-              className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl font-display text-xl font-extrabold text-white bg-[#047857] hover:bg-[#065F46] active:scale-[0.98] shadow-md transition"
+        }
+      />
+
+      {/* 3-Step Turn Progress */}
+      <GameStepBar
+        steps={['Ready', `${turnDuration}s Turn`, 'Recap']}
+        currentStep={currentStepIdx}
+        accentColor={game.accentColor}
+        rightSlot={
+          <span className="text-xs font-bold text-[#525B6E] tabular-nums">
+            Turn {turnNumber}
+          </span>
+        }
+      />
+
+      {/* STEP 1: READY */}
+      {turnPhase === 'ready' && (
+        <StageCard
+          accentColor={activeTeam === 'A' ? '#BE123C' : '#1D4ED8'}
+          eyebrow={
+            <span
+              className="inline-flex items-center gap-1.5"
+              style={{ color: activeTeam === 'A' ? '#9F1239' : '#1E40AF' }}
             >
-              <Play className="w-6 h-6 fill-current" />
-              START {turnDuration}s TURN
-            </button>
+              Active Team · Turn {turnNumber}
+            </span>
+          }
+          title={`${activeTeamName}'s Turn`}
+          hint="Hand phone to Clue-Giver & let Watchdog peek."
+        >
+          <div className="space-y-3.5">
+            {sync.isLiveRoom && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-[#FAF7F2] border border-[#E5DFD3] rounded-xl p-2.5">
+                <label className="flex items-center gap-2">
+                  <span className="font-extrabold text-[#1E40AF] shrink-0">Clue-Giver</span>
+                  <select
+                    value={effectiveClueGiverId ?? ''}
+                    onChange={(e) => setClueGiverId(e.target.value)}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] font-bold text-xs"
+                  >
+                    {sync.members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex items-center gap-2">
+                  <span className="font-extrabold text-[#991B1B] shrink-0">Watchdog</span>
+                  <select
+                    value={effectiveWatchdogId ?? ''}
+                    onChange={(e) => setWatchdogId(e.target.value)}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] font-bold text-xs"
+                  >
+                    <option value="">Same Phone</option>
+                    {sync.members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
+
+            <PrimaryButton
+              fullWidth
+              size="lg"
+              tone="emerald"
+              onClick={startTurn}
+              icon={<Play className="w-5 h-5 fill-current" />}
+            >
+              Start {turnDuration}s Turn
+            </PrimaryButton>
           </div>
-        </div>
+        </StageCard>
       )}
 
+      {/* STEP 2: ACTIVE 60s CARD & BUZZER */}
       {turnPhase === 'active' && (
-        <div className="space-y-4">
-          {/* Countdown & Buzz Alert */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-3">
+          {/* Countdown & Quick Turn Controls */}
+          <div className="flex items-center justify-between gap-2">
             <span
-              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full font-display text-2xl font-extrabold tabular-nums ${
+              className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full font-display text-2xl font-extrabold tabular-nums ${
                 remainingSeconds <= 10
                   ? 'bg-[#B91C1C] text-white animate-pulse'
                   : 'bg-[#1F2430] text-white'
@@ -949,69 +847,65 @@ const TabooModule: React.FC<GameCompanionProps> = ({
               {remainingSeconds}s
             </span>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               {turnLog.length > 0 && (
-                <button
-                  type="button"
+                <SecondaryButton
+                  size="sm"
                   onClick={undoLastEntry}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+                  icon={<Undo2 className="w-3.5 h-3.5" />}
                 >
-                  <Undo2 className="w-3.5 h-3.5" />
-                  Undo Last
-                </button>
+                  Undo
+                </SecondaryButton>
               )}
-              <button
-                type="button"
-                onClick={finishTurnEarly}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#525B6E] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-              >
+              <SecondaryButton size="sm" onClick={finishTurnEarly}>
                 End Turn
-              </button>
+              </SecondaryButton>
             </div>
           </div>
 
           {lastBuzzBanner && (
-            <div className="rounded-2xl bg-[#FEF2F2] border-2 border-[#B91C1C] px-4 py-2.5 text-center font-extrabold text-sm text-[#991B1B]">
-              BUZZED! &ldquo;{lastBuzzBanner.word}&rdquo; — +1 to{' '}
-              {rivalTeam === 'A' ? teamAName : teamBName}!
+            <div className="rounded-xl bg-[#FEF2F2] border-2 border-[#B91C1C] px-3 py-2 text-center font-extrabold text-xs text-[#991B1B]">
+              BUZZED! &ldquo;{lastBuzzBanner.word}&rdquo; — +1 {rivalTeamName}
             </div>
           )}
 
           {/* Active Card (Hidden if Host is playing as Guesser in Live Room!) */}
           {hostRole === 'guesser' ? (
-            <div className="cardstock-card rounded-2xl p-8 text-center space-y-2">
-              <Eye className="w-9 h-9 text-[#1D4ED8] mx-auto" />
-              <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                You&apos;re Guessing This Turn!
-              </h3>
-              <p className="text-xs text-[#525B6E]">
-                The card is hidden on your screen while <strong>{clueGiverName}</strong> gives clues
-                and <strong>{watchdogName}</strong> watches the buzzer.
-              </p>
-            </div>
+            <StageCard>
+              <div className="py-5 text-center space-y-2">
+                <Eye className="w-8 h-8 text-[#1D4ED8] mx-auto" />
+                <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
+                  You&apos;re Guessing!
+                </h3>
+                <p className="text-xs text-[#525B6E]">
+                  <strong>{clueGiverName}</strong> gives clues ·{' '}
+                  <strong>{watchdogName}</strong> watches the buzzer.
+                </p>
+              </div>
+            </StageCard>
           ) : (
             renderTabooCard(currentCard, sync.isLiveRoom ? hostRole.toUpperCase() : undefined)
           )}
 
           {/* Three Oversized Thumb Buttons */}
           {hostRole !== 'guesser' && (
-            <div className="space-y-3 max-w-xl mx-auto">
-              <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2.5 max-w-md mx-auto">
+              <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => recordCardAction('got-it', sync.me?.name)}
-                  className="py-5 px-4 rounded-2xl font-display text-xl sm:text-2xl font-extrabold text-white bg-[#047857] hover:bg-[#065F46] active:scale-[0.97] shadow-md transition flex items-center justify-center gap-2"
+                  className="py-4 px-3 rounded-2xl font-display text-lg sm:text-xl font-extrabold text-white bg-[#047857] hover:bg-[#065F46] active:scale-[0.97] shadow-md transition flex items-center justify-center gap-1.5"
                 >
-                  <Check className="w-7 h-7" />
+                  <Check className="w-6 h-6 shrink-0" />
                   GOT IT (+1)
                 </button>
                 <button
                   type="button"
                   onClick={() => recordCardAction('pass', sync.me?.name)}
-                  className="py-5 px-4 rounded-2xl font-display text-xl sm:text-2xl font-extrabold text-white bg-[#B45309] hover:bg-[#92400E] active:scale-[0.97] shadow-md transition flex items-center justify-center gap-2"
+                  className="py-4 px-3 rounded-2xl font-display text-lg sm:text-xl font-extrabold text-white bg-[#B45309] hover:bg-[#92400E] active:scale-[0.97] shadow-md transition flex items-center justify-center gap-1.5"
                 >
-                  <SkipForward className="w-6 h-6" />
-                  PASS (+1 Rival)
+                  <SkipForward className="w-5 h-5 shrink-0" />
+                  PASS (+1)
                 </button>
               </div>
 
@@ -1021,35 +915,43 @@ const TabooModule: React.FC<GameCompanionProps> = ({
                   unlockAudio();
                   recordCardAction('buzz', sync.me?.name ?? 'Watchdog');
                 }}
-                className="w-full py-5 px-6 rounded-2xl font-display text-2xl sm:text-3xl font-extrabold text-white bg-[#B91C1C] hover:bg-[#991B1B] active:scale-[0.97] shadow-lg transition flex items-center justify-center gap-3"
+                className="w-full py-4 px-5 rounded-2xl font-display text-2xl font-extrabold text-white bg-[#B91C1C] hover:bg-[#991B1B] active:scale-[0.97] shadow-lg transition flex items-center justify-center gap-2.5"
               >
-                <AlertOctagon className="w-8 h-8" />
-                BUZZ! (+1 {rivalTeam === 'A' ? teamAName : teamBName})
+                <AlertOctagon className="w-7 h-7 shrink-0" />
+                BUZZ! (+1 {rivalTeamName})
               </button>
             </div>
           )}
         </div>
       )}
 
+      {/* STEP 3: TURN RECAP */}
       {turnPhase === 'summary' && (
-        <div className="cardstock-card rounded-2xl p-6 space-y-5">
-          <div className="text-center space-y-1.5">
-            <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-              Time&apos;s Up! · Turn {turnNumber} Recap
-            </span>
-            <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-              {activeTeam === 'A' ? teamAName : teamBName} Scored{' '}
-              {turnLog.filter((l) => l.outcome === 'got-it').length} · Rival Earned{' '}
-              {turnLog.filter((l) => l.outcome !== 'got-it').length}
-            </h3>
-          </div>
-
+        <RoundEndCard
+          eyebrow={`Time's Up · Turn ${turnNumber}`}
+          title={`${activeTeamName} +${turnLog.filter((l) => l.outcome === 'got-it').length} · ${rivalTeamName} +${turnLog.filter((l) => l.outcome !== 'got-it').length}`}
+          tone="amber"
+          primaryAction={{
+            label: `Next Turn: ${rivalTeamName}`,
+            onClick: prepareNextTurn,
+            tone: 'cobalt',
+          }}
+          secondaryAction={
+            turnLog.length > 0
+              ? {
+                  label: 'Undo Last',
+                  onClick: undoLastEntry,
+                  icon: <Undo2 className="w-4 h-4" />,
+                }
+              : undefined
+          }
+        >
           {turnLog.length > 0 && (
-            <div className="space-y-1.5 max-h-56 overflow-y-auto">
+            <div className="space-y-1.5 max-h-52 overflow-y-auto">
               {turnLog.map((entry) => (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between px-3.5 py-2 rounded-xl border text-xs font-bold bg-[#FAF7F2] border-[#E5DFD3]"
+                  className="flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-bold bg-[#FAF7F2] border-[#E5DFD3]"
                 >
                   <span className="text-[#1F2430] font-extrabold">{entry.word}</span>
                   <span
@@ -1064,52 +966,37 @@ const TabooModule: React.FC<GameCompanionProps> = ({
                     {entry.outcome === 'got-it'
                       ? `GOT IT (+1 ${entry.teamAwarded === 'A' ? teamAName : teamBName})`
                       : entry.outcome === 'buzz'
-                        ? `BUZZ! (+1 ${entry.teamAwarded === 'A' ? teamAName : teamBName})`
+                        ? `BUZZ (+1 ${entry.teamAwarded === 'A' ? teamAName : teamBName})`
                         : `PASS (+1 ${entry.teamAwarded === 'A' ? teamAName : teamBName})`}
                   </span>
                 </div>
               ))}
             </div>
           )}
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            {turnLog.length > 0 && (
-              <button
-                type="button"
-                onClick={undoLastEntry}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-              >
-                <Undo2 className="w-4 h-4" />
-                Undo Last Card
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={prepareNextTurn}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-extrabold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-            >
-              Next Turn: {rivalTeam === 'A' ? teamAName : teamBName}
-            </button>
-          </div>
-        </div>
+        </RoundEndCard>
       )}
 
+      {/* MATCH COMPLETE */}
       {turnPhase === 'finished' && (
-        <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center space-y-4 border-2 border-[#047857] bg-[#ECFDF5]/40">
-          <Trophy className="w-11 h-11 text-[#B45309] mx-auto" />
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-            {scoreA >= targetScore ? teamAName : teamBName} Wins Taboo!
-          </h2>
-          <p className="text-sm font-bold text-[#525B6E]">
-            Final Score: {teamAName} {scoreA} — {scoreB} {teamBName}
-          </p>
-
+        <RoundEndCard
+          eyebrow="Match Complete"
+          title={`${scoreA >= targetScore ? teamAName : teamBName} Wins Taboo!`}
+          detail={`Final Score: ${teamAName} ${scoreA} — ${scoreB} ${teamBName}`}
+          tone="emerald"
+          icon={<Trophy className="w-5 h-5" />}
+          primaryAction={{
+            label: 'Play New Match',
+            onClick: resetMatch,
+            icon: <RotateCcw className="w-4 h-4" />,
+            tone: 'cobalt',
+          }}
+        >
           {players.length > 0 && (
-            <div className="pt-2 space-y-2">
+            <div className="space-y-2">
               <p className="text-xs font-bold text-[#525B6E]">
-                Tap winning players to award +3 pts in Scorekeeper:
+                Tap winning players to award +3 pts:
               </p>
-              <div className="flex flex-wrap justify-center gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {players.map((p) => {
                   const col = getMarkerColor(p.colorId);
                   const done = awardedPlayerIds.includes(p.id);
@@ -1145,26 +1032,128 @@ const TabooModule: React.FC<GameCompanionProps> = ({
               </div>
             </div>
           )}
+        </RoundEndCard>
+      )}
 
-          <div className="flex flex-wrap justify-center gap-2 pt-2">
-            <button
-              type="button"
-              onClick={resetMatch}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Play New Match
-            </button>
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-            >
-              <Trophy className="w-4 h-4 text-[#B45309]" />
-              Scoreboard
-            </button>
+      {/* COLLAPSED OPTIONS DISCLOSURE */}
+      {turnPhase !== 'active' && (
+        <OptionsDisclosure
+          label="Options"
+          summary={[`${turnDuration}s`, `First to ${targetScore}`]}
+        >
+          <ChoicePills
+            label="Turn Timer"
+            options={TIMER_OPTIONS}
+            value={turnDuration}
+            onChange={(v) => {
+              setTurnDuration(v);
+              setRemainingSeconds(v);
+              playClick(soundEnabled);
+            }}
+            size="sm"
+          />
+
+          <ChoicePills
+            label="Target Score"
+            options={GOAL_OPTIONS}
+            value={targetScore}
+            onChange={(v) => {
+              setTargetScore(v);
+              playClick(soundEnabled);
+            }}
+            size="sm"
+          />
+
+          {/* Team Names & Manual Score Overrides */}
+          <div className="space-y-2">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+              Teams &amp; Scores
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3]">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#BE123C] shrink-0" />
+                <input
+                  type="text"
+                  value={teamAName}
+                  onChange={(e) => setTeamAName(e.target.value)}
+                  aria-label="Team A Name"
+                  className="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold"
+                />
+                <button
+                  type="button"
+                  onClick={() => setScoreA((s) => Math.max(0, s - 1))}
+                  className="w-7 h-7 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] font-bold text-xs hover:bg-[#F5EFE6] shrink-0"
+                  aria-label="Decrease Team A Score"
+                >
+                  −
+                </button>
+                <span className="w-6 text-center font-extrabold text-sm text-[#1F2430] tabular-nums">
+                  {scoreA}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setScoreA((s) => s + 1)}
+                  className="w-7 h-7 rounded-lg bg-[#BE123C] text-white font-bold text-xs hover:bg-[#9F1239] shrink-0"
+                  aria-label="Increase Team A Score"
+                >
+                  +
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3]">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#1D4ED8] shrink-0" />
+                <input
+                  type="text"
+                  value={teamBName}
+                  onChange={(e) => setTeamBName(e.target.value)}
+                  aria-label="Team B Name"
+                  className="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold"
+                />
+                <button
+                  type="button"
+                  onClick={() => setScoreB((s) => Math.max(0, s - 1))}
+                  className="w-7 h-7 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] font-bold text-xs hover:bg-[#F5EFE6] shrink-0"
+                  aria-label="Decrease Team B Score"
+                >
+                  −
+                </button>
+                <span className="w-6 text-center font-extrabold text-sm text-[#1F2430] tabular-nums">
+                  {scoreB}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setScoreB((s) => s + 1)}
+                  className="w-7 h-7 rounded-lg bg-[#1D4ED8] text-white font-bold text-xs hover:bg-[#1E40AF] shrink-0"
+                  aria-label="Increase Team B Score"
+                >
+                  +
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <SecondaryButton
+              size="sm"
+              onClick={() => {
+                setDeck(shuffleCards(TABOO_CARDS));
+                setDeckIdx(0);
+                playChime(soundEnabled);
+              }}
+              icon={<Shuffle className="w-3.5 h-3.5" />}
+            >
+              Shuffle Deck
+            </SecondaryButton>
+            <SecondaryButton
+              size="sm"
+              variant="danger"
+              onClick={resetMatch}
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+            >
+              Reset Match
+            </SecondaryButton>
+          </div>
+        </OptionsDisclosure>
       )}
     </div>
   );

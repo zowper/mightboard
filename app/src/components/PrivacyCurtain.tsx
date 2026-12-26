@@ -114,14 +114,14 @@ export function PrivacyCurtain({
   return (
     <div className="cardstock-card rounded-2xl overflow-hidden">
       {/* Top Marker Accent Strip */}
-      <div className="h-2 w-full" style={{ backgroundColor: color.hex }} />
+      <div className="h-1.5 w-full" style={{ backgroundColor: color.hex }} />
 
-      <div className="p-5 sm:p-6">
+      <div className="p-4 sm:p-5">
         {/* Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide uppercase border"
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide uppercase border"
               style={{
                 backgroundColor: color.softBg,
                 color: color.softText,
@@ -139,19 +139,19 @@ export function PrivacyCurtain({
 
         {/* Secret Stage */}
         {!revealed ? (
-          <div className="rounded-xl border-2 border-dashed border-[#D3C9B8] bg-[#FAF7F2] px-5 py-8 text-center">
+          <div className="rounded-xl border-2 border-dashed border-[#D3C9B8] bg-[#FAF7F2] px-4 py-6 text-center">
             <div
-              className="mx-auto mb-3 w-12 h-12 rounded-2xl flex items-center justify-center border"
+              className="mx-auto mb-2.5 w-11 h-11 rounded-xl flex items-center justify-center border"
               style={{
                 backgroundColor: color.softBg,
                 color: color.softText,
                 borderColor: color.borderHex,
               }}
             >
-              <EyeOff className="w-6 h-6" />
+              <EyeOff className="w-5 h-5" />
             </div>
-            <h3 className="font-display text-xl font-bold text-[#1F2430] mb-1.5">{title}</h3>
-            <p className="text-sm text-[#525B6E] max-w-md mx-auto mb-6">{subtitle}</p>
+            <h3 className="font-display text-lg sm:text-xl font-bold text-[#1F2430] mb-1">{title}</h3>
+            <p className="text-xs sm:text-sm text-[#525B6E] max-w-md mx-auto mb-5">{subtitle}</p>
 
             {mode === 'hold' ? (
               <button
@@ -161,7 +161,7 @@ export function PrivacyCurtain({
                 onPointerCancel={handleHoldEnd}
                 onKeyDown={handleHoldKeyDown}
                 onContextMenu={(e) => e.preventDefault()}
-                className="select-none touch-none inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-bold text-base text-white shadow-sm transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                className="w-full sm:w-auto select-none touch-none inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-bold text-base text-white shadow-sm transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                 style={{ backgroundColor: color.buttonBg }}
               >
                 <Hand className="w-5 h-5" />
@@ -171,7 +171,7 @@ export function PrivacyCurtain({
               <button
                 type="button"
                 onClick={() => setRevealed(true)}
-                className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-bold text-base text-white shadow-sm transition hover:brightness-95 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-bold text-base text-white shadow-sm transition hover:brightness-95 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                 style={{ backgroundColor: color.buttonBg }}
               >
                 <Eye className="w-5 h-5" />
@@ -181,14 +181,14 @@ export function PrivacyCurtain({
           </div>
         ) : (
           <div
-            className="rounded-xl border-2 bg-white p-5 sm:p-6 transition-all select-none"
+            className="rounded-xl border-2 bg-white p-4 sm:p-5 transition-all select-none"
             style={{ borderColor: color.hex }}
             onPointerUp={mode === 'hold' ? handleHoldEnd : undefined}
             onPointerLeave={mode === 'hold' ? handleHoldEnd : undefined}
           >
-            <div className="min-h-[120px] flex flex-col justify-center">{children}</div>
+            <div className="min-h-[100px] flex flex-col justify-center">{children}</div>
 
-            <div className="mt-5 pt-4 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-3">
+            <div className="mt-4 pt-3.5 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-3">
               {mode === 'hold' ? (
                 <>
                   <p className="text-xs font-semibold text-[#525B6E] flex items-center gap-1.5">

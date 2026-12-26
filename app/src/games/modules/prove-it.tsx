@@ -18,12 +18,21 @@ import {
   Sparkles,
   ThumbsDown,
   ThumbsUp,
-  Timer,
   Trash2,
-  Trophy,
   Zap,
 } from 'lucide-react';
 import type { GameCompanionProps, MarkerColorId } from '../../types/game';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor, MARKER_COLORS } from '../../utils/colors';
 import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
@@ -142,8 +151,6 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
-  openTimer,
   soundEnabled,
 }) => {
   const sync = useGameSync<WannaBetPublicState, WannaBetPrivateState>(game.id);
@@ -579,50 +586,26 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
     const pct = Math.max(0, Math.min(100, (pub.secondsLeft / pub.timerDuration) * 100));
 
     return (
-      <div className="space-y-5">
-        <div className="cardstock-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3.5 h-3.5" />
-              Round {pub.round} · Race to {WIN_TARGET}
-            </span>
-            <span
-              className="px-2.5 py-1 rounded-full text-xs font-extrabold border"
-              style={{ backgroundColor: tier.bg, color: tier.text, borderColor: tier.border }}
-            >
-              {tier.label}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={openScorekeeper}
-            className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            Scores
-          </button>
-        </div>
+      <div className="space-y-3.5">
+        <CompactScoreStrip
+          left={`Round ${pub.round}`}
+          items={[
+            { label: 'Goal', value: `${WIN_TARGET} pts`, tone: 'amber' },
+            { label: tier.label, value: `${pub.stunt.suggestedSeconds}s`, tone: 'emerald' },
+          ]}
+        />
 
         {/* Active Stunt Card */}
-        <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-3">
-          <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-            {pub.stunt.title}
-          </h2>
+        <StageCard title={pub.stunt.title} accentColor={game.accentColor}>
           <p className="text-sm sm:text-base font-medium text-[#1F2430] leading-relaxed">
             {pub.stunt.prompt}
           </p>
-          <div className="flex flex-wrap gap-2 text-xs font-bold">
-            <span className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
+          <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-bold">
+            <span className="px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
               Metric: {pub.stunt.metricUnit}
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-              Clock: {pub.stunt.suggestedSeconds}s
-            </span>
-            <span className="px-2.5 py-1 rounded-lg bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-              Example: {pub.stunt.exampleBid}
-            </span>
           </div>
-        </div>
+        </StageCard>
 
         {/* Guest Step 2: Blind Bid Input */}
         {pub.step === 'bidding' && (
@@ -828,521 +811,394 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
   const tierMeta = propTierBadge(currentStunt.propTier);
   const timerPct = Math.max(0, Math.min(100, (secondsLeft / timerDuration) * 100));
   const sortedStandings = [...roster].sort((a, b) => b.points - a.points);
+  const leader = sortedStandings[0] ?? null;
   const zeroWhiteboardCount = WANNA_BET_STUNTS.filter(
     (s) => s.propTier === 'zero-prop' || s.propTier === 'whiteboard'
   ).length;
   const householdCount = WANNA_BET_STUNTS.filter((s) => s.propTier === 'household').length;
+  const stepIndex = step === 'draw' ? 0 : step === 'bidding' ? 1 : step === 'betting' ? 2 : 3;
+  const propSummary =
+    propFilter === 'zero-whiteboard'
+      ? 'Zero Props'
+      : propFilter === 'household'
+        ? 'Household'
+        : 'All Stunts';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
+      {/* Compact Leader & Round Strip */}
+      <CompactScoreStrip
+        left={`Rd ${round}`}
+        items={[
+          leader
+            ? {
+                label: leader.name,
+                value: `${leader.points}/${WIN_TARGET}`,
+                dotColor: getMarkerColor(leader.colorId).hex,
+                tone: leader.points > 0 ? 'amber' : 'neutral',
+              }
+            : { label: 'Race to', value: `${WIN_TARGET} pts`, tone: 'amber' },
+        ]}
+        right={
+          sync.isLiveRoom ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3 h-3" />
+              {sync.members.length}
+            </span>
+          ) : undefined
+        }
+      />
+
+      {/* 4-Step Wizard Bar */}
+      <GameStepBar
+        steps={['Stunt', 'Blind Bids', 'Back YES/NO', 'Showtime']}
+        currentStep={stepIndex}
+        accentColor={game.accentColor}
+        onBack={
+          outcome === null
+            ? step === 'bidding'
+              ? () => setStep('draw')
+              : step === 'betting'
+                ? () => setStep('bidding')
+                : step === 'showtime'
+                  ? () => {
+                      setTimerRunning(false);
+                      setStep('betting');
+                    }
+                  : undefined
+            : undefined
+        }
+      />
+
       {/* Victory Banner if someone hit 12 pts */}
       {champ && (
-        <div className="cardstock-card rounded-2xl p-5 bg-[#FFFBEB] border-2 border-[#D97706] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#B45309] text-white flex items-center justify-center shrink-0">
-              <Crown className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
-                Race to {WIN_TARGET} Champion!
-              </p>
-              <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                {champ.name} Wins with {champ.points} Points!
-              </h3>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={resetMatch}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-white bg-[#1F2430] hover:bg-[#11151D]"
-          >
-            <RotateCcw className="w-4 h-4" />
-            New Race to {WIN_TARGET}
-          </button>
-        </div>
+        <RoundEndCard
+          eyebrow={`Race to ${WIN_TARGET} Champion`}
+          title={`${champ.name} Wins (${champ.points} pts)!`}
+          tone="amber"
+          icon={<Crown className="w-5 h-5" />}
+          primaryAction={{
+            label: `New Race to ${WIN_TARGET}`,
+            onClick: resetMatch,
+            icon: <RotateCcw className="w-4 h-4" />,
+            tone: 'ink',
+          }}
+        />
       )}
 
-      {/* Top Controls & 1-Tap Prop Filter */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA]">
-              Round {round}
-            </span>
-            {sync.isLiveRoom && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                <Radio className="w-3 h-3" />
-                Live · {sync.members.length}
-              </span>
-            )}
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#E5DFD3]">
-              Stunt {(deckIdx % filteredDeck.length) + 1} / {filteredDeck.length}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openTimer(currentStunt.suggestedSeconds, true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+      {/* STEP 1: DRAW STUNT */}
+      {step === 'draw' && (
+        <StageCard
+          title={currentStunt.title}
+          accentColor={game.accentColor}
+          headerAction={
+            <SecondaryButton
+              size="sm"
+              variant="outline"
+              icon={<SkipForward className="w-3.5 h-3.5" />}
+              onClick={skipStunt}
             >
-              <Timer className="w-3.5 h-3.5 text-[#C2410C]" />
-              Popout {currentStunt.suggestedSeconds}s
-            </button>
-            <button
-              type="button"
-              onClick={reshuffleDeck}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+              Skip
+            </SecondaryButton>
+          }
+          footer={
+            <PrimaryButton
+              tone="amber"
+              size="lg"
+              fullWidth
+              trailingIcon={<ArrowRight className="w-4 h-4" />}
+              onClick={goToBidding}
             >
-              <Shuffle className="w-3.5 h-3.5" />
-              Shuffle
-            </button>
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D]"
-            >
-              <Trophy className="w-3.5 h-3.5" />
-              Scoreboard
-            </button>
-          </div>
-        </div>
-
-        {/* 1-Tap Prop Filter */}
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            {
-              id: 'zero-whiteboard' as PropFilter,
-              label: `Zero Props & Whiteboards (${zeroWhiteboardCount})`,
-              activeBg: '#047857',
-            },
-            {
-              id: 'household' as PropFilter,
-              label: `Everyday Household Props (${householdCount})`,
-              activeBg: '#C2410C',
-            },
-            {
-              id: 'all' as PropFilter,
-              label: `All Stunts (${WANNA_BET_STUNTS.length})`,
-              activeBg: '#1F2430',
-            },
-          ].map((f) => {
-            const active = propFilter === f.id;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => {
-                  setPropFilter(f.id);
-                  setDeckIdx(0);
-                  playClick(soundEnabled);
+              Lock Stunt &amp; Open Bids
+            </PrimaryButton>
+          }
+        >
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border"
+                style={{
+                  backgroundColor: tierMeta.bg,
+                  color: tierMeta.text,
+                  borderColor: tierMeta.border,
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                  active
-                    ? 'text-white shadow-sm'
-                    : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                }`}
-                style={active ? { backgroundColor: f.activeBg, borderColor: f.activeBg } : undefined}
               >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 4-Step Round Progress */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5DFD3] text-[11px] font-extrabold uppercase tracking-wider">
-          {[
-            { id: 'draw', label: '1. Draw Stunt' },
-            { id: 'bidding', label: '2. Secret Pitch' },
-            { id: 'betting', label: '3. Back YES / NO / ×2' },
-            { id: 'showtime', label: '4. Showtime & Payout' },
-          ].map((s) => (
-            <span
-              key={s.id}
-              className={`px-2.5 py-1 rounded-lg border ${
-                step === s.id
-                  ? 'bg-[#FFF7ED] text-[#9A3412] border-[#FED7AA]'
-                  : 'bg-[#FAF7F2] text-[#6B7280] border-[#E5DFD3]'
-              }`}
-            >
-              {s.label}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Split Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-8 space-y-5">
-          {/* Stunt Card (always visible for reference!) */}
-          <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border"
-                  style={{
-                    backgroundColor: tierMeta.bg,
-                    color: tierMeta.text,
-                    borderColor: tierMeta.border,
-                  }}
-                >
-                  {tierMeta.label}
-                </span>
-                <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                  {currentStunt.suggestedSeconds}s Clock
-                </span>
-              </div>
-
-              {step === 'draw' && (
-                <button
-                  type="button"
-                  onClick={skipStunt}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                >
-                  <SkipForward className="w-3.5 h-3.5" />
-                  Skip / Next Stunt
-                </button>
-              )}
+                {tierMeta.label}
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+                {currentStunt.suggestedSeconds}s
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
+                Metric: {currentStunt.metricUnit}
+              </span>
             </div>
 
-            <div className="whiteboard-frame rounded-2xl p-5 sm:p-6 space-y-2.5">
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-                {currentStunt.title}
-              </h2>
+            <div className="whiteboard-frame rounded-xl p-4 sm:p-5">
               <p className="text-sm sm:text-base font-medium text-[#1F2430] leading-relaxed">
                 {currentStunt.prompt}
               </p>
-              <div className="pt-2 flex flex-wrap items-center gap-2 text-xs font-bold">
-                <span className="px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-                  Bid Metric: {currentStunt.metricUnit}
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-                  Example Bid: {currentStunt.exampleBid}
-                </span>
-              </div>
             </div>
 
-            {/* Props Needed Row */}
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="font-extrabold uppercase tracking-wider text-[#525B6E] mr-1">
-                Props Needed:
-              </span>
-              {currentStunt.propsNeeded.length === 0 ? (
-                <span className="px-2.5 py-1 rounded-full font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                  None — Zero Props!
-                </span>
-              ) : (
-                currentStunt.propsNeeded.map((prop) => (
+            {currentStunt.propsNeeded.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="font-extrabold uppercase tracking-wider text-[#525B6E]">Props:</span>
+                {currentStunt.propsNeeded.map((prop) => (
                   <span
                     key={prop}
-                    className="px-2.5 py-1 rounded-full font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]"
+                    className="px-2.5 py-0.5 rounded-full font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]"
                   >
                     {prop}
                   </span>
-                ))
-              )}
-            </div>
-
-            {step === 'draw' && (
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={goToBidding}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#C2410C] hover:bg-[#9A3412] shadow-sm transition"
-                >
-                  Lock This Stunt — Open Blind Bidding!
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                ))}
               </div>
             )}
           </div>
+        </StageCard>
+      )}
 
-          {/* STEP 2: WHITEBOARD BLIND BIDDING */}
-          {step === 'bidding' && (
-            <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
-                    Step 2: Blind Bids ({currentStunt.metricUnit})
-                  </h3>
-                  <p className="text-xs text-[#525B6E]">
-                    {sync.isLiveRoom
-                      ? 'Players enter bids secretly on their phones (or Host enters whiteboard bids below).'
-                      : 'Everyone writes their boldest bid on their whiteboard — enter bids below to crown the Stunt Star!'}
-                  </p>
-                </div>
-                {sync.isLiveRoom && !bidsRevealed && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBidsRevealed(true);
-                      playChime(soundEnabled);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF]"
+      {/* STEP 2: WHITEBOARD BLIND BIDDING */}
+      {step === 'bidding' && (
+        <StageCard
+          eyebrow={currentStunt.title}
+          title={`Blind Bids (${currentStunt.metricUnit})`}
+          hint={
+            sync.isLiveRoom
+              ? 'Players bid privately on their phones, then reveal.'
+              : 'Enter each player’s whiteboard bid to crown the Stunt Star.'
+          }
+          accentColor={game.accentColor}
+          headerAction={
+            sync.isLiveRoom && !bidsRevealed ? (
+              <PrimaryButton
+                size="sm"
+                tone="cobalt"
+                icon={<Sparkles className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  setBidsRevealed(true);
+                  playChime(soundEnabled);
+                }}
+              >
+                Reveal Bids
+              </PrimaryButton>
+            ) : undefined
+          }
+          footer={
+            <PrimaryButton
+              tone="ink"
+              size="lg"
+              fullWidth
+              trailingIcon={<ArrowRight className="w-4 h-4" />}
+              onClick={goToBetting}
+            >
+              Crown {activeStar?.name ?? 'Stunt Star'} &amp; Open Backing
+            </PrimaryButton>
+          }
+        >
+          <div className="space-y-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {roster.map((p) => {
+                const col = getMarkerColor(p.colorId);
+                const isStar = activeStar?.id === p.id && bidsRevealed && p.bidInput.trim() !== '';
+                const hideOthersBid =
+                  sync.isLiveRoom && !bidsRevealed && p.id !== sync.me?.id;
+                return (
+                  <div
+                    key={p.id}
+                    className={`p-3 rounded-xl border-2 transition ${
+                      isStar
+                        ? 'bg-[#FFFBEB] border-[#D97706]'
+                        : 'bg-[#FAF7F2] border-[#E5DFD3]'
+                    }`}
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Reveal All Bids!
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {roster.map((p) => {
-                  const col = getMarkerColor(p.colorId);
-                  const isStar = activeStar?.id === p.id && bidsRevealed && p.bidInput.trim() !== '';
-                  const hideOthersBid =
-                    sync.isLiveRoom && !bidsRevealed && p.id !== sync.me?.id;
-                  return (
-                    <div
-                      key={p.id}
-                      className={`p-3.5 rounded-xl border-2 transition ${
-                        isStar
-                          ? 'bg-[#FFFBEB] border-[#D97706]'
-                          : 'bg-[#FAF7F2] border-[#E5DFD3]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#1F2430]">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: col.hex }}
-                          />
-                          {p.name}
-                        </span>
-                        {isStar && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-[#B45309] text-white">
-                            <Crown className="w-3 h-3" />
-                            Stunt Star
-                          </span>
-                        )}
-                      </div>
-
-                      {hideOthersBid ? (
-                        <div className="px-3 py-2 rounded-xl bg-white border border-[#D3C9B8] text-xs font-bold text-[#525B6E]">
-                          {p.bidInput.trim() ? '✓ Hidden Bid Locked' : 'Waiting for phone bid…'}
-                        </div>
-                      ) : (
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          value={p.bidInput}
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            setRoster((prev) =>
-                              prev.map((x) => (x.id === p.id ? { ...x, bidInput: v } : x))
-                            );
-                          }}
-                          placeholder={`Bid (${currentStunt.metricUnit})`}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#1F2430] truncate">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: col.hex }}
                         />
+                        {p.name}
+                      </span>
+                      {isStar && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-[#B45309] text-white shrink-0">
+                          <Crown className="w-3 h-3" />
+                          Star
+                        </span>
                       )}
                     </div>
-                  );
-                })}
-              </div>
 
-              {/* Tiebreaker / Manual Star Override */}
-              {bidsRevealed && (
-                <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-4 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#1E40AF]">
-                      {highestBidAnalysis.isTie
-                        ? `Tie at ${highestBidAnalysis.maxVal}! Pick Tiebreaker Stunt Star:`
-                        : 'Confirm Stunt Star (Tap to Override):'}
-                    </span>
+                    {hideOthersBid ? (
+                      <div className="px-3 py-2 rounded-xl bg-white border border-[#D3C9B8] text-xs font-bold text-[#525B6E]">
+                        {p.bidInput.trim() ? '✓ Hidden Bid Locked' : 'Waiting for bid…'}
+                      </div>
+                    ) : (
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        value={p.bidInput}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setRoster((prev) =>
+                            prev.map((x) => (x.id === p.id ? { ...x, bidInput: v } : x))
+                          );
+                        }}
+                        placeholder={`e.g. ${currentStunt.exampleBid}`}
+                        className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                      />
+                    )}
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {roster.map((p) => {
-                      const selected = activeStar?.id === p.id;
-                      const col = getMarkerColor(p.colorId);
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => {
-                            setManualStarId(p.id);
-                            playClick(soundEnabled);
-                          }}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                            selected
-                              ? 'text-white shadow-sm'
-                              : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                          }`}
-                          style={
-                            selected
-                              ? { backgroundColor: col.buttonBg, borderColor: col.buttonBg }
-                              : undefined
-                          }
-                        >
-                          {selected && <Crown className="w-3.5 h-3.5" />}
-                          {p.name} {p.bidInput.trim() ? `(${p.bidInput.trim()})` : ''}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={goToBetting}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#1F2430] hover:bg-[#11151D] shadow-sm transition"
-              >
-                Crown {activeStar?.name ?? 'Stunt Star'} — Open YES / NO Backing!
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                );
+              })}
             </div>
-          )}
 
-          {/* STEP 3: YES / NO / ×2 SIDE-BETS */}
-          {step === 'betting' && activeStar && (
-            <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-4">
-              <div className="rounded-2xl bg-[#FFFBEB] border-2 border-[#D97706] p-4 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="inline-flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
-                    <Crown className="w-3.5 h-3.5" />
-                    Official Stunt Star
-                  </span>
-                  <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                    {activeStar.name} claims {activeStar.bidInput.trim() || 'their target'}{' '}
-                    {currentStunt.metricUnit}!
-                  </h3>
-                </div>
-                <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-white text-[#92400E] border border-[#FDE68A]">
-                  +3 pts if Proven!
+            {bidsRevealed && (
+              <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-3 space-y-2">
+                <span className="block text-[11px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
+                  {highestBidAnalysis.isTie
+                    ? `Tie at ${highestBidAnalysis.maxVal} — Pick Tiebreaker Star:`
+                    : 'Stunt Star (Tap to Override):'}
                 </span>
-              </div>
-
-              <div className="space-y-2.5">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Crowd Backing (+1 Right · ×2 Bold Boost = +2 Right / −1 Wrong)
-                </p>
-                {roster
-                  .filter((p) => p.id !== activeStar.id)
-                  .map((p) => {
-                    const bet = sideBets[p.id];
+                <div className="flex flex-wrap gap-1.5">
+                  {roster.map((p) => {
+                    const selected = activeStar?.id === p.id;
                     const col = getMarkerColor(p.colorId);
                     return (
-                      <div
+                      <button
                         key={p.id}
-                        className="p-3 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2"
+                        type="button"
+                        onClick={() => {
+                          setManualStarId(p.id);
+                          playClick(soundEnabled);
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+                          selected
+                            ? 'text-white shadow-xs'
+                            : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                        }`}
+                        style={
+                          selected
+                            ? { backgroundColor: col.buttonBg, borderColor: col.buttonBg }
+                            : undefined
+                        }
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-3 h-3 rounded-full shrink-0"
-                            style={{ backgroundColor: col.hex }}
-                          />
-                          <span className="text-sm font-bold text-[#1F2430] truncate">
-                            {p.name}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => toggleSideBet(p.id, 'yes')}
-                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-extrabold border transition ${
-                              bet?.pick === 'yes'
-                                ? 'bg-[#047857] text-white border-[#047857]'
-                                : 'bg-white text-[#065F46] border-[#A7F3D0] hover:bg-[#ECFDF5]'
-                            }`}
-                          >
-                            <ThumbsUp className="w-3.5 h-3.5" />
-                            YES
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleSideBet(p.id, 'no')}
-                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-extrabold border transition ${
-                              bet?.pick === 'no'
-                                ? 'bg-[#BE123C] text-white border-[#BE123C]'
-                                : 'bg-white text-[#9F1239] border-[#FECDD3] hover:bg-[#FFF1F2]'
-                            }`}
-                          >
-                            <ThumbsDown className="w-3.5 h-3.5" />
-                            NO
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleDoubleDown(p.id)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition ${
-                              bet?.doubleDown
-                                ? 'bg-[#B45309] text-white border-[#B45309]'
-                                : 'bg-white text-[#92400E] border-[#FDE68A] hover:bg-[#FFFBEB]'
-                            }`}
-                            title="Bold Boost: +2 if right, -1 if wrong"
-                          >
-                            <Zap className="w-3.5 h-3.5" />
-                            ×2
-                          </button>
-                        </div>
-                      </div>
+                        {selected && <Crown className="w-3 h-3" />}
+                        {p.name} {p.bidInput.trim() ? `(${p.bidInput.trim()})` : ''}
+                      </button>
                     );
                   })}
-              </div>
-
-              <button
-                type="button"
-                onClick={goToShowtime}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
-              >
-                <Flame className="w-4 h-4" />
-                Lock Backing Picks — Launch Showtime Clock!
-              </button>
-            </div>
-          )}
-
-          {/* STEP 4: SHOWTIME CLOCK, LIVE REP COUNTER & PAYOUT */}
-          {step === 'showtime' && activeStar && (
-            <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#C2410C]">
-                    Showtime Stage
-                  </span>
-                  <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                    {activeStar.name} Needs {activeStar.bidInput.trim() || '?'}{' '}
-                    {currentStunt.metricUnit}!
-                  </h3>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {([30, 60] as const).map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      disabled={timerRunning}
-                      onClick={() => {
-                        setTimerDuration(sec);
-                        setSecondsLeft(sec);
-                        playClick(soundEnabled);
-                      }}
-                      className={`px-3 py-1 rounded-lg text-xs font-extrabold border ${
-                        timerDuration === sec
-                          ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                          : 'bg-white text-[#1F2430] border-[#D3C9B8]'
-                      }`}
-                    >
-                      {sec}s
-                    </button>
-                  ))}
                 </div>
               </div>
+            )}
+          </div>
+        </StageCard>
+      )}
 
-              {/* Countdown + Live Rep Counter Side-by-Side */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="rounded-2xl bg-[#FAF7F2] border-2 border-[#E5DFD3] p-5 text-center space-y-3">
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    Countdown Clock
+      {/* STEP 3: YES / NO / ×2 SIDE-BETS */}
+      {step === 'betting' && activeStar && (
+        <StageCard
+          eyebrow={currentStunt.title}
+          title={`${activeStar.name} claims ${activeStar.bidInput.trim() || '?'} ${currentStunt.metricUnit}`}
+          hint="Back YES or NO (+1 right). Toggle ×2 for +2 right / −1 wrong."
+          accentColor={game.accentColor}
+          footer={
+            <PrimaryButton
+              tone="emerald"
+              size="lg"
+              fullWidth
+              icon={<Flame className="w-4 h-4" />}
+              onClick={goToShowtime}
+            >
+              Launch Showtime Clock
+            </PrimaryButton>
+          }
+        >
+          <div className="space-y-2">
+            {roster
+              .filter((p) => p.id !== activeStar.id)
+              .map((p) => {
+                const bet = sideBets[p.id];
+                const col = getMarkerColor(p.colorId);
+                return (
+                  <div
+                    key={p.id}
+                    className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: col.hex }}
+                      />
+                      <span className="text-sm font-bold text-[#1F2430] truncate">{p.name}</span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleSideBet(p.id, 'yes')}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition ${
+                          bet?.pick === 'yes'
+                            ? 'bg-[#047857] text-white border-[#047857]'
+                            : 'bg-white text-[#065F46] border-[#A7F3D0] hover:bg-[#ECFDF5]'
+                        }`}
+                      >
+                        <ThumbsUp className="w-3.5 h-3.5" />
+                        YES
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleSideBet(p.id, 'no')}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition ${
+                          bet?.pick === 'no'
+                            ? 'bg-[#BE123C] text-white border-[#BE123C]'
+                            : 'bg-white text-[#9F1239] border-[#FECDD3] hover:bg-[#FFF1F2]'
+                        }`}
+                      >
+                        <ThumbsDown className="w-3.5 h-3.5" />
+                        NO
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleDoubleDown(p.id)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition ${
+                          bet?.doubleDown
+                            ? 'bg-[#B45309] text-white border-[#B45309]'
+                            : 'bg-white text-[#92400E] border-[#FDE68A] hover:bg-[#FFFBEB]'
+                        }`}
+                        title="Bold Boost: +2 if right, -1 if wrong"
+                      >
+                        <Zap className="w-3.5 h-3.5" />
+                        ×2
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </StageCard>
+      )}
+
+      {/* STEP 4: SHOWTIME CLOCK, LIVE REP COUNTER & PAYOUT */}
+      {step === 'showtime' && activeStar && (
+        outcome === null ? (
+          <StageCard
+            eyebrow={currentStunt.title}
+            title={`${activeStar.name} needs ${activeStar.bidInput.trim() || '?'} ${currentStunt.metricUnit}`}
+            accentColor={game.accentColor}
+          >
+            <div className="space-y-4">
+              {/* Countdown + Live Rep Counter */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-center space-y-2.5">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                    {timerDuration}s Clock
                   </p>
                   <div
-                    className={`font-display text-6xl font-extrabold tabular-nums ${
+                    className={`font-display text-5xl font-extrabold tabular-nums ${
                       secondsLeft <= 10 && secondsLeft > 0 ? 'text-[#BE123C]' : 'text-[#1F2430]'
                     }`}
                   >
                     0:{String(secondsLeft).padStart(2, '0')}
                   </div>
-                  <div className="h-3 rounded-full bg-white overflow-hidden border border-[#D3C9B8]">
+                  <div className="h-2.5 rounded-full bg-white overflow-hidden border border-[#D3C9B8]">
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{
@@ -1352,43 +1208,39 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                     />
                   </div>
                   <div className="flex justify-center gap-2">
-                    <button
-                      type="button"
+                    <PrimaryButton
+                      size="sm"
+                      tone={timerRunning ? 'amber' : 'emerald'}
+                      icon={timerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                       onClick={() => {
                         if (secondsLeft === 0) setSecondsLeft(timerDuration);
                         setTimerRunning((r) => !r);
                         playClick(soundEnabled);
                       }}
-                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-white shadow-sm ${
-                        timerRunning
-                          ? 'bg-[#B45309] hover:bg-[#92400E]'
-                          : 'bg-[#047857] hover:bg-[#065F46]'
-                      }`}
                     >
-                      {timerRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                      {timerRunning ? 'Pause' : 'Start Clock'}
-                    </button>
-                    <button
-                      type="button"
+                      {timerRunning ? 'Pause' : 'Start'}
+                    </PrimaryButton>
+                    <SecondaryButton
+                      size="sm"
+                      variant="outline"
+                      icon={<RotateCcw className="w-3.5 h-3.5" />}
                       onClick={() => {
                         setTimerRunning(false);
                         setSecondsLeft(timerDuration);
                         playClick(soundEnabled);
                       }}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8]"
                     >
-                      <RotateCcw className="w-3.5 h-3.5" />
                       Reset
-                    </button>
+                    </SecondaryButton>
                   </div>
                 </div>
 
                 {/* Live Rep Counter */}
-                <div className="rounded-2xl bg-[#FAF7F2] border-2 border-[#E5DFD3] p-5 text-center space-y-3 flex flex-col justify-between">
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    Live Rep Counter
+                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-center space-y-2.5 flex flex-col justify-between">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                    Live Count
                   </p>
-                  <div className="font-display text-6xl font-extrabold text-[#1D4ED8] tabular-nums">
+                  <div className="font-display text-5xl font-extrabold text-[#1D4ED8] tabular-nums">
                     {repCount}
                   </div>
                   {activeStarBidNum !== null && (
@@ -1398,8 +1250,8 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                       }`}
                     >
                       {repCount >= activeStarBidNum
-                        ? `✓ TARGET OF ${activeStarBidNum} REACHED!`
-                        : `${Math.max(0, activeStarBidNum - repCount)} more to hit ${activeStarBidNum}`}
+                        ? `✓ Target ${activeStarBidNum} Reached!`
+                        : `${Math.max(0, activeStarBidNum - repCount)} to go`}
                     </p>
                   )}
                   <div className="flex items-center justify-center gap-2">
@@ -1409,222 +1261,245 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                         setRepCount((c) => Math.max(0, c - 1));
                         playClick(soundEnabled);
                       }}
-                      className="w-11 h-11 rounded-xl bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] flex items-center justify-center font-bold"
+                      className="w-10 h-10 rounded-xl bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] flex items-center justify-center font-bold"
                       aria-label="Decrease count"
                     >
-                      <Minus className="w-5 h-5" />
+                      <Minus className="w-4 h-4" />
                     </button>
-                    <button
-                      type="button"
+                    <PrimaryButton
+                      size="sm"
+                      tone="cobalt"
+                      className="flex-1 h-10"
+                      icon={<Plus className="w-4 h-4" />}
                       onClick={() => {
                         setRepCount((c) => c + 1);
                         playClick(soundEnabled);
                       }}
-                      className="flex-1 h-11 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-extrabold text-sm inline-flex items-center justify-center gap-1.5 shadow-sm"
                     >
-                      <Plus className="w-5 h-5" />
                       Count +1
-                    </button>
+                    </PrimaryButton>
                   </div>
                 </div>
               </div>
 
               {/* Outcome Verdict Buttons */}
-              {outcome === null ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E5DFD3]">
-                  <button
-                    type="button"
-                    onClick={() => resolveShowtime('nailed')}
-                    className="py-4 px-5 rounded-xl font-extrabold text-base text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition inline-flex items-center justify-center gap-2"
-                  >
-                    <CheckCircle2 className="w-5 h-5" />
-                    STUNT NAILED! (+3 Star)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => resolveShowtime('failed')}
-                    className="py-4 px-5 rounded-xl font-extrabold text-base text-white bg-[#BE123C] hover:bg-[#9F1239] shadow-sm transition inline-flex items-center justify-center gap-2"
-                  >
-                    <ThumbsDown className="w-5 h-5" />
-                    FELL SHORT!
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4 pt-2 border-t border-[#E5DFD3]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[#EDE7DC]">
+                <PrimaryButton
+                  tone="emerald"
+                  size="lg"
+                  fullWidth
+                  icon={<CheckCircle2 className="w-5 h-5" />}
+                  onClick={() => resolveShowtime('nailed')}
+                >
+                  Stunt Nailed! (+3)
+                </PrimaryButton>
+                <PrimaryButton
+                  tone="coral"
+                  size="lg"
+                  fullWidth
+                  icon={<ThumbsDown className="w-5 h-5" />}
+                  onClick={() => resolveShowtime('failed')}
+                >
+                  Fell Short!
+                </PrimaryButton>
+              </div>
+            </div>
+          </StageCard>
+        ) : (
+          <RoundEndCard
+            eyebrow={`Round ${round} Payout`}
+            title={
+              outcome === 'nailed'
+                ? `🎉 ${activeStar.name} Nailed It!`
+                : `💥 ${activeStar.name} Fell Short!`
+            }
+            detail="Points banked to standings & Scorekeeper."
+            tone={outcome === 'nailed' ? 'emerald' : 'coral'}
+            primaryAction={{
+              label: 'Next Round — Fresh Stunt',
+              onClick: startNextRound,
+              icon: <ArrowRight className="w-4 h-4" />,
+              tone: 'ink',
+            }}
+          >
+            {payouts && (
+              <div className="space-y-1.5">
+                {payouts.map((row) => (
                   <div
-                    className={`rounded-xl p-4 text-center border-2 ${
-                      outcome === 'nailed'
-                        ? 'bg-[#ECFDF5] border-[#059669]'
-                        : 'bg-[#FFF1F2] border-[#E11D48]'
-                    }`}
+                    key={row.playerId}
+                    className="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] flex items-center justify-between text-xs font-bold"
                   >
-                    <h4 className="font-display text-2xl font-extrabold text-[#1F2430]">
-                      {outcome === 'nailed'
-                        ? `🎉 ${activeStar.name} NAILED IT!`
-                        : `💥 ${activeStar.name} FELL SHORT!`}
-                    </h4>
-                    <p className="text-xs font-bold text-[#525B6E] mt-0.5">
-                      Points auto-banked to Standings &amp; Global Scorekeeper!
-                    </p>
+                    <span className="text-[#1F2430] truncate pr-2">
+                      <strong>{row.playerName}</strong> ·{' '}
+                      <span className="text-[#525B6E]">{row.betSummary}</span>
+                    </span>
+                    <span
+                      className={`text-sm font-extrabold tabular-nums shrink-0 ${
+                        row.delta > 0
+                          ? 'text-[#047857]'
+                          : row.delta < 0
+                            ? 'text-[#BE123C]'
+                            : 'text-[#6B7280]'
+                      }`}
+                    >
+                      {row.delta > 0 ? `+${row.delta}` : row.delta}
+                    </span>
                   </div>
+                ))}
+              </div>
+            )}
+          </RoundEndCard>
+        )
+      )}
 
-                  {payouts && (
-                    <div className="space-y-1.5">
-                      {payouts.map((row) => (
-                        <div
-                          key={row.playerId}
-                          className="px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] flex items-center justify-between text-xs font-bold"
-                        >
-                          <span className="text-[#1F2430]">
-                            <strong>{row.playerName}</strong> ·{' '}
-                            <span className="text-[#525B6E]">{row.betSummary}</span>
-                          </span>
-                          <span
-                            className={`text-sm font-extrabold tabular-nums ${
-                              row.delta > 0
-                                ? 'text-[#047857]'
-                                : row.delta < 0
-                                  ? 'text-[#BE123C]'
-                                  : 'text-[#6B7280]'
-                            }`}
-                          >
-                            {row.delta > 0 ? `+${row.delta}` : row.delta}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={startNextRound}
-                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm text-white bg-[#1F2430] hover:bg-[#11151D] shadow-sm transition"
-                  >
-                    Next Round — Draw Fresh Stunt!
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
+      {/* COLLAPSIBLE STANDINGS */}
+      <CollapsiblePanel
+        title={`Race to ${WIN_TARGET} Standings`}
+        badge={leader ? `${leader.name}: ${leader.points}/${WIN_TARGET}` : undefined}
+        icon={<Award className="w-4 h-4 text-[#D97706]" />}
+      >
+        <div className="space-y-2.5">
+          {sortedStandings.map((p) => {
+            const col = getMarkerColor(p.colorId);
+            const pct = Math.min(100, (p.points / WIN_TARGET) * 100);
+            return (
+              <div key={p.id} className="space-y-1">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span className="inline-flex items-center gap-1.5 text-[#1F2430]">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{ backgroundColor: col.hex }}
+                    />
+                    {p.name}
+                    {activeStar?.id === p.id && step !== 'draw' && (
+                      <Crown className="w-3.5 h-3.5 text-[#D97706]" />
+                    )}
+                  </span>
+                  <span className="tabular-nums font-extrabold text-[#1F2430]">
+                    {p.points} / {WIN_TARGET}
+                  </span>
                 </div>
-              )}
-            </div>
-          )}
+                <div className="h-2 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${pct}%`, backgroundColor: col.hex }}
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
+      </CollapsiblePanel>
 
-        {/* Right Column: Race to 12 Standings & Local Roster */}
-        <div className="lg:col-span-4 space-y-5">
-          <div className="cardstock-card rounded-2xl p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                <Award className="w-4 h-4 text-[#D97706]" />
-                Race to {WIN_TARGET} Points
-              </span>
-              <button
-                type="button"
-                onClick={resetMatch}
-                className="text-[11px] font-bold text-[#525B6E] hover:text-[#1F2430] underline"
-              >
-                Reset
-              </button>
+      {/* OPTIONS DISCLOSURE (Collapsed by Default) */}
+      <OptionsDisclosure
+        label="Options"
+        summary={[propSummary, `${roster.length} Players`, `${timerDuration}s`]}
+      >
+        <ChoicePills<PropFilter>
+          label="Prop Filter"
+          value={propFilter}
+          onChange={(next) => {
+            setPropFilter(next);
+            setDeckIdx(0);
+            playClick(soundEnabled);
+          }}
+          size="sm"
+          options={[
+            { value: 'zero-whiteboard', label: 'Zero Props', badge: String(zeroWhiteboardCount) },
+            { value: 'household', label: 'Household', badge: String(householdCount) },
+            { value: 'all', label: 'All Stunts', badge: String(WANNA_BET_STUNTS.length) },
+          ]}
+        />
+
+        <ChoicePills<30 | 60>
+          label="Showtime Clock Override"
+          value={timerDuration}
+          onChange={(sec) => {
+            if (timerRunning) return;
+            setTimerDuration(sec);
+            setSecondsLeft(sec);
+            playClick(soundEnabled);
+          }}
+          size="sm"
+          options={[
+            { value: 30, label: '30s' },
+            { value: 60, label: '60s' },
+          ]}
+        />
+
+        {!sync.isLiveRoom && (
+          <div className="space-y-2 pt-2 border-t border-[#EDE7DC]">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+              Players ({roster.length})
             </div>
-
-            <div className="space-y-2.5">
-              {sortedStandings.map((p) => {
+            <div className="flex flex-wrap gap-1.5">
+              {roster.map((p) => {
                 const col = getMarkerColor(p.colorId);
-                const pct = Math.min(100, (p.points / WIN_TARGET) * 100);
                 return (
-                  <div key={p.id} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="inline-flex items-center gap-1.5 text-[#1F2430]">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: col.hex }}
-                        />
-                        {p.name}
-                        {activeStar?.id === p.id && step !== 'draw' && (
-                          <Crown className="w-3.5 h-3.5 text-[#D97706]" />
-                        )}
-                      </span>
-                      <span className="tabular-nums font-extrabold text-[#1F2430]">
-                        {p.points} / {WIN_TARGET}
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
-                      <div
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{ width: `${pct}%`, backgroundColor: col.hex }}
-                      />
-                    </div>
-                  </div>
+                  <span
+                    key={p.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border"
+                    style={{
+                      backgroundColor: col.softBg,
+                      color: col.softText,
+                      borderColor: col.borderHex,
+                    }}
+                  >
+                    {p.name}
+                    {roster.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() => removeLocalPlayer(p.id)}
+                        title={`Remove ${p.name}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </span>
                 );
               })}
             </div>
-
-            {/* Quick Payout Legend */}
-            <div className="pt-3 border-t border-[#E5DFD3] text-[11px] text-[#525B6E] space-y-1">
-              <p>
-                <strong className="text-[#1F2430]">Stunt Star:</strong> +3 pts on success (0 on fail)
-              </p>
-              <p>
-                <strong className="text-[#1F2430]">YES / NO Backer:</strong> +1 pt if right
-              </p>
-              <p>
-                <strong className="text-[#1F2430]">×2 Bold Boost:</strong> +2 pts if right, −1 if wrong
-              </p>
-            </div>
+            <form onSubmit={addLocalPlayer} className="flex gap-2">
+              <input
+                type="text"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Add player..."
+                className="flex-1 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+              />
+              <PrimaryButton
+                type="submit"
+                size="sm"
+                tone="cobalt"
+                disabled={!newName.trim() || roster.length >= 12}
+                icon={<Check className="w-3.5 h-3.5" />}
+              >
+                Add
+              </PrimaryButton>
+            </form>
           </div>
+        )}
 
-          {!sync.isLiveRoom && (
-            <div className="cardstock-card rounded-2xl p-4 space-y-3">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                Players ({roster.length})
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {roster.map((p) => {
-                  const col = getMarkerColor(p.colorId);
-                  return (
-                    <span
-                      key={p.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border"
-                      style={{
-                        backgroundColor: col.softBg,
-                        color: col.softText,
-                        borderColor: col.borderHex,
-                      }}
-                    >
-                      {p.name}
-                      {roster.length > 2 && (
-                        <button
-                          type="button"
-                          onClick={() => removeLocalPlayer(p.id)}
-                          title={`Remove ${p.name}`}
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
-              <form onSubmit={addLocalPlayer} className="flex gap-2">
-                <input
-                  type="text"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Add player..."
-                  className="flex-1 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
-                />
-                <button
-                  type="submit"
-                  disabled={!newName.trim() || roster.length >= 12}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  Add
-                </button>
-              </form>
-            </div>
-          )}
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-[#EDE7DC]">
+          <SecondaryButton
+            size="sm"
+            variant="outline"
+            icon={<Shuffle className="w-3.5 h-3.5" />}
+            onClick={reshuffleDeck}
+          >
+            Shuffle Deck
+          </SecondaryButton>
+          <SecondaryButton
+            size="sm"
+            variant="danger"
+            icon={<RotateCcw className="w-3.5 h-3.5" />}
+            onClick={resetMatch}
+          >
+            Reset Race to {WIN_TARGET}
+          </SecondaryButton>
         </div>
-      </div>
+      </OptionsDisclosure>
     </div>
   );
 };

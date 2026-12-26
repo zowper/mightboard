@@ -6,7 +6,6 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Trophy,
   Sparkles,
   Check,
   Shuffle,
@@ -24,6 +23,17 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { GameCompanionProps, MarkerColorId } from '../../types/game';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
@@ -123,59 +133,16 @@ const TIMER_PRESETS: { label: string; seconds: TaskmasterTimeSeconds }[] = [
 const PODIUM_BADGES: {
   value: PodiumScore;
   label: string;
-  shortLabel: string;
   activeBg: string;
   activeBorder: string;
   inactiveText: string;
 }[] = [
-  {
-    value: 5,
-    label: '5',
-    shortLabel: '5 pts',
-    activeBg: '#B45309',
-    activeBorder: '#92400E',
-    inactiveText: '#92400E',
-  },
-  {
-    value: 4,
-    label: '4',
-    shortLabel: '4 pts',
-    activeBg: '#047857',
-    activeBorder: '#065F46',
-    inactiveText: '#065F46',
-  },
-  {
-    value: 3,
-    label: '3',
-    shortLabel: '3 pts',
-    activeBg: '#1D4ED8',
-    activeBorder: '#1E40AF',
-    inactiveText: '#1E40AF',
-  },
-  {
-    value: 2,
-    label: '2',
-    shortLabel: '2 pts',
-    activeBg: '#6D28D9',
-    activeBorder: '#5B21B6',
-    inactiveText: '#5B21B6',
-  },
-  {
-    value: 1,
-    label: '1',
-    shortLabel: '1 pt',
-    activeBg: '#475569',
-    activeBorder: '#334155',
-    inactiveText: '#334155',
-  },
-  {
-    value: 0,
-    label: '0 DQ!',
-    shortLabel: '0 DQ!',
-    activeBg: '#991B1B',
-    activeBorder: '#7F1D1D',
-    inactiveText: '#991B1B',
-  },
+  { value: 5, label: '5', activeBg: '#B45309', activeBorder: '#92400E', inactiveText: '#92400E' },
+  { value: 4, label: '4', activeBg: '#047857', activeBorder: '#065F46', inactiveText: '#065F46' },
+  { value: 3, label: '3', activeBg: '#1D4ED8', activeBorder: '#1E40AF', inactiveText: '#1E40AF' },
+  { value: 2, label: '2', activeBg: '#6D28D9', activeBorder: '#5B21B6', inactiveText: '#5B21B6' },
+  { value: 1, label: '1', activeBg: '#475569', activeBorder: '#334155', inactiveText: '#334155' },
+  { value: 0, label: '0 DQ', activeBg: '#991B1B', activeBorder: '#7F1D1D', inactiveText: '#991B1B' },
 ];
 
 function shuffle<T>(items: readonly T[]): T[] {
@@ -216,7 +183,7 @@ function TaskTimerPanel({
 }) {
   const progress = totalSeconds > 0 ? remainingSeconds / totalSeconds : 0;
   const isUrgent = remainingSeconds > 0 && remainingSeconds <= 10;
-  const ringRadius = 74;
+  const ringRadius = 64;
   const circumference = 2 * Math.PI * ringRadius;
   const dashOffset = circumference * (1 - Math.max(0, Math.min(1, progress)));
 
@@ -228,11 +195,11 @@ function TaskTimerPanel({
         : '#991B1B';
 
   return (
-    <div className="cardstock-card rounded-2xl p-5 flex flex-col items-center">
-      <div className="w-full flex items-center justify-between mb-3">
+    <div className="cardstock-card rounded-2xl p-4 flex flex-col items-center">
+      <div className="w-full flex items-center justify-between mb-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
           <TimerIcon className="w-4 h-4 text-[#991B1B]" />
-          Official Task Clock
+          Task Clock
         </span>
         {!canControl && (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
@@ -242,16 +209,16 @@ function TaskTimerPanel({
         )}
       </div>
 
-      <div className="relative w-44 h-44 flex items-center justify-center">
-        <svg className="w-full h-full -rotate-90" viewBox="0 0 176 176">
-          <circle cx={88} cy={88} r={ringRadius} fill="none" stroke="#EDE7DC" strokeWidth={11} />
+      <div className="relative w-36 h-36 flex items-center justify-center">
+        <svg className="w-full h-full -rotate-90" viewBox="0 0 152 152">
+          <circle cx={76} cy={76} r={ringRadius} fill="none" stroke="#EDE7DC" strokeWidth={10} />
           <circle
-            cx={88}
-            cy={88}
+            cx={76}
+            cy={76}
             r={ringRadius}
             fill="none"
             stroke={ringColor}
-            strokeWidth={11}
+            strokeWidth={10}
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
@@ -261,65 +228,58 @@ function TaskTimerPanel({
 
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <span
-            className={`font-display text-4xl font-extrabold tabular-nums tracking-tight ${
+            className={`font-display text-3xl font-extrabold tabular-nums tracking-tight ${
               finished || isUrgent ? 'text-[#991B1B]' : 'text-[#1F2430]'
             }`}
           >
             {formatTimerClock(remainingSeconds)}
           </span>
-          <span className="mt-1 text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
-            {finished ? (
-              <span className="inline-flex items-center gap-1 text-[#991B1B]">
-                <BellRing className="w-3.5 h-3.5" /> Buzzer!
-              </span>
-            ) : running ? (
-              'Time Running'
-            ) : remainingSeconds === totalSeconds ? (
-              'Auto-Loaded'
-            ) : (
-              'Paused'
-            )}
-          </span>
+          {(finished || running || remainingSeconds < totalSeconds) && (
+            <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-[#525B6E]">
+              {finished ? (
+                <span className="inline-flex items-center gap-1 text-[#991B1B]">
+                  <BellRing className="w-3 h-3" /> Buzzer!
+                </span>
+              ) : running ? (
+                'Running'
+              ) : (
+                'Paused'
+              )}
+            </span>
+          )}
         </div>
       </div>
 
       {canControl && (
         <>
-          <div className="mt-4 flex items-center gap-2 w-full justify-center">
+          <div className="mt-3 flex items-center gap-2 w-full justify-center">
             {!running ? (
-              <button
-                type="button"
+              <PrimaryButton
+                tone="coral"
+                size="sm"
                 onClick={onStart}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#991B1B] hover:bg-[#7F1D1D] shadow-sm transition min-w-[130px]"
+                icon={<Play className="w-3.5 h-3.5 fill-current" />}
+                className="min-w-[120px]"
               >
-                <Play className="w-4 h-4 fill-current" />
-                {finished
-                  ? 'Restart'
-                  : remainingSeconds < totalSeconds
-                    ? 'Resume'
-                    : 'Start Clock'}
-              </button>
+                {finished ? 'Restart' : remainingSeconds < totalSeconds ? 'Resume' : 'Start Clock'}
+              </PrimaryButton>
             ) : (
-              <button
-                type="button"
+              <PrimaryButton
+                tone="amber"
+                size="sm"
                 onClick={onPause}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#B45309] hover:bg-[#92400E] shadow-sm transition min-w-[130px]"
+                icon={<Pause className="w-3.5 h-3.5 fill-current" />}
+                className="min-w-[120px]"
               >
-                <Pause className="w-4 h-4 fill-current" />
                 Pause
-              </button>
+              </PrimaryButton>
             )}
-            <button
-              type="button"
-              onClick={onReset}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <RotateCcw className="w-4 h-4" />
+            <SecondaryButton size="sm" onClick={onReset} icon={<RotateCcw className="w-3.5 h-3.5" />}>
               Reset
-            </button>
+            </SecondaryButton>
           </div>
 
-          <div className="mt-3.5 w-full grid grid-cols-5 gap-1.5">
+          <div className="mt-2.5 w-full grid grid-cols-5 gap-1">
             {TIMER_PRESETS.map((preset) => {
               const active = totalSeconds === preset.seconds;
               return (
@@ -327,7 +287,7 @@ function TaskTimerPanel({
                   key={preset.seconds}
                   type="button"
                   onClick={() => onSelectPreset(preset.seconds)}
-                  className={`py-1.5 rounded-lg text-xs font-extrabold border transition ${
+                  className={`py-1 rounded-lg text-xs font-extrabold border transition ${
                     active
                       ? 'bg-[#1F2430] text-white border-[#1F2430]'
                       : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
@@ -357,7 +317,6 @@ function WaxSealEnvelope({
   onBreakSeal,
   onReseal,
   onDrawAnother,
-  onDrawLiveFinal,
 }: {
   taskNumber: number;
   mode: TaskmasterMode;
@@ -371,67 +330,60 @@ function WaxSealEnvelope({
   onBreakSeal: () => void;
   onReseal?: () => void;
   onDrawAnother?: () => void;
-  onDrawLiveFinal?: () => void;
 }) {
-  const modeLabel = mode === 'seated' ? 'Seated · Whiteboard' : 'Living-Room Roaming';
+  const modeLabel = mode === 'seated' ? 'Seated' : 'Roaming';
 
   if (!envelopeOpened || !revealedTask) {
     return (
       <div className="relative rounded-3xl border-2 border-[#D6C7AF] bg-[#FFFDF7] shadow-md overflow-hidden">
-        {/* Crisp decorative gold inner hairline */}
-        <div className="pointer-events-none absolute inset-3 rounded-2xl border border-[#E6D5B8]" />
+        <div className="pointer-events-none absolute inset-2.5 rounded-2xl border border-[#E6D5B8]" />
 
-        {/* Subtle SVG triangular envelope flap */}
         <svg
           aria-hidden="true"
-          viewBox="0 0 600 180"
+          viewBox="0 0 600 160"
           preserveAspectRatio="none"
-          className="pointer-events-none absolute top-0 left-0 w-full h-36 opacity-75"
+          className="pointer-events-none absolute top-0 left-0 w-full h-28 opacity-75"
         >
-          <polygon points="0,0 600,0 300,155" fill="#F8F1E3" stroke="#DCCBA8" strokeWidth="2" />
-          <line x1="0" y1="0" x2="300" y2="155" stroke="#D4BE94" strokeWidth="1.5" />
-          <line x1="600" y1="0" x2="300" y2="155" stroke="#D4BE94" strokeWidth="1.5" />
+          <polygon points="0,0 600,0 300,140" fill="#F8F1E3" stroke="#DCCBA8" strokeWidth="2" />
+          <line x1="0" y1="0" x2="300" y2="140" stroke="#D4BE94" strokeWidth="1.5" />
+          <line x1="600" y1="0" x2="300" y2="140" stroke="#D4BE94" strokeWidth="1.5" />
         </svg>
 
-        <div className="relative z-10 px-6 py-8 sm:px-10 sm:py-10 flex flex-col items-center text-center">
-          <div className="flex flex-wrap items-center justify-center gap-2 mb-5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
-              <Crown className="w-3.5 h-3.5" />
-              Task {taskNumber} of {EPISODE_LENGTH}
+        <div className="relative z-10 px-5 py-7 sm:px-8 sm:py-8 flex flex-col items-center text-center">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 mb-4">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
+              <Crown className="w-3 h-3" />
+              Task {taskNumber}/{EPISODE_LENGTH}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8]">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8]">
               {mode === 'seated' ? (
-                <Sofa className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                <Sofa className="w-3 h-3 text-[#1D4ED8]" />
               ) : (
-                <Footprints className="w-3.5 h-3.5 text-[#047857]" />
+                <Footprints className="w-3 h-3 text-[#047857]" />
               )}
               {modeLabel}
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-              <TimerIcon className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+              <TimerIcon className="w-3 h-3" />
               {timeSeconds >= 60 ? formatTimerClock(timeSeconds) : `${timeSeconds}s`}
             </span>
             {isLiveFinal && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#B45309] text-white">
-                <Flame className="w-3.5 h-3.5" />
-                Live Studio Final
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#B45309] text-white">
+                <Flame className="w-3 h-3" />
+                Live Final
               </span>
             )}
           </div>
 
-          <p className="font-display text-xs font-extrabold uppercase tracking-[0.22em] text-[#7A6A53] mb-2">
-            Strictly Confidential · Sealed Task Brief
-          </p>
-          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] mb-6 max-w-md">
+          <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] mb-5 max-w-sm">
             Ready to Face the Taskmaster?
           </h3>
 
-          {/* Embossed Crimson Wax Seal Button */}
           {canControl ? (
             <button
               type="button"
               onClick={onBreakSeal}
-              className="group relative flex flex-col items-center justify-center w-40 h-40 rounded-full text-white shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#FCA5A5]"
+              className="group relative flex flex-col items-center justify-center w-36 h-36 rounded-full text-white shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#FCA5A5]"
               style={{
                 background:
                   'radial-gradient(circle at 32% 30%, #DC2626 0%, #991B1B 62%, #7F1D1D 100%)',
@@ -441,7 +393,7 @@ function WaxSealEnvelope({
               }}
             >
               <span className="pointer-events-none absolute inset-2 rounded-full border-2 border-dashed border-[#FECACA]/55" />
-              <Stamp className="w-8 h-8 mb-1.5 text-[#FEF2F2] transition-transform group-hover:rotate-6" />
+              <Stamp className="w-7 h-7 mb-1 text-[#FEF2F2] transition-transform group-hover:rotate-6" />
               <span className="font-display text-base font-extrabold leading-tight tracking-wide">
                 Break the
                 <br />
@@ -450,7 +402,7 @@ function WaxSealEnvelope({
             </button>
           ) : (
             <div
-              className="relative flex flex-col items-center justify-center w-36 h-36 rounded-full text-white shadow-md opacity-95"
+              className="relative flex flex-col items-center justify-center w-32 h-32 rounded-full text-white shadow-md opacity-95"
               style={{
                 background:
                   'radial-gradient(circle at 32% 30%, #DC2626 0%, #991B1B 62%, #7F1D1D 100%)',
@@ -458,36 +410,21 @@ function WaxSealEnvelope({
               }}
             >
               <span className="pointer-events-none absolute inset-2 rounded-full border-2 border-dashed border-[#FECACA]/50" />
-              <Stamp className="w-7 h-7 mb-1 text-[#FEF2F2]" />
+              <Stamp className="w-6 h-6 mb-1 text-[#FEF2F2]" />
               <span className="font-display text-sm font-extrabold">Sealed</span>
-              <span className="text-[10px] font-semibold text-[#FEE2E2] mt-0.5">
-                Awaiting Taskmaster
-              </span>
+              <span className="text-[10px] font-semibold text-[#FEE2E2]">Awaiting TM</span>
             </div>
           )}
 
-          {canControl && (
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
-              {onDrawAnother && (
-                <button
-                  type="button"
-                  onClick={onDrawAnother}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                >
-                  <Shuffle className="w-3.5 h-3.5" />
-                  Swap Envelope
-                </button>
-              )}
-              {onDrawLiveFinal && (
-                <button
-                  type="button"
-                  onClick={onDrawLiveFinal}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] transition"
-                >
-                  <Flame className="w-3.5 h-3.5" />
-                  Draw Live Studio Final
-                </button>
-              )}
+          {canControl && onDrawAnother && (
+            <div className="mt-5">
+              <SecondaryButton
+                size="sm"
+                onClick={onDrawAnother}
+                icon={<Shuffle className="w-3.5 h-3.5" />}
+              >
+                Swap Envelope
+              </SecondaryButton>
             </div>
           )}
         </div>
@@ -497,26 +434,26 @@ function WaxSealEnvelope({
 
   // Opened Parchment Task Letter
   return (
-    <div className="relative rounded-3xl border-2 border-[#B91C1C] bg-[#FFFDF7] shadow-md overflow-hidden">
-      <div className="h-2.5 w-full bg-gradient-to-r from-[#991B1B] via-[#D97706] to-[#991B1B]" />
-      <div className="p-6 sm:p-8 space-y-5">
+    <div className="relative rounded-2xl border-2 border-[#B91C1C] bg-[#FFFDF7] shadow-sm overflow-hidden">
+      <div className="h-2 w-full bg-gradient-to-r from-[#991B1B] via-[#D97706] to-[#991B1B]" />
+      <div className="p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#991B1B] text-white">
-              <Crown className="w-3.5 h-3.5" />
-              Task {taskNumber} of {EPISODE_LENGTH}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#991B1B] text-white">
+              <Crown className="w-3 h-3" />
+              Task {taskNumber}/{EPISODE_LENGTH}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]">
               {revealedTask.mode === 'seated' ? (
-                <Sofa className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                <Sofa className="w-3 h-3 text-[#1D4ED8]" />
               ) : (
-                <Footprints className="w-3.5 h-3.5 text-[#047857]" />
+                <Footprints className="w-3 h-3 text-[#047857]" />
               )}
               {modeLabel}
             </span>
             {revealedTask.isLiveFinal && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#B45309] text-white">
-                <Flame className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-extrabold bg-[#B45309] text-white">
+                <Flame className="w-3 h-3" />
                 Live Final
               </span>
             )}
@@ -525,74 +462,66 @@ function WaxSealEnvelope({
           {canControl && (
             <div className="flex items-center gap-1.5">
               {onReseal && (
-                <button
-                  type="button"
-                  onClick={onReseal}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#525B6E] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                >
+                <SecondaryButton size="sm" onClick={onReseal}>
                   Reseal
-                </button>
+                </SecondaryButton>
               )}
               {onDrawAnother && (
-                <button
-                  type="button"
+                <SecondaryButton
+                  size="sm"
                   onClick={onDrawAnother}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                  icon={<Shuffle className="w-3.5 h-3.5" />}
                 >
-                  <Shuffle className="w-3.5 h-3.5" />
-                  New Task
-                </button>
+                  Swap
+                </SecondaryButton>
               )}
             </div>
           )}
         </div>
 
-        {/* Parchment Letter Body */}
-        <div className="rounded-2xl border border-[#E6D5B8] bg-white p-6 sm:p-7 text-center shadow-inner space-y-4">
-          <p className="font-display text-xs font-extrabold uppercase tracking-[0.2em] text-[#991B1B]">
+        <div className="rounded-xl border border-[#E6D5B8] bg-white p-4 sm:p-5 text-center space-y-2.5">
+          <p className="font-display text-xs font-extrabold uppercase tracking-[0.18em] text-[#991B1B]">
             {revealedTask.title}
           </p>
-          <p className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] leading-snug">
+          <p className="font-display text-lg sm:text-xl font-extrabold text-[#1F2430] leading-snug">
             {revealedTask.wording}
           </p>
-          <div className="pt-2 border-t border-[#F0E6D2]">
-            <p className="font-display text-lg sm:text-xl font-extrabold italic text-[#991B1B]">
-              &ldquo;You have{' '}
-              {revealedTask.timeSeconds >= 60 && revealedTask.timeSeconds % 60 === 0
-                ? `${revealedTask.timeSeconds / 60} ${
-                    revealedTask.timeSeconds === 60 ? 'minute' : 'minutes'
-                  }`
-                : `${revealedTask.timeSeconds} seconds`}
-              . Your time starts now.&rdquo;
-            </p>
-          </div>
+          <p className="pt-2 border-t border-[#F0E6D2] font-display text-base font-extrabold italic text-[#991B1B]">
+            &ldquo;You have{' '}
+            {revealedTask.timeSeconds >= 60 && revealedTask.timeSeconds % 60 === 0
+              ? `${revealedTask.timeSeconds / 60} ${
+                  revealedTask.timeSeconds === 60 ? 'minute' : 'minutes'
+                }`
+              : `${revealedTask.timeSeconds} seconds`}
+            . Your time starts now.&rdquo;
+          </p>
         </div>
 
-        {/* Taskmaster's Secret Judging Tip */}
-        <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
+        {/* Collapsed-by-Default Judging Tip */}
+        <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2">
+          <button
+            type="button"
+            onClick={onToggleJudgeTip}
+            className="w-full flex items-center justify-between gap-2 text-left"
+          >
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#92400E]">
               <Sparkles className="w-3.5 h-3.5" />
-              Taskmaster&apos;s Judging Tip
+              Judging Tip
             </span>
-            <button
-              type="button"
-              onClick={onToggleJudgeTip}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-[#92400E] bg-white border border-[#FDE68A] hover:bg-[#FEF3C7] transition"
-            >
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#92400E]">
               {showJudgeTip ? (
                 <>
-                  <EyeOff className="w-3.5 h-3.5" /> Hide Tip
+                  <EyeOff className="w-3.5 h-3.5" /> Hide
                 </>
               ) : (
                 <>
-                  <Eye className="w-3.5 h-3.5" /> Show Tip
+                  <Eye className="w-3.5 h-3.5" /> Show
                 </>
               )}
-            </button>
-          </div>
+            </span>
+          </button>
           {showJudgeTip && (
-            <p className="mt-2 text-sm font-medium text-[#78350F] leading-relaxed">
+            <p className="mt-2 pt-2 border-t border-[#FDE68A] text-xs font-medium text-[#78350F] leading-relaxed">
               {revealedTask.judgeTip}
             </p>
           )}
@@ -606,40 +535,34 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
   soundEnabled,
 }) => {
   const sync = useGameSync<TaskmasterPublicState, TaskmasterPrivateState>(game.id);
 
-  // Fallback editable local contestants when no global players/live members exist
   const [fallbackNames, setFallbackNames] = useState<string[]>(DEFAULT_FALLBACK_NAMES);
   const [newFallbackName, setNewFallbackName] = useState('');
 
-  // Mode Filter & Shuffled Deck
   const [modeFilter, setModeFilter] = useState<TaskFilter>('all');
   const [deck, setDeck] = useState<TaskmasterTask[]>(() => shuffle(TASKMASTER_TASKS));
   const [deckIndex, setDeckIndex] = useState(0);
   const [currentTask, setCurrentTask] = useState<TaskmasterTask>(() => deck[0]);
 
-  // Episode State (5 Tasks per Episode)
   const [episodeNumber, setEpisodeNumber] = useState(1);
   const [episodeTaskNumber, setEpisodeTaskNumber] = useState(1);
   const [envelopeOpened, setEnvelopeOpened] = useState(false);
-  const [showJudgeTip, setShowJudgeTip] = useState(true);
+  const [judgingStep, setJudgingStep] = useState(false);
+  const [showJudgeTip, setShowJudgeTip] = useState(false);
 
-  // Taskmaster Role Settings
   const [rotateTaskmaster, setRotateTaskmaster] = useState(true);
   const [taskmasterCompetes, setTaskmasterCompetes] = useState(false);
   const [taskmasterId, setTaskmasterId] = useState<string | null>(null);
 
-  // Judging & Scoreboard
   const [pendingScores, setPendingScores] = useState<Record<string, PodiumScore>>({});
   const [taskBanked, setTaskBanked] = useState(false);
   const [episodeTotals, setEpisodeTotals] = useState<Record<string, number>>({});
   const [episodeHistory, setEpisodeHistory] = useState<EpisodeTaskRecord[]>([]);
   const [episodeComplete, setEpisodeComplete] = useState(false);
 
-  // Synchronized Task Timer (Host-authoritative)
   const [timerTotal, setTimerTotal] = useState<TaskmasterTimeSeconds>(
     () => currentTask.timeSeconds
   );
@@ -648,7 +571,6 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
   const [timerFinished, setTimerFinished] = useState(false);
   const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
 
-  // Guest lockstep clock state
   const [guestRemaining, setGuestRemaining] = useState(60);
   const [guestFinished, setGuestFinished] = useState(false);
   const guestLocalEndRef = useRef<number | null>(null);
@@ -656,7 +578,6 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
 
-  // Unified roster (Live members > Global players > Local fallback contestants)
   const roster: TaskmasterContestant[] = useMemo(() => {
     if (sync.isLiveRoom && sync.members.length > 0) {
       return sync.members.map((m) => ({
@@ -682,7 +603,6 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     }));
   }, [sync.isLiveRoom, sync.members, players, fallbackNames]);
 
-  // Keep valid Taskmaster selected
   useEffect(() => {
     if (roster.length === 0) return;
     if (!taskmasterId || !roster.some((r) => r.id === taskmasterId)) {
@@ -702,7 +622,6 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     return roster.filter((r) => r.id !== currentTaskmaster.id);
   }, [roster, currentTaskmaster, taskmasterCompetes]);
 
-  // Reset Timer Helper
   const resetTimerTo = useCallback((secs: TaskmasterTimeSeconds) => {
     setTimerRunning(false);
     setTimerFinished(false);
@@ -728,20 +647,15 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     setTimerEndAtMs(null);
   }, [timerEndAtMs]);
 
-  // Host Timer Tick Loop (urgent 10s ticks + buzzer)
   useEffect(() => {
     if (!timerRunning || !timerEndAtMs) return;
     const id = window.setInterval(() => {
       const secs = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
       setTimerRemaining((prev) => {
         if (secs !== prev) {
-          if (secs === 0) {
-            playBuzzer(soundRef.current);
-          } else if (secs <= 5) {
-            playTick(true, soundRef.current);
-          } else if (secs <= 10) {
-            playTick(false, soundRef.current);
-          }
+          if (secs === 0) playBuzzer(soundRef.current);
+          else if (secs <= 5) playTick(true, soundRef.current);
+          else if (secs <= 10) playTick(false, soundRef.current);
         }
         return secs;
       });
@@ -754,7 +668,6 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     return () => window.clearInterval(id);
   }, [timerRunning, timerEndAtMs]);
 
-  // Guest Lockstep Timer Sync
   useEffect(() => {
     if (!sync.isGuest) return;
     const t = sync.publicState?.timer;
@@ -800,7 +713,6 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     return () => window.clearInterval(id);
   }, [sync.isGuest, sync.publicState?.timer?.running]);
 
-  // Draw Next Task
   const drawNextTask = useCallback(
     (filterOverride?: TaskFilter, preferLiveFinal = false) => {
       const activeFilter = filterOverride ?? modeFilter;
@@ -824,7 +736,6 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
           setDeckIndex(0);
           nextTask = pick;
         } else {
-          // Ensure drawn task matches activeFilter
           const candidate = deck[nextIdx];
           if (activeFilter === 'all' || candidate.mode === activeFilter) {
             setDeckIndex(nextIdx);
@@ -840,6 +751,8 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
 
       setCurrentTask(nextTask);
       setEnvelopeOpened(false);
+      setJudgingStep(false);
+      setShowJudgeTip(false);
       setPendingScores({});
       setTaskBanked(false);
       resetTimerTo(nextTask.timeSeconds);
@@ -856,6 +769,7 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
 
   const handleBreakSeal = useCallback(() => {
     setEnvelopeOpened(true);
+    setJudgingStep(false);
     resetTimerTo(currentTask.timeSeconds);
     playChime(soundRef.current);
   }, [currentTask.timeSeconds, resetTimerTo]);
@@ -875,7 +789,6 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
       finalized[c.id] = pendingScores[c.id] ?? 0;
     });
 
-    // Update Episode Scoreboard
     setEpisodeTotals((prev) => {
       const next = { ...prev };
       Object.entries(finalized).forEach(([cid, pts]) => {
@@ -884,7 +797,6 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
       return next;
     });
 
-    // Sync points with global Scorekeeper for real players
     activeContestants.forEach((c) => {
       const pts = finalized[c.id] ?? 0;
       if (pts > 0 && players.some((p) => p.id === c.id)) {
@@ -904,6 +816,7 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     ]);
 
     setTaskBanked(true);
+    setJudgingStep(true);
     if (episodeTaskNumber >= EPISODE_LENGTH) {
       setEpisodeComplete(true);
     }
@@ -953,6 +866,7 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     setEpisodeComplete(false);
     setPendingScores({});
     setTaskBanked(false);
+    setJudgingStep(false);
     drawNextTask(modeFilter, false);
     playChime(soundRef.current);
   }, [drawNextTask, modeFilter]);
@@ -971,7 +885,7 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
-  // Host accepts live actions from Guest Taskmaster!
+  // Host accepts live actions from Guest Taskmaster
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.onAction((from, type, payload) => {
@@ -980,6 +894,7 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
         handleBreakSeal();
       } else if (type === 'reseal') {
         setEnvelopeOpened(false);
+        setJudgingStep(false);
         resetTimerTo(currentTask.timeSeconds);
       } else if (type === 'draw-task') {
         drawNextTask(modeFilter, false);
@@ -1084,27 +999,14 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     timerFinished,
   ]);
 
-  // Sorted Episode Leaderboard (Host)
   const rankedLeaderboard = useMemo(() => {
     return [...roster]
-      .map((c) => ({
-        ...c,
-        total: episodeTotals[c.id] ?? 0,
-      }))
+      .map((c) => ({ ...c, total: episodeTotals[c.id] ?? 0 }))
       .sort((a, b) => b.total - a.total);
   }, [roster, episodeTotals]);
 
   const topScore = rankedLeaderboard[0]?.total ?? 0;
   const champions = rankedLeaderboard.filter((c) => c.total === topScore && topScore > 0);
-
-  const assignedCounts = useMemo(() => {
-    const used = new Set<number>();
-    activeContestants.forEach((c) => {
-      const val = pendingScores[c.id];
-      if (val !== undefined && val > 0) used.add(val);
-    });
-    return used;
-  }, [activeContestants, pendingScores]);
 
   const allScored =
     activeContestants.length > 0 &&
@@ -1117,15 +1019,17 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Table · Room {sync.roomCode}
+        <StageCard>
+          <div className="py-5 text-center space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
+              <Radio className="w-3.5 h-3.5 animate-pulse" />
+              Room {sync.roomCode}
+            </span>
+            <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
+              Summoning the Taskmaster…
+            </h3>
           </div>
-          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Summoning the Taskmaster…
-          </h3>
-        </div>
+        </StageCard>
       );
     }
 
@@ -1138,191 +1042,63 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     const guestChamps = guestRanked.filter((c) => c.total === guestTop && guestTop > 0);
 
     return (
-      <div className="space-y-5">
-        {/* Guest Status Bar */}
-        <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3.5 h-3.5" />
-              Live Episode {pub.episodeNumber} · Task {pub.episodeTaskNumber}/{EPISODE_LENGTH}
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
-              <Crown className="w-3.5 h-3.5" />
-              Taskmaster: {pub.taskmasterName}
-              {amTaskmaster ? ' (You!)' : ''}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={openScorekeeper}
-            className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            Scoreboard
-          </button>
-        </div>
+      <div className="space-y-3">
+        <CompactScoreStrip
+          left={`Ep ${pub.episodeNumber} · Task ${pub.episodeTaskNumber}/${EPISODE_LENGTH}`}
+          items={[
+            {
+              label: 'TM',
+              value: `${pub.taskmasterName}${amTaskmaster ? ' (You)' : ''}`,
+              tone: 'coral',
+            },
+          ]}
+        />
 
-        {/* Episode Champion Banner (Guest) */}
         {pub.episodeComplete && (
-          <div className="rounded-3xl border-2 border-[#D97706] bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7] to-[#FFFDF7] p-6 sm:p-8 text-center shadow-md space-y-3">
-            <div className="mx-auto w-14 h-14 rounded-2xl bg-[#B45309] text-white flex items-center justify-center shadow-sm">
-              <Crown className="w-8 h-8" />
-            </div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#991B1B] text-white">
-              Golden Crown Episode {pub.episodeNumber} Champion
-            </span>
-            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-              {guestChamps.length > 0
+          <RoundEndCard
+            eyebrow={`Episode ${pub.episodeNumber} Champion`}
+            title={
+              guestChamps.length > 0
                 ? guestChamps.map((c) => c.name).join(' & ')
-                : 'Episode Complete!'}
-            </h2>
-            <p className="text-sm font-bold text-[#92400E]">
-              {guestTop} Episode Points across all 5 Tasks!
-            </p>
-            {amTaskmaster && (
-              <button
-                type="button"
-                onClick={() => sync.sendAction('new-episode')}
-                className="mt-2 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-sm text-white bg-[#991B1B] hover:bg-[#7F1D1D] transition"
-              >
-                <Sparkles className="w-4 h-4" />
-                Start Episode {pub.episodeNumber + 1}
-              </button>
-            )}
-          </div>
+                : 'Episode Complete!'
+            }
+            detail={`${guestTop} Episode Points across 5 Tasks`}
+            tone="amber"
+            icon={<Crown className="w-5 h-5" />}
+            primaryAction={
+              amTaskmaster
+                ? {
+                    label: `Start Episode ${pub.episodeNumber + 1}`,
+                    onClick: () => sync.sendAction('new-episode'),
+                    icon: <Sparkles className="w-4 h-4" />,
+                    tone: 'coral',
+                  }
+                : {
+                    label: 'Waiting for Taskmaster',
+                    onClick: () => {},
+                    disabled: true,
+                  }
+            }
+          />
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 space-y-5">
-            <WaxSealEnvelope
-              taskNumber={pub.episodeTaskNumber}
-              mode={pub.taskMeta.mode}
-              timeSeconds={pub.taskMeta.timeSeconds}
-              isLiveFinal={pub.taskMeta.isLiveFinal}
-              envelopeOpened={pub.envelopeOpened}
-              revealedTask={pub.revealedTask}
-              canControl={amTaskmaster}
-              showJudgeTip={showJudgeTip}
-              onToggleJudgeTip={() => setShowJudgeTip((v) => !v)}
-              onBreakSeal={() => sync.sendAction('break-seal')}
-              onReseal={amTaskmaster ? () => sync.sendAction('reseal') : undefined}
-              onDrawAnother={amTaskmaster ? () => sync.sendAction('draw-task') : undefined}
-              onDrawLiveFinal={amTaskmaster ? () => sync.sendAction('draw-live-final') : undefined}
-            />
+        <WaxSealEnvelope
+          taskNumber={pub.episodeTaskNumber}
+          mode={pub.taskMeta.mode}
+          timeSeconds={pub.taskMeta.timeSeconds}
+          isLiveFinal={pub.taskMeta.isLiveFinal}
+          envelopeOpened={pub.envelopeOpened}
+          revealedTask={pub.revealedTask}
+          canControl={amTaskmaster}
+          showJudgeTip={showJudgeTip}
+          onToggleJudgeTip={() => setShowJudgeTip((v) => !v)}
+          onBreakSeal={() => sync.sendAction('break-seal')}
+          onReseal={amTaskmaster ? () => sync.sendAction('reseal') : undefined}
+          onDrawAnother={amTaskmaster ? () => sync.sendAction('draw-task') : undefined}
+        />
 
-            {/* Podium Judgment View for Guest (Interactive if Guest is Taskmaster!) */}
-            {pub.envelopeOpened && (
-              <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-display text-lg font-extrabold text-[#1F2430]">
-                      5-4-3-2-1-0 Podium Judgment
-                    </h3>
-                    <p className="text-xs text-[#525B6E]">
-                      {amTaskmaster
-                        ? 'You are the Taskmaster — award points from 5 down to 0 DQ!'
-                        : `Live verdicts from ${pub.taskmasterName}`}
-                    </p>
-                  </div>
-                  {pub.taskBanked && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                      <Check className="w-3.5 h-3.5" />
-                      Banked
-                    </span>
-                  )}
-                </div>
-
-                <div className="space-y-2.5">
-                  {guestContestants.map((c) => {
-                    const color = getMarkerColor(c.colorId);
-                    const assigned = pub.pendingScores[c.id];
-                    return (
-                      <div
-                        key={c.id}
-                        className="rounded-xl border border-[#E5DFD3] bg-[#FAF7F2] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className="w-3.5 h-3.5 rounded-full shrink-0"
-                            style={{ backgroundColor: color.hex }}
-                          />
-                          <span className="font-bold text-sm text-[#1F2430] truncate">{c.name}</span>
-                        </div>
-
-                        {amTaskmaster && !pub.taskBanked ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {PODIUM_BADGES.map((badge) => {
-                              const selected = assigned === badge.value;
-                              return (
-                                <button
-                                  key={badge.value}
-                                  type="button"
-                                  onClick={() =>
-                                    sync.sendAction('set-score', {
-                                      contestantId: c.id,
-                                      score: badge.value,
-                                    })
-                                  }
-                                  className="px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition min-w-[38px]"
-                                  style={
-                                    selected
-                                      ? {
-                                          backgroundColor: badge.activeBg,
-                                          borderColor: badge.activeBorder,
-                                          color: '#FFFFFF',
-                                        }
-                                      : {
-                                          backgroundColor: '#FFFFFF',
-                                          borderColor: '#D3C9B8',
-                                          color: badge.inactiveText,
-                                        }
-                                  }
-                                >
-                                  {badge.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <span className="inline-flex items-center px-3 py-1 rounded-lg text-xs font-extrabold bg-white border border-[#D3C9B8] text-[#1F2430]">
-                            {assigned === undefined
-                              ? 'Awaiting judgment…'
-                              : assigned === 0
-                                ? '0 DQ!'
-                                : `+${assigned} ${assigned === 1 ? 'pt' : 'pts'}`}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {amTaskmaster && !pub.taskBanked && (
-                  <button
-                    type="button"
-                    onClick={() => sync.sendAction('bank-scores')}
-                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition"
-                  >
-                    <Check className="w-4 h-4" />
-                    Bank Task {pub.episodeTaskNumber} Points
-                  </button>
-                )}
-
-                {amTaskmaster && pub.taskBanked && !pub.episodeComplete && (
-                  <button
-                    type="button"
-                    onClick={() => sync.sendAction('next-task')}
-                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1F2430] hover:bg-[#11151D] shadow-sm transition"
-                  >
-                    Next Task ({pub.episodeTaskNumber + 1} / {EPISODE_LENGTH})
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="lg:col-span-5 space-y-5">
+        {pub.envelopeOpened && (
+          <>
             <TaskTimerPanel
               totalSeconds={pub.timer.totalSeconds}
               remainingSeconds={guestRemaining}
@@ -1335,203 +1111,225 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
               onSelectPreset={(seconds) => sync.sendAction('timer-preset', { seconds })}
             />
 
-            {/* Episode Scoreboard */}
-            <div className="cardstock-card rounded-2xl p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-base font-extrabold text-[#1F2430] flex items-center gap-2">
-                  <Award className="w-4 h-4 text-[#B45309]" />
-                  Episode {pub.episodeNumber} Standings
-                </h3>
-                <span className="text-xs font-bold text-[#525B6E]">
-                  {pub.episodeHistory.length}/{EPISODE_LENGTH} Tasks
-                </span>
-              </div>
-              <div className="space-y-2">
-                {guestRanked.map((entry, idx) => {
-                  const color = getMarkerColor(entry.colorId);
+            <StageCard
+              title="Podium Judgment (5–0)"
+              hint={amTaskmaster ? 'Award 5 down to 0 DQ!' : `Verdicts from ${pub.taskmasterName}`}
+              headerAction={
+                pub.taskBanked ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                    <Check className="w-3.5 h-3.5" />
+                    Banked
+                  </span>
+                ) : undefined
+              }
+            >
+              <div className="space-y-2.5">
+                {guestContestants.map((c) => {
+                  const color = getMarkerColor(c.colorId);
+                  const assigned = pub.pendingScores[c.id];
                   return (
                     <div
-                      key={entry.id}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3]"
+                      key={c.id}
+                      className="rounded-xl border border-[#E5DFD3] bg-[#FAF7F2] p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-6 h-6 rounded-full bg-white border border-[#D3C9B8] text-xs font-extrabold text-[#1F2430] flex items-center justify-center">
-                          {idx + 1}
-                        </span>
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: color.hex }}
-                        />
-                        <span className="font-bold text-sm text-[#1F2430] truncate">
-                          {entry.name}
-                        </span>
+                        <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: color.hex }} />
+                        <span className="font-bold text-sm text-[#1F2430] truncate">{c.name}</span>
                       </div>
-                      <span className="font-display text-base font-extrabold text-[#991B1B] tabular-nums">
-                        {entry.total} pts
-                      </span>
+
+                      {amTaskmaster && !pub.taskBanked ? (
+                        <div className="flex flex-wrap gap-1">
+                          {PODIUM_BADGES.map((badge) => {
+                            const selected = assigned === badge.value;
+                            return (
+                              <button
+                                key={badge.value}
+                                type="button"
+                                onClick={() =>
+                                  sync.sendAction('set-score', {
+                                    contestantId: c.id,
+                                    score: badge.value,
+                                  })
+                                }
+                                className="px-2.5 py-1 rounded-lg text-xs font-extrabold border transition min-w-[36px]"
+                                style={
+                                  selected
+                                    ? { backgroundColor: badge.activeBg, borderColor: badge.activeBorder, color: '#FFFFFF' }
+                                    : { backgroundColor: '#FFFFFF', borderColor: '#D3C9B8', color: badge.inactiveText }
+                                }
+                              >
+                                {badge.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-white border border-[#D3C9B8] text-[#1F2430]">
+                          {assigned === undefined ? 'Waiting…' : assigned === 0 ? '0 DQ' : `+${assigned}`}
+                        </span>
+                      )}
                     </div>
                   );
                 })}
+
+                {amTaskmaster && !pub.taskBanked && (
+                  <PrimaryButton
+                    fullWidth
+                    tone="emerald"
+                    onClick={() => sync.sendAction('bank-scores')}
+                    icon={<Check className="w-4 h-4" />}
+                  >
+                    Bank Task {pub.episodeTaskNumber} Points
+                  </PrimaryButton>
+                )}
+
+                {amTaskmaster && pub.taskBanked && !pub.episodeComplete && (
+                  <PrimaryButton
+                    fullWidth
+                    tone="ink"
+                    onClick={() => sync.sendAction('next-task')}
+                    trailingIcon={<ArrowRight className="w-4 h-4" />}
+                  >
+                    Next Task ({pub.episodeTaskNumber + 1}/{EPISODE_LENGTH})
+                  </PrimaryButton>
+                )}
               </div>
-            </div>
+            </StageCard>
+          </>
+        )}
+
+        <CollapsiblePanel
+          title={`Episode ${pub.episodeNumber} Standings`}
+          badge={`${pub.episodeHistory.length}/${EPISODE_LENGTH}`}
+          icon={<Award className="w-4 h-4 text-[#B45309]" />}
+          defaultOpen={pub.episodeComplete}
+        >
+          <div className="space-y-1.5">
+            {guestRanked.map((entry, idx) => {
+              const color = getMarkerColor(entry.colorId);
+              return (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3]"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-5 h-5 rounded-full bg-white border border-[#D3C9B8] text-[11px] font-extrabold text-[#1F2430] flex items-center justify-center">
+                      {idx + 1}
+                    </span>
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color.hex }} />
+                    <span className="font-bold text-sm text-[#1F2430] truncate">{entry.name}</span>
+                  </div>
+                  <span className="font-display text-sm font-extrabold text-[#991B1B] tabular-nums">
+                    {entry.total} pts
+                  </span>
+                </div>
+              );
+            })}
           </div>
-        </div>
+        </CollapsiblePanel>
       </div>
     );
   }
 
-  // ==================== HOST / SOLO FULL INTERACTIVE STUDIO ====================
+  // ==================== HOST / SOLO 3-STEP TASK WIZARD ====================
+  const wizardStep = !envelopeOpened ? 0 : judgingStep || taskBanked ? 2 : 1;
+
+  const DECK_FILTER_OPTIONS: { value: TaskFilter; label: string; badge: string }[] = [
+    { value: 'all', label: TASKMASTER_MODE_META.all.label, badge: String(TASKMASTER_TASKS.length) },
+    { value: 'seated', label: TASKMASTER_MODE_META.seated.label, badge: String(SEATED_TASKS.length) },
+    { value: 'roaming', label: TASKMASTER_MODE_META.roaming.label, badge: String(ROAMING_TASKS.length) },
+  ];
+
   return (
-    <div className="space-y-5">
-      {/* Top Episode Control Strip */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#991B1B] text-white">
-              <Crown className="w-3.5 h-3.5" />
-              Episode {episodeNumber}
-            </span>
-            {/* 5-Task Progress Pips */}
-            <div className="flex items-center gap-1">
-              {Array.from({ length: EPISODE_LENGTH }, (_, idx) => {
-                const n = idx + 1;
-                const done = episodeHistory.some((h) => h.taskNumber === n);
-                const current = n === episodeTaskNumber;
-                return (
-                  <span
-                    key={n}
-                    className={`w-7 h-7 rounded-lg text-xs font-extrabold flex items-center justify-center border transition ${
-                      done
-                        ? 'bg-[#047857] text-white border-[#065F46]'
-                        : current
-                          ? 'bg-[#FFFBEB] text-[#92400E] border-[#D97706] ring-2 ring-[#FDE68A]'
-                          : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3]'
-                    }`}
-                    title={`Task ${n}`}
-                  >
-                    {done ? <Check className="w-3.5 h-3.5" /> : n === 5 ? '★' : n}
-                  </span>
-                );
-              })}
-            </div>
-            {sync.isLiveRoom && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                <Radio className="w-3 h-3" />
-                Room {sync.roomCode}
-              </span>
-            )}
-          </div>
+    <div className="space-y-3">
+      {/* Compact Episode + TM Status Strip */}
+      <CompactScoreStrip
+        left={`Ep ${episodeNumber} · Task ${episodeTaskNumber}/${EPISODE_LENGTH}`}
+        items={[
+          { label: 'TM', value: currentTaskmaster?.name ?? 'Judge', tone: 'coral' },
+          ...(rankedLeaderboard[0]?.total
+            ? [{ label: 'Lead', value: `${rankedLeaderboard[0].name} (${rankedLeaderboard[0].total})`, tone: 'amber' as const }]
+            : []),
+        ]}
+      />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
-              Global Scorekeeper
-            </button>
-            <button
-              type="button"
-              onClick={handleStartNewEpisode}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] hover:bg-[#FEE2E2] transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              New Episode
-            </button>
-          </div>
-        </div>
-
-        {/* Prop Filter Bar */}
-        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#EDE7DC]">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mr-1">
-            Task Deck:
-          </span>
-          {(['all', 'seated', 'roaming'] as TaskFilter[]).map((filterKey) => {
-            const active = modeFilter === filterKey;
-            const count =
-              filterKey === 'all'
-                ? TASKMASTER_TASKS.length
-                : filterKey === 'seated'
-                  ? SEATED_TASKS.length
-                  : ROAMING_TASKS.length;
-            return (
-              <button
-                key={filterKey}
-                type="button"
-                onClick={() => handleFilterChange(filterKey)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                  active
-                    ? 'bg-[#1F2430] text-white border-[#1F2430] shadow-sm'
-                    : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                }`}
-              >
-                {filterKey === 'seated' && <Sofa className="w-3.5 h-3.5" />}
-                {filterKey === 'roaming' && <Footprints className="w-3.5 h-3.5" />}
-                {TASKMASTER_MODE_META[filterKey].label}
-                <span
-                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
-                    active ? 'bg-white/20 text-white' : 'bg-[#FAF7F2] text-[#525B6E]'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* 3-Step Task Wizard Bar */}
+      <GameStepBar
+        steps={['Break Seal', 'Run Task', 'Judge 5–0']}
+        currentStep={wizardStep}
+        accentColor={game.accentColor}
+        onStepClick={(idx) => {
+          if (idx === 0) {
+            setEnvelopeOpened(false);
+            setJudgingStep(false);
+            resetTimerTo(currentTask.timeSeconds);
+          } else if (idx === 1 && envelopeOpened) {
+            setJudgingStep(false);
+          }
+        }}
+        onBack={
+          wizardStep === 2 && !taskBanked
+            ? () => setJudgingStep(false)
+            : wizardStep === 1
+              ? () => {
+                  setEnvelopeOpened(false);
+                  resetTimerTo(currentTask.timeSeconds);
+                }
+              : undefined
+        }
+      />
 
       {/* Golden Crown Episode Champion Banner */}
       {episodeComplete && (
-        <div className="rounded-3xl border-2 border-[#D97706] bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7] to-[#FFFDF7] p-6 sm:p-8 text-center shadow-md space-y-3">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-[#B45309] text-white flex items-center justify-center shadow-sm">
-            <Crown className="w-9 h-9" />
-          </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#991B1B] text-white">
-            Golden Crown · Episode {episodeNumber} Champion
-          </span>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
-            {champions.length > 0
+        <RoundEndCard
+          eyebrow={`Golden Crown · Episode ${episodeNumber}`}
+          title={
+            champions.length > 0
               ? champions.map((c) => c.name).join(' & ')
-              : 'Episode Complete!'}
-          </h2>
-          <p className="text-sm font-bold text-[#92400E] max-w-lg mx-auto">
-            {champions.length > 1
-              ? `Tied at the top with ${topScore} points! Settle the tie with one sudden-death Live Studio Final, or share the Golden Crown!`
-              : `Crowned with ${topScore} glorious points across 5 unforgettable tasks!`}
-          </p>
-          <div className="pt-2 flex flex-wrap justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleStartNewEpisode}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-sm text-white bg-[#991B1B] hover:bg-[#7F1D1D] shadow-sm transition"
-            >
-              <Sparkles className="w-4 h-4" />
-              Start Episode {episodeNumber + 1}
-            </button>
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <Trophy className="w-4 h-4 text-[#B45309]" />
-              View Overall Leaderboard
-            </button>
-          </div>
-        </div>
+              : 'Episode Complete!'
+          }
+          detail={
+            champions.length > 1
+              ? `Tied at ${topScore} pts — settle with a Live Studio Final or share the crown!`
+              : `Crowned with ${topScore} points across 5 tasks!`
+          }
+          tone="amber"
+          icon={<Crown className="w-5 h-5" />}
+          primaryAction={{
+            label: `Start Episode ${episodeNumber + 1}`,
+            onClick: handleStartNewEpisode,
+            icon: <Sparkles className="w-4 h-4" />,
+            tone: 'coral',
+          }}
+        />
       )}
 
-      {/* Main Two-Column Stage */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left Column: Envelope + Podium Judgment */}
-        <div className="lg:col-span-7 space-y-5">
+      {/* STEP 1: SEALED ENVELOPE ONLY */}
+      {wizardStep === 0 && (
+        <WaxSealEnvelope
+          taskNumber={episodeTaskNumber}
+          mode={currentTask.mode}
+          timeSeconds={currentTask.timeSeconds}
+          isLiveFinal={Boolean(currentTask.isLiveFinal)}
+          envelopeOpened={false}
+          revealedTask={currentTask}
+          canControl={true}
+          showJudgeTip={showJudgeTip}
+          onToggleJudgeTip={() => setShowJudgeTip((v) => !v)}
+          onBreakSeal={handleBreakSeal}
+          onDrawAnother={() => drawNextTask(modeFilter, false)}
+        />
+      )}
+
+      {/* STEP 2: OPENED TASK LETTER + OFFICIAL CLOCK + ADVANCE TO JUDGMENT */}
+      {wizardStep === 1 && (
+        <div className="space-y-3">
           <WaxSealEnvelope
             taskNumber={episodeTaskNumber}
             mode={currentTask.mode}
             timeSeconds={currentTask.timeSeconds}
             isLiveFinal={Boolean(currentTask.isLiveFinal)}
-            envelopeOpened={envelopeOpened}
+            envelopeOpened={true}
             revealedTask={currentTask}
             canControl={true}
             showJudgeTip={showJudgeTip}
@@ -1543,57 +1341,57 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
               playClick(soundEnabled);
             }}
             onDrawAnother={() => drawNextTask(modeFilter, false)}
-            onDrawLiveFinal={() => drawNextTask(modeFilter, true)}
           />
 
-          {/* 5-4-3-2-1-0 Podium Judgment Panel */}
-          <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] mb-1">
-                  <Crown className="w-3 h-3" />
-                  Taskmaster: {currentTaskmaster?.name ?? 'Judge'}
-                </span>
-                <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
-                  5-4-3-2-1-0 Podium Judgment
-                </h3>
-                <p className="text-xs text-[#525B6E]">
-                  Award points from <strong>5</strong> (most brilliant) down to{' '}
-                  <strong>0 DQ!</strong> — ties and whimsical rulings are strictly encouraged.
-                </p>
-              </div>
-              {taskBanked && (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                  <Check className="w-3.5 h-3.5" />
-                  Points Banked!
-                </span>
-              )}
-            </div>
+          <TaskTimerPanel
+            totalSeconds={timerTotal}
+            remainingSeconds={timerRemaining}
+            running={timerRunning}
+            finished={timerFinished}
+            canControl={true}
+            onStart={startTimer}
+            onPause={pauseTimer}
+            onReset={() => resetTimerTo(timerTotal)}
+            onSelectPreset={(secs) => {
+              resetTimerTo(secs);
+              playClick(soundEnabled);
+            }}
+          />
 
-            {/* Podium Slot Tracker */}
-            {!taskBanked && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-[#525B6E]">
-                <span>Podium slots used:</span>
-                {[5, 4, 3, 2, 1].map((slot) => {
-                  const used = assignedCounts.has(slot);
-                  return (
-                    <span
-                      key={slot}
-                      className={`px-2 py-0.5 rounded-md border text-[11px] font-extrabold ${
-                        used
-                          ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                          : 'bg-white text-[#6B7280] border-[#D3C9B8]'
-                      }`}
-                    >
-                      {slot} {used ? '✓' : ''}
-                    </span>
-                  );
-                })}
-              </div>
-            )}
+          <PrimaryButton
+            fullWidth
+            size="lg"
+            tone="ink"
+            onClick={() => {
+              pauseTimer();
+              setJudgingStep(true);
+              playClick(soundEnabled);
+            }}
+            trailingIcon={<ArrowRight className="w-5 h-5" />}
+          >
+            Judge Podium (5–0)
+          </PrimaryButton>
+        </div>
+      )}
 
-            {/* Contestant Rows */}
-            <div className="space-y-2.5">
+      {/* STEP 3: 5-4-3-2-1-0 PODIUM JUDGMENT */}
+      {wizardStep === 2 && !episodeComplete && (
+        <StageCard
+          accentColor="#991B1B"
+          eyebrow={`Task ${episodeTaskNumber}: ${currentTask.title}`}
+          title="Podium Judgment (5–0)"
+          hint={`Judge: ${currentTaskmaster?.name ?? 'Taskmaster'}`}
+          headerAction={
+            taskBanked ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                <Check className="w-3.5 h-3.5" />
+                Banked
+              </span>
+            ) : undefined
+          }
+        >
+          <div className="space-y-3">
+            <div className="space-y-2">
               {activeContestants.map((contestant) => {
                 const color = getMarkerColor(contestant.colorId);
                 const selectedScore = pendingScores[contestant.id];
@@ -1602,24 +1400,22 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
                 return (
                   <div
                     key={contestant.id}
-                    className="rounded-xl border border-[#E5DFD3] bg-[#FAF7F2] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    className="rounded-xl border border-[#E5DFD3] bg-[#FAF7F2] p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className="w-3.5 h-3.5 rounded-full shrink-0"
+                        className="w-3 h-3 rounded-full shrink-0"
                         style={{ backgroundColor: color.hex }}
                       />
-                      <div className="min-w-0">
-                        <p className="font-bold text-sm text-[#1F2430] truncate">
-                          {contestant.name}
-                        </p>
-                        <p className="text-[11px] font-semibold text-[#525B6E]">
-                          Episode total: {epScore} pts
-                        </p>
-                      </div>
+                      <span className="font-bold text-sm text-[#1F2430] truncate">
+                        {contestant.name}
+                      </span>
+                      <span className="text-[11px] font-bold text-[#525B6E] shrink-0">
+                        ({epScore} pts)
+                      </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1">
                       {PODIUM_BADGES.map((badge) => {
                         const isSelected = selectedScore === badge.value;
                         return (
@@ -1628,7 +1424,7 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
                             type="button"
                             disabled={taskBanked}
                             onClick={() => handleSetScore(contestant.id, badge.value)}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition disabled:opacity-75 min-w-[38px]"
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition disabled:opacity-75 min-w-[36px]"
                             style={
                               isSelected
                                 ? {
@@ -1653,270 +1449,238 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
               })}
             </div>
 
-            {/* Bank / Advance Actions */}
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              {!taskBanked ? (
-                <button
-                  type="button"
-                  onClick={handleBankTaskScores}
-                  disabled={!envelopeOpened}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-50 shadow-sm transition"
+            {!taskBanked ? (
+              <PrimaryButton
+                fullWidth
+                size="lg"
+                tone="emerald"
+                onClick={handleBankTaskScores}
+                icon={<Check className="w-5 h-5" />}
+              >
+                {allScored
+                  ? `Bank Task ${episodeTaskNumber} Points`
+                  : `Bank Points (Unscored = 0)`}
+              </PrimaryButton>
+            ) : (
+              <PrimaryButton
+                fullWidth
+                size="lg"
+                tone="ink"
+                onClick={handleAdvanceToNextTask}
+                trailingIcon={<ArrowRight className="w-5 h-5" />}
+              >
+                {episodeTaskNumber === EPISODE_LENGTH - 1
+                  ? 'Task 5 · Live Studio Final!'
+                  : `Next Task (${episodeTaskNumber + 1}/${EPISODE_LENGTH})`}
+              </PrimaryButton>
+            )}
+          </div>
+        </StageCard>
+      )}
+
+      {/* COLLAPSIBLE EPISODE STANDINGS */}
+      <CollapsiblePanel
+        title={`Episode ${episodeNumber} Standings`}
+        badge={`${episodeHistory.length}/${EPISODE_LENGTH} Tasks`}
+        icon={<Award className="w-4 h-4 text-[#B45309]" />}
+        defaultOpen={episodeComplete}
+      >
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            {rankedLeaderboard.map((entry, idx) => {
+              const color = getMarkerColor(entry.colorId);
+              const isLeader = idx === 0 && entry.total > 0;
+              return (
+                <div
+                  key={entry.id}
+                  className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 ${
+                    isLeader ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-[#FAF7F2] border-[#E5DFD3]'
+                  }`}
                 >
-                  <Check className="w-4 h-4" />
-                  {allScored
-                    ? `Bank Task ${episodeTaskNumber} Points`
-                    : `Bank Task ${episodeTaskNumber} Points (Unscored = 0)`}
-                </button>
-              ) : !episodeComplete ? (
-                <button
-                  type="button"
-                  onClick={handleAdvanceToNextTask}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#1F2430] hover:bg-[#11151D] shadow-sm transition"
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 ${
+                        isLeader
+                          ? 'bg-[#B45309] text-white'
+                          : 'bg-white border border-[#D3C9B8] text-[#1F2430]'
+                      }`}
+                    >
+                      {isLeader ? <Crown className="w-3 h-3" /> : idx + 1}
+                    </span>
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color.hex }} />
+                    <span className="font-bold text-sm text-[#1F2430] truncate">{entry.name}</span>
+                  </div>
+                  <span className="font-display text-sm font-extrabold text-[#991B1B] tabular-nums shrink-0">
+                    {entry.total} pts
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {episodeHistory.length > 0 && (
+            <div className="pt-2.5 border-t border-[#EDE7DC] space-y-1">
+              {episodeHistory.map((rec) => (
+                <div
+                  key={rec.taskNumber}
+                  className="px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#E5DFD3] text-xs flex items-center justify-between gap-2"
                 >
-                  {episodeTaskNumber === EPISODE_LENGTH - 1
-                    ? 'Advance to Task 5 · Live Studio Final!'
-                    : `Next Task (${episodeTaskNumber + 1} / ${EPISODE_LENGTH})`}
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleStartNewEpisode}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm text-white bg-[#B45309] hover:bg-[#92400E] shadow-sm transition"
-                >
-                  <Crown className="w-4 h-4" />
-                  Start New 5-Task Episode
-                </button>
-              )}
+                  <span className="font-bold text-[#1F2430] truncate">
+                    T{rec.taskNumber}: {rec.taskTitle}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#525B6E] shrink-0">
+                    TM: {rec.taskmasterName}
+                  </span>
+                </div>
+              ))}
             </div>
+          )}
+        </div>
+      </CollapsiblePanel>
+
+      {/* COLLAPSED OPTIONS DISCLOSURE */}
+      <OptionsDisclosure
+        label="Options"
+        summary={[
+          TASKMASTER_MODE_META[modeFilter].label,
+          rotateTaskmaster ? 'Rotating TM' : 'Fixed TM',
+          `${roster.length} Players`,
+        ]}
+      >
+        <ChoicePills
+          label="Task Deck"
+          options={DECK_FILTER_OPTIONS}
+          value={modeFilter}
+          onChange={handleFilterChange}
+          size="sm"
+        />
+
+        <ChoicePills
+          label="Taskmaster Chair"
+          options={[
+            { value: 'rotating', label: 'Rotating TM' },
+            { value: 'fixed', label: 'Fixed TM' },
+          ]}
+          value={rotateTaskmaster ? 'rotating' : 'fixed'}
+          onChange={(v) => {
+            setRotateTaskmaster(v === 'rotating');
+            playClick(soundEnabled);
+          }}
+          size="sm"
+        />
+
+        <div>
+          <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5">
+            Active Taskmaster
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {roster.map((member) => {
+              const isTM = currentTaskmaster?.id === member.id;
+              const color = getMarkerColor(member.colorId);
+              return (
+                <button
+                  key={member.id}
+                  type="button"
+                  onClick={() => {
+                    setTaskmasterId(member.id);
+                    playClick(soundEnabled);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition ${
+                    isTM
+                      ? 'bg-[#991B1B] text-white border-[#7F1D1D]'
+                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                  }`}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: isTM ? '#FEF08A' : color.hex }}
+                  />
+                  {member.name}
+                  {isTM && <Crown className="w-3 h-3 text-[#FEF08A]" />}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Right Column: Auto-Loaded Timer + Taskmaster Chair + 5-Task Episode Scoreboard */}
-        <div className="lg:col-span-5 space-y-5">
-          <TaskTimerPanel
-            totalSeconds={timerTotal}
-            remainingSeconds={timerRemaining}
-            running={timerRunning}
-            finished={timerFinished}
-            canControl={true}
-            onStart={startTimer}
-            onPause={pauseTimer}
-            onReset={() => resetTimerTo(timerTotal)}
-            onSelectPreset={(secs) => {
-              resetTimerTo(secs);
+        <label className="flex items-center justify-between gap-3 pt-2 border-t border-[#EDE7DC] cursor-pointer">
+          <span className="text-xs font-bold text-[#1F2430]">
+            Taskmaster also competes for points
+          </span>
+          <input
+            type="checkbox"
+            checked={taskmasterCompetes}
+            onChange={(e) => {
+              setTaskmasterCompetes(e.target.checked);
               playClick(soundEnabled);
             }}
+            className="w-4 h-4 accent-[#991B1B] rounded"
           />
+        </label>
 
-          {/* Taskmaster Chair Selector */}
-          <div className="cardstock-card rounded-2xl p-5 space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-base font-extrabold text-[#1F2430] flex items-center gap-2">
-                <Crown className="w-4 h-4 text-[#991B1B]" />
-                The Taskmaster&apos;s Chair
-              </h3>
-              <div className="inline-flex rounded-xl border border-[#D3C9B8] bg-[#FAF7F2] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRotateTaskmaster(true);
-                    playClick(soundEnabled);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${
-                    rotateTaskmaster
-                      ? 'bg-[#1F2430] text-white'
-                      : 'text-[#525B6E] hover:text-[#1F2430]'
-                  }`}
-                >
-                  Rotating
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRotateTaskmaster(false);
-                    playClick(soundEnabled);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${
-                    !rotateTaskmaster
-                      ? 'bg-[#1F2430] text-white'
-                      : 'text-[#525B6E] hover:text-[#1F2430]'
-                  }`}
-                >
-                  Fixed
-                </button>
-              </div>
+        {!sync.isLiveRoom && players.length === 0 && (
+          <div className="pt-2 border-t border-[#EDE7DC] space-y-2">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] flex items-center gap-1">
+              <Users className="w-3.5 h-3.5" />
+              Local Contestants
             </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {roster.map((member) => {
-                const isTM = currentTaskmaster?.id === member.id;
-                const color = getMarkerColor(member.colorId);
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    onClick={() => {
-                      setTaskmasterId(member.id);
-                      playClick(soundEnabled);
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                      isTM
-                        ? 'bg-[#991B1B] text-white border-[#7F1D1D] shadow-sm'
-                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                    }`}
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: isTM ? '#FEF08A' : color.hex }}
-                    />
-                    {member.name}
-                    {isTM && <Crown className="w-3 h-3 text-[#FEF08A]" />}
-                  </button>
-                );
-              })}
-            </div>
-
-            <label className="flex items-center justify-between gap-3 pt-2 border-t border-[#EDE7DC] cursor-pointer">
-              <span className="text-xs font-bold text-[#1F2430]">
-                Taskmaster also competes for points
-              </span>
+            <div className="flex gap-1.5">
               <input
-                type="checkbox"
-                checked={taskmasterCompetes}
-                onChange={(e) => {
-                  setTaskmasterCompetes(e.target.checked);
-                  playClick(soundEnabled);
+                type="text"
+                value={newFallbackName}
+                onChange={(e) => setNewFallbackName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleAddFallbackContestant();
                 }}
-                className="w-4 h-4 accent-[#991B1B] rounded"
+                placeholder="Add contestant…"
+                className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-medium"
               />
-            </label>
-
-            {/* Quick Local Roster Editor when no global players exist */}
-            {!sync.isLiveRoom && players.length === 0 && (
-              <div className="pt-3 border-t border-[#EDE7DC] space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#525B6E] flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5" />
-                  Quick Tabletop Contestants
-                </p>
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={newFallbackName}
-                    onChange={(e) => setNewFallbackName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleAddFallbackContestant();
-                    }}
-                    placeholder="Add contestant name..."
-                    className="flex-1 px-3 py-1.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#991B1B]"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddFallbackContestant}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {fallbackNames.map((name, idx) => (
-                    <span
-                      key={`${name}-${idx}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]"
+              <PrimaryButton size="sm" tone="ink" onClick={handleAddFallbackContestant} icon={<Plus className="w-3.5 h-3.5" />}>
+                Add
+              </PrimaryButton>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {fallbackNames.map((name, idx) => (
+                <span
+                  key={`${name}-${idx}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]"
+                >
+                  {name}
+                  {fallbackNames.length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveFallbackContestant(idx)}
+                      className="text-[#991B1B] hover:text-[#7F1D1D]"
+                      aria-label={`Remove ${name}`}
                     >
-                      {name}
-                      {fallbackNames.length > 2 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveFallbackContestant(idx)}
-                          className="text-[#991B1B] hover:text-[#7F1D1D]"
-                          aria-label={`Remove ${name}`}
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* 5-Task Episode Scoreboard */}
-          <div className="cardstock-card rounded-2xl p-5 space-y-3.5">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-extrabold text-[#1F2430] flex items-center gap-2">
-                <Award className="w-4 h-4 text-[#B45309]" />
-                5-Task Episode Scoreboard
-              </h3>
-              <span className="text-xs font-bold text-[#525B6E]">
-                {episodeHistory.length}/{EPISODE_LENGTH} Logged
-              </span>
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
+                </span>
+              ))}
             </div>
-
-            <div className="space-y-2">
-              {rankedLeaderboard.map((entry, idx) => {
-                const color = getMarkerColor(entry.colorId);
-                const isLeader = idx === 0 && entry.total > 0;
-                return (
-                  <div
-                    key={entry.id}
-                    className={`rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2 ${
-                      isLeader
-                        ? 'bg-[#FFFBEB] border-[#FDE68A]'
-                        : 'bg-[#FAF7F2] border-[#E5DFD3]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 ${
-                          isLeader
-                            ? 'bg-[#B45309] text-white'
-                            : 'bg-white border border-[#D3C9B8] text-[#1F2430]'
-                        }`}
-                      >
-                        {isLeader ? <Crown className="w-3.5 h-3.5" /> : idx + 1}
-                      </span>
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: color.hex }}
-                      />
-                      <span className="font-bold text-sm text-[#1F2430] truncate">
-                        {entry.name}
-                      </span>
-                    </div>
-                    <span className="font-display text-base font-extrabold text-[#991B1B] tabular-nums shrink-0">
-                      {entry.total} pts
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            {episodeHistory.length > 0 && (
-              <div className="pt-3 border-t border-[#EDE7DC] space-y-1.5">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  Completed Episode Tasks
-                </p>
-                {episodeHistory.map((rec) => (
-                  <div
-                    key={rec.taskNumber}
-                    className="px-3 py-2 rounded-xl bg-white border border-[#E5DFD3] text-xs flex items-center justify-between gap-2"
-                  >
-                    <span className="font-bold text-[#1F2430] truncate">
-                      T{rec.taskNumber}: {rec.taskTitle}
-                    </span>
-                    <span className="text-[11px] font-semibold text-[#525B6E] shrink-0">
-                      TM: {rec.taskmasterName}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
+        )}
+
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-[#EDE7DC]">
+          <SecondaryButton
+            size="sm"
+            variant="warm"
+            onClick={() => drawNextTask(modeFilter, true)}
+            icon={<Flame className="w-3.5 h-3.5 text-[#B45309]" />}
+          >
+            Draw Live Final
+          </SecondaryButton>
+          <SecondaryButton
+            size="sm"
+            variant="danger"
+            onClick={handleStartNewEpisode}
+            icon={<RotateCcw className="w-3.5 h-3.5" />}
+          >
+            New Episode
+          </SecondaryButton>
         </div>
-      </div>
+      </OptionsDisclosure>
     </div>
   );
 };

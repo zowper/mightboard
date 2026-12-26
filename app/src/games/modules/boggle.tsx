@@ -7,16 +7,23 @@ import {
   Pause,
   Play,
   Plus,
-  Radio,
   RotateCcw,
   RotateCw,
   Send,
   Sparkles,
-  Timer as TimerIcon,
   Trophy,
-  Info,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PrimaryButton,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
@@ -69,7 +76,6 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
 
-  // Host-authoritative board state
   const [boardSize, setBoardSize] = useState<BoggleBoardSize>(4);
   const [tiles, setTiles] = useState<BoggleTile[]>(() => shakeBoggleBoard(4));
   const [shaking, setShaking] = useState(false);
@@ -77,28 +83,24 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
   const [randomCubeTilt, setRandomCubeTilt] = useState(false);
   const shakeIntervalRef = useRef<number | null>(null);
 
-  // Local-only tabletop rotation (independent on every phone in Live Sync!)
   const [localQuarterTurns, setLocalQuarterTurns] = useState<0 | 1 | 2 | 3>(0);
+  const [viewStep, setViewStep] = useState<'play' | 'score'>('play');
 
-  // Host-authoritative synced timer
   const [timerTotal, setTimerTotal] = useState(180);
   const [timerRemaining, setTimerRemaining] = useState(180);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerFinished, setTimerFinished] = useState(false);
   const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
 
-  // Guest lockstep clock
   const [guestRemaining, setGuestRemaining] = useState(180);
   const [guestFinished, setGuestFinished] = useState(false);
   const guestLocalEndRef = useRef<number | null>(null);
 
-  // Interactive Word-Length Score Helper (local per device)
   const [tierCounts, setTierCounts] = useState<Record<string, number>>(createEmptyTierCounts);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(() => players[0]?.id ?? '');
   const [sessionScores, setSessionScores] = useState<Record<string, Record<number, number>>>({});
   const [awardBanner, setAwardBanner] = useState<string | null>(null);
   const [guestSentRound, setGuestSentRound] = useState<number | null>(null);
-  const [showScoringGuide, setShowScoringGuide] = useState(false);
 
   useEffect(() => {
     if (players.length > 0 && !players.some((p) => p.id === selectedPlayerId)) {
@@ -131,6 +133,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
         setTimerRunning(false);
         setTimerFinished(true);
         setTimerEndAtMs(null);
+        setViewStep('score');
       }
     }, 250);
     return () => window.clearInterval(id);
@@ -150,6 +153,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
       guestLocalEndRef.current = null;
       setGuestRemaining(t.remainingSeconds);
       setGuestFinished(t.finished);
+      if (t.finished) setViewStep('score');
     }
   }, [
     sync.isGuest,
@@ -177,18 +181,19 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
       if (secs <= 0) {
         setGuestFinished(true);
         guestLocalEndRef.current = null;
+        setViewStep('score');
       }
     }, 250);
     return () => window.clearInterval(id);
   }, [sync.isGuest, sync.publicState?.timer?.running]);
 
-  // Reset guest helper when host starts a new round
   const syncedRound = sync.isGuest ? (sync.publicState?.roundNumber ?? 1) : roundNumber;
   const lastRoundRef = useRef<number>(syncedRound);
   useEffect(() => {
     if (sync.isGuest && lastRoundRef.current !== syncedRound) {
       setTierCounts(createEmptyTierCounts());
       setGuestSentRound(null);
+      setViewStep('play');
       lastRoundRef.current = syncedRound;
     }
   }, [sync.isGuest, syncedRound]);
@@ -215,14 +220,10 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
               [roundNumber]: (prev[matched.id]?.[roundNumber] ?? 0) + pts,
             },
           }));
-          setAwardBanner(
-            `${from.name} submitted +${pts} pts (${words} words) for Round ${roundNumber}!`
-          );
+          setAwardBanner(`${from.name} submitted +${pts} pts (${words} words)!`);
           playChime(soundRef.current);
         } else {
-          setAwardBanner(
-            `${from.name} scored ${pts} pts (${words} words) — add them in Scorekeeper to bank.`
-          );
+          setAwardBanner(`${from.name} scored ${pts} pts — add them in Scorekeeper.`);
           playClick(soundRef.current);
         }
       }
@@ -265,7 +266,6 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     sessionScores,
   ]);
 
-  // Host actions
   const triggerShake = (targetSize: BoggleBoardSize = boardSize) => {
     if (shaking) return;
     setShaking(true);
@@ -328,6 +328,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     setRoundNumber((r) => r + 1);
     setTierCounts(createEmptyTierCounts());
     setAwardBanner(null);
+    setViewStep('play');
     resetTimer();
     triggerShake(boardSize);
   };
@@ -337,11 +338,11 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     setSessionScores({});
     setTierCounts(createEmptyTierCounts());
     setAwardBanner(null);
+    setViewStep('play');
     resetTimer(180);
     triggerShake(boardSize);
   };
 
-  // Word-length tally helpers
   const adjustTier = (tierId: string, delta: number) => {
     setTierCounts((prev) => ({
       ...prev,
@@ -393,13 +394,12 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
       },
     }));
     setAwardBanner(
-      `Awarded +${totalTallyPoints} pts (${totalTallyWords} words) to ${player?.name ?? 'Player'} for Round ${roundNumber}!`
+      `Awarded +${totalTallyPoints} pts (${totalTallyWords} words) to ${player?.name ?? 'Player'}!`
     );
     setTierCounts(createEmptyTierCounts());
     playChime(soundEnabled);
   };
 
-  // Unified View State (Host vs Guest)
   const ps = sync.isGuest ? sync.publicState : null;
   const viewBoardSize: BoggleBoardSize = sync.isGuest ? (ps?.boardSize ?? 4) : boardSize;
   const viewTilesRaw: BoggleTile[] = sync.isGuest ? (ps?.tiles ?? []) : tiles;
@@ -418,18 +418,9 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     return rotateBoggleGrid(viewTilesRaw, viewBoardSize, localQuarterTurns);
   }, [viewTilesRaw, viewBoardSize, localQuarterTurns]);
 
-  // Timer ring geometry
-  const progress = viewTimerTotal > 0 ? viewTimerRemaining / viewTimerTotal : 0;
+  const progressPct =
+    viewTimerTotal > 0 ? Math.max(0, Math.min(100, (viewTimerRemaining / viewTimerTotal) * 100)) : 0;
   const isUrgent = viewTimerRemaining > 0 && viewTimerRemaining <= 10;
-  const ringRadius = 64;
-  const circumference = 2 * Math.PI * ringRadius;
-  const dashOffset = circumference * (1 - Math.max(0, Math.min(1, progress)));
-  const ringColor =
-    viewTimerFinished || isUrgent
-      ? '#E11D48'
-      : viewTimerRemaining <= 30
-        ? '#D97706'
-        : '#B45309';
 
   const rotateBoardLocally = () => {
     setLocalQuarterTurns((prev) => ((prev + 1) % 4) as 0 | 1 | 2 | 3);
@@ -453,356 +444,294 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
   }, [players, viewSessionScores]);
 
   return (
-    <div className="space-y-5">
-      {/* Top Control Ribbon */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-[#B45309] text-white">
-            <Dices className="w-3.5 h-3.5" />
-            Round {viewRoundNumber} {viewRoundNumber <= 3 ? 'of 3' : '(Overtime)'}
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-            {viewBoardSize === 4 ? '4×4 Classic (3+ letters)' : '5×5 Big Boggle (4+ letters)'}
-          </span>
-          {sync.isLiveRoom && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-              <Radio className="w-3 h-3" />
-              {sync.isHost ? 'Hosting Live Grid' : 'Synced to Host'}
-            </span>
-          )}
-        </div>
+    <div className="space-y-3">
+      {/* Compact Score Strip with Live Countdown */}
+      <CompactScoreStrip
+        left={`Rd ${viewRoundNumber}${viewRoundNumber <= 3 ? '/3' : ''}`}
+        items={[
+          { label: viewBoardSize === 4 ? '4×4' : '5×5', value: viewBoardSize === 4 ? '3+ ltrs' : '4+ ltrs', tone: 'amber' },
+          {
+            label: viewTimerFinished ? 'Done' : viewTimerRunning ? 'Live' : 'Timer',
+            value: formatTimerClock(viewTimerRemaining),
+            tone: viewTimerFinished || isUrgent ? 'coral' : viewTimerRunning ? 'emerald' : 'neutral',
+          },
+        ]}
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!sync.isGuest && (
-            <div className="inline-flex rounded-xl border border-[#D3C9B8] bg-[#FAF7F2] p-0.5">
-              <button
-                type="button"
-                onClick={() => handleSizeChange(4)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                  boardSize === 4
-                    ? 'bg-[#B45309] text-white shadow-sm'
-                    : 'text-[#1F2430] hover:bg-white'
-                }`}
-              >
-                4×4 Classic
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSizeChange(5)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                  boardSize === 5
-                    ? 'bg-[#B45309] text-white shadow-sm'
-                    : 'text-[#1F2430] hover:bg-white'
-                }`}
-              >
-                5×5 Big Boggle
-              </button>
-            </div>
-          )}
+      {/* Host Options Disclosure */}
+      {!sync.isGuest && (
+        <OptionsDisclosure
+          summary={[
+            viewBoardSize === 4 ? '4×4' : '5×5',
+            formatTimerClock(timerTotal),
+            randomCubeTilt ? 'Tilt On' : '',
+          ]}
+        >
+          <ChoicePills
+            label="Board Size"
+            value={boardSize}
+            onChange={handleSizeChange}
+            accentColor={game.accentColor}
+            size="sm"
+            options={[
+              { value: 4, label: '4×4 Classic' },
+              { value: 5, label: '5×5 Big Boggle' },
+            ]}
+          />
 
-          <button
-            type="button"
-            onClick={() => setShowScoringGuide((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-          >
-            <Info className="w-3.5 h-3.5 text-[#B45309]" />
-            {showScoringGuide ? 'Hide Rules' : 'Quick Rules'}
-          </button>
-        </div>
-      </div>
+          <ChoicePills
+            label="Timer Duration"
+            value={timerTotal}
+            onChange={(secs) => resetTimer(secs)}
+            accentColor={game.accentColor}
+            size="sm"
+            options={BOGGLE_TIMER_PRESETS.map((p) => ({
+              value: p.seconds,
+              label: `${p.label} (${p.subtitle})`,
+            }))}
+          />
 
-      {showScoringGuide && (
-        <div className="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] p-4 text-xs sm:text-sm text-[#78350F] space-y-1.5">
-          <p className="font-bold text-[#92400E]">
-            Boggle Whiteboard Rules ({viewBoardSize === 4 ? '4×4 Classic' : '5×5 Big Boggle'})
-          </p>
-          <p>
-            Chain touching cubes horizontally, vertically, or diagonally without reusing the same cube in a single word. The{' '}
-            <strong className="text-[#92400E]">Qu</strong> cube counts as 2 letters!
-          </p>
-          <p>
-            When the buzzer sounds, read lists aloud — any word written by 2 or more players cancels out. Score only surviving unique words!
-          </p>
-        </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <SecondaryButton
+              size="sm"
+              variant={randomCubeTilt ? 'warm' : 'outline'}
+              icon={<Sparkles className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setRandomCubeTilt((v) => !v);
+                playClick(soundEnabled);
+              }}
+            >
+              Cube Tilt: {randomCubeTilt ? 'On' : 'Off'}
+            </SecondaryButton>
+
+            <SecondaryButton
+              size="sm"
+              variant="danger"
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={handleResetMatch}
+            >
+              New 3-Rd Match
+            </SecondaryButton>
+          </div>
+        </OptionsDisclosure>
       )}
 
-      {/* Main 2-Column Layout: Letter Tray + Timer & Word Helper */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left: Tactile Boggle Letter Tray */}
-        <div className="lg:col-span-7 cardstock-card rounded-2xl p-4 sm:p-6 flex flex-col items-center">
-          <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                Letter Cube Tray
-              </h3>
-              <p className="text-xs text-[#525B6E]">
-                Official {viewBoardSize === 4 ? '16-cube' : '25-cube'} distribution · View rotated{' '}
-                {localQuarterTurns * 90}°
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={rotateBoardLocally}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition shadow-xs"
-                title="Rotate board 90° on your screen only"
-              >
-                <RotateCw className="w-3.5 h-3.5 text-[#B45309]" />
-                Rotate 90° (Local)
-              </button>
-
-              {!sync.isGuest && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRandomCubeTilt((v) => !v);
-                    playClick(soundEnabled);
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition ${
-                    randomCubeTilt
-                      ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                  }`}
-                  title="Toggle realistic physical 90°/180°/270° cube tumble"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Cube Tilt: {randomCubeTilt ? 'On' : 'Off'}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Warm Wooden / Cardstock Tray */}
-          {rotatedTiles.length === 0 ? (
-            <div className="w-full max-w-md aspect-square rounded-2xl bg-[#F5EFE6] border-2 border-dashed border-[#D3C9B8] flex items-center justify-center text-sm font-semibold text-[#525B6E]">
-              Waiting for Host to shake the Boggle tray…
-            </div>
-          ) : (
-            <div
-              className={`w-full ${
-                viewBoardSize === 5 ? 'max-w-[460px]' : 'max-w-[420px]'
-              } rounded-2xl p-3 sm:p-4 bg-[#EAE1D3] border-2 border-[#C7BCA9] shadow-inner`}
-            >
-              <div
-                className={`grid ${
-                  viewBoardSize === 5 ? 'grid-cols-5 gap-2 sm:gap-2.5' : 'grid-cols-4 gap-2.5 sm:gap-3'
-                }`}
-              >
-                {rotatedTiles.map((tile, idx) => {
-                  const isQu = tile.letter === 'Qu';
-                  const needsUnderline =
-                    viewRandomTilt && BOGGLE_ORIENTATION_UNDERLINE_LETTERS.has(tile.letter);
-                  const cubeDeg = viewRandomTilt ? tile.rotation : 0;
-
-                  return (
-                    <div
-                      key={`${tile.id}-${idx}`}
-                      className={`aspect-square rounded-xl bg-white border-2 border-[#D8D0C2] shadow-[0_4px_0_#C7BCA9] flex items-center justify-center select-none transition-transform duration-200 ${
-                        viewShaking ? 'animate-wobble' : ''
-                      }`}
-                    >
-                      <div
-                        className="flex flex-col items-center justify-center leading-none transition-transform duration-200"
-                        style={{ transform: `rotate(${cubeDeg}deg)` }}
-                      >
-                        <span
-                          className={`font-display font-extrabold tracking-tight ${
-                            viewBoardSize === 5
-                              ? isQu
-                                ? 'text-xl sm:text-2xl'
-                                : 'text-2xl sm:text-3xl'
-                              : isQu
-                                ? 'text-2xl sm:text-3xl'
-                                : 'text-3xl sm:text-4xl'
-                          } ${isQu ? 'text-[#B45309]' : 'text-[#1F2430]'}`}
-                        >
-                          {tile.letter}
-                        </span>
-                        {needsUnderline && (
-                          <span
-                            className="mt-0.5 block w-4 sm:w-5 h-[3px] rounded-full bg-[#B45309]"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Host Action Bar */}
-          {!sync.isGuest && (
-            <div className="mt-5 w-full flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => triggerShake(boardSize)}
-                disabled={shaking}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-[#B45309] hover:bg-[#92400E] disabled:opacity-60 shadow-sm transition"
-              >
-                <Dices className="w-4 h-4" />
-                {shaking ? 'Shaking Cubes…' : 'Shake Dice'}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleNextRound}
-                disabled={shaking}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-              >
-                <Sparkles className="w-4 h-4 text-[#B45309]" />
-                Next Round ({roundNumber + 1})
-              </button>
-
-              <button
-                type="button"
-                onClick={handleResetMatch}
-                disabled={shaking}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl font-semibold text-xs text-[#525B6E] bg-[#FAF7F2] border border-[#E5DFD3] hover:bg-[#F5EFE6] hover:text-[#1F2430] transition"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                New 3-Rd Match
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Right: Synced Timer + Quick Word-Length Score Helper */}
-        <div className="lg:col-span-5 space-y-5">
-          {/* Synced Timer Card */}
-          <div className="cardstock-card rounded-2xl p-5 flex flex-col items-center">
-            <div className="w-full flex items-center justify-between mb-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#525B6E]">
-                <TimerIcon className="w-4 h-4 text-[#B45309]" />
-                Round Timer
-              </span>
-              {sync.isGuest && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                  <Radio className="w-2.5 h-2.5" />
-                  Live Synced
+      {/* Step 1: Play Board */}
+      {viewStep === 'play' ? (
+        <StageCard accentColor={game.accentColor} padding="compact">
+          <div className="flex flex-col items-center space-y-3">
+            {/* Sleek Inline Timer Progress Bar */}
+            <div className="w-full space-y-1">
+              <div className="flex items-center justify-between text-xs font-extrabold">
+                <span className={viewTimerFinished || isUrgent ? 'text-[#BE123C]' : 'text-[#525B6E]'}>
+                  {viewTimerFinished ? (
+                    <span className="inline-flex items-center gap-1">
+                      <BellRing className="w-3.5 h-3.5" /> Markers Down!
+                    </span>
+                  ) : viewTimerRunning ? (
+                    'Find Words!'
+                  ) : (
+                    'Ready'
+                  )}
                 </span>
-              )}
-            </div>
-
-            <div className="relative w-40 h-40 flex items-center justify-center">
-              <svg className="w-full h-full -rotate-90" viewBox="0 0 156 156">
-                <circle cx={78} cy={78} r={ringRadius} fill="none" stroke="#EDE7DC" strokeWidth={10} />
-                <circle
-                  cx={78}
-                  cy={78}
-                  r={ringRadius}
-                  fill="none"
-                  stroke={ringColor}
-                  strokeWidth={10}
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={dashOffset}
-                  className="transition-all duration-300 ease-linear"
-                />
-              </svg>
-
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                 <span
-                  className={`font-display text-4xl font-bold tabular-nums tracking-tight ${
+                  className={`font-display text-base tabular-nums ${
                     viewTimerFinished || isUrgent ? 'text-[#BE123C]' : 'text-[#1F2430]'
                   }`}
                 >
                   {formatTimerClock(viewTimerRemaining)}
                 </span>
-                <span className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
-                  {viewTimerFinished ? (
-                    <span className="inline-flex items-center gap-1 text-[#BE123C]">
-                      <BellRing className="w-3.5 h-3.5" /> Markers Down!
-                    </span>
-                  ) : viewTimerRunning ? (
-                    'Find Words!'
-                  ) : viewTimerRemaining === viewTimerTotal ? (
-                    'Ready'
-                  ) : (
-                    'Paused'
-                  )}
-                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-[#EDE7DC] overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-300 ease-linear"
+                  style={{
+                    width: `${progressPct}%`,
+                    backgroundColor:
+                      viewTimerFinished || isUrgent
+                        ? '#E11D48'
+                        : viewTimerRemaining <= 30
+                          ? '#D97706'
+                          : '#B45309',
+                  }}
+                />
               </div>
             </div>
 
-            {!sync.isGuest && (
-              <>
-                <div className="mt-3 flex items-center gap-2 w-full justify-center">
-                  {!timerRunning ? (
-                    <button
-                      type="button"
-                      onClick={startTimer}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] shadow-sm transition min-w-[132px]"
-                    >
-                      <Play className="w-4 h-4 fill-current" />
-                      {timerFinished ? 'Restart' : timerRemaining < timerTotal ? 'Resume' : 'Start Timer'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={pauseTimer}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#B45309] hover:bg-[#92400E] shadow-sm transition min-w-[132px]"
-                    >
-                      <Pause className="w-4 h-4 fill-current" />
-                      Pause
-                    </button>
-                  )}
+            {/* Tactile Letter Cube Tray */}
+            {rotatedTiles.length === 0 ? (
+              <div className="w-full max-w-sm aspect-square rounded-2xl bg-[#F5EFE6] border-2 border-dashed border-[#D3C9B8] flex items-center justify-center text-sm font-semibold text-[#525B6E]">
+                Waiting for Host to shake tray…
+              </div>
+            ) : (
+              <div
+                className={`w-full ${
+                  viewBoardSize === 5 ? 'max-w-[380px]' : 'max-w-[350px]'
+                } rounded-2xl p-2.5 sm:p-3.5 bg-[#EAE1D3] border-2 border-[#C7BCA9] shadow-inner`}
+              >
+                <div
+                  className={`grid ${
+                    viewBoardSize === 5 ? 'grid-cols-5 gap-1.5 sm:gap-2' : 'grid-cols-4 gap-2 sm:gap-2.5'
+                  }`}
+                >
+                  {rotatedTiles.map((tile, idx) => {
+                    const isQu = tile.letter === 'Qu';
+                    const needsUnderline =
+                      viewRandomTilt && BOGGLE_ORIENTATION_UNDERLINE_LETTERS.has(tile.letter);
+                    const cubeDeg = viewRandomTilt ? tile.rotation : 0;
 
-                  <button
-                    type="button"
-                    onClick={() => resetTimer()}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    Reset
-                  </button>
-                </div>
-
-                {/* 3:00 Classic / 2:00 Turbo / 1:30 Blitz */}
-                <div className="mt-3.5 grid grid-cols-3 gap-2 w-full">
-                  {BOGGLE_TIMER_PRESETS.map((preset) => {
-                    const active = timerTotal === preset.seconds;
                     return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => resetTimer(preset.seconds)}
-                        className={`py-2 px-2 rounded-xl border text-center transition ${
-                          active
-                            ? 'bg-[#1F2430] text-white border-[#1F2430]'
-                            : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                      <div
+                        key={`${tile.id}-${idx}`}
+                        className={`aspect-square rounded-xl bg-white border-2 border-[#D8D0C2] shadow-[0_3px_0_#C7BCA9] flex items-center justify-center select-none transition-transform duration-200 ${
+                          viewShaking ? 'animate-wobble' : ''
                         }`}
                       >
-                        <div className="text-xs font-extrabold">{preset.label}</div>
                         <div
-                          className={`text-[10px] font-semibold ${
-                            active ? 'text-[#E5DFD3]' : 'text-[#525B6E]'
-                          }`}
+                          className="flex flex-col items-center justify-center leading-none transition-transform duration-200"
+                          style={{ transform: `rotate(${cubeDeg}deg)` }}
                         >
-                          {preset.subtitle}
+                          <span
+                            className={`font-display font-extrabold tracking-tight ${
+                              viewBoardSize === 5
+                                ? isQu
+                                  ? 'text-lg sm:text-2xl'
+                                  : 'text-xl sm:text-3xl'
+                                : isQu
+                                  ? 'text-2xl sm:text-3xl'
+                                  : 'text-3xl sm:text-4xl'
+                            } ${isQu ? 'text-[#B45309]' : 'text-[#1F2430]'}`}
+                          >
+                            {tile.letter}
+                          </span>
+                          {needsUnderline && (
+                            <span
+                              className="mt-0.5 block w-4 h-[3px] rounded-full bg-[#B45309]"
+                              aria-hidden="true"
+                            />
+                          )}
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
-              </>
+              </div>
+            )}
+
+            {/* Single Primary CTA + Compact Shake / Rotate / Score Buttons */}
+            <div className="w-full flex flex-wrap items-center gap-2 pt-1">
+              {!sync.isGuest ? (
+                viewTimerFinished ? (
+                  <PrimaryButton
+                    fullWidth
+                    tone="emerald"
+                    size="lg"
+                    icon={<Check className="w-5 h-5" />}
+                    onClick={() => setViewStep('score')}
+                    className="flex-1"
+                  >
+                    Tally Scores
+                  </PrimaryButton>
+                ) : !timerRunning ? (
+                  <PrimaryButton
+                    tone="emerald"
+                    size="lg"
+                    icon={<Play className="w-4 h-4 fill-current" />}
+                    onClick={startTimer}
+                    className="flex-1"
+                  >
+                    {timerRemaining < timerTotal
+                      ? 'Resume Timer'
+                      : `Start ${formatTimerClock(timerTotal)} Timer`}
+                  </PrimaryButton>
+                ) : (
+                  <PrimaryButton
+                    tone="amber"
+                    size="lg"
+                    icon={<Pause className="w-4 h-4 fill-current" />}
+                    onClick={pauseTimer}
+                    className="flex-1"
+                  >
+                    Pause
+                  </PrimaryButton>
+                )
+              ) : (
+                <PrimaryButton
+                  tone="emerald"
+                  size="md"
+                  icon={<Check className="w-4 h-4" />}
+                  onClick={() => setViewStep('score')}
+                  className="flex-1"
+                >
+                  Tally My Words
+                </PrimaryButton>
+              )}
+
+              {!sync.isGuest && !timerRunning && (
+                <SecondaryButton
+                  size="lg"
+                  disabled={shaking}
+                  onClick={() => triggerShake(boardSize)}
+                  aria-label="Shake Dice"
+                  title="Shake Dice"
+                  icon={<Dices className="w-4 h-4 text-[#B45309]" />}
+                >
+                  Shake
+                </SecondaryButton>
+              )}
+
+              <SecondaryButton
+                size="lg"
+                onClick={rotateBoardLocally}
+                aria-label="Rotate Board 90 Degrees"
+                title="Rotate 90°"
+                icon={<RotateCw className="w-4 h-4 text-[#B45309]" />}
+              >
+                90°
+              </SecondaryButton>
+            </div>
+
+            {!sync.isGuest && !viewTimerFinished && (
+              <div className="w-full flex items-center justify-between pt-1">
+                {timerRemaining < timerTotal ? (
+                  <button
+                    type="button"
+                    onClick={() => resetTimer()}
+                    className="text-xs font-bold text-[#525B6E] hover:text-[#1F2430] underline"
+                  >
+                    Reset Clock
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setViewStep('score')}
+                  className="text-xs font-bold text-[#B45309] hover:underline"
+                >
+                  Score Round →
+                </button>
+              </div>
             )}
           </div>
+        </StageCard>
+      ) : (
+        /* Step 2: Tally Scores */
+        <>
+          <GameStepBar
+            steps={['Play Board', 'Tally Scores']}
+            currentStep={1}
+            accentColor={game.accentColor}
+            onBack={() => setViewStep('play')}
+            backLabel="Board"
+            onStepClick={(idx) => setViewStep(idx === 0 ? 'play' : 'score')}
+          />
 
-          {/* Quick Word-Length Score Helper */}
-          <div className="cardstock-card rounded-2xl p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <h3 className="font-display text-base font-bold text-[#1F2430]">
-                  Quick Word-Length Tally
-                </h3>
-                <p className="text-xs text-[#525B6E]">
-                  Tap each surviving unique word on your whiteboard
-                </p>
-              </div>
-              {totalTallyWords > 0 && (
+          <StageCard
+            title={`Round ${viewRoundNumber} Word Tally`}
+            accentColor={game.accentColor}
+            headerAction={
+              totalTallyWords > 0 ? (
                 <button
                   type="button"
                   onClick={clearTally}
@@ -810,9 +739,22 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                 >
                   Clear
                 </button>
-              )}
-            </div>
-
+              ) : undefined
+            }
+            footer={
+              !sync.isGuest ? (
+                <PrimaryButton
+                  fullWidth
+                  tone="amber"
+                  size="lg"
+                  icon={<Dices className="w-4 h-4" />}
+                  onClick={handleNextRound}
+                >
+                  Next Round ({roundNumber + 1}) &amp; Shake
+                </PrimaryButton>
+              ) : undefined
+            }
+          >
             <div className="space-y-2">
               {BOGGLE_SCORE_TIERS.map((tier) => {
                 const count = tierCounts[tier.id] ?? 0;
@@ -820,14 +762,14 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                 return (
                   <div
                     key={tier.id}
-                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition ${
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
                       count > 0
                         ? 'bg-[#FFFBEB] border-[#FDE68A]'
                         : 'bg-[#FAF7F2] border-[#E5DFD3]'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="inline-flex items-center justify-center min-w-[44px] px-2 py-0.5 rounded-lg text-xs font-extrabold bg-[#B45309] text-white">
+                      <span className="inline-flex items-center justify-center min-w-[40px] px-2 py-0.5 rounded-lg text-xs font-extrabold bg-[#B45309] text-white">
                         +{tier.points}
                       </span>
                       <span className="text-sm font-bold text-[#1F2430] truncate">{label}</span>
@@ -839,7 +781,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                         onClick={() => adjustTier(tier.id, -1)}
                         disabled={count === 0}
                         aria-label={`Decrease ${label} count`}
-                        className="w-8 h-8 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] disabled:opacity-40 flex items-center justify-center transition"
+                        className="w-8 h-8 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] disabled:opacity-40 flex items-center justify-center"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
@@ -850,7 +792,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                         type="button"
                         onClick={() => adjustTier(tier.id, 1)}
                         aria-label={`Add ${label} word`}
-                        className="w-8 h-8 rounded-lg bg-[#B45309] text-white hover:bg-[#92400E] flex items-center justify-center transition"
+                        className="w-8 h-8 rounded-lg bg-[#B45309] text-white hover:bg-[#92400E] flex items-center justify-center"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -858,107 +800,89 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                   </div>
                 );
               })}
-            </div>
 
-            {/* Tally Total & Push to Scorekeeper */}
-            <div className="mt-4 pt-4 border-t border-[#E5DFD3] space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#525B6E]">
-                  Round {viewRoundNumber} Total ({totalTallyWords} words)
-                </span>
-                <span className="font-display text-2xl font-extrabold text-[#B45309] tabular-nums">
-                  +{totalTallyPoints} pts
-                </span>
-              </div>
-
-              {sync.isGuest ? (
-                <button
-                  type="button"
-                  onClick={handleAwardHelperPoints}
-                  disabled={totalTallyPoints <= 0}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-40 transition"
-                >
-                  <Send className="w-4 h-4" />
-                  Send +{totalTallyPoints} pts to Host Scoreboard
-                </button>
-              ) : players.length > 0 ? (
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <select
-                    value={selectedPlayerId}
-                    onChange={(e) => setSelectedPlayerId(e.target.value)}
-                    aria-label="Select player to award Boggle points"
-                    className="flex-1 px-3 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#B45309]"
-                  >
-                    {players.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.score} pts)
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={handleAwardHelperPoints}
-                    disabled={totalTallyPoints <= 0}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-40 transition whitespace-nowrap"
-                  >
-                    <Check className="w-4 h-4" />
-                    Bank +{totalTallyPoints}
-                  </button>
+              <div className="pt-3 border-t border-[#EDE7DC] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#525B6E]">
+                    Tally ({totalTallyWords} words)
+                  </span>
+                  <span className="font-display text-2xl font-extrabold text-[#B45309] tabular-nums">
+                    +{totalTallyPoints} pts
+                  </span>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={openScorekeeper}
-                  className="w-full px-4 py-2.5 rounded-xl font-bold text-sm text-[#1F2430] bg-[#FAF7F2] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-                >
-                  Add Players in Scorekeeper to Track Scores
-                </button>
-              )}
 
-              {guestSentRound === viewRoundNumber && sync.isGuest && (
-                <p className="text-xs font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] rounded-xl px-3 py-2">
-                  Sent your Round {viewRoundNumber} tally to the Host!
-                </p>
-              )}
+                {sync.isGuest ? (
+                  <PrimaryButton
+                    fullWidth
+                    tone="emerald"
+                    disabled={totalTallyPoints <= 0}
+                    icon={<Send className="w-4 h-4" />}
+                    onClick={handleAwardHelperPoints}
+                  >
+                    Send +{totalTallyPoints} pts to Host
+                  </PrimaryButton>
+                ) : players.length > 0 ? (
+                  <div className="flex gap-2">
+                    <select
+                      value={selectedPlayerId}
+                      onChange={(e) => setSelectedPlayerId(e.target.value)}
+                      aria-label="Select player to award Boggle points"
+                      className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#B45309]"
+                    >
+                      {players.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.score})
+                        </option>
+                      ))}
+                    </select>
+                    <PrimaryButton
+                      tone="emerald"
+                      disabled={totalTallyPoints <= 0}
+                      icon={<Check className="w-4 h-4" />}
+                      onClick={handleAwardHelperPoints}
+                    >
+                      Bank +{totalTallyPoints}
+                    </PrimaryButton>
+                  </div>
+                ) : (
+                  <SecondaryButton fullWidth onClick={openScorekeeper}>
+                    Add Players to Track Scores
+                  </SecondaryButton>
+                )}
 
-              {awardBanner && !sync.isGuest && (
-                <p className="text-xs font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] rounded-xl px-3 py-2">
-                  {awardBanner}
-                </p>
-              )}
+                {guestSentRound === viewRoundNumber && sync.isGuest && (
+                  <p className="text-xs font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] rounded-xl px-3 py-2">
+                    Sent Round {viewRoundNumber} tally to Host!
+                  </p>
+                )}
+
+                {awardBanner && !sync.isGuest && (
+                  <p className="text-xs font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] rounded-xl px-3 py-2">
+                    {awardBanner}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
+          </StageCard>
+        </>
+      )}
 
-      {/* 3-Round Match Scoreboard */}
+      {/* Collapsible 3-Round Match Scoreboard */}
       {players.length > 0 && (
-        <div className="cardstock-card rounded-2xl p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-[#B45309]" />
-              <h3 className="font-display text-base font-bold text-[#1F2430]">
-                3-Round Boggle Scoreboard
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="text-xs font-bold text-[#1D4ED8] hover:underline"
-            >
-              Open Full Scorekeeper
-            </button>
-          </div>
-
+        <CollapsiblePanel
+          title="3-Round Scoreboard"
+          badge={`Rd ${viewRoundNumber}`}
+          icon={<Trophy className="w-4 h-4" />}
+        >
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[#E5DFD3] text-xs font-bold uppercase tracking-wider text-[#525B6E]">
-                  <th className="text-left py-2 pr-3">Player</th>
-                  <th className="text-center py-2 px-2">R1</th>
-                  <th className="text-center py-2 px-2">R2</th>
-                  <th className="text-center py-2 px-2">R3</th>
-                  <th className="text-right py-2 pl-3">Match Total</th>
+                  <th className="text-left py-2 pr-2">Player</th>
+                  <th className="text-center py-2 px-1.5">R1</th>
+                  <th className="text-center py-2 px-1.5">R2</th>
+                  <th className="text-center py-2 px-1.5">R3</th>
+                  <th className="text-right py-2 pl-2">Total</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0EAE0]">
@@ -966,26 +890,28 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                   const col = getMarkerColor(player.colorId);
                   return (
                     <tr key={player.id} className={idx === 0 && total > 0 ? 'bg-[#FFFBEB]/60' : ''}>
-                      <td className="py-2.5 pr-3">
-                        <div className="flex items-center gap-2">
+                      <td className="py-2 pr-2">
+                        <div className="flex items-center gap-1.5">
                           <span
-                            className="w-3 h-3 rounded-full shrink-0"
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: col.hex }}
                           />
-                          <span className="font-bold text-[#1F2430]">{player.name}</span>
+                          <span className="font-bold text-[#1F2430] truncate max-w-[120px]">
+                            {player.name}
+                          </span>
                         </div>
                       </td>
-                      <td className="text-center py-2.5 px-2 tabular-nums text-[#525B6E]">
+                      <td className="text-center py-2 px-1.5 tabular-nums text-[#525B6E]">
                         {r1 || '—'}
                       </td>
-                      <td className="text-center py-2.5 px-2 tabular-nums text-[#525B6E]">
+                      <td className="text-center py-2 px-1.5 tabular-nums text-[#525B6E]">
                         {r2 || '—'}
                       </td>
-                      <td className="text-center py-2.5 px-2 tabular-nums text-[#525B6E]">
+                      <td className="text-center py-2 px-1.5 tabular-nums text-[#525B6E]">
                         {r3 || '—'}
                       </td>
-                      <td className="text-right py-2.5 pl-3 font-display font-extrabold text-[#1F2430] tabular-nums">
-                        {total} pts
+                      <td className="text-right py-2 pl-2 font-display font-extrabold text-[#1F2430] tabular-nums">
+                        {total}
                       </td>
                     </tr>
                   );
@@ -993,7 +919,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
               </tbody>
             </table>
           </div>
-        </div>
+        </CollapsiblePanel>
       )}
     </div>
   );

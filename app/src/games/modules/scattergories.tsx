@@ -17,13 +17,23 @@ import {
   Radio,
   Send,
   ArrowRight,
-  Info,
   Minus,
   Plus,
   BookmarkCheck,
   ShieldCheck,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
+import {
+  ChoicePills,
+  CollapsiblePanel,
+  CompactScoreStrip,
+  GameStepBar,
+  OptionsDisclosure,
+  PrimaryButton,
+  RoundEndCard,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
 import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
@@ -37,6 +47,7 @@ import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 type RoundSlot = 1 | 2 | 3 | 'TB';
 type ScattergoriesPlayMode = 'classic' | 'coop';
 type CoopRowStatus = 'idle' | 'clean' | 'duplicate' | 'skipped';
+type WizardPhase = 'roll' | 'brainstorm' | 'tally';
 
 interface CoopCategoryRow {
   status: CoopRowStatus;
@@ -247,11 +258,12 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
   game,
   players,
   awardPoints,
-  openScorekeeper,
   soundEnabled,
 }) => {
   const sync = useGameSync<ScattergoriesPublicState>(game.id);
   const { addEntry } = useLeaderboard();
+
+  const [wizardPhase, setWizardPhase] = useState<WizardPhase>('roll');
 
   // Play Mode: Classic Competitive vs Co-op: Zero-Duplicate Sweep
   const [playMode, setPlayMode] = useState<ScattergoriesPlayMode>('classic');
@@ -298,7 +310,6 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
   const [alliterationBonus, setAlliterationBonus] = useState<number[]>(() => Array(12).fill(0));
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(() => players[0]?.id ?? '');
   const [awardedBanner, setAwardedBanner] = useState<string | null>(null);
-  const [showRulesHint, setShowRulesHint] = useState(false);
 
   // Session 3-Round Score Sheet (playerId -> { 1?: number, 2?: number, 3?: number, TB?: number })
   const [sessionScores, setSessionScores] = useState<
@@ -336,6 +347,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
         setTimerRunning(false);
         setTimerFinished(true);
         setTimerEndAtMs(null);
+        setWizardPhase('tally');
       }
     }, 250);
     return () => window.clearInterval(id);
@@ -611,6 +623,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
       setRoundNumber(nextSlot);
       resetTimer();
       setCoopRows(createInitialCoopRows());
+      setWizardPhase('roll');
       rollLetterDie();
     }
   };
@@ -644,6 +657,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
         setRoundNumber((roundNumber + 1) as 2 | 3);
         resetTimer();
         clearChecklist();
+        setWizardPhase('roll');
         rollLetterDie();
       }
       return;
@@ -653,6 +667,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
     setRoundNumber(nextRound);
     resetTimer();
     clearChecklist();
+    setWizardPhase('roll');
     rollLetterDie();
   };
 
@@ -668,6 +683,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
     setListIndex(nextList);
     resetTimer();
     clearChecklist();
+    setWizardPhase('roll');
     playChime(soundEnabled);
   };
 
@@ -908,13 +924,6 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
                   Used Letters ({pub.usedLetters.length}/20)
                 </span>
-                <button
-                  type="button"
-                  onClick={openScorekeeper}
-                  className="text-[11px] font-bold text-[#1D4ED8] hover:underline"
-                >
-                  Standings
-                </button>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {pub.usedLetters.map((letter) => (
@@ -1197,14 +1206,6 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                   <h3 className="font-display text-lg font-bold text-[#1F2430]">
                     My Round Score
                   </h3>
-                  <button
-                    type="button"
-                    onClick={openScorekeeper}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-                  >
-                    <Trophy className="w-3.5 h-3.5" />
-                    Standings
-                  </button>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center">
@@ -1252,802 +1253,560 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
   }
 
   // ============================================================================
-  // SOLO & HOST VIEW
+  // SOLO & HOST VIEW (3-Step Mobile-First Wizard)
   // ============================================================================
-  return (
-    <div className="space-y-5">
-      {/* Top Mode Toggle Strip */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#E5DFD3]">
-            <button
-              type="button"
-              onClick={() => {
-                setPlayMode('classic');
-                playClick(soundEnabled);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                playMode === 'classic'
-                  ? 'bg-[#047857] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              Classic Competitive
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPlayMode('coop');
-                if (roundNumber === 'TB') setRoundNumber(3);
-                playClick(soundEnabled);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                playMode === 'coop'
-                  ? 'bg-[#047857] text-white shadow-sm'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
-              }`}
-            >
-              Co-op: Zero-Duplicate Sweep
-            </button>
-          </div>
+  const phaseIdx = wizardPhase === 'roll' ? 0 : wizardPhase === 'brainstorm' ? 1 : 2;
+  const startBrainstormRound = () => {
+    resetTimer(timerPresetSeconds);
+    setWizardPhase('brainstorm');
+    startTimer();
+  };
 
-          {playMode === 'coop' ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-[#525B6E]">
-                Think differently! Sweep 12/12 clean categories across 3 rounds
-              </span>
+  return (
+    <div className="space-y-3">
+      {/* Compact 1-Line Status Strip */}
+      <CompactScoreStrip
+        left={roundLabel(roundNumber)}
+        items={[
+          { label: 'Letter', value: currentLetter, tone: 'emerald' },
+          { label: 'List', value: `#${currentList.id}`, tone: 'neutral' },
+          ...(playMode === 'coop'
+            ? [{ label: 'Clean', value: `${coopTotalClean3R}/36`, tone: 'amber' as const }]
+            : []),
+        ]}
+        right={
+          sync.isLiveRoom ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
+              <Radio className="w-3 h-3" />
+              {sync.members.length}
+            </span>
+          ) : undefined
+        }
+      />
+
+      {/* 3-Step Round Wizard Bar */}
+      <GameStepBar
+        steps={['Roll Letter', 'Brainstorm', 'Tally & Next']}
+        currentStep={phaseIdx}
+        accentColor={game.accentColor}
+        onBack={
+          wizardPhase === 'brainstorm'
+            ? () => {
+                pauseTimer();
+                setWizardPhase('roll');
+              }
+            : wizardPhase === 'tally'
+              ? () => setWizardPhase('brainstorm')
+              : undefined
+        }
+      />
+
+      {/* Co-op 3-Round Complete Rank Banner */}
+      {playMode === 'coop' && coopAllThreeComplete && (
+        <RoundEndCard
+          eyebrow={`3-Round Sweep · ${coopTotalClean3R}/36 Clean · ${coopTotalUnique3R} Unique`}
+          title={coopRank.title}
+          detail={coopRank.subtitle}
+          tone="emerald"
+          primaryAction={{
+            label: 'New 3-Round Co-op Game',
+            onClick: startFreshThreeRoundGame,
+            icon: <RotateCcw className="w-4 h-4" />,
+            tone: 'cobalt',
+          }}
+          secondaryAction={{
+            label: coopSavedToLeaderboard ? 'Saved!' : 'Save to Leaderboard',
+            onClick: handleSaveCoopToLeaderboard,
+            icon: <BookmarkCheck className="w-4 h-4" />,
+            disabled: coopSavedToLeaderboard,
+          }}
+        />
+      )}
+
+      {/* STEP 1: ROLL LETTER + READ-ONLY LIST PREVIEW */}
+      {wizardPhase === 'roll' && (
+        <StageCard
+          eyebrow={`${roundLabel(roundNumber)} · ${currentList.title}`}
+          accentColor={game.accentColor}
+          footer={
+            <div className="w-full flex items-center gap-2">
+              <PrimaryButton
+                tone="emerald"
+                size="lg"
+                className="flex-1"
+                disabled={rolling}
+                icon={<Play className="w-5 h-5 fill-current" />}
+                onClick={startBrainstormRound}
+              >
+                Start {formatTimerClock(timerPresetSeconds)}
+              </PrimaryButton>
+              <SecondaryButton
+                size="lg"
+                variant="outline"
+                disabled={rolling}
+                icon={<Dices className="w-4 h-4 text-[#047857]" />}
+                onClick={rollLetterDie}
+              >
+                Roll
+              </SecondaryButton>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            {/* Giant Tactile Letter Die */}
+            <div className="flex items-center gap-4">
               <button
                 type="button"
-                onClick={startFreshThreeRoundGame}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                onClick={rollLetterDie}
+                disabled={rolling}
+                aria-label="Roll 20-sided Scattergories Letter Die"
+                className={`w-24 h-24 sm:w-28 sm:h-28 rounded-2xl flex flex-col items-center justify-center shadow-md border-4 border-[#065F46] bg-[#047857] text-white transition hover:bg-[#065F46] active:scale-95 shrink-0 ${
+                  rolling ? 'animate-wobble' : ''
+                }`}
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                New 3-Round Sweep
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-50">
+                  Tap Die
+                </span>
+                <span className="font-display text-5xl sm:text-6xl font-extrabold leading-none mt-0.5 text-white">
+                  {currentLetter}
+                </span>
               </button>
-            </div>
-          ) : (
-            <span className="text-xs font-semibold text-[#525B6E]">
-              3 rounds • Same 12-item list • Unique answers score +1 pt
-            </span>
-          )}
-        </div>
 
-        {playMode === 'coop' && (
-          <div className="mt-4 grid grid-cols-3 gap-2.5 text-center">
-            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
-                3-Round Clean Cats
-              </div>
-              <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums">
-                {coopTotalClean3R} / 36
+              <div className="min-w-0 space-y-1">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
+                  Key Letter
+                </p>
+                <h2 className="font-display text-2xl font-extrabold text-[#1F2430] leading-tight">
+                  Letter &ldquo;{currentLetter}&rdquo;
+                </h2>
+                <p className="text-xs text-[#525B6E]">
+                  Tap the die to re-roll, or start the {formatTimerClock(timerPresetSeconds)} clock!
+                </p>
               </div>
             </div>
+
+            {/* Clean Read-Only 12-Category Preview (0 buttons per row!) */}
             <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                Unique Team Answers
-              </div>
-              <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#047857] tabular-nums">
-                {coopTotalUnique3R}
-              </div>
-            </div>
-            <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#92400E]">
-                12/12 Sweeps
-              </div>
-              <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#B45309] tabular-nums">
-                {coopPerfectSweeps} / 3
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+                {currentList.items.map((item, idx) => (
+                  <div
+                    key={`${currentList.id}-${idx}`}
+                    className="flex items-baseline gap-2 text-xs sm:text-sm text-[#1F2430]"
+                  >
+                    <span className="w-5 text-right font-extrabold text-[#047857] tabular-nums shrink-0">
+                      {idx + 1}.
+                    </span>
+                    <span className="font-semibold leading-snug">{item}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
-        )}
-      </div>
+        </StageCard>
+      )}
 
-      {/* Co-op 3-Round Rank Banner */}
-      {playMode === 'coop' && coopAllThreeComplete && (
-        <div className="rounded-2xl border-2 border-[#047857] bg-[#ECFDF5] p-5 text-center shadow-sm">
-          <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#065F46] mb-1">
-            <Trophy className="w-4 h-4" />
-            3-Round Zero-Duplicate Sweep Complete • {coopTotalClean3R}/36 Clean Categories
-          </div>
-          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
-            {coopRank.title}
-          </h3>
-          <p className="text-sm text-[#525B6E] mt-1">{coopRank.subtitle}</p>
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
-            <span className="px-3 py-1 rounded-full bg-white text-[#065F46] border border-[#A7F3D0]">
-              {coopTotalUnique3R} Unique Team Answers
-            </span>
-            {coopPerfectSweeps > 0 && (
-              <span className="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                🏆 {coopPerfectSweeps}× 12/12 Perfect Sweep!
-              </span>
-            )}
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={handleSaveCoopToLeaderboard}
-              disabled={coopSavedToLeaderboard}
-              className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
-                coopSavedToLeaderboard
-                  ? 'bg-white text-[#065F46] border border-[#A7F3D0] cursor-default'
-                  : 'bg-[#047857] hover:bg-[#065F46] text-white shadow-xs'
-              }`}
-            >
-              <BookmarkCheck className="w-3.5 h-3.5" />
-              {coopSavedToLeaderboard ? 'Saved to Leaderboard' : 'Save Co-op Sweep to Leaderboard'}
-            </button>
-            <button
-              type="button"
-              onClick={startFreshThreeRoundGame}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              New 3-Round Co-op Game
-            </button>
+      {/* STEP 2: BRAINSTORM (LIVE CLOCK + READ-ONLY LIST) */}
+      {wizardPhase === 'brainstorm' && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+            <div className="lg:col-span-5 space-y-3">
+              <ScattergoriesClockCard
+                totalSeconds={timerPresetSeconds}
+                remainingSeconds={timerRemaining}
+                running={timerRunning}
+                finished={timerFinished}
+                label={`Letter ${currentLetter} · ${roundLabel(roundNumber)}`}
+                canControl={true}
+                onStart={startTimer}
+                onPause={pauseTimer}
+                onReset={() => resetTimer()}
+              />
+              <PrimaryButton
+                tone="cobalt"
+                size="lg"
+                fullWidth
+                icon={<ListChecks className="w-5 h-5" />}
+                onClick={() => {
+                  pauseTimer();
+                  setWizardPhase('tally');
+                  playClick(soundEnabled);
+                }}
+              >
+                Markers Down — Tally Answers
+              </PrimaryButton>
+            </div>
+
+            {/* Clean Read-Only List While Brainstorming */}
+            <div className="lg:col-span-7">
+              <StageCard
+                eyebrow={`Letter ${currentLetter}`}
+                title={currentList.title}
+                padding="compact"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+                  {currentList.items.map((item, idx) => (
+                    <div
+                      key={`${currentList.id}-${idx}`}
+                      className="flex items-baseline gap-2 px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] text-sm text-[#1F2430]"
+                    >
+                      <span className="w-5 text-right font-extrabold text-[#047857] tabular-nums shrink-0">
+                        {idx + 1}.
+                      </span>
+                      <span className="font-bold leading-snug">{item}</span>
+                    </div>
+                  ))}
+                </div>
+              </StageCard>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Top Pinned Hero: Giant 20-Sided Official Letter Die (WCAG AA #047857) + Round & History */}
-      <div className="cardstock-card rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-5">
-          <div className="flex items-center gap-5">
-            <button
-              type="button"
-              onClick={rollLetterDie}
-              disabled={rolling}
-              aria-label="Roll 20-sided Scattergories Letter Die"
-              className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl flex flex-col items-center justify-center shadow-md border-4 border-[#065F46] bg-[#047857] text-white transition hover:bg-[#065F46] active:scale-95 shrink-0 ${
-                rolling ? 'animate-wobble' : ''
-              }`}
-            >
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-50">
-                Key Letter
-              </span>
-              <span className="font-display text-6xl sm:text-7xl font-extrabold leading-none mt-0.5 text-white">
-                {currentLetter}
-              </span>
-            </button>
-
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                  Official 20-Letter Die
-                </span>
-                {sync.isLiveRoom && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-                    <Radio className="w-3 h-3" />
-                    Live on {sync.members.length} phones
-                  </span>
-                )}
-                <div className="inline-flex rounded-lg border border-[#D3C9B8] bg-[#FAF7F2] p-0.5">
-                  {(playMode === 'coop'
-                    ? ([1, 2, 3] as RoundSlot[])
-                    : ([1, 2, 3, 'TB'] as RoundSlot[])
-                  ).map((r) => (
-                    <button
-                      key={String(r)}
-                      type="button"
-                      onClick={() => {
-                        setRoundNumber(r);
-                        clearChecklist();
-                      }}
-                      className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${
-                        roundNumber === r
-                          ? 'bg-[#047857] text-white'
-                          : 'text-[#1F2430] hover:bg-white'
-                      }`}
-                    >
-                      {r === 'TB' ? 'TB' : `R${r}`}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <p className="text-xs text-[#525B6E] max-w-md">
-                Excludes Q, U, V, X, Y, Z. Reuse the same 12-item List across all 3 rounds with 3
-                different letters!
-              </p>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={rollLetterDie}
-                  disabled={rolling}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-[#047857] hover:bg-[#065F46] shadow-xs transition"
-                >
-                  <Dices className="w-4 h-4" />
-                  {rolling ? 'Rolling…' : 'Roll 20-Sided Die'}
-                </button>
-
-                {roundNumber !== 'TB' && !(playMode === 'coop' && roundNumber === 3) && (
-                  <button
-                    type="button"
-                    onClick={advanceNextRoundSameList}
-                    disabled={rolling}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-xs transition"
-                  >
-                    <ArrowRight className="w-3.5 h-3.5" />
-                    {roundNumber === 3 ? 'Tiebreaker Round' : `Next Round (R${Number(roundNumber) + 1})`}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setAvoidRepeats((v) => !v)}
-                  className={`px-3 py-2.5 rounded-xl text-xs font-bold border transition ${
-                    avoidRepeats
-                      ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                      : 'bg-white text-[#525B6E] border-[#D3C9B8]'
-                  }`}
-                >
-                  {avoidRepeats ? '✓ No Repeat Letters' : 'Repeats Allowed'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="w-full md:w-64 rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                Used Letters ({usedLetters.length}/20)
-              </span>
-              <button
-                type="button"
-                onClick={resetLetterHistory}
-                className="text-[11px] font-bold text-[#047857] hover:underline"
-              >
-                Clear
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {usedLetters.map((letter) => (
-                <span
-                  key={letter}
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold border ${
-                    letter === currentLetter
-                      ? 'bg-[#047857] text-white border-[#047857]'
-                      : 'bg-white text-[#1F2430] border-[#D3C9B8]'
-                  }`}
-                >
-                  {letter}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Split: Left = 18 Category Lists + Interactive Checkboxes | Right = Synced 3m/2:30/2m Timer & Scorer */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 cardstock-card rounded-2xl p-5 sm:p-6 flex flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-[#E5DFD3]">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setListIndex(
-                    (i) => (i - 1 + SCATTERGORIES_LISTS.length) % SCATTERGORIES_LISTS.length
-                  );
-                  clearChecklist();
-                }}
-                className="p-2 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                aria-label="Previous list"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-
-              <select
-                value={listIndex}
-                onChange={(e) => {
-                  setListIndex(Number(e.target.value));
-                  clearChecklist();
-                }}
-                aria-label="Select Scattergories Category List"
-                className="px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
-              >
-                {SCATTERGORIES_LISTS.map((list, idx) => (
-                  <option key={list.id} value={idx}>
-                    {list.title}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setListIndex((i) => (i + 1) % SCATTERGORIES_LISTS.length);
-                  clearChecklist();
-                }}
-                className="p-2 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-                aria-label="Next list"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={pickRandomList}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
-              >
-                <Shuffle className="w-3.5 h-3.5 text-[#047857]" />
-                Random List
-              </button>
-              <button
-                type="button"
+      {/* STEP 3: TALLY & NEXT ROUND (Interactive Row Buttons Live Here Only!) */}
+      {wizardPhase === 'tally' && (
+        <div className="space-y-3">
+          <StageCard
+            eyebrow={`Letter ${currentLetter} · ${currentList.title}`}
+            title={
+              playMode === 'coop'
+                ? `Tally Sweep (${coopCleanCount}/12 Clean · ${coopUniqueTotal} Unique)`
+                : `Tally Answers (${totalRoundScore} pts)`
+            }
+            headerAction={
+              <SecondaryButton
+                size="sm"
+                variant="outline"
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
                 onClick={clearChecklist}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset Ticks
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
-            {playMode === 'coop' ? (
-              <>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#047857]" />
-                  Co-op Sweep for{' '}
-                  <span className="px-1.5 py-0.5 rounded bg-[#ECFDF5] text-[#065F46] font-extrabold">
-                    {currentLetter}
-                  </span>{' '}
-                  — mark Clean Unique, Dup (0), or Skip (0)
-                </p>
-                <span className="text-xs font-extrabold text-[#047857] tabular-nums">
-                  {coopCleanCount}/12 Clean • {coopUniqueTotal} Unique
-                </span>
-              </>
-            ) : (
-              <>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] flex items-center gap-1.5">
-                  <ListChecks className="w-4 h-4 text-[#047857]" />
-                  Tap unique answers for{' '}
-                  <span className="px-1.5 py-0.5 rounded bg-[#ECFDF5] text-[#065F46] font-extrabold">
-                    {currentLetter}
-                  </span>{' '}
-                  (or cross off duplicates)
-                </p>
-                <span className="text-xs font-extrabold text-[#047857] tabular-nums">
-                  {totalRoundScore} pts{dupCount > 0 ? ` • ${dupCount} dup` : ''}
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="space-y-2 flex-1">
-            {playMode === 'coop'
-              ? currentList.items.map((item, idx) => {
-                  const row = coopRows[idx] ?? { status: 'idle', uniqueCount: 1 };
-                  const isClean = row.status === 'clean';
-                  const isDup = row.status === 'duplicate';
-                  const isSkip = row.status === 'skipped';
-                  return (
-                    <div
-                      key={`${currentList.id}-${idx}`}
-                      className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl border-2 transition ${
-                        isClean
-                          ? 'bg-[#ECFDF5] border-[#047857]'
-                          : isDup
-                            ? 'bg-[#FFF1F2] border-[#FECDD3]'
-                            : isSkip
-                              ? 'bg-[#FAF7F2] border-[#D3C9B8]'
-                              : 'bg-white border-[#E5DFD3] hover:bg-[#FAF7F2]'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setCoopRowStatus(idx, 'clean')}
-                        className="flex items-center gap-2.5 flex-1 text-left min-w-0"
-                      >
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 border ${
-                            isClean
-                              ? 'bg-[#047857] text-white border-[#047857]'
-                              : isDup
-                                ? 'bg-[#BE123C] text-white border-[#BE123C]'
-                                : isSkip
-                                  ? 'bg-[#525B6E] text-white border-[#525B6E]'
-                                  : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8]'
-                          }`}
-                        >
-                          {isClean ? (
-                            <Check className="w-4 h-4" />
-                          ) : isDup ? (
-                            <X className="w-4 h-4" />
-                          ) : (
-                            idx + 1
-                          )}
-                        </span>
-                        <span
-                          className={`font-display text-sm sm:text-base font-bold leading-snug ${
-                            isDup
-                              ? 'line-through text-[#9F1239]'
+                Reset
+              </SecondaryButton>
+            }
+            accentColor={game.accentColor}
+          >
+            <div className="space-y-2">
+              {playMode === 'coop'
+                ? currentList.items.map((item, idx) => {
+                    const row = coopRows[idx] ?? { status: 'idle', uniqueCount: 1 };
+                    const isClean = row.status === 'clean';
+                    const isDup = row.status === 'duplicate';
+                    const isSkip = row.status === 'skipped';
+                    return (
+                      <div
+                        key={`${currentList.id}-${idx}`}
+                        className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 transition ${
+                          isClean
+                            ? 'bg-[#ECFDF5] border-[#047857]'
+                            : isDup
+                              ? 'bg-[#FFF1F2] border-[#FECDD3]'
                               : isSkip
-                                ? 'text-[#525B6E]'
-                                : 'text-[#1F2430]'
-                          }`}
-                        >
-                          {item}
-                        </span>
-                      </button>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        {isClean ? (
-                          <div className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#047857] px-1 py-0.5">
-                            <button
-                              type="button"
-                              onClick={() => adjustCoopRowCount(idx, -1)}
-                              disabled={row.uniqueCount <= 1}
-                              aria-label="Decrease unique team answers"
-                              className="w-6 h-6 rounded-md bg-[#FAF7F2] text-[#1F2430] hover:bg-[#ECFDF5] disabled:opacity-35 flex items-center justify-center"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span className="text-xs font-extrabold text-[#065F46] tabular-nums min-w-[24px] text-center">
-                              {row.uniqueCount}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => adjustCoopRowCount(idx, 1)}
-                              disabled={row.uniqueCount >= 12}
-                              aria-label="Increase unique team answers"
-                              className="w-6 h-6 rounded-md bg-[#047857] text-white hover:bg-[#065F46] disabled:opacity-35 flex items-center justify-center"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setCoopRowStatus(idx, 'clean')}
-                            className="px-2 py-1 rounded-lg text-[11px] font-extrabold border bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0] hover:bg-[#D1FAE5] transition"
-                          >
-                            ✓ Clean
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setCoopRowStatus(idx, 'duplicate')}
-                          title="Duplicate cancelled (0 pts)"
-                          className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
-                            isDup
-                              ? 'bg-[#BE123C] text-white border-[#9F1239]'
-                              : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3] hover:bg-white'
-                          }`}
-                        >
-                          ✗ Dup
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCoopRowStatus(idx, 'skipped')}
-                          title="Skipped / blank (0 pts)"
-                          className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
-                            isSkip
-                              ? 'bg-[#475569] text-white border-[#334155]'
-                              : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3] hover:bg-white'
-                          }`}
-                        >
-                          Skip
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              : currentList.items.map((item, idx) => {
-                  const status = rowStatus[idx];
-                  const isUnique = status === 'unique';
-                  const isDup = status === 'duplicate';
-                  const bonus = alliterationBonus[idx];
-                  return (
-                    <div
-                      key={`${currentList.id}-${idx}`}
-                      className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border-2 transition ${
-                        isUnique
-                          ? 'bg-[#ECFDF5] border-[#047857]'
-                          : isDup
-                            ? 'bg-[#FFF1F2] border-[#FECDD3]'
-                            : 'bg-white border-[#E5DFD3] hover:bg-[#FAF7F2]'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleRowUnique(idx)}
-                        className="flex items-center gap-2.5 flex-1 text-left min-w-0"
+                                ? 'bg-[#FAF7F2] border-[#D3C9B8]'
+                                : 'bg-white border-[#E5DFD3]'
+                        }`}
                       >
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 border ${
-                            isUnique
-                              ? 'bg-[#047857] text-white border-[#047857]'
-                              : isDup
-                                ? 'bg-[#BE123C] text-white border-[#BE123C]'
-                                : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8]'
-                          }`}
-                        >
-                          {isUnique ? (
-                            <Check className="w-4 h-4" />
-                          ) : isDup ? (
-                            <X className="w-4 h-4" />
-                          ) : (
-                            idx + 1
-                          )}
-                        </span>
-                        <span
-                          className={`font-display text-sm sm:text-base font-bold leading-snug ${
-                            isDup ? 'line-through text-[#9F1239]' : 'text-[#1F2430]'
-                          }`}
-                        >
-                          {item}
-                        </span>
-                      </button>
-
-                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => toggleRowDuplicate(idx)}
-                          title="Cross off duplicate answer written by 2+ players"
-                          className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
-                            isDup
-                              ? 'bg-[#BE123C] text-white border-[#9F1239]'
-                              : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3] hover:bg-white'
-                          }`}
+                          onClick={() => setCoopRowStatus(idx, 'clean')}
+                          className="flex items-center gap-2 flex-1 text-left min-w-0"
                         >
-                          ✗ Dup
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => cycleAlliteration(idx)}
-                          title="Alliteration Bonus: tap once for +1 (e.g. Ronald Reagan), twice for +2 (e.g. Hubert Horatio Humphrey)"
-                          className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
-                            bonus > 0
-                              ? 'bg-[#B45309] text-white border-[#92400E]'
-                              : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3] hover:bg-white'
-                          }`}
-                        >
-                          <span className="inline-flex items-center gap-0.5">
-                            <Sparkles className="w-3 h-3" />
-                            {bonus > 0 ? `+${bonus} Allit.` : '+Allit.'}
+                          <span
+                            className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 border ${
+                              isClean
+                                ? 'bg-[#047857] text-white border-[#047857]'
+                                : isDup
+                                  ? 'bg-[#BE123C] text-white border-[#BE123C]'
+                                  : isSkip
+                                    ? 'bg-[#525B6E] text-white border-[#525B6E]'
+                                    : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8]'
+                            }`}
+                          >
+                            {isClean ? (
+                              <Check className="w-3.5 h-3.5" />
+                            ) : isDup ? (
+                              <X className="w-3.5 h-3.5" />
+                            ) : (
+                              idx + 1
+                            )}
+                          </span>
+                          <span
+                            className={`text-sm font-bold leading-snug ${
+                              isDup
+                                ? 'line-through text-[#9F1239]'
+                                : isSkip
+                                  ? 'text-[#525B6E]'
+                                  : 'text-[#1F2430]'
+                            }`}
+                          >
+                            {item}
                           </span>
                         </button>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isClean ? (
+                            <div className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#047857] px-1 py-0.5">
+                              <button
+                                type="button"
+                                onClick={() => adjustCoopRowCount(idx, -1)}
+                                disabled={row.uniqueCount <= 1}
+                                aria-label="Decrease unique team answers"
+                                className="w-6 h-6 rounded-md bg-[#FAF7F2] text-[#1F2430] disabled:opacity-35 flex items-center justify-center"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span className="text-xs font-extrabold text-[#065F46] tabular-nums min-w-[20px] text-center">
+                                {row.uniqueCount}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => adjustCoopRowCount(idx, 1)}
+                                disabled={row.uniqueCount >= 12}
+                                aria-label="Increase unique team answers"
+                                className="w-6 h-6 rounded-md bg-[#047857] text-white disabled:opacity-35 flex items-center justify-center"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setCoopRowStatus(idx, 'clean')}
+                              className="px-2 py-1 rounded-lg text-[11px] font-extrabold border bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]"
+                            >
+                              ✓ Clean
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setCoopRowStatus(idx, 'duplicate')}
+                            className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                              isDup
+                                ? 'bg-[#BE123C] text-white border-[#9F1239]'
+                                : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3]'
+                            }`}
+                          >
+                            ✗ Dup
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCoopRowStatus(idx, 'skipped')}
+                            className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                              isSkip
+                                ? 'bg-[#475569] text-white border-[#334155]'
+                                : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3]'
+                            }`}
+                          >
+                            Skip
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-          </div>
+                    );
+                  })
+                : currentList.items.map((item, idx) => {
+                    const status = rowStatus[idx];
+                    const isUnique = status === 'unique';
+                    const isDup = status === 'duplicate';
+                    const bonus = alliterationBonus[idx];
+                    return (
+                      <div
+                        key={`${currentList.id}-${idx}`}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 transition ${
+                          isUnique
+                            ? 'bg-[#ECFDF5] border-[#047857]'
+                            : isDup
+                              ? 'bg-[#FFF1F2] border-[#FECDD3]'
+                              : 'bg-white border-[#E5DFD3]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleRowUnique(idx)}
+                          className="flex items-center gap-2 flex-1 text-left min-w-0"
+                        >
+                          <span
+                            className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 border ${
+                              isUnique
+                                ? 'bg-[#047857] text-white border-[#047857]'
+                                : isDup
+                                  ? 'bg-[#BE123C] text-white border-[#BE123C]'
+                                  : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8]'
+                            }`}
+                          >
+                            {isUnique ? (
+                              <Check className="w-3.5 h-3.5" />
+                            ) : isDup ? (
+                              <X className="w-3.5 h-3.5" />
+                            ) : (
+                              idx + 1
+                            )}
+                          </span>
+                          <span
+                            className={`text-sm font-bold leading-snug ${
+                              isDup ? 'line-through text-[#9F1239]' : 'text-[#1F2430]'
+                            }`}
+                          >
+                            {item}
+                          </span>
+                        </button>
 
-          {/* Quick Acceptable Answers & Challenge Tie Rule Reference */}
-          <div className="mt-4 pt-3 border-t border-[#E5DFD3]">
-            <button
-              type="button"
-              onClick={() => setShowRulesHint((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#047857] hover:underline"
-            >
-              <Info className="w-3.5 h-3.5" />
-              {showRulesHint ? 'Hide Official Answer & Challenge Rules' : 'Official Answer & Challenge Rules'}
-            </button>
-            {showRulesHint && (
-              <ul className="mt-2 space-y-1 text-xs text-[#525B6E] bg-[#FAF7F2] border border-[#E5DFD3] rounded-xl p-3 list-disc pl-6">
-                <li>
-                  Ignore leading <strong>&ldquo;A&rdquo;, &ldquo;An&rdquo;, &ldquo;The&rdquo;</strong>{' '}
-                  (<em>The Pelican Brief</em> counts for <strong>P</strong>).
-                </li>
-                <li>
-                  Proper names may use first OR last name (<em>George Bush</em> or{' '}
-                  <em>Garfield, James</em> for <strong>G</strong>).
-                </li>
-                <li>No reusing the exact same answer for two categories in the same round.</li>
-                <li>
-                  <strong>Challenged answer:</strong> everyone votes thumbs-up/down (majority rules;{' '}
-                  <strong>in a tie, the challenged player&apos;s vote does not count</strong>).
-                </li>
-              </ul>
-            )}
-          </div>
-        </div>
-
-        {/* RIGHT: Synchronized 3:00 / 2:30 / 2:00 Timer + Round Score Awarder + 3-Round Sheet */}
-        <div className="lg:col-span-5 space-y-5">
-          <div className="cardstock-card rounded-2xl p-4">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-2">
-              Official Round Timer Speed
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { label: '3:00 Classic', secs: 180 },
-                { label: '2:30 Fast', secs: 150 },
-                { label: '2:00 Blitz', secs: 120 },
-              ].map((preset) => {
-                const active = timerPresetSeconds === preset.secs;
-                return (
-                  <button
-                    key={preset.secs}
-                    type="button"
-                    onClick={() => selectTimerDuration(preset.secs)}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold border-2 transition ${
-                      active
-                        ? 'bg-[#047857] text-white border-[#047857]'
-                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#FAF7F2]'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => toggleRowDuplicate(idx)}
+                            className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                              isDup
+                                ? 'bg-[#BE123C] text-white border-[#9F1239]'
+                                : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3]'
+                            }`}
+                          >
+                            ✗ Dup
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => cycleAlliteration(idx)}
+                            className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                              bonus > 0
+                                ? 'bg-[#B45309] text-white border-[#92400E]'
+                                : 'bg-[#FAF7F2] text-[#525B6E] border-[#E5DFD3]'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-0.5">
+                              <Sparkles className="w-3 h-3" />
+                              {bonus > 0 ? `+${bonus}` : '+Allit.'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
             </div>
-          </div>
+          </StageCard>
 
-          <ScattergoriesClockCard
-            totalSeconds={timerPresetSeconds}
-            remainingSeconds={timerRemaining}
-            running={timerRunning}
-            finished={timerFinished}
-            label={`${roundLabel(roundNumber)} Clock`}
-            canControl={true}
-            onStart={startTimer}
-            onPause={pauseTimer}
-            onReset={() => resetTimer()}
-          />
-
+          {/* Round Score Summary & Next Round CTA */}
           {playMode === 'coop' ? (
-            <div className="cardstock-card rounded-2xl p-5 space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                  Round {roundNumber === 'TB' ? 3 : roundNumber} Sweep Tally
-                </h3>
-                {coopCleanCount === 12 && (
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
-                    🏆 12/12 Perfect Sweep!
-                  </span>
-                )}
-              </div>
-
+            <StageCard
+              title={`Round ${roundNumber === 'TB' ? 3 : roundNumber} Sweep Summary`}
+              padding="compact"
+              footer={
+                <div className="w-full flex flex-wrap gap-2">
+                  <PrimaryButton
+                    tone="emerald"
+                    className="flex-1"
+                    onClick={() => lockCurrentCoopRound(false)}
+                  >
+                    Save Round {roundNumber === 'TB' ? 3 : roundNumber}
+                  </PrimaryButton>
+                  {(roundNumber === 1 || roundNumber === 2) && (
+                    <PrimaryButton
+                      tone="cobalt"
+                      className="flex-1"
+                      trailingIcon={<ArrowRight className="w-4 h-4" />}
+                      onClick={() => lockCurrentCoopRound(true)}
+                    >
+                      Save &amp; Round {roundNumber + 1}
+                    </PrimaryButton>
+                  )}
+                </div>
+              }
+            >
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-2.5">
-                  <div className="text-[11px] font-bold text-[#065F46]">Clean Cats</div>
+                  <div className="text-[11px] font-bold text-[#065F46]">Clean</div>
                   <div className="font-display text-2xl font-extrabold text-[#047857] tabular-nums">
                     {coopCleanCount}/12
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#FAF7F2] border border-[#EDE7DC] p-2.5">
-                  <div className="text-[11px] font-bold text-[#525B6E]">Unique Ans</div>
+                  <div className="text-[11px] font-bold text-[#525B6E]">Unique</div>
                   <div className="font-display text-2xl font-extrabold text-[#1F2430] tabular-nums">
                     {coopUniqueTotal}
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#FFF1F2] border border-[#FECDD3] p-2.5">
-                  <div className="text-[11px] font-bold text-[#9F1239]">Dup / Skip</div>
+                  <div className="text-[11px] font-bold text-[#9F1239]">Dup/Skip</div>
                   <div className="font-display text-2xl font-extrabold text-[#BE123C] tabular-nums">
                     {coopDupCount}/{coopSkipCount}
                   </div>
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => lockCurrentCoopRound(false)}
-                  className="py-2.5 px-3 rounded-xl text-xs font-extrabold text-white bg-[#047857] hover:bg-[#065F46] shadow-xs transition"
-                >
-                  Save Round {roundNumber === 'TB' ? 3 : roundNumber} Sweep
-                </button>
-                {(roundNumber === 1 || roundNumber === 2) && (
-                  <button
-                    type="button"
-                    onClick={() => lockCurrentCoopRound(true)}
-                    className="py-2.5 px-3 rounded-xl text-xs font-extrabold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-xs transition"
-                  >
-                    Save &amp; Next (R{roundNumber + 1}) →
-                  </button>
-                )}
-              </div>
-
-              {/* 3-Round Co-op Breakdown */}
-              <div className="pt-2 border-t border-[#E5DFD3] space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    3-Round Co-op Breakdown
-                  </span>
-                  <span className="text-xs font-extrabold text-[#047857] tabular-nums">
-                    {coopTotalClean3R}/36 • {coopTotalUnique3R} unique
-                  </span>
-                </div>
-                {([1, 2, 3] as const).map((slot) => {
-                  const rec = coopRoundHistory[slot];
-                  return (
-                    <div
-                      key={slot}
-                      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs ${
-                        rec
-                          ? rec.cleanCategories === 12
-                            ? 'bg-[#FFFBEB] border-[#FDE68A]'
-                            : 'bg-[#ECFDF5] border-[#A7F3D0]'
-                          : 'bg-[#FAF7F2] border-[#EDE7DC] text-[#525B6E]'
-                      }`}
-                    >
-                      <span className="font-bold text-[#1F2430]">
-                        Round {slot}
-                        {rec ? ` (Letter ${rec.letter})` : ''}
-                        {rec && rec.cleanCategories === 12 ? ' 🏆 Sweep!' : ''}
-                      </span>
-                      {rec ? (
-                        <span className="font-extrabold text-[#065F46] tabular-nums">
-                          {rec.cleanCategories}/12 clean • {rec.uniqueAnswers} unique
-                        </span>
-                      ) : (
-                        <span className="text-[11px] font-semibold">Not logged yet</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            </StageCard>
           ) : (
-          <div className="cardstock-card rounded-2xl p-5 space-y-3.5">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold text-[#1F2430]">
-                {roundNumber === 'TB' ? 'Tiebreaker' : `Round ${roundNumber}`} Score Tally
-              </h3>
-              <button
-                type="button"
-                onClick={openScorekeeper}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
-              >
-                <Trophy className="w-3.5 h-3.5" />
-                Full Standings
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#EDE7DC] p-2.5">
-                <div className="text-[11px] font-bold text-[#525B6E]">Unique</div>
-                <div className="font-display text-2xl font-extrabold text-[#1F2430] tabular-nums">
-                  {uniqueCount}
-                </div>
-              </div>
-              <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-2.5">
-                <div className="text-[11px] font-bold text-[#92400E]">Allit. Bonus</div>
-                <div className="font-display text-2xl font-extrabold text-[#B45309] tabular-nums">
-                  +{bonusCount}
-                </div>
-              </div>
-              <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-2.5">
-                <div className="text-[11px] font-bold text-[#065F46]">Round Total</div>
-                <div className="font-display text-2xl font-extrabold text-[#047857] tabular-nums">
-                  {totalRoundScore}
-                </div>
-              </div>
-            </div>
-
-            {players.length > 0 ? (
-              <div className="space-y-2.5 pt-2 border-t border-[#E5DFD3]">
-                <label className="block text-xs font-bold text-[#525B6E]">
-                  Award tallied round points to player:
-                </label>
-                <div className="flex items-center gap-2">
-                  <select
-                    value={selectedPlayerId}
-                    onChange={(e) => setSelectedPlayerId(e.target.value)}
-                    className="flex-1 px-3 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
+            <StageCard
+              title={`${roundNumber === 'TB' ? 'Tiebreaker' : `Round ${roundNumber}`} Tally`}
+              padding="compact"
+              footer={
+                roundNumber !== 'TB' ? (
+                  <PrimaryButton
+                    tone="cobalt"
+                    size="lg"
+                    fullWidth
+                    disabled={rolling}
+                    trailingIcon={<ArrowRight className="w-4 h-4" />}
+                    onClick={advanceNextRoundSameList}
                   >
-                    {players.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.score} pts)
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={totalRoundScore <= 0}
-                    onClick={handleAwardRoundScore}
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-40 transition shrink-0"
+                    {roundNumber === 3
+                      ? hasThreeRoundTie
+                        ? 'Start Sudden-Death Tiebreaker'
+                        : 'Play Bonus Tiebreaker Round'
+                      : `Next Round (R${Number(roundNumber) + 1} · Roll Letter)`}
+                  </PrimaryButton>
+                ) : (
+                  <PrimaryButton
+                    tone="ink"
+                    size="lg"
+                    fullWidth
+                    icon={<RotateCcw className="w-4 h-4" />}
+                    onClick={startFreshThreeRoundGame}
                   >
-                    Add +{totalRoundScore}
-                  </button>
+                    New 3-Round Game
+                  </PrimaryButton>
+                )
+              }
+            >
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-[#FAF7F2] border border-[#EDE7DC] p-2">
+                    <div className="text-[11px] font-bold text-[#525B6E]">Unique</div>
+                    <div className="font-display text-2xl font-extrabold text-[#1F2430] tabular-nums">
+                      {uniqueCount}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-2">
+                    <div className="text-[11px] font-bold text-[#92400E]">Allit.</div>
+                    <div className="font-display text-2xl font-extrabold text-[#B45309] tabular-nums">
+                      +{bonusCount}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-2">
+                    <div className="text-[11px] font-bold text-[#065F46]">Total</div>
+                    <div className="font-display text-2xl font-extrabold text-[#047857] tabular-nums">
+                      {totalRoundScore}
+                    </div>
+                  </div>
                 </div>
+
+                {players.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={selectedPlayerId}
+                      onChange={(e) => setSelectedPlayerId(e.target.value)}
+                      className="flex-1 px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
+                    >
+                      {players.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.score} pts)
+                        </option>
+                      ))}
+                    </select>
+                    <PrimaryButton
+                      size="sm"
+                      tone="emerald"
+                      disabled={totalRoundScore <= 0}
+                      onClick={handleAwardRoundScore}
+                    >
+                      Add +{totalRoundScore}
+                    </PrimaryButton>
+                  </div>
+                )}
 
                 {awardedBanner && (
                   <p className="text-xs font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] rounded-xl px-3 py-2">
@@ -2055,69 +1814,231 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                   </p>
                 )}
 
-                {hasThreeRoundTie && (
-                  <div className="rounded-xl bg-[#FFFBEB] border-2 border-[#D97706] p-3 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#92400E]">
-                      ⚡ Tie after Round 3! Play 1 Sudden-Death round with a new letter.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={advanceNextRoundSameList}
-                      className="px-3 py-1 rounded-lg text-xs font-bold text-white bg-[#B45309] hover:bg-[#92400E]"
-                    >
-                      Start Tiebreaker
-                    </button>
-                  </div>
-                )}
-
-                {sessionStandings.length > 0 && (
-                  <div className="pt-2 border-t border-[#E5DFD3] space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                        This 3-Round Game
-                      </span>
-                      <button
-                        type="button"
-                        onClick={startFreshThreeRoundGame}
-                        className="text-[11px] font-bold text-[#047857] hover:underline"
-                      >
-                        New 3-Round Game
-                      </button>
-                    </div>
-                    {sessionStandings.map(({ player, rec, total }) => {
-                      const color = getMarkerColor(player.colorId);
-                      return (
-                        <div
-                          key={player.id}
-                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
-                        >
-                          <span className="inline-flex items-center gap-1.5 font-bold text-[#1F2430] truncate">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{ backgroundColor: color.hex }}
-                            />
-                            {player.name}
-                          </span>
-                          <span className="font-mono text-[11px] text-[#525B6E] shrink-0">
-                            R1:{rec[1] ?? '-'} · R2:{rec[2] ?? '-'} · R3:{rec[3] ?? '-'}
-                            {rec.TB !== undefined ? ` · TB:${rec.TB}` : ''}{' '}
-                            <strong className="text-[#047857] ml-1">= {total}</strong>
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                {dupCount > 0 && (
+                  <p className="text-[11px] font-semibold text-[#525B6E]">
+                    {dupCount} duplicate{dupCount === 1 ? '' : 's'} crossed off.
+                  </p>
                 )}
               </div>
-            ) : (
-              <p className="text-xs text-[#525B6E]">
-                Add players in the Scorekeeper drawer to log 3-round cumulative totals!
-              </p>
-            )}
-          </div>
+            </StageCard>
           )}
         </div>
-      </div>
+      )}
+
+      {/* COLLAPSIBLE 3-ROUND SESSION STANDINGS */}
+      {((playMode === 'classic' && sessionStandings.length > 0) ||
+        (playMode === 'coop' && coopLoggedRounds.length > 0)) && (
+        <CollapsiblePanel
+          title={playMode === 'coop' ? '3-Round Co-op Breakdown' : '3-Round Session Standings'}
+          badge={
+            playMode === 'coop'
+              ? `${coopTotalClean3R}/36 Clean`
+              : `${sessionStandings.length} players`
+          }
+        >
+          {playMode === 'coop' ? (
+            <div className="space-y-1.5">
+              {([1, 2, 3] as const).map((slot) => {
+                const rec = coopRoundHistory[slot];
+                return (
+                  <div
+                    key={slot}
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs ${
+                      rec
+                        ? rec.cleanCategories === 12
+                          ? 'bg-[#FFFBEB] border-[#FDE68A]'
+                          : 'bg-[#ECFDF5] border-[#A7F3D0]'
+                        : 'bg-[#FAF7F2] border-[#EDE7DC] text-[#525B6E]'
+                    }`}
+                  >
+                    <span className="font-bold text-[#1F2430]">
+                      R{slot}
+                      {rec ? ` (${rec.letter})` : ''}
+                    </span>
+                    {rec ? (
+                      <span className="font-extrabold text-[#065F46] tabular-nums">
+                        {rec.cleanCategories}/12 clean · {rec.uniqueAnswers} unique
+                      </span>
+                    ) : (
+                      <span className="text-[11px]">Pending</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {sessionStandings.map(({ player, rec, total }) => {
+                const color = getMarkerColor(player.colorId);
+                return (
+                  <div
+                    key={player.id}
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] text-xs"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-bold text-[#1F2430] truncate">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: color.hex }}
+                      />
+                      {player.name}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#525B6E] shrink-0">
+                      R1:{rec[1] ?? '-'} · R2:{rec[2] ?? '-'} · R3:{rec[3] ?? '-'}
+                      {rec.TB !== undefined ? ` · TB:${rec.TB}` : ''}{' '}
+                      <strong className="text-[#047857] ml-1">= {total}</strong>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CollapsiblePanel>
+      )}
+
+      {/* OPTIONS DISCLOSURE (Collapsed by Default) */}
+      <OptionsDisclosure
+        label="Options"
+        summary={[
+          playMode === 'coop' ? 'Co-op' : 'Classic',
+          formatTimerClock(timerPresetSeconds),
+          `List #${currentList.id}`,
+        ]}
+      >
+        <ChoicePills<ScattergoriesPlayMode>
+          label="Play Mode"
+          value={playMode}
+          onChange={(mode) => {
+            setPlayMode(mode);
+            if (mode === 'coop' && roundNumber === 'TB') setRoundNumber(3);
+            playClick(soundEnabled);
+          }}
+          accentColor={game.accentColor}
+          options={[
+            { value: 'classic', label: 'Classic Competitive' },
+            { value: 'coop', label: 'Co-op: Zero-Duplicate' },
+          ]}
+        />
+
+        <ChoicePills<number>
+          label="Timer Speed"
+          value={timerPresetSeconds}
+          onChange={selectTimerDuration}
+          size="sm"
+          options={[
+            { value: 180, label: '3:00 Classic' },
+            { value: 150, label: '2:30 Fast' },
+            { value: 120, label: '2:00 Blitz' },
+          ]}
+        />
+
+        {/* Category List Selector */}
+        <div className="space-y-1.5 pt-2 border-t border-[#EDE7DC]">
+          <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+            Category List
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setListIndex(
+                  (i) => (i - 1 + SCATTERGORIES_LISTS.length) % SCATTERGORIES_LISTS.length
+                );
+                clearChecklist();
+              }}
+              className="p-2 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+              aria-label="Previous list"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+
+            <select
+              value={listIndex}
+              onChange={(e) => {
+                setListIndex(Number(e.target.value));
+                clearChecklist();
+              }}
+              aria-label="Select Scattergories Category List"
+              className="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#047857]"
+            >
+              {SCATTERGORIES_LISTS.map((list, idx) => (
+                <option key={list.id} value={idx}>
+                  {list.title}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => {
+                setListIndex((i) => (i + 1) % SCATTERGORIES_LISTS.length);
+                clearChecklist();
+              }}
+              className="p-2 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6]"
+              aria-label="Next list"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Used Letters & No Repeat Toggle */}
+        <div className="space-y-2 pt-2 border-t border-[#EDE7DC]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+              Used Letters ({usedLetters.length}/20)
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAvoidRepeats((v) => !v)}
+                className="text-xs font-bold text-[#047857] hover:underline"
+              >
+                {avoidRepeats ? '✓ No Repeats' : 'Repeats On'}
+              </button>
+              <button
+                type="button"
+                onClick={resetLetterHistory}
+                className="text-xs font-bold text-[#525B6E] hover:underline"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {usedLetters.map((letter) => (
+              <span
+                key={letter}
+                className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold border ${
+                  letter === currentLetter
+                    ? 'bg-[#047857] text-white border-[#047857]'
+                    : 'bg-white text-[#1F2430] border-[#D3C9B8]'
+                }`}
+              >
+                {letter}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-[#EDE7DC]">
+          <SecondaryButton
+            size="sm"
+            variant="outline"
+            icon={<Shuffle className="w-3.5 h-3.5 text-[#047857]" />}
+            onClick={pickRandomList}
+          >
+            Random List
+          </SecondaryButton>
+          <SecondaryButton
+            size="sm"
+            variant="danger"
+            icon={<RotateCcw className="w-3.5 h-3.5" />}
+            onClick={startFreshThreeRoundGame}
+          >
+            New 3-Round Game
+          </SecondaryButton>
+        </div>
+      </OptionsDisclosure>
     </div>
   );
 };

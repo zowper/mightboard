@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  ChevronDown,
-  ChevronUp,
   Dices,
   Map as MapIcon,
   Minus,
@@ -11,11 +9,18 @@ import {
   RotateCcw,
   Send,
   Sparkles,
-  TrainFront,
   Trophy,
   X,
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
+import {
+  CollapsiblePanel,
+  GameStepBar,
+  OptionsDisclosure,
+  PrimaryButton,
+  SecondaryButton,
+  StageCard,
+} from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
 import { getMarkerColor } from '../../utils/colors';
 import { playChime, playClick, playTick } from '../../utils/audio';
@@ -429,8 +434,9 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
   const [usedSpecials, setUsedSpecials] = useState<Record<string, number>>({});
   const [specialHint, setSpecialHint] = useState<string | null>(null);
 
-  // Collapsible Blueprint & Calculator state (local per phone)
-  const [showBlueprint, setShowBlueprint] = useState(false);
+  // Collapsible Calculator state (local per phone — auto-opens on Round 7!)
+  const [scoreOpen, setScoreOpen] = useState(false);
+  const scoreSectionRef = useRef<HTMLDivElement | null>(null);
   const [networks, setNetworks] = useState<number[]>([]);
   const [longestHighway, setLongestHighway] = useState<number>(0);
   const [longestRailway, setLongestRailway] = useState<number>(0);
@@ -542,6 +548,13 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
   const viewRolling = sync.isGuest ? (ps?.rolling ?? false) : rolling;
   const viewHistory = sync.isGuest ? (ps?.roundHistory ?? []) : roundHistory;
 
+  // Auto-open Score Game drawer on Round 7!
+  useEffect(() => {
+    if (viewRound === 7) {
+      setScoreOpen(true);
+    }
+  }, [viewRound]);
+
   // Special Route toggle (enforces max 3 per game & max 1 per round)
   const usedSpecialCount = Object.keys(usedSpecials).length;
   const specialUsedThisRound = Object.entries(usedSpecials).find(
@@ -604,107 +617,67 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Top 7-Round Control Header */}
-      <div className="cardstock-card rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-[#1D4ED8] text-white">
-              <TrainFront className="w-3.5 h-3.5" />
-              Round {viewRound} of 7
+    <div className="space-y-3">
+      {/* 7-Round Progress Bar */}
+      <GameStepBar
+        steps={['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7']}
+        currentStep={viewRound - 1}
+        accentColor={game.accentColor}
+        rightSlot={
+          sync.isLiveRoom ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              <Radio className="w-3 h-3" />
+              Live
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-              Special Routes Used: {usedSpecialCount} / 3
+          ) : viewRound === 7 ? (
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#BE123C] text-white">
+              Final Rd
             </span>
-            {sync.isLiveRoom && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                <Radio className="w-3 h-3" />
-                {sync.isHost ? 'Hosting Route Dice' : 'Synced Route Dice'}
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowBlueprint((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              <MapIcon className="w-3.5 h-3.5 text-[#1D4ED8]" />
-              7×7 Exit Blueprint
-              {showBlueprint ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
-
-            {!sync.isGuest && (
-              <button
-                type="button"
-                onClick={handleNewGame}
-                disabled={rolling}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#525B6E] bg-[#FAF7F2] border border-[#E5DFD3] hover:bg-[#F5EFE6] hover:text-[#1F2430] transition"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                New 7-Rd Game
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* 7-Round Progress Pills */}
-        <div className="grid grid-cols-7 gap-1.5">
-          {[1, 2, 3, 4, 5, 6, 7].map((r) => {
-            const active = r === viewRound;
-            const past = r < viewRound;
-            return (
-              <div
-                key={r}
-                className={`py-1.5 rounded-xl text-center text-xs font-extrabold border transition ${
-                  active
-                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs'
-                    : past
-                      ? 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]'
-                      : 'bg-[#FAF7F2] text-[#64748B] border-[#E5DFD3]'
-                }`}
-              >
-                R{r}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Collapsible 7×7 Whiteboard Exit Blueprint */}
-      {showBlueprint && (
-        <div className="cardstock-card rounded-2xl p-5 bg-[#FAF7F2]">
-          <ExitBlueprintSvg />
-        </div>
-      )}
+          ) : undefined
+        }
+      />
 
       {/* 4 Rolled Route Dice Stage */}
-      <div className="cardstock-card rounded-2xl p-5 sm:p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="font-display text-lg font-bold text-[#1F2430]">
-              Round {viewRound} Route Dice — Draw All 4 Tiles!
-            </h3>
-            <p className="text-xs text-[#525B6E]">
-              Rotate or flip any tile freely · Blue Dashed = Highway · Black Cross-Hatch = Railway
-            </p>
-          </div>
-
-          {viewRound === 7 && (
-            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#BE123C] text-white">
-              Final Round! Score Below After Drawing
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <StageCard
+        title={`Round ${viewRound} Route Dice`}
+        accentColor={game.accentColor}
+        footer={
+          !sync.isGuest ? (
+            roundNumber < 7 ? (
+              <PrimaryButton
+                tone="cobalt"
+                size="lg"
+                fullWidth
+                disabled={rolling}
+                icon={<Dices className="w-5 h-5" />}
+                onClick={handleNextRoundRoll}
+              >
+                {rolling ? 'Rolling Route Dice…' : `Roll Round ${roundNumber + 1} Dice`}
+              </PrimaryButton>
+            ) : (
+              <PrimaryButton
+                tone="emerald"
+                size="lg"
+                fullWidth
+                icon={<Trophy className="w-5 h-5" />}
+                onClick={() => {
+                  setScoreOpen(true);
+                  scoreSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+              >
+                Score Final Network
+              </PrimaryButton>
+            )
+          ) : undefined
+        }
+      >
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
           {viewDice.map((d) => {
             const isConnector = d.dieType === 'connector';
             return (
               <div
                 key={d.dieIndex}
-                className={`rounded-2xl p-3.5 border-2 flex flex-col items-center text-center gap-2.5 transition ${
+                className={`rounded-xl p-3 border-2 flex flex-col items-center text-center gap-2 transition ${
                   isConnector
                     ? 'bg-[#FFFBEB] border-[#FDE68A]'
                     : 'bg-[#FAF7F2] border-[#E5DFD3]'
@@ -717,61 +690,349 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
                       : 'bg-[#1F2430] text-white'
                   }`}
                 >
-                  {isConnector ? 'Overpass / Stn' : `Route Die ${d.dieIndex + 1}`}
+                  {isConnector ? 'Overpass / Stn' : `Die ${d.dieIndex + 1}`}
                 </span>
-                <RouteTileSvg tile={d.face} size={92} />
-                <div>
-                  <p className="text-xs sm:text-sm font-extrabold text-[#1F2430] leading-tight">
-                    {d.face.name}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#525B6E] leading-snug">
-                    {d.face.hint}
-                  </p>
-                </div>
+                <RouteTileSvg tile={d.face} size={84} />
+                <p className="text-xs font-extrabold text-[#1F2430] leading-tight">
+                  {d.face.name}
+                </p>
               </div>
             );
           })}
         </div>
+      </StageCard>
 
-        {/* Host Dice Roll Controls */}
-        {!sync.isGuest && (
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            {roundNumber < 7 ? (
+      {/* SPECIAL ROUTES DISCLOSURE (Collapsed by Default) */}
+      <OptionsDisclosure
+        label="Special Routes"
+        summary={`${usedSpecialCount}/3 used`}
+        icon={<Sparkles className="w-4 h-4 text-[#B45309]" />}
+      >
+        {specialHint && (
+          <p className="text-xs font-bold text-[#9F1239] bg-[#FFF1F2] border border-[#FECDD3] rounded-xl px-3 py-2">
+            {specialHint}
+          </p>
+        )}
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          {SPECIAL_ROUTE_TILES.map((sp) => {
+            const roundUsed = usedSpecials[sp.id];
+            const isUsed = roundUsed !== undefined;
+            return (
+              <button
+                key={sp.id}
+                type="button"
+                onClick={() => toggleSpecialRoute(sp.id)}
+                className={`relative rounded-xl p-2 border-2 flex flex-col items-center text-center gap-1.5 transition ${
+                  isUsed
+                    ? 'bg-[#ECFDF5] border-[#047857]'
+                    : 'bg-white border-[#E5DFD3] hover:border-[#1D4ED8] hover:bg-[#FAF7F2]'
+                }`}
+              >
+                {isUsed && (
+                  <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#047857] text-white">
+                    <Check className="w-2.5 h-2.5" /> R{roundUsed}
+                  </span>
+                )}
+                <div className={isUsed ? 'opacity-65' : ''}>
+                  <RouteTileSvg tile={sp} size={64} />
+                </div>
+                <span className="text-[11px] font-extrabold text-[#1F2430] leading-tight">
+                  {sp.shortLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </OptionsDisclosure>
+
+      {/* COLLAPSIBLE SCORE CALCULATOR (Auto-Opens on Round 7) */}
+      <div ref={scoreSectionRef}>
+        <CollapsiblePanel
+          title="Score Game"
+          badge={`${grandTotal} pts`}
+          icon={<Trophy className="w-4 h-4 text-[#1D4ED8]" />}
+          open={scoreOpen}
+          onOpenChange={setScoreOpen}
+        >
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#525B6E]">
+                Exits + Longest Routes + Center − Open Ends
+              </span>
               <button
                 type="button"
-                onClick={handleNextRoundRoll}
-                disabled={rolling}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 shadow-sm transition"
+                onClick={() => {
+                  setNetworks([]);
+                  setLongestHighway(0);
+                  setLongestRailway(0);
+                  setCenterSquares(0);
+                  setOpenEnds(0);
+                  setGuestScoreSent(false);
+                  playClick(soundEnabled);
+                }}
+                className="text-xs font-bold text-[#9F1239] hover:underline"
               >
-                <Dices className="w-4 h-4" />
-                {rolling ? 'Rolling Route Dice…' : `Roll Round ${roundNumber + 1} Dice`}
+                Reset
               </button>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                <Check className="w-4 h-4" />
-                All 7 Rounds Rolled — Tally Final Networks Below!
-              </span>
+            </div>
+
+            {/* Step 1: Connected Exit Networks */}
+            <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1F2430]">
+                  Exit Networks
+                </span>
+                <span className="font-display text-sm font-extrabold text-[#1D4ED8] tabular-nums">
+                  +{exitNetworkTotal} pts
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    onClick={() => {
+                      setNetworks((prev) => [...prev, count]);
+                      playClick(soundEnabled);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] transition"
+                  >
+                    <Plus className="w-3 h-3 text-[#1D4ED8]" />
+                    {count} ({getExitNetworkPoints(count)})
+                  </button>
+                ))}
+              </div>
+
+              {networks.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {networks.map((exits, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#1D4ED8] text-white"
+                    >
+                      {exits} Exits (+{getExitNetworkPoints(exits)})
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNetworks((prev) => prev.filter((_, i) => i !== idx));
+                          playClick(soundEnabled);
+                        }}
+                        aria-label="Remove exit network"
+                        className="hover:opacity-75"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Step 2: Longest Routes, Center 3x3 & Open Ends */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {[
+                {
+                  label: 'Longest Hwy',
+                  sub: '+1 / tile',
+                  val: longestHighway,
+                  set: setLongestHighway,
+                  max: 49,
+                  accent: '#1D4ED8',
+                },
+                {
+                  label: 'Longest Rail',
+                  sub: '+1 / tile',
+                  val: longestRailway,
+                  set: setLongestRailway,
+                  max: 49,
+                  accent: '#1F2430',
+                },
+                {
+                  label: 'Center 3×3',
+                  sub: '0–9 (+1)',
+                  val: centerSquares,
+                  set: setCenterSquares,
+                  max: 9,
+                  accent: '#047857',
+                },
+                {
+                  label: 'Open Ends',
+                  sub: '−1 each',
+                  val: openEnds,
+                  set: setOpenEnds,
+                  max: 30,
+                  accent: '#BE123C',
+                },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 flex flex-col justify-between gap-2"
+                >
+                  <div>
+                    <p className="text-xs font-extrabold text-[#1F2430]">{item.label}</p>
+                    <p className="text-[10px] text-[#525B6E]">{item.sub}</p>
+                  </div>
+                  <div className="flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        item.set(Math.max(0, item.val - 1));
+                        playClick(soundEnabled);
+                      }}
+                      className="w-7 h-7 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] flex items-center justify-center"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <input
+                      type="number"
+                      min={0}
+                      max={item.max}
+                      value={item.val}
+                      onChange={(e) => {
+                        const n = Math.max(0, Math.min(item.max, parseInt(e.target.value || '0', 10) || 0));
+                        item.set(n);
+                      }}
+                      aria-label={item.label}
+                      className="w-12 py-1 text-center rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] font-display text-sm font-extrabold tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        item.set(Math.min(item.max, item.val + 1));
+                        playClick(soundEnabled);
+                      }}
+                      className="w-7 h-7 rounded-lg text-white flex items-center justify-center"
+                      style={{ backgroundColor: item.accent }}
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Grand Total & Scorekeeper Push */}
+            <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
+                  Final Score
+                </p>
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
+                    {grandTotal} pts
+                  </span>
+                  <span className="text-xs font-semibold text-[#525B6E]">
+                    ({exitNetworkTotal}+{longestHighway}+{longestRailway}+{centerSquares}−{openEnds})
+                  </span>
+                </div>
+              </div>
+
+              {sync.isGuest ? (
+                <PrimaryButton
+                  tone="cobalt"
+                  icon={<Send className="w-4 h-4" />}
+                  onClick={handleBankScore}
+                >
+                  {guestScoreSent ? 'Resend to Host' : `Send ${grandTotal} pts`}
+                </PrimaryButton>
+              ) : players.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={selectedPlayerId}
+                    onChange={(e) => setSelectedPlayerId(e.target.value)}
+                    aria-label="Select player to award Railroad Ink score"
+                    className="px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                  >
+                    {players.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <PrimaryButton
+                    tone="emerald"
+                    icon={<Check className="w-4 h-4" />}
+                    onClick={handleBankScore}
+                  >
+                    Award
+                  </PrimaryButton>
+                </div>
+              ) : (
+                <SecondaryButton size="sm" variant="outline" onClick={openScorekeeper}>
+                  Add Players
+                </SecondaryButton>
+              )}
+            </div>
+
+            {awardNotice && !sync.isGuest && (
+              <p className="text-xs font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] rounded-xl px-3 py-2">
+                {awardNotice}
+              </p>
             )}
 
-            <button
-              type="button"
-              onClick={() => performDiceRoll(roundNumber, false)}
+            {Object.keys(sync.isGuest ? (ps?.gameScores ?? {}) : gameScores).length > 0 && (
+              <div className="pt-1 flex flex-wrap gap-2">
+                {players
+                  .filter((p) => (sync.isGuest ? ps?.gameScores : gameScores)?.[p.id] !== undefined)
+                  .map((p) => {
+                    const col = getMarkerColor(p.colorId);
+                    const val = (sync.isGuest ? ps?.gameScores : gameScores)?.[p.id] ?? 0;
+                    return (
+                      <span
+                        key={p.id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-xs font-bold text-[#1F2430]"
+                      >
+                        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: col.hex }} />
+                        {p.name}: <strong className="text-[#1D4ED8]">{val} pts</strong>
+                      </span>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+        </CollapsiblePanel>
+      </div>
+
+      {/* OPTIONS & 7×7 BLUEPRINT DISCLOSURE */}
+      <OptionsDisclosure
+        label="Options & 7×7 Blueprint"
+        summary={viewHistory.length > 0 ? `${viewHistory.length} past rds` : 'Blueprint & Re-Roll'}
+        icon={<MapIcon className="w-4 h-4 text-[#1D4ED8]" />}
+      >
+        {!sync.isGuest && (
+          <div className="flex flex-wrap gap-2">
+            <SecondaryButton
+              size="sm"
+              variant="outline"
               disabled={rolling}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl font-bold text-xs text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={() => performDiceRoll(roundNumber, false)}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
               Re-Roll Round {roundNumber}
-            </button>
+            </SecondaryButton>
+            <SecondaryButton
+              size="sm"
+              variant="danger"
+              disabled={rolling}
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setScoreOpen(false);
+                handleNewGame();
+              }}
+            >
+              New 7-Rd Game
+            </SecondaryButton>
           </div>
         )}
 
-        {/* Compact Previous Rounds Strip */}
         {viewHistory.length > 0 && (
-          <div className="pt-3 border-t border-[#E5DFD3]">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#525B6E] mb-2">
-              Previous Rounds Reference
+          <div className="pt-2 border-t border-[#EDE7DC]">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-1.5">
+              Previous Rounds
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {viewHistory.map((h) => (
                 <div
                   key={h.round}
@@ -784,330 +1045,11 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
             </div>
           </div>
         )}
-      </div>
 
-      {/* 6 Special Routes Tracker (Personal per Whiteboard) */}
-      <div className="cardstock-card rounded-2xl p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#B45309]" />
-            <div>
-              <h3 className="font-display text-base font-bold text-[#1F2430]">
-                6 Special Routes (Tap to Mark Used)
-              </h3>
-              <p className="text-xs text-[#525B6E]">
-                Optional 4-way mega-junctions · Max <strong>3 per game</strong>, max{' '}
-                <strong>1 per round</strong> · Tracked locally for your board!
-              </p>
-            </div>
-          </div>
-          <span
-            className={`px-3 py-1 rounded-full text-xs font-extrabold ${
-              usedSpecialCount >= 3
-                ? 'bg-[#1F2430] text-white'
-                : 'bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]'
-            }`}
-          >
-            {usedSpecialCount} / 3 Used
-          </span>
+        <div className="pt-2 border-t border-[#EDE7DC]">
+          <ExitBlueprintSvg />
         </div>
-
-        {specialHint && (
-          <p className="text-xs font-bold text-[#9F1239] bg-[#FFF1F2] border border-[#FECDD3] rounded-xl px-3 py-2">
-            {specialHint}
-          </p>
-        )}
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          {SPECIAL_ROUTE_TILES.map((sp) => {
-            const roundUsed = usedSpecials[sp.id];
-            const isUsed = roundUsed !== undefined;
-            return (
-              <button
-                key={sp.id}
-                type="button"
-                onClick={() => toggleSpecialRoute(sp.id)}
-                className={`relative rounded-xl p-2.5 border-2 flex flex-col items-center text-center gap-1.5 transition ${
-                  isUsed
-                    ? 'bg-[#ECFDF5] border-[#047857]'
-                    : 'bg-white border-[#E5DFD3] hover:border-[#1D4ED8] hover:bg-[#FAF7F2]'
-                }`}
-              >
-                {isUsed && (
-                  <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#047857] text-white">
-                    <Check className="w-2.5 h-2.5" /> R{roundUsed}
-                  </span>
-                )}
-                <div className={isUsed ? 'opacity-65' : ''}>
-                  <RouteTileSvg tile={sp} size={68} />
-                </div>
-                <span className="text-[11px] font-extrabold text-[#1F2430] leading-tight">
-                  {sp.shortLabel}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Interactive Railroad Ink Score Calculator */}
-      <div className="cardstock-card rounded-2xl p-5 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-[#1D4ED8]" />
-            <div>
-              <h3 className="font-display text-base font-bold text-[#1F2430]">
-                Railroad Ink Score Calculator
-              </h3>
-              <p className="text-xs text-[#525B6E]">
-                Add each connected Exit Network, longest routes, center bonus, and open ends
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setNetworks([]);
-              setLongestHighway(0);
-              setLongestRailway(0);
-              setCenterSquares(0);
-              setOpenEnds(0);
-              setGuestScoreSent(false);
-              playClick(soundEnabled);
-            }}
-            className="text-xs font-bold text-[#9F1239] hover:underline"
-          >
-            Reset Calculator
-          </button>
-        </div>
-
-        {/* Step 1: Connected Exit Networks */}
-        <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
-              1. Connected Exit Networks (tap # of exits in each network)
-            </span>
-            <span className="font-display text-base font-extrabold text-[#1D4ED8] tabular-nums">
-              +{exitNetworkTotal} pts
-            </span>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((count) => (
-              <button
-                key={count}
-                type="button"
-                onClick={() => {
-                  setNetworks((prev) => [...prev, count]);
-                  playClick(soundEnabled);
-                }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] transition"
-              >
-                <Plus className="w-3 h-3 text-[#1D4ED8]" />
-                {count} Exits ({getExitNetworkPoints(count)})
-              </button>
-            ))}
-          </div>
-
-          {networks.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {networks.map((exits, idx) => (
-                <span
-                  key={idx}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-[#1D4ED8] text-white"
-                >
-                  Net #{idx + 1}: {exits} Exits → +{getExitNetworkPoints(exits)}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNetworks((prev) => prev.filter((_, i) => i !== idx));
-                      playClick(soundEnabled);
-                    }}
-                    aria-label="Remove exit network"
-                    className="hover:opacity-75"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Step 2: Longest Routes, Center 3x3 & Open Ends */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {[
-            {
-              label: 'Longest Highway',
-              sub: '+1 pt per tile',
-              val: longestHighway,
-              set: setLongestHighway,
-              max: 49,
-              accent: '#1D4ED8',
-              prefix: '+',
-            },
-            {
-              label: 'Longest Railway',
-              sub: '+1 pt per tile',
-              val: longestRailway,
-              set: setLongestRailway,
-              max: 49,
-              accent: '#1F2430',
-              prefix: '+',
-            },
-            {
-              label: 'Center 3×3 Filled',
-              sub: '0–9 squares (+1 each)',
-              val: centerSquares,
-              set: setCenterSquares,
-              max: 9,
-              accent: '#047857',
-              prefix: '+',
-            },
-            {
-              label: 'Open Unfinished Ends',
-              sub: '−1 pt per error',
-              val: openEnds,
-              set: setOpenEnds,
-              max: 30,
-              accent: '#BE123C',
-              prefix: '−',
-            },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5 flex flex-col justify-between gap-2.5"
-            >
-              <div>
-                <p className="text-xs font-extrabold text-[#1F2430]">{item.label}</p>
-                <p className="text-[11px] text-[#525B6E]">{item.sub}</p>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    item.set(Math.max(0, item.val - 1));
-                    playClick(soundEnabled);
-                  }}
-                  className="w-8 h-8 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] flex items-center justify-center"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <input
-                  type="number"
-                  min={0}
-                  max={item.max}
-                  value={item.val}
-                  onChange={(e) => {
-                    const n = Math.max(0, Math.min(item.max, parseInt(e.target.value || '0', 10) || 0));
-                    item.set(n);
-                  }}
-                  aria-label={item.label}
-                  className="w-16 py-1 text-center rounded-lg border border-[#D3C9B8] bg-white text-[#1F2430] font-display text-base font-extrabold tabular-nums"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    item.set(Math.min(item.max, item.val + 1));
-                    playClick(soundEnabled);
-                  }}
-                  className="w-8 h-8 rounded-lg text-white flex items-center justify-center"
-                  style={{ backgroundColor: item.accent }}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Grand Total & Scorekeeper Push */}
-        <div className="rounded-2xl bg-[#EFF6FF] border-2 border-[#BFDBFE] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#1E40AF]">
-              Calculated Network Score
-            </p>
-            <div className="flex items-baseline gap-2">
-              <span className="font-display text-3xl font-extrabold text-[#1F2430] tabular-nums">
-                {grandTotal} pts
-              </span>
-              <span className="text-xs font-semibold text-[#525B6E]">
-                ({exitNetworkTotal} exits + {longestHighway} hwy + {longestRailway} rail + {centerSquares} center − {openEnds} errors)
-              </span>
-            </div>
-          </div>
-
-          {sync.isGuest ? (
-            <button
-              type="button"
-              onClick={handleBankScore}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] transition"
-            >
-              <Send className="w-4 h-4" />
-              {guestScoreSent ? 'Resend Score to Host' : `Send ${grandTotal} pts to Host`}
-            </button>
-          ) : players.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={selectedPlayerId}
-                onChange={(e) => setSelectedPlayerId(e.target.value)}
-                aria-label="Select player to award Railroad Ink score"
-                className="px-3 py-2.5 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
-              >
-                {players.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={handleBankScore}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] transition"
-              >
-                <Check className="w-4 h-4" />
-                Award to Scorekeeper
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={openScorekeeper}
-              className="px-4 py-2.5 rounded-xl font-bold text-xs text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            >
-              Open Scorekeeper to Add Players
-            </button>
-          )}
-        </div>
-
-        {awardNotice && !sync.isGuest && (
-          <p className="text-xs font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] rounded-xl px-3 py-2">
-            {awardNotice}
-          </p>
-        )}
-
-        {/* Recorded Player Scores Strip */}
-        {Object.keys(sync.isGuest ? (ps?.gameScores ?? {}) : gameScores).length > 0 && (
-          <div className="pt-2 flex flex-wrap gap-2">
-            {players
-              .filter((p) => (sync.isGuest ? ps?.gameScores : gameScores)?.[p.id] !== undefined)
-              .map((p) => {
-                const col = getMarkerColor(p.colorId);
-                const val = (sync.isGuest ? ps?.gameScores : gameScores)?.[p.id] ?? 0;
-                return (
-                  <span
-                    key={p.id}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E5DFD3] text-xs font-bold text-[#1F2430]"
-                  >
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: col.hex }} />
-                    {p.name}: <strong className="text-[#1D4ED8]">{val} pts</strong>
-                  </span>
-                );
-              })}
-          </div>
-        )}
-      </div>
+      </OptionsDisclosure>
     </div>
   );
 };
