@@ -192,7 +192,7 @@ function AppShell() {
       <footer className="mt-12 border-t border-[#E5DFD3] bg-white/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#525B6E]">
           <span className="font-semibold text-[#1F2430]">
-            Mightboard Games • Made for Melinda
+            {activeEntry ? 'Mightboard Games' : 'Mightboard Games • Made for Melinda'}
           </span>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button

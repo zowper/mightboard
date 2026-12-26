@@ -15,11 +15,31 @@ const DEFAULT_TEAMS: Team[] = [
 ];
 
 const DEFAULT_PLAYERS: Player[] = [
-  { id: 'p-1', name: 'Melinda', colorId: 'coral', score: 0, teamId: 'team-a' },
+  { id: 'p-1', name: 'Player 1', colorId: 'coral', score: 0, teamId: 'team-a' },
   { id: 'p-2', name: 'Player 2', colorId: 'cobalt', score: 0, teamId: 'team-b' },
   { id: 'p-3', name: 'Player 3', colorId: 'emerald', score: 0, teamId: 'team-a' },
   { id: 'p-4', name: 'Player 4', colorId: 'marigold', score: 0, teamId: 'team-b' },
 ];
+
+function loadInitialPlayers(): Player[] {
+  const stored = readStorage<Player[]>('players', DEFAULT_PLAYERS);
+  if (
+    Array.isArray(stored) &&
+    stored.length === 4 &&
+    stored[0]?.id === 'p-1' &&
+    stored[0]?.name === 'Melinda' &&
+    stored[1]?.id === 'p-2' &&
+    stored[1]?.name === 'Player 2' &&
+    stored[2]?.id === 'p-3' &&
+    stored[2]?.name === 'Player 3' &&
+    stored[3]?.id === 'p-4' &&
+    stored[3]?.name === 'Player 4' &&
+    stored.every((p) => p.score === 0)
+  ) {
+    return stored.map((p, idx) => (idx === 0 ? { ...p, name: 'Player 1' } : p));
+  }
+  return stored;
+}
 
 interface PartyContextValue {
   // Players & Scorekeeper
@@ -76,9 +96,7 @@ interface PartyContextValue {
 const PartyContext = createContext<PartyContextValue | null>(null);
 
 export function PartyProvider({ children }: { children: React.ReactNode }) {
-  const [players, setPlayers] = useState<Player[]>(() =>
-    readStorage<Player[]>('players', DEFAULT_PLAYERS)
-  );
+  const [players, setPlayers] = useState<Player[]>(loadInitialPlayers);
   const [teams, setTeams] = useState<Team[]>(() =>
     readStorage<Team[]>('teams', DEFAULT_TEAMS)
   );

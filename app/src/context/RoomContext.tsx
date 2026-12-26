@@ -97,7 +97,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const deviceIdRef = useRef<string>(getOrCreateDeviceId());
 
   const [preferredName, setPreferredName] = useState<string>(() =>
-    readStorage<string>('profileName', 'Melinda')
+    readStorage<string>('profileName', 'Player 1') || 'Player 1'
   );
   const [preferredColorId, setPreferredColorId] = useState<MarkerColorId>(() =>
     readStorage<MarkerColorId>('profileColor', 'coral')

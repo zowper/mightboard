@@ -115,7 +115,7 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     primaryMetricHint:
       'Ranked by average score per game so everyone stays competitive regardless of how many nights they played.',
     playerScoreLabel: 'Final Score',
-    commentPlaceholder: 'e.g., "Melinda & Sam matched PANCAKE three rounds in a row!"',
+    commentPlaceholder: 'e.g., "Alex & Sam matched PANCAKE three rounds in a row!"',
     extraFields: [
       { key: 'rounds', label: 'Rounds Played', type: 'number', defaultValue: 10, min: 1, max: 40 },
       { key: 'exactPairs', label: 'Exact Pairs (+3s)', type: 'number', placeholder: 'e.g. 6', min: 0 },
@@ -399,7 +399,7 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     playerScoreLabel: 'Total Score',
     commentPlaceholder: 'e.g., "Instant 1st-try Bridge Match on LIGHTNING + OCEAN → STORM!"',
     extraFields: [
-      { key: 'winningPair', label: 'Winning Pair', type: 'text', placeholder: 'e.g. Melinda & Jordan' },
+      { key: 'winningPair', label: 'Winning Pair', type: 'text', placeholder: 'e.g. Alex & Jordan' },
       { key: 'melds', label: 'Bridge Matches Built', type: 'number', defaultValue: 6, min: 1 },
       {
         key: 'goldenKeystones',
@@ -1030,7 +1030,7 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     primaryMetricHint:
       'Ranked by average score per game and saves your funniest winning answers forever.',
     playerScoreLabel: 'Score',
-    commentPlaceholder: 'e.g., "Melinda picked Napping in a Sunbeam over Teleportation!"',
+    commentPlaceholder: 'e.g., "Alex picked Napping in a Sunbeam over Teleportation!"',
     extraFields: [
       { key: 'funniestAnswer', label: 'Funniest Winning Answer', type: 'text', placeholder: 'e.g. "Endless warm garlic knots"' },
       { key: 'rounds', label: 'Rounds Played', type: 'number', defaultValue: 6, min: 1 },
@@ -1111,7 +1111,7 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     groupScorePlaceholder: 'e.g. 9',
     playerScoreLabel: 'Team Score (opt)',
     filterFieldKey: 'winningTeam',
-    commentPlaceholder: 'e.g., "Melinda dropped OCEAN 4 and our team swept all 4 words!"',
+    commentPlaceholder: 'e.g., "Alex dropped OCEAN 4 and our team swept all 4 words!"',
     extraFields: [
       {
         key: 'winningTeam',

@@ -280,7 +280,7 @@ export function RoomModal() {
                       maxLength={24}
                       value={nameInput}
                       onChange={(e) => setNameInput(e.target.value)}
-                      placeholder="e.g. Melinda"
+                      placeholder="e.g. Alex"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                     />
                   </div>
