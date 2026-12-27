@@ -34,9 +34,11 @@ import {
   BOGGLE_ORIENTATION_UNDERLINE_LETTERS,
   BOGGLE_SCORE_TIERS,
   BOGGLE_TIMER_PRESETS,
+  pickRandomBoggleChallenge,
   rotateBoggleGrid,
   shakeBoggleBoard,
   type BoggleBoardSize,
+  type BoggleBonusChallenge,
   type BoggleTile,
 } from '../data/boggle';
 
@@ -57,6 +59,7 @@ interface BogglePublicState {
   randomCubeTilt: boolean;
   timer: SyncedBoggleClock;
   sessionScores: Record<string, Record<number, number>>;
+  activeChallenge: BoggleBonusChallenge | null;
 }
 
 function createEmptyTierCounts(): Record<string, number> {
@@ -83,6 +86,11 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
   const [shaking, setShaking] = useState(false);
   const [roundNumber, setRoundNumber] = useState(1);
   const [randomCubeTilt, setRandomCubeTilt] = useState(false);
+  const [challengeEnabled, setChallengeEnabled] = useState(false);
+  const [activeChallenge, setActiveChallenge] = useState<BoggleBonusChallenge>(() =>
+    pickRandomBoggleChallenge()
+  );
+  const [challengeClaimed, setChallengeClaimed] = useState(false);
   const shakeIntervalRef = useRef<number | null>(null);
 
   const [localQuarterTurns, setLocalQuarterTurns] = useState<0 | 1 | 2 | 3>(0);
@@ -194,6 +202,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
   useEffect(() => {
     if (sync.isGuest && lastRoundRef.current !== syncedRound) {
       setTierCounts(createEmptyTierCounts());
+      setChallengeClaimed(false);
       setGuestSentRound(null);
       setViewStep('play');
       lastRoundRef.current = syncedRound;
@@ -250,6 +259,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
         syncedAtMs: Date.now(),
       },
       sessionScores,
+      activeChallenge: challengeEnabled ? activeChallenge : null,
     });
   }, [
     sync.isLiveRoom,
@@ -266,6 +276,8 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     timerTotal,
     timerFinished,
     sessionScores,
+    challengeEnabled,
+    activeChallenge,
   ]);
 
   const triggerShake = (targetSize: BoggleBoardSize = boardSize) => {
@@ -329,6 +341,10 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
   const handleNextRound = () => {
     setRoundNumber((r) => r + 1);
     setTierCounts(createEmptyTierCounts());
+    setChallengeClaimed(false);
+    if (challengeEnabled) {
+      setActiveChallenge((prev) => pickRandomBoggleChallenge(prev.id));
+    }
     setAwardBanner(null);
     setViewStep('play');
     resetTimer();
@@ -339,6 +355,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     setRoundNumber(1);
     setSessionScores({});
     setTierCounts(createEmptyTierCounts());
+    setChallengeClaimed(false);
     setAwardBanner(null);
     setViewStep('play');
     resetTimer(180);
@@ -355,18 +372,26 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
 
   const clearTally = () => {
     setTierCounts(createEmptyTierCounts());
+    setChallengeClaimed(false);
     playClick(soundEnabled);
   };
+
+  const ps = sync.isGuest ? sync.publicState : null;
+  const viewChallenge: BoggleBonusChallenge | null = sync.isGuest
+    ? (ps?.activeChallenge ?? null)
+    : challengeEnabled
+      ? activeChallenge
+      : null;
 
   const totalTallyWords = useMemo(
     () => BOGGLE_SCORE_TIERS.reduce((sum, t) => sum + (tierCounts[t.id] ?? 0), 0),
     [tierCounts]
   );
 
-  const totalTallyPoints = useMemo(
-    () => BOGGLE_SCORE_TIERS.reduce((sum, t) => sum + (tierCounts[t.id] ?? 0) * t.points, 0),
-    [tierCounts]
-  );
+  const totalTallyPoints = useMemo(() => {
+    const base = BOGGLE_SCORE_TIERS.reduce((sum, t) => sum + (tierCounts[t.id] ?? 0) * t.points, 0);
+    return base + (viewChallenge && challengeClaimed ? viewChallenge.bonusPoints : 0);
+  }, [tierCounts, viewChallenge, challengeClaimed]);
 
   const handleAwardHelperPoints = () => {
     if (totalTallyPoints <= 0) return;
@@ -399,10 +424,10 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
       `Awarded +${totalTallyPoints} pts (${totalTallyWords} words) to ${player?.name ?? 'Player'}!`
     );
     setTierCounts(createEmptyTierCounts());
+    setChallengeClaimed(false);
     playChime(soundEnabled);
   };
 
-  const ps = sync.isGuest ? sync.publicState : null;
   const viewBoardSize: BoggleBoardSize = sync.isGuest ? (ps?.boardSize ?? 4) : boardSize;
   const viewTilesRaw: BoggleTile[] = sync.isGuest ? (ps?.tiles ?? []) : tiles;
   const viewShaking = sync.isGuest ? (ps?.shaking ?? false) : shaking;
@@ -467,6 +492,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
             viewBoardSize === 4 ? '4×4' : '5×5',
             formatTimerClock(timerTotal),
             randomCubeTilt ? 'Tilt On' : '',
+            challengeEnabled ? 'Twist On' : '',
           ]}
         >
           <ChoicePills
@@ -494,17 +520,47 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <SecondaryButton
-              size="sm"
-              variant={randomCubeTilt ? 'warm' : 'outline'}
-              icon={<Sparkles className="w-3.5 h-3.5" />}
-              onClick={() => {
-                setRandomCubeTilt((v) => !v);
-                playClick(soundEnabled);
-              }}
-            >
-              Cube Tilt: {randomCubeTilt ? 'On' : 'Off'}
-            </SecondaryButton>
+            <div className="flex flex-wrap items-center gap-2">
+              <SecondaryButton
+                size="sm"
+                variant={randomCubeTilt ? 'warm' : 'outline'}
+                icon={<Sparkles className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  setRandomCubeTilt((v) => !v);
+                  playClick(soundEnabled);
+                }}
+              >
+                Cube Tilt: {randomCubeTilt ? 'On' : 'Off'}
+              </SecondaryButton>
+
+              <SecondaryButton
+                size="sm"
+                variant={challengeEnabled ? 'warm' : 'outline'}
+                icon={<Trophy className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  setChallengeEnabled((v) => !v);
+                  setChallengeClaimed(false);
+                  playClick(soundEnabled);
+                }}
+              >
+                Bonus Twist: {challengeEnabled ? 'On' : 'Off'}
+              </SecondaryButton>
+
+              {challengeEnabled && (
+                <SecondaryButton
+                  size="sm"
+                  variant="outline"
+                  icon={<RotateCcw className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    setActiveChallenge((prev) => pickRandomBoggleChallenge(prev.id));
+                    setChallengeClaimed(false);
+                    playClick(soundEnabled);
+                  }}
+                >
+                  Swap Twist
+                </SecondaryButton>
+              )}
+            </div>
 
             <ConfirmButton
               label="New 3-Rd Match"
@@ -530,18 +586,28 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                 accentColor={game.accentColor}
               >
                 <div className="flex flex-col items-center space-y-4">
-                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#E5DFD3] shadow-2xs text-sm font-extrabold">
-                    <span className="text-[#525B6E]">
-                      {viewBoardSize === 4 ? '4×4 Classic (3+ letters)' : '5×5 Big Boggle (4+ letters)'}
-                    </span>
-                    <span className="text-[#B5A894]">·</span>
-                    <span
-                      className={`font-display text-lg tabular-nums ${
-                        viewTimerFinished || isUrgent ? 'text-[#BE123C]' : 'text-[#B45309]'
-                      }`}
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#E5DFD3] shadow-2xs text-sm font-extrabold">
+                      <span className="text-[#525B6E]">
+                        {viewBoardSize === 4 ? '4×4 Classic (3+ letters)' : '5×5 Big Boggle (4+ letters)'}
+                      </span>
+                      <span className="text-[#B5A894]">·</span>
+                      <span
+                        className={`font-display text-lg tabular-nums ${
+                          viewTimerFinished || isUrgent ? 'text-[#BE123C]' : 'text-[#B45309]'
+                        }`}
+                      >
+                        {formatTimerClock(viewTimerRemaining)}
+                      </span>
+                    </div>
+                    <SecondaryButton
+                      size="sm"
+                      variant="outline"
+                      icon={<RotateCw className="w-3.5 h-3.5 text-[#B45309]" />}
+                      onClick={rotateBoardLocally}
                     >
-                      {formatTimerClock(viewTimerRemaining)}
-                    </span>
+                      Rotate 90°
+                    </SecondaryButton>
                   </div>
 
                   <div
@@ -639,6 +705,18 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                 />
               </div>
             </div>
+
+            {/* Optional Active Round Bonus Twist */}
+            {viewChallenge && (
+              <div className="w-full rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 flex items-start gap-2 text-left">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#B45309] text-white shrink-0 mt-0.5">
+                  +{viewChallenge.bonusPoints} Twist
+                </span>
+                <p className="text-xs text-[#78350F] leading-snug">
+                  <strong>{viewChallenge.title}:</strong> {viewChallenge.rule}
+                </p>
+              </div>
+            )}
 
             {/* Tactile Letter Cube Tray */}
             {rotatedTiles.length === 0 ? (
@@ -845,6 +923,9 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
             }
           >
             <div className="space-y-2">
+              <p className="text-xs text-[#525B6E]">
+                Cross out words shared by 2+ players. <strong>Qu</strong> counts as 2 letters!
+              </p>
               {BOGGLE_SCORE_TIERS.map((tier) => {
                 const count = tierCounts[tier.id] ?? 0;
                 const label = viewBoardSize === 5 ? tier.label5 : tier.label4;
@@ -889,6 +970,37 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                   </div>
                 );
               })}
+
+              {viewChallenge && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChallengeClaimed((v) => !v);
+                    playClick(soundEnabled);
+                  }}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border-2 text-left transition ${
+                    challengeClaimed
+                      ? 'bg-[#ECFDF5] border-[#047857]'
+                      : 'bg-[#FFFBEB] border-[#FDE68A] hover:border-[#B45309]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold text-[#1F2430]">
+                      Bonus Twist: {viewChallenge.title}
+                    </div>
+                    <p className="text-[11px] text-[#525B6E] leading-snug">{viewChallenge.rule}</p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold shrink-0 ${
+                      challengeClaimed
+                        ? 'bg-[#047857] text-white'
+                        : 'bg-white text-[#92400E] border border-[#FDE68A]'
+                    }`}
+                  >
+                    {challengeClaimed ? `✓ +${viewChallenge.bonusPoints}` : `+${viewChallenge.bonusPoints}`}
+                  </span>
+                </button>
+              )}
 
               <div className="pt-3 border-t border-[#EDE7DC] space-y-2.5">
                 <div className="flex items-center justify-between">
@@ -964,49 +1076,60 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
           icon={<Trophy className="w-4 h-4" />}
         >
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[#E5DFD3] text-xs font-bold uppercase tracking-wider text-[#525B6E]">
-                  <th className="text-left py-2 pr-2">Player</th>
-                  <th className="text-center py-2 px-1.5">R1</th>
-                  <th className="text-center py-2 px-1.5">R2</th>
-                  <th className="text-center py-2 px-1.5">R3</th>
-                  <th className="text-right py-2 pl-2">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F0EAE0]">
-                {standings.map(({ player, r1, r2, r3, total }, idx) => {
-                  const col = getMarkerColor(player.colorId);
-                  return (
-                    <tr key={player.id} className={idx === 0 && total > 0 ? 'bg-[#FFFBEB]/60' : ''}>
-                      <td className="py-2 pr-2">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: col.hex }}
-                          />
-                          <span className="font-bold text-[#1F2430] truncate max-w-[120px]">
-                            {player.name}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="text-center py-2 px-1.5 tabular-nums text-[#525B6E]">
-                        {r1 || '—'}
-                      </td>
-                      <td className="text-center py-2 px-1.5 tabular-nums text-[#525B6E]">
-                        {r2 || '—'}
-                      </td>
-                      <td className="text-center py-2 px-1.5 tabular-nums text-[#525B6E]">
-                        {r3 || '—'}
-                      </td>
-                      <td className="text-right py-2 pl-2 font-display font-extrabold text-[#1F2430] tabular-nums">
-                        {total}
-                      </td>
+            {(() => {
+              const hasExtraRounds = viewRoundNumber > 3 || standings.some((s) => s.extra > 0);
+              return (
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-[#E5DFD3] text-xs font-bold uppercase tracking-wider text-[#525B6E]">
+                      <th className="text-left py-2 pr-2">Player</th>
+                      <th className="text-center py-2 px-1.5">R1</th>
+                      <th className="text-center py-2 px-1.5">R2</th>
+                      <th className="text-center py-2 px-1.5">R3</th>
+                      {hasExtraRounds && <th className="text-center py-2 px-1.5">R4+</th>}
+                      <th className="text-right py-2 pl-2">Total</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0EAE0]">
+                    {standings.map(({ player, r1, r2, r3, extra, total }, idx) => {
+                      const col = getMarkerColor(player.colorId);
+                      return (
+                        <tr key={player.id} className={idx === 0 && total > 0 ? 'bg-[#FFFBEB]/60' : ''}>
+                          <td className="py-2 pr-2">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: col.hex }}
+                              />
+                              <span className="font-bold text-[#1F2430] truncate max-w-[120px]">
+                                {player.name}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="text-center py-2 px-1.5 tabular-nums text-[#525B6E]">
+                            {r1 || '—'}
+                          </td>
+                          <td className="text-center py-2 px-1.5 tabular-nums text-[#525B6E]">
+                            {r2 || '—'}
+                          </td>
+                          <td className="text-center py-2 px-1.5 tabular-nums text-[#525B6E]">
+                            {r3 || '—'}
+                          </td>
+                          {hasExtraRounds && (
+                            <td className="text-center py-2 px-1.5 tabular-nums text-[#525B6E]">
+                              {extra || '—'}
+                            </td>
+                          )}
+                          <td className="text-right py-2 pl-2 font-display font-extrabold text-[#1F2430] tabular-nums">
+                            {total}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              );
+            })()}
           </div>
         </CollapsiblePanel>
       )}

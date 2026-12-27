@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   DoorOpen,
@@ -93,9 +93,12 @@ function shuffleArray<T>(arr: readonly T[]): T[] {
 function createBoard(
   mode: CodenamesMode,
   boardId: number,
-  startingTeam: 'red' | 'blue' = Math.random() < 0.5 ? 'red' : 'blue'
+  startingTeam: 'red' | 'blue' = Math.random() < 0.5 ? 'red' : 'blue',
+  presetWords?: string[]
 ): CodenamesBoard {
-  const words = shuffleArray(CODENAMES_WORDS).slice(0, 25);
+  const words = presetWords && presetWords.length === 25
+    ? presetWords
+    : shuffleArray(CODENAMES_WORDS).slice(0, 25);
   let rawRoles: TileRole[];
   if (mode === 'teams') {
     const redCount = startingTeam === 'red' ? 9 : 8;
@@ -144,8 +147,25 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
 }) => {
   const sync = useGameSync<CodenamesPublicState, CodenamesPrivateState>(game.id);
 
+  const wordDeckRef = useRef<string[]>(shuffleArray(CODENAMES_WORDS));
+  const wordCursorRef = useRef<number>(0);
+
+  const drawNext25Words = useCallback((): string[] => {
+    if (wordCursorRef.current + 25 > wordDeckRef.current.length) {
+      wordDeckRef.current = shuffleArray(CODENAMES_WORDS);
+      wordCursorRef.current = 0;
+    }
+    const slice = wordDeckRef.current.slice(wordCursorRef.current, wordCursorRef.current + 25);
+    wordCursorRef.current += 25;
+    return slice;
+  }, []);
+
   const [mode, setMode] = useState<CodenamesMode>('teams');
-  const [board, setBoard] = useState<CodenamesBoard>(() => createBoard('teams', 1));
+  const [board, setBoard] = useState<CodenamesBoard>(() => {
+    const initialWords = wordDeckRef.current.slice(0, 25);
+    wordCursorRef.current = 25;
+    return createBoard('teams', 1, Math.random() < 0.5 ? 'red' : 'blue', initialWords);
+  });
   const [revealed, setRevealed] = useState<boolean[]>(() => Array<boolean>(25).fill(false));
   const [activeTeam, setActiveTeam] = useState<ActiveTeam>(() => board.startingTeam);
   const [coopTurnsLeft, setCoopTurnsLeft] = useState(6);
@@ -164,7 +184,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
   const startNewBoard = useCallback(
     (nextMode: CodenamesMode = mode) => {
       const nextStarter: 'red' | 'blue' = Math.random() < 0.5 ? 'red' : 'blue';
-      const next = createBoard(nextMode, board.id + 1, nextStarter);
+      const next = createBoard(nextMode, board.id + 1, nextStarter, drawNext25Words());
       setMode(nextMode);
       setBoard(next);
       setRevealed(Array<boolean>(25).fill(false));
@@ -178,7 +198,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
       setCurtainKey((k) => k + 1);
       playChime(soundEnabled);
     },
-    [mode, board.id, soundEnabled]
+    [mode, board.id, soundEnabled, drawNext25Words]
   );
 
   const revealTile = useCallback(

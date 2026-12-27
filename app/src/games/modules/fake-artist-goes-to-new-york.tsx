@@ -120,14 +120,19 @@ function buildInitialRoster(players: GameCompanionProps['players']): ArtistSlot[
   return base;
 }
 
-function pickRandomPrompt(categoryFilter: string, usedIds: Set<string>): FakeArtistPrompt {
+function pickRandomPrompt(
+  categoryFilter: string,
+  usedIds: Set<string>
+): { prompt: FakeArtistPrompt; poolExhausted: boolean } {
   const pool =
     categoryFilter === 'All'
       ? FAKE_ARTIST_WORDS
       : FAKE_ARTIST_WORDS.filter((w) => w.category === categoryFilter);
   const fresh = pool.filter((w) => !usedIds.has(w.id));
-  const candidates = fresh.length > 0 ? fresh : pool;
-  return candidates[Math.floor(Math.random() * candidates.length)] ?? FAKE_ARTIST_WORDS[0];
+  const poolExhausted = fresh.length === 0;
+  const candidates = poolExhausted ? pool : fresh;
+  const prompt = candidates[Math.floor(Math.random() * candidates.length)] ?? FAKE_ARTIST_WORDS[0];
+  return { prompt, poolExhausted };
 }
 
 const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
@@ -152,8 +157,8 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
   const [phase, setPhase] = useState<GamePhase>('setup');
   const [qmNeedsSoloPeek, setQmNeedsSoloPeek] = useState(false);
   const [usedPromptIds, setUsedPromptIds] = useState<Set<string>>(() => new Set());
-  const [activePrompt, setActivePrompt] = useState<FakeArtistPrompt>(() =>
-    pickRandomPrompt('All', new Set())
+  const [activePrompt, setActivePrompt] = useState<FakeArtistPrompt>(
+    () => pickRandomPrompt('All', new Set()).prompt
   );
   const [fakeArtistId, setFakeArtistId] = useState<string>('');
   const [dealOrder, setDealOrder] = useState<ArtistSlot[]>([]);
@@ -372,9 +377,19 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
         word: customWord.trim(),
       };
     } else {
-      promptToUse = pickRandomPrompt(categoryFilter, usedPromptIds);
+      const picked = pickRandomPrompt(categoryFilter, usedPromptIds);
+      promptToUse = picked.prompt;
       setUsedPromptIds((prev) => {
         const next = new Set(prev);
+        if (picked.poolExhausted) {
+          const poolIds = new Set(
+            (categoryFilter === 'All'
+              ? FAKE_ARTIST_WORDS
+              : FAKE_ARTIST_WORDS.filter((w) => w.category === categoryFilter)
+            ).map((w) => w.id)
+          );
+          poolIds.forEach((id) => next.delete(id));
+        }
         next.add(promptToUse.id);
         return next;
       });
@@ -823,12 +838,15 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
               />
 
               <ChoicePills
-                label="Category"
+                label={`Category (${FAKE_ARTIST_WORDS.length} Prompts)`}
                 size="sm"
-                options={['All', ...FAKE_ARTIST_CATEGORIES].map((cat) => ({
-                  value: cat,
-                  label: cat,
-                }))}
+                options={[
+                  { value: 'All', label: `All (${FAKE_ARTIST_WORDS.length})` },
+                  ...FAKE_ARTIST_CATEGORIES.map((cat) => ({
+                    value: cat,
+                    label: `${cat} (${FAKE_ARTIST_WORDS.filter((w) => w.category === cat).length})`,
+                  })),
+                ]}
                 value={categoryFilter}
                 onChange={(cat) => {
                   setCategoryFilter(cat);

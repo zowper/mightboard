@@ -301,6 +301,7 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
   const [deck, setDeck] = useState<ExploreCard[]>(() => buildSeasonDeck([stormOrder[0]]));
   const [drawnHistoryIds, setDrawnHistoryIds] = useState<string[]>([]);
   const [currentCardId, setCurrentCardId] = useState<string | null>(null);
+  const [templePending, setTemplePending] = useState(false);
   const [templeWildActive, setTempleWildActive] = useState(false);
   const [mapPreset, setMapPreset] = useState<MapPresetId>('cozy9');
 
@@ -384,7 +385,8 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
   }, []);
 
   const drawNextCard = () => {
-    if (seasonComplete || gameFinished) return;
+    const currentSeason = CARTOGRAPHERS_SEASONS[seasonIndex];
+    if (seasonComplete || gameFinished || seasonTime >= currentSeason.timeThreshold) return;
     let workingDeck = deck;
     if (workingDeck.length === 0) {
       workingDeck = buildSeasonDeck(undrawnStormIds);
@@ -392,7 +394,6 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
     const [nextCard, ...rest] = workingDeck;
     if (!nextCard) return;
 
-    const currentSeason = CARTOGRAPHERS_SEASONS[seasonIndex];
     const nextTime = seasonTime + nextCard.timeCost;
     const hitThreshold = nextTime >= currentSeason.timeThreshold;
 
@@ -403,22 +404,27 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
 
     if (nextCard.kind === 'storm') {
       setUndrawnStormIds((prev) => prev.filter((id) => id !== nextCard.id));
+      // Storms do NOT consume a pending Temple Ruins trigger!
       setTempleWildActive(false);
       playBuzzer(soundEnabled);
     } else if (nextCard.kind === 'temple') {
-      setTempleWildActive(true);
+      setTemplePending(true);
+      setTempleWildActive(false);
       playChime(soundEnabled);
     } else {
-      const prevCardId = drawnHistoryIds[drawnHistoryIds.length - 1];
-      const prevCard = prevCardId ? cardById.get(prevCardId) : null;
-      setTempleWildActive(prevCard?.kind === 'temple');
+      setTempleWildActive(templePending);
+      setTemplePending(false);
       playClick(soundEnabled);
     }
 
     if (hitThreshold) {
-      setSeasonComplete(true);
       playChime(soundEnabled);
     }
+  };
+
+  const finishCurrentSeason = () => {
+    setSeasonComplete(true);
+    playChime(soundEnabled);
   };
 
   const advanceToNextSeason = () => {
@@ -438,6 +444,7 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
     setSeasonComplete(false);
     setCurrentCardId(null);
     setDrawnHistoryIds([]);
+    setTemplePending(false);
     setTempleWildActive(false);
     setUndrawnStormIds(nextPool);
     setDeck(buildSeasonDeck(nextPool));
@@ -456,6 +463,7 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
     setGameFinished(false);
     setCurrentCardId(null);
     setDrawnHistoryIds([]);
+    setTemplePending(false);
     setTempleWildActive(false);
     setSeasonScores({});
     setSyncedTotals({});
@@ -519,6 +527,7 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
     : 'forest';
 
   const timePct = Math.min(100, Math.round((viewSeasonTime / activeSeason.timeThreshold) * 100));
+  const isFinalSeasonCard = viewSeasonTime >= activeSeason.timeThreshold && !viewSeasonComplete;
 
   const submitGuestSeasonStars = () => {
     const num = Number(guestScoreDraft);
@@ -532,7 +541,7 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
   const renderScoreboardBody = () => (
     <div className="space-y-3">
       <p className="text-xs text-[#525B6E]">
-        Season ★ = Active 2 Edicts + Gold Coins − Empty Storm Edges
+        Season ★ = Active 2 Edicts + Gold Coins − Empty Squares Next to Storms (counted once each)
       </p>
 
       {sync.isGuest && (
@@ -897,15 +906,27 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
           }
           footer={
             !sync.isGuest ? (
-              <PrimaryButton
-                fullWidth
-                tone="emerald"
-                size="lg"
-                icon={<Layers className="w-4 h-4" />}
-                onClick={drawNextCard}
-              >
-                {currentCard ? 'Flip Next Card' : `Flip First ${activeSeason.name} Card`}
-              </PrimaryButton>
+              isFinalSeasonCard ? (
+                <PrimaryButton
+                  fullWidth
+                  tone="amber"
+                  size="lg"
+                  icon={<ArrowRight className="w-4 h-4" />}
+                  onClick={finishCurrentSeason}
+                >
+                  Finish {activeSeason.name} &amp; Score Edicts {activeSeason.activeEdicts.join(' & ')}
+                </PrimaryButton>
+              ) : (
+                <PrimaryButton
+                  fullWidth
+                  tone="emerald"
+                  size="lg"
+                  icon={<Layers className="w-4 h-4" />}
+                  onClick={drawNextCard}
+                >
+                  {currentCard ? 'Flip Next Card' : `Flip First ${activeSeason.name} Card`}
+                </PrimaryButton>
+              )
             ) : undefined
           }
         >
@@ -964,6 +985,16 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#1F2430] text-white">
                       Time +{currentCard.timeCost}
                     </span>
+                    {isFinalSeasonCard && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#B45309] text-white">
+                        Final Card of {activeSeason.name}!
+                      </span>
+                    )}
+                    {viewTempleWild && currentCard.kind === 'explore' && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#4338CA] text-white">
+                        ✦ Must Cover a Temple
+                      </span>
+                    )}
                   </div>
                   <h4 className="mt-1 font-display text-xl font-extrabold text-[#1F2430]">
                     {currentCard.name}
@@ -1039,6 +1070,11 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
                   </div>
                 ))}
               </div>
+              {currentCard.kind !== 'temple' && currentCard.shapes.some((s) => s.cells.length > 1) && (
+                <p className="text-[11px] font-semibold text-[#525B6E] text-center">
+                  Rotate or mirror-flip shapes freely to fit your grid.
+                </p>
+              )}
 
               <p className="text-xs text-[#374151] leading-snug bg-white/80 rounded-lg p-2.5 border border-[#E5DFD3]">
                 {currentCard.kind === 'storm' && (
@@ -1102,6 +1138,9 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
                 <div className="min-w-0">
                   <div className="text-xs font-extrabold text-[#1F2430]">{edict.title}</div>
                   <p className="text-xs text-[#525B6E] leading-snug mt-0.5">{edict.scoringRule}</p>
+                  <p className="text-[11px] text-[#047857] italic leading-snug mt-1">
+                    Tip: {edict.tip}
+                  </p>
                 </div>
               </div>
             );

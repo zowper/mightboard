@@ -257,6 +257,17 @@ const TabooModule: React.FC<GameCompanionProps> = ({
   const watchdogName =
     sync.members.find((m) => m.id === effectiveWatchdogId)?.name ?? 'Watchdog';
 
+  const advanceDeck = useCallback(() => {
+    setDeckIdx((prev) => {
+      const next = prev + 1;
+      if (next >= deck.length) {
+        setDeck(shuffleCards(TABOO_CARDS));
+        return 0;
+      }
+      return next;
+    });
+  }, [deck.length]);
+
   const recordCardAction = useCallback(
     (outcome: OutcomeKind, actorName?: string) => {
       if (turnPhase !== 'active') return;
@@ -292,7 +303,7 @@ const TabooModule: React.FC<GameCompanionProps> = ({
         playClick(soundRef.current);
       }
 
-      setDeckIdx((i) => i + 1);
+      advanceDeck();
 
       if (nextScoreA >= targetScore || nextScoreB >= targetScore) {
         setTimerEndAtMs(null);
@@ -300,7 +311,7 @@ const TabooModule: React.FC<GameCompanionProps> = ({
         playChime(soundRef.current);
       }
     },
-    [turnPhase, deck, deckIdx, activeTeam, rivalTeam, scoreA, scoreB, watchdogName, targetScore]
+    [turnPhase, deck, deckIdx, activeTeam, rivalTeam, scoreA, scoreB, watchdogName, targetScore, advanceDeck]
   );
 
   const undoLastEntry = () => {
@@ -319,7 +330,9 @@ const TabooModule: React.FC<GameCompanionProps> = ({
     unlockAudio();
     setTurnLog([]);
     setLastBuzzBanner(null);
-    setDeckIdx((i) => i + 1);
+    if (turnNumber > 1) {
+      advanceDeck();
+    }
     setRemainingSeconds(turnDuration);
     setTimerEndAtMs(Date.now() + turnDuration * 1000);
     setTurnPhase('active');
@@ -484,7 +497,11 @@ const TabooModule: React.FC<GameCompanionProps> = ({
             </span>
           )}
         </div>
-        <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight break-words">
+        <h2
+          className={`font-display font-extrabold tracking-tight leading-tight break-words ${
+            card.word.length >= 13 ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl'
+          }`}
+        >
           {card.word}
         </h2>
       </div>
@@ -903,10 +920,10 @@ const TabooModule: React.FC<GameCompanionProps> = ({
                 <button
                   type="button"
                   onClick={() => recordCardAction('pass', sync.me?.name)}
-                  className="py-4 px-3 rounded-2xl font-display text-lg sm:text-xl font-extrabold text-white bg-[#B45309] hover:bg-[#92400E] active:scale-[0.97] shadow-md transition flex items-center justify-center gap-1.5"
+                  className="py-4 px-3 rounded-2xl font-display text-base sm:text-lg font-extrabold text-white bg-[#B45309] hover:bg-[#92400E] active:scale-[0.97] shadow-md transition flex items-center justify-center gap-1.5"
                 >
                   <SkipForward className="w-5 h-5 shrink-0" />
-                  PASS (+1)
+                  PASS (+1 Rival)
                 </button>
               </div>
 

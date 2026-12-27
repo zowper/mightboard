@@ -170,10 +170,13 @@ const MODE_OPTIONS: { value: GameModeType; label: string }[] = [
   { value: 'coop', label: 'Co-op (7 Cards)' },
 ];
 
+const CLASSIC_COUNT = WAVELENGTH_CARDS.filter((c) => c.deck === 'classic').length;
+const SPICY_COUNT = WAVELENGTH_CARDS.filter((c) => c.deck === 'spicy').length;
+
 const DECK_OPTIONS: { value: DeckFilter; label: string }[] = [
   { value: 'all', label: `All (${WAVELENGTH_CARDS.length})` },
-  { value: 'classic', label: 'Classic' },
-  { value: 'spicy', label: 'Spicy & Weird' },
+  { value: 'classic', label: `Classic (${CLASSIC_COUNT})` },
+  { value: 'spicy', label: `Spicy (${SPICY_COUNT})` },
 ];
 
 const WavelengthCompanion: React.FC<GameCompanionProps> = ({
@@ -905,19 +908,19 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
               return (
                 <div className="bg-white rounded-3xl border border-[#E5DFD3] shadow-md p-4 sm:p-7 space-y-4">
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-2xl bg-[#EFF6FF] border-2 border-[#93C5FD] px-3 py-3 text-center flex flex-col justify-center">
+                    <div className="rounded-2xl bg-[#EFF6FF] border-2 border-[#93C5FD] px-3 py-3 text-center flex flex-col justify-center min-w-0">
                       <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
                         ◀ Left Pole
                       </span>
-                      <div className="font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] leading-tight mt-0.5">
+                      <div className="font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] leading-tight mt-0.5 break-words">
                         {viewCard.left}
                       </div>
                     </div>
-                    <div className="rounded-2xl bg-[#FFF1F2] border-2 border-[#FDA4AF] px-3 py-3 text-center flex flex-col justify-center">
+                    <div className="rounded-2xl bg-[#FFF1F2] border-2 border-[#FDA4AF] px-3 py-3 text-center flex flex-col justify-center min-w-0">
                       <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#9F1239]">
                         Right Pole ▶
                       </span>
-                      <div className="font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] leading-tight mt-0.5">
+                      <div className="font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] leading-tight mt-0.5 break-words">
                         {viewCard.right}
                       </div>
                     </div>
@@ -1089,19 +1092,19 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
         <div className="space-y-3">
           {/* Compact Spectrum Poles */}
           <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-[#EFF6FF] border border-[#93C5FD] px-2.5 py-2 text-center flex flex-col justify-center min-h-[56px]">
+            <div className="rounded-xl bg-[#EFF6FF] border border-[#93C5FD] px-2.5 py-2 text-center flex flex-col justify-center min-h-[58px] min-w-0">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
                 ◀ Left
               </span>
-              <div className="font-display text-sm sm:text-lg font-extrabold text-[#1F2430] leading-tight">
+              <div className="font-display text-sm sm:text-lg font-extrabold text-[#1F2430] leading-tight break-words">
                 {viewCard.left}
               </div>
             </div>
-            <div className="rounded-xl bg-[#FFF1F2] border border-[#FDA4AF] px-2.5 py-2 text-center flex flex-col justify-center min-h-[56px]">
+            <div className="rounded-xl bg-[#FFF1F2] border border-[#FDA4AF] px-2.5 py-2 text-center flex flex-col justify-center min-h-[58px] min-w-0">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#9F1239]">
                 Right ▶
               </span>
-              <div className="font-display text-sm sm:text-lg font-extrabold text-[#1F2430] leading-tight">
+              <div className="font-display text-sm sm:text-lg font-extrabold text-[#1F2430] leading-tight break-words">
                 {viewCard.right}
               </div>
             </div>
@@ -1712,7 +1715,11 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
           label="Options"
           summary={[
             viewMode === 'competitive' ? '2-Team' : 'Co-op',
-            deckFilter === 'all' ? 'All Cards' : deckFilter === 'spicy' ? 'Spicy' : 'Classic',
+            deckFilter === 'all'
+              ? `All (${WAVELENGTH_CARDS.length})`
+              : deckFilter === 'spicy'
+                ? `Spicy (${SPICY_COUNT})`
+                : `Classic (${CLASSIC_COUNT})`,
           ]}
         >
           <ChoicePills

@@ -28,9 +28,11 @@ import { getMarkerColor } from '../../utils/colors';
 import { playChime, playClick, playTick } from '../../utils/audio';
 import {
   BOARD_7X7_EXITS,
+  dealRailroadInkGoals,
   getExitNetworkPoints,
   rollFourRouteDice,
   SPECIAL_ROUTE_TILES,
+  type RailroadInkGoalCard,
   type RolledRouteDie,
   type RouteSide,
   type RouteTileDef,
@@ -42,6 +44,8 @@ interface RailroadInkPublicState {
   rolling: boolean;
   roundHistory: { round: number; dice: RolledRouteDie[] }[];
   gameScores: Record<string, number>;
+  goalsEnabled: boolean;
+  activeGoals: RailroadInkGoalCard[];
 }
 
 const SIDE_POINT: Record<RouteSide, [number, number]> = {
@@ -188,9 +192,23 @@ function RouteTileSvg({
       {/* Layer 2: Overpass Bridge Separation Mask (so bridge clearly crosses WITHOUT connecting!) */}
       {tile.isOverpass && (
         <g>
-          <rect x={34} y={28} width={32} height={44} fill="#FFFFFF" />
-          <line x1={35} y1={30} x2={35} y2={70} stroke="#1E3A8A" strokeWidth={2.5} />
-          <line x1={65} y1={30} x2={65} y2={70} stroke="#1E3A8A" strokeWidth={2.5} />
+          <rect x={34} y={34} width={32} height={32} fill="#FFFFFF" />
+          <path
+            d="M 31 30 L 35 34 L 35 66 L 31 70"
+            fill="none"
+            stroke="#1E3A8A"
+            strokeWidth={2.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M 69 30 L 65 34 L 65 66 L 69 70"
+            fill="none"
+            stroke="#1E3A8A"
+            strokeWidth={2.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </g>
       )}
 
@@ -429,6 +447,10 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
   const [rolling, setRolling] = useState(false);
   const [roundHistory, setRoundHistory] = useState<{ round: number; dice: RolledRouteDie[] }[]>([]);
   const [gameScores, setGameScores] = useState<Record<string, number>>({});
+  const [goalsEnabled, setGoalsEnabled] = useState(false);
+  const [activeGoals, setActiveGoals] = useState<RailroadInkGoalCard[]>(() =>
+    dealRailroadInkGoals(3)
+  );
   const rollTimerRef = useRef<number | null>(null);
 
   // Local per-phone Special Route usage (specialId -> roundUsed)
@@ -444,6 +466,7 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
   const [longestRailway, setLongestRailway] = useState<number>(0);
   const [centerSquares, setCenterSquares] = useState<number>(0);
   const [openEnds, setOpenEnds] = useState<number>(0);
+  const [completedGoalIds, setCompletedGoalIds] = useState<string[]>([]);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(() => players[0]?.id ?? '');
   const [awardNotice, setAwardNotice] = useState<string | null>(null);
   const [guestScoreSent, setGuestScoreSent] = useState(false);
@@ -488,8 +511,21 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
       rolling,
       roundHistory,
       gameScores,
+      goalsEnabled,
+      activeGoals,
     });
-  }, [sync.isLiveRoom, sync.isHost, sync.publishState, roundNumber, dice, rolling, roundHistory, gameScores]);
+  }, [
+    sync.isLiveRoom,
+    sync.isHost,
+    sync.publishState,
+    roundNumber,
+    dice,
+    rolling,
+    roundHistory,
+    gameScores,
+    goalsEnabled,
+    activeGoals,
+  ]);
 
   const performDiceRoll = (targetRound: number, archivePrevious: boolean) => {
     if (rolling) return;
@@ -538,6 +574,10 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
     setLongestRailway(0);
     setCenterSquares(0);
     setOpenEnds(0);
+    setCompletedGoalIds([]);
+    if (goalsEnabled) {
+      setActiveGoals(dealRailroadInkGoals(3));
+    }
     setAwardNotice(null);
     setGameScores({});
     performDiceRoll(1, false);
@@ -549,6 +589,8 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
   const viewDice = sync.isGuest ? (ps?.dice ?? dice) : dice;
   const viewRolling = sync.isGuest ? (ps?.rolling ?? false) : rolling;
   const viewHistory = sync.isGuest ? (ps?.roundHistory ?? []) : roundHistory;
+  const viewGoalsEnabled = sync.isGuest ? (ps?.goalsEnabled ?? false) : goalsEnabled;
+  const viewActiveGoals = sync.isGuest ? (ps?.activeGoals ?? []) : activeGoals;
 
   // Auto-open Score Game drawer on Round 7!
   useEffect(() => {
@@ -596,12 +638,22 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
   };
 
   // Score Calculator Math
+  const totalExitsUsed = useMemo(
+    () => networks.reduce((sum, exits) => sum + exits, 0),
+    [networks]
+  );
   const exitNetworkTotal = useMemo(
     () => networks.reduce((sum, exits) => sum + getExitNetworkPoints(exits), 0),
     [networks]
   );
+  const goalBonusPoints = useMemo(() => {
+    if (!viewGoalsEnabled) return 0;
+    return viewActiveGoals
+      .filter((g) => completedGoalIds.includes(g.id))
+      .reduce((sum, g) => sum + g.points, 0);
+  }, [viewGoalsEnabled, viewActiveGoals, completedGoalIds]);
   const grandTotal =
-    exitNetworkTotal + longestHighway + longestRailway + centerSquares - openEnds;
+    exitNetworkTotal + longestHighway + longestRailway + centerSquares + goalBonusPoints - openEnds;
 
   const handleBankScore = () => {
     if (sync.isGuest) {
@@ -683,6 +735,11 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
                       <p className="text-sm sm:text-base font-extrabold text-[#1F2430] leading-tight">
                         {d.face.name}
                       </p>
+                      {isConnector && (
+                        <p className="text-[11px] font-semibold text-[#92400E] leading-snug">
+                          {d.face.isOverpass ? 'Crosses without connecting' : 'Transfers Hwy ↔ Rail'}
+                        </p>
+                      )}
                     </div>
                   );
                 })}
@@ -745,11 +802,58 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
                 <p className="text-xs font-extrabold text-[#1F2430] leading-tight">
                   {d.face.name}
                 </p>
+                {isConnector && (
+                  <p className="text-[10px] font-semibold text-[#92400E] leading-tight">
+                    {d.face.isOverpass ? 'No connection' : 'Hwy ↔ Rail'}
+                  </p>
+                )}
               </div>
             );
           })}
         </div>
       </StageCard>
+
+      {/* OPTIONAL CHALLENGE GOAL CARDS (Visible only when toggled ON) */}
+      {viewGoalsEnabled && viewActiveGoals.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {viewActiveGoals.map((goal) => {
+            const done = completedGoalIds.includes(goal.id);
+            return (
+              <button
+                key={goal.id}
+                type="button"
+                onClick={() => {
+                  setCompletedGoalIds((prev) =>
+                    prev.includes(goal.id)
+                      ? prev.filter((id) => id !== goal.id)
+                      : [...prev, goal.id]
+                  );
+                  playClick(soundEnabled);
+                }}
+                className={`rounded-xl p-3 border-2 text-left transition ${
+                  done
+                    ? 'bg-[#ECFDF5] border-[#047857]'
+                    : 'bg-white border-[#E5DFD3] hover:border-[#1D4ED8]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-xs font-extrabold text-[#1F2430] leading-tight">
+                    {goal.title}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+                      done ? 'bg-[#047857] text-white' : 'bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]'
+                    }`}
+                  >
+                    {done ? `✓ +${goal.points}` : `+${goal.points} pts`}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-[#525B6E] leading-snug">{goal.rule}</p>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* SPECIAL ROUTES DISCLOSURE (Collapsed by Default) */}
       <OptionsDisclosure
@@ -817,6 +921,7 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
                   setLongestRailway(0);
                   setCenterSquares(0);
                   setOpenEnds(0);
+                  setCompletedGoalIds([]);
                   setGuestScoreSent(false);
                   playClick(soundEnabled);
                 }}
@@ -830,7 +935,7 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
             <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1F2430]">
-                  Exit Networks
+                  Exit Networks ({totalExitsUsed}/12 exits)
                 </span>
                 <span className="font-display text-sm font-extrabold text-[#1D4ED8] tabular-nums">
                   +{exitNetworkTotal} pts
@@ -838,20 +943,24 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
               </div>
 
               <div className="flex flex-wrap gap-1.5">
-                {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() => {
-                      setNetworks((prev) => [...prev, count]);
-                      playClick(soundEnabled);
-                    }}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] transition"
-                  >
-                    <Plus className="w-3 h-3 text-[#1D4ED8]" />
-                    {count} ({getExitNetworkPoints(count)})
-                  </button>
-                ))}
+                {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((count) => {
+                  const wouldExceed = totalExitsUsed + count > 12;
+                  return (
+                    <button
+                      key={count}
+                      type="button"
+                      disabled={wouldExceed}
+                      onClick={() => {
+                        setNetworks((prev) => [...prev, count]);
+                        playClick(soundEnabled);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] disabled:opacity-35 disabled:cursor-not-allowed transition"
+                    >
+                      <Plus className="w-3 h-3 text-[#1D4ED8]" />
+                      {count} ({getExitNetworkPoints(count)})
+                    </button>
+                  );
+                })}
               </div>
 
               {networks.length > 0 && (
@@ -973,7 +1082,8 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
                     {grandTotal} pts
                   </span>
                   <span className="text-xs font-semibold text-[#525B6E]">
-                    ({exitNetworkTotal}+{longestHighway}+{longestRailway}+{centerSquares}−{openEnds})
+                    ({exitNetworkTotal}+{longestHighway}+{longestRailway}+{centerSquares}
+                    {viewGoalsEnabled ? `+${goalBonusPoints}` : ''}−{openEnds})
                   </span>
                 </div>
               </div>
@@ -1052,6 +1162,32 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
       >
         {!sync.isGuest && (
           <div className="flex flex-wrap gap-2">
+            <SecondaryButton
+              size="sm"
+              variant={goalsEnabled ? 'warm' : 'outline'}
+              icon={<Sparkles className="w-3.5 h-3.5 text-[#B45309]" />}
+              onClick={() => {
+                setGoalsEnabled((v) => !v);
+                setCompletedGoalIds([]);
+                playClick(soundEnabled);
+              }}
+            >
+              Bonus Goals: {goalsEnabled ? 'On' : 'Off'}
+            </SecondaryButton>
+            {goalsEnabled && (
+              <SecondaryButton
+                size="sm"
+                variant="outline"
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  setActiveGoals(dealRailroadInkGoals(3));
+                  setCompletedGoalIds([]);
+                  playClick(soundEnabled);
+                }}
+              >
+                New 3 Goals
+              </SecondaryButton>
+            )}
             <SecondaryButton
               size="sm"
               variant="outline"

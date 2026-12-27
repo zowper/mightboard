@@ -33,12 +33,12 @@ export const TASKMASTER_MODE_META: Record<
 };
 
 export const TASKMASTER_TASKS: TaskmasterTask[] = [
-  // ==================== SEATED / WHITEBOARD-ONLY TASKS (48) ====================
+  // ==================== SEATED / WHITEBOARD-ONLY TASKS (50) ====================
   {
     id: 'tm-s01',
     title: 'The Majestic Self-Portrait',
     wording:
-      'Draw the most flattering portrait of the Taskmaster using only your non-dominant hand — and without looking down at your whiteboard.',
+      'Draw the most flattering portrait of the Taskmaster using only your non-dominant hand — and without looking down at your whiteboard. Most flattering masterpiece wins.',
     timeSeconds: 60,
     mode: 'seated',
     judgeTip:
@@ -48,7 +48,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s02',
     title: 'One-Line Masterpiece',
     wording:
-      'Draw a recognizable elephant in a single continuous marker stroke. If your marker lifts off the whiteboard, you must start over.',
+      'Draw a recognizable elephant in a single continuous marker stroke. If your marker lifts off the whiteboard, you must start over. Most majestic one-line elephant wins.',
     timeSeconds: 45,
     mode: 'seated',
     judgeTip:
@@ -56,9 +56,9 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
   },
   {
     id: 'tm-s03',
-    title: 'The Most Unconvincing Excuse',
+    title: 'The Most Outrageous Excuse',
     wording:
-      'Write a two-sentence note explaining why you are 45 minutes late to your own wedding. Most outrageously plausible excuse wins.',
+      'Write a two-sentence note explaining why you are 45 minutes late to your own wedding. Most hilariously plausible yet outrageous excuse wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -78,7 +78,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s05',
     title: 'The World’s Worst Superpower',
     wording:
-      'Invent a superhero with a completely useless power, draw their costume on your whiteboard, and deliver their dramatic 5-second catchphrase.',
+      'Invent a superhero with a completely useless power, draw their costume on your whiteboard, and deliver their dramatic 5-second catchphrase. Most hilariously useless hero wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -98,7 +98,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s07',
     title: 'The Dramatic Movie Trailer',
     wording:
-      'Pitch the most gripping blockbuster movie trailer about an ordinary toaster. Write the movie title on your whiteboard and perform the voiceover.',
+      'Pitch the most gripping blockbuster movie trailer about an ordinary toaster. Write the movie title on your whiteboard and perform the voiceover. Most cinema-worthy pitch wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -106,7 +106,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
   },
   {
     id: 'tm-s08',
-    title: 'Two-Word Heartbreak',
+    title: 'Four-Word Heartbreak',
     wording:
       'Write the saddest story in human history on your whiteboard using exactly four words. Most emotionally devastating wins.',
     timeSeconds: 60,
@@ -118,7 +118,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s09',
     title: 'The Balanced Board',
     wording:
-      'Balance your whiteboard marker on top of your whiteboard in the most precarious, gravity-defying position you can hold for 5 full seconds.',
+      'Balance your whiteboard marker on top of your whiteboard in the most precarious, gravity-defying position you can hold for 5 full seconds. Boldest balance still standing wins.',
     timeSeconds: 60,
     mode: 'seated',
     judgeTip:
@@ -128,7 +128,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s10',
     title: 'Brand New Holiday',
     wording:
-      'Invent a brand-new national holiday. Write its name, date, and bizarre main tradition on your whiteboard, then sell it to the table.',
+      'Invent a brand-new national holiday. Write its name, date, and bizarre main tradition on your whiteboard, then sell it to the table. Most gloriously original holiday wins.',
     timeSeconds: 120,
     mode: 'seated',
     judgeTip:
@@ -138,7 +138,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s11',
     title: 'Eyes-Closed Architect',
     wording:
-      'Close your eyes and draw a haunted house with a ghost, a crooked moon, and a tree. Do not open your eyes until the buzzer sounds.',
+      'Close your eyes and draw a haunted house with a ghost, a crooked moon, and a tree. Do not open your eyes until the buzzer sounds. Most recognizable blind masterpiece wins.',
     timeSeconds: 45,
     mode: 'seated',
     judgeTip:
@@ -148,7 +148,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s12',
     title: 'The Compliment Duel',
     wording:
-      'Write the most wildly over-the-top, poetic compliment about the person sitting to your left. Read it aloud while maintaining unbroken eye contact.',
+      'Write the most wildly over-the-top, poetic compliment about the person sitting to your left. Read it aloud while maintaining unbroken eye contact. Most gloriously sincere compliment wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -156,7 +156,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
   },
   {
     id: 'tm-s13',
-    title: 'Guess the Exact Number',
+    title: 'Highest Unique Number',
     wording:
       'Without talking, write a whole number between 1 and 50 on your whiteboard. Whoever writes the highest UNIQUE number wins! Duplicates score 0.',
     timeSeconds: 45,
@@ -179,7 +179,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s15',
     title: 'Animal Hybrid Designer',
     wording:
-      'Combine two completely unrelated animals into one glorious new species. Sketch it, name it, and list its one fatal weakness.',
+      'Combine two completely unrelated animals into one glorious new species. Sketch it, name it, and list its one fatal weakness. Most unforgettable creature wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -199,7 +199,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s17',
     title: 'Silent Emotion',
     wording:
-      'Using only your face and shoulders (no hands, no sounds), perform “discovering you accidentally texted your boss instead of your best friend.”',
+      'Using only your face and shoulders (no hands, no sounds), perform “discovering you accidentally texted your boss instead of your best friend.” Most painfully recognizable performance wins.',
     timeSeconds: 45,
     mode: 'seated',
     judgeTip:
@@ -209,7 +209,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s18',
     title: 'Five-Second Jingle',
     wording:
-      'Write and perform a catchy 5-second radio jingle for “Soggy Socks: The World’s Dampest Footwear.” Lyrics on your whiteboard.',
+      'Write and perform a catchy 5-second radio jingle for “Soggy Socks: The World’s Dampest Footwear.” Lyrics on your whiteboard. Catchiest jingle wins.',
     timeSeconds: 120,
     mode: 'seated',
     judgeTip:
@@ -230,7 +230,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s20',
     title: 'Rebrand a Boring Vegetable',
     wording:
-      'Design a luxury perfume ad campaign on your whiteboard for the humble turnip. Include a pretentious French-sounding tagline.',
+      'Design a luxury perfume ad campaign on your whiteboard for the humble turnip. Include a pretentious French-sounding tagline. Most seductively pretentious campaign wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -240,7 +240,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s21',
     title: 'The Perfect Circle',
     wording:
-      'Draw the single most geometrically perfect large circle on your whiteboard. You get ONE stroke — no erasing and no tracing objects.',
+      'Draw the single most geometrically perfect large circle on your whiteboard. You get ONE stroke — no erasing and no tracing objects. Most flawless circle wins.',
     timeSeconds: 45,
     mode: 'seated',
     judgeTip:
@@ -251,7 +251,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s22',
     title: 'Acronym Decoder',
     wording:
-      'Invent what the secret top-level government agency “P.A.N.C.A.K.E.” actually stands for. Write it on your board and brief the room.',
+      'Invent what the secret top-level government agency “P.A.N.C.A.K.E.” actually stands for. Write it on your board and brief the room. Most hilariously plausible spy agency wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -261,7 +261,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s23',
     title: 'The Dramatic Weather Report',
     wording:
-      'Draw a wildly inaccurate weather map of this exact room on your whiteboard and present a 15-second evening forecast.',
+      'Draw a wildly inaccurate weather map of this exact room on your whiteboard and present a 15-second evening forecast. Most dramatic broadcast wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -281,7 +281,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s25',
     title: 'The Human Sound Effect',
     wording:
-      'Pick one everyday appliance (blender, printer jam, microwave, etc.), write it secretly on your board, and perform its sound with your voice alone.',
+      'Pick one everyday appliance (blender, printer jam, microwave, etc.), write it secretly on your board, and perform its sound with your voice alone. Most eerily accurate sound wins.',
     timeSeconds: 60,
     mode: 'seated',
     judgeTip:
@@ -301,7 +301,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s27',
     title: 'The Politeness Champion',
     wording:
-      'Write the most passive-aggressively polite sticky note to a roommate who keeps eating your labeled yogurt. Read it with a warm smile.',
+      'Write the most passive-aggressively polite sticky note to a roommate who keeps eating your labeled yogurt. Read it with a warm smile. Most venomously polite note wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -311,17 +311,17 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s28',
     title: 'Upside-Down Artist',
     wording:
-      'Hold your whiteboard upside-down in your mind: write your full name upside-down so that when you flip the board 180°, it reads right-side-up.',
+      'Without turning your whiteboard around, write your full name upside-down so that when you flip the board 180° at the buzzer, it reads right-side-up. Most legible flipped name wins.',
     timeSeconds: 60,
     mode: 'seated',
     judgeTip:
-      'Flip every board at the end — mirrored letters are hilarious but true upside-down mastery wins 5.',
+      'Flip every board at the end — mirrored letters are hilarious, but true upside-down mastery wins 5.',
   },
   {
     id: 'tm-s29',
-    title: 'The 10-Second Sculpture (Hands Only)',
+    title: 'The Hand Sculpture',
     wording:
-      'Using only your two hands (no props), strike a shadow-puppet or hand-sculpture pose representing “a grumpy crab guarding treasure.” Hold it!',
+      'Using only your two hands (no props), strike a shadow-puppet or hand-sculpture pose representing “a grumpy crab guarding treasure.” Hold it! Most unmistakably grumpy crab wins.',
     timeSeconds: 45,
     mode: 'seated',
     judgeTip:
@@ -331,7 +331,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s30',
     title: 'One-Star Review',
     wording:
-      'Write a scathing 1-star online review of the Moon. Mention at least two petty, unreasonable complaints.',
+      'Write a scathing 1-star online review of the Moon. Mention at least two petty, unreasonable complaints. Most magnificently petty review wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -351,7 +351,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s32',
     title: 'Alphabetical Menu',
     wording:
-      'Invent a fancy 5-course dinner where each course starts with the next consecutive letter of the alphabet (e.g., A-B-C-D-E or M-N-O-P-Q).',
+      'Invent a fancy 5-course dinner where each course starts with the next consecutive letter of the alphabet (e.g., A-B-C-D-E or M-N-O-P-Q). Most appetizingly absurd menu wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -361,7 +361,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s33',
     title: 'Whiteboard Hat Couture',
     wording:
-      'Transform your whiteboard (and marker if helpful) into the most avant-garde high-fashion runway hat. Model it on the chair catwalk.',
+      'Transform your whiteboard (and marker if helpful) into the most avant-garde high-fashion runway hat. Model it on the chair catwalk. Most runway-ready hat wins.',
     timeSeconds: 60,
     mode: 'seated',
     judgeTip:
@@ -380,9 +380,9 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
   },
   {
     id: 'tm-s35',
-    title: 'Rhyme Time Haiku',
+    title: 'Ode to Cheese (Haiku)',
     wording:
-      'Compose a proper 5-7-5 syllable haiku celebrating the magic of cheese. Write it neatly on your whiteboard and recite it solemnly.',
+      'Compose a proper 5-7-5 syllable haiku celebrating the magic of cheese. Write it neatly on your whiteboard and recite it solemnly. Most poetic, syllable-perfect haiku wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -402,7 +402,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s37',
     title: 'The Whispered Opera',
     wording:
-      'Write a completely mundane grocery list of 5 items, then sing it as a tragic, sweeping Italian opera — at whisper volume.',
+      'Write a completely mundane grocery list of 5 items, then sing it as a tragic, sweeping Italian opera — at whisper volume. Most heart-wrenching whispered aria wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -412,7 +412,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s38',
     title: 'Draw With Your Elbow',
     wording:
-      'Tuck your marker into the crook of your elbow (or hold it with only your pinky and thumb) and draw a majestic castle.',
+      'Tuck your marker into the crook of your elbow (or hold it with only your pinky and thumb) and draw a majestic castle. Most regal castle wins.',
     timeSeconds: 60,
     mode: 'seated',
     judgeTip:
@@ -422,7 +422,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s39',
     title: 'Rename the Room',
     wording:
-      'Design a medieval tavern sign on your whiteboard renaming this very room based on the people currently sitting in it.',
+      'Design a medieval tavern sign on your whiteboard renaming this very room based on the people currently sitting in it. Most charming tavern sign wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -432,7 +432,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s40',
     title: 'The Slow-Motion Sneeze',
     wording:
-      'Perform the most cinematic, 10-second ultra-slow-motion sneeze from your seat — ending in a triumphant recovery.',
+      'Perform the most cinematic, 10-second ultra-slow-motion sneeze from your seat — ending in a triumphant recovery. Most Oscar-worthy sneeze wins.',
     timeSeconds: 45,
     mode: 'seated',
     judgeTip:
@@ -442,7 +442,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s41',
     title: 'Ten-Word Action Thriller',
     wording:
-      'Write a complete action movie plot — beginning, twist, and finale — in EXACTLY ten words on your whiteboard.',
+      'Write a complete action movie plot — beginning, twist, and finale — in EXACTLY ten words on your whiteboard. Most explosive ten-word blockbuster wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -452,7 +452,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s42',
     title: 'The Warning Sign',
     wording:
-      'Draw an official yellow-style cautionary warning sign warning visitors about ONE specific quirk of the Taskmaster.',
+      'Draw an official yellow-style cautionary warning sign warning visitors about ONE specific quirk of the Taskmaster. Funniest and most accurate sign wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -460,9 +460,9 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
   },
   {
     id: 'tm-s43',
-    title: 'Speed Portrait Swap',
+    title: 'Aristocrat Portrait Swap',
     wording:
-      'Draw the person sitting directly across from you in 30 seconds — EXCEPT you must give them an extraordinarily fancy mustache and monocle.',
+      'Draw the person sitting directly across from you — EXCEPT you must give them an extraordinarily fancy mustache and monocle. Most distinguished portrait wins.',
     timeSeconds: 45,
     mode: 'seated',
     judgeTip:
@@ -472,7 +472,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s44',
     title: 'Alien Field Report',
     wording:
-      'You are an alien anthropologist observing humans for the first time. Write a 2-sentence field report explaining what “applause” is.',
+      'You are an alien anthropologist observing humans for the first time. Write a 2-sentence field report explaining what “applause” is. Most hilariously deadpan report wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -482,7 +482,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s45',
     title: 'The Invisible Trophy',
     wording:
-      'Deliver a tearful 15-second acceptance speech for winning “Most Suspiciously Quiet Person in a Grocery Store.” Hold your whiteboard like a golden statue.',
+      'Deliver a tearful 15-second acceptance speech for winning “Most Suspiciously Quiet Person in a Grocery Store.” Hold your whiteboard like a golden statue. Most moving speech wins.',
     timeSeconds: 60,
     mode: 'seated',
     judgeTip:
@@ -492,7 +492,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s46',
     title: 'Connect the Random Dots',
     wording:
-      'Close your eyes and place 7 random dots on your whiteboard. Open your eyes and connect all 7 dots into one glorious constellation — then name its myth.',
+      'Close your eyes and place 7 random dots on your whiteboard. Open your eyes and connect all 7 dots into one glorious constellation — then name its myth. Most wondrous legend wins.',
     timeSeconds: 90,
     mode: 'seated',
     judgeTip:
@@ -513,20 +513,41 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-s48',
     title: 'The Royal Seal',
     wording:
-      'Design a personal family coat of arms on your whiteboard featuring 3 objects that truly define your personality, plus a dramatic motto.',
+      'Design a personal family coat of arms on your whiteboard featuring 3 objects that truly define your personality, plus a dramatic motto. Most noble crest wins.',
     timeSeconds: 120,
     mode: 'seated',
     judgeTip:
       'Look for delightfully honest mottos like “Always Five Minutes Late, Always Holding Iced Coffee.”',
     isLiveFinal: true,
   },
+  {
+    id: 'tm-s49',
+    title: 'The Second-Biggest Animal',
+    wording:
+      'Secretly write the name of a real, living animal on your whiteboard and reveal together at the buzzer. Whoever named the SECOND-largest animal wins! The single largest animal and any duplicates score 0.',
+    timeSeconds: 45,
+    mode: 'seated',
+    judgeTip:
+      'Pure Taskmaster bluffing! Everyone fears picking Blue Whale — watch who sneaks in with Elephant or Giraffe.',
+    isLiveFinal: true,
+  },
+  {
+    id: 'tm-s50',
+    title: 'Impress Without Moving Your Feet',
+    wording:
+      'Impress the Taskmaster in the most unforgettable way possible without lifting either foot off the floor or leaving your chair. Most astonishing seated display wins.',
+    timeSeconds: 60,
+    mode: 'seated',
+    judgeTip:
+      'Classic open-ended Taskmaster magic — reward bold loopholes, hidden talents, and sheer nerve.',
+  },
 
-  // ==================== LIVING-ROOM ROAMING TASKS (36) ====================
+  // ==================== LIVING-ROOM ROAMING TASKS (38) ====================
   {
     id: 'tm-r01',
     title: 'The Most Impressively Round Object',
     wording:
-      'Bring the Taskmaster the most surprisingly, satisfyingly round object from anywhere in the house. You may not break or spill anything.',
+      'Bring the Taskmaster the most surprisingly, satisfyingly round object from anywhere in the house without breaking or spilling anything. Most astonishingly round object wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -536,7 +557,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r02',
     title: 'Cozy Fortress Architect',
     wording:
-      'Build the most regal throne or cozy fort around your chair using only blankets, pillows, and cushions you can gather before the buzzer.',
+      'Build the most regal throne or cozy fort around your chair using only blankets, pillows, and cushions you can gather before the buzzer. Most majestic throne wins.',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -546,7 +567,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r03',
     title: 'The Exact One-Pound Mystery',
     wording:
-      'Fetch a single household object that you believe weighs as close to 1 pound (450g) as possible — without using a scale or reading a weight label.',
+      'Fetch a single household object that you believe weighs as close to 1 pound (450g) as possible — without using a scale or reading a weight label. Closest to 1 pound wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -556,7 +577,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r04',
     title: 'Instant Red-Carpet Disguise',
     wording:
-      'Assemble the most unrecognizable celebrity incognito disguise using everyday items from around the home, then strut back into the room.',
+      'Assemble the most unrecognizable celebrity incognito disguise using everyday items from around the home, then strut back into the room. Most convincing disguise wins.',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -566,7 +587,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r05',
     title: 'The Rainbow Scavenger',
     wording:
-      'Gather 5 separate small objects — one Red, one Yellow, one Green, one Blue, and one Purple — and arrange them in rainbow order in front of you.',
+      'Gather 5 separate small objects — one Red, one Yellow, one Green, one Blue, and one Purple — and arrange them in rainbow order in front of you. Truest, boldest rainbow wins.',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -586,7 +607,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r07',
     title: 'Sock Puppet Theater',
     wording:
-      'Fetch one clean sock, turn it into a memorable puppet character, and perform a 15-second dramatic monologue introducing them to the group.',
+      'Fetch one clean sock, turn it into a memorable puppet character, and perform a 15-second dramatic monologue introducing them to the group. Most charismatic sock puppet wins.',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -596,7 +617,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r08',
     title: 'The Tallest Free-Standing Tower',
     wording:
-      'Build the tallest free-standing tower on the floor or table using safe, unbreakable household items (books, cushions, boxes, cups). Must stand for 5 seconds!',
+      'Build the tallest free-standing tower on the floor or table using safe, unbreakable household items (books, cushions, boxes, cups). Tallest tower still standing after 5 hands-off seconds wins!',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -606,7 +627,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r09',
     title: 'Museum of Ordinary Things',
     wording:
-      'Find the single most boring object in this house, place it on your whiteboard as a pedestal, and give it a breathless museum audio-guide tour.',
+      'Find the single most boring object in this house, place it on your whiteboard as a pedestal, and give it a breathless museum audio-guide tour. Most riveting tour of the dullest item wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -616,7 +637,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r10',
     title: 'The Oldest Artifact',
     wording:
-      'Bring back the oldest-looking (or genuinely oldest!) safe item you can find in the home and defend its ancient provenance.',
+      'Bring back the oldest-looking (or genuinely oldest!) safe item you can find in the home and defend its ancient provenance. Most convincingly ancient artifact wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -626,7 +647,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r11',
     title: 'The Cozy Hat Parade',
     wording:
-      'Find something in this home that is NOT a hat, wear it proudly on your head without holding it with your hands, and deliver a royal decree.',
+      'Find something in this home that is NOT a hat, wear it proudly on your head without holding it with your hands, and deliver a royal decree. Most majestic hands-free non-hat wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -636,7 +657,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r12',
     title: 'The Quietest Instrument',
     wording:
-      'Find two household items and play a recognizable 5-second melody or beat on them — softly enough not to wake a sleeping cat.',
+      'Find two household items and play a recognizable 5-second melody or beat on them — softly enough not to wake a sleeping cat. Most musical stealth performance wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -646,7 +667,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r13',
     title: 'Matching Mystery Pair',
     wording:
-      'Bring back TWO objects from different rooms that look strangely like long-lost siblings. Explain their family tree.',
+      'Bring back TWO objects from different rooms that look strangely like long-lost siblings and explain their family tree. Most uncannily related pair wins.',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -656,7 +677,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r14',
     title: 'The Spoon Relay Balance',
     wording:
-      'Fetch a spoon and one small unbreakable item (like a rolled sock, grape, or coaster). Balance the item on the spoon and walk a full lap around the room!',
+      'Fetch a spoon and one small unbreakable item (like a rolled sock, grape, or coaster). Balance the item on the spoon and walk a full lap around the room. Boldest clean lap wins!',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -664,9 +685,9 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
   },
   {
     id: 'tm-r15',
-    title: 'Book Title Prophecy',
+    title: 'Page 24 Prophecy',
     wording:
-      'Fetch a book from a shelf, open it to page 24, and dramatically read the very first full sentence as a prophecy for the rest of tonight.',
+      'Fetch a book from a shelf, open it to page 24, and dramatically read the very first full sentence as a prophecy for the rest of tonight. Most ominously fitting prophecy wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -676,7 +697,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r16',
     title: 'The Most Useful Emergency Item',
     wording:
-      'Grab the single weirdest item within 20 steps that you could plausibly justify bringing to a deserted island. Defend your survival plan in 15 seconds.',
+      'Grab the single weirdest item within 20 steps that you could plausibly justify bringing to a deserted island and defend your survival plan in 15 seconds. Most persuasive survival pitch wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -686,7 +707,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r17',
     title: 'Tiny Still-Life Gallery',
     wording:
-      'Gather 3 small household objects and arrange them on your whiteboard into a dramatic still-life face. Give your creation a first name.',
+      'Gather 3 small household objects and arrange them on your whiteboard into a dramatic still-life face, then give your creation a first name. Most expressive face wins.',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -696,7 +717,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r18',
     title: 'The Most Impressive Shadow',
     wording:
-      'Using household objects and room lighting (or a phone flashlight), cast the most recognizable or dramatic shadow on a wall or whiteboard.',
+      'Using household objects and room lighting (or a phone flashlight), cast the most recognizable or dramatic shadow on a wall or whiteboard. Most unmistakable shadow wins.',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -727,7 +748,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r21',
     title: 'The Secretly Alphabetical Trio',
     wording:
-      'Bring back 3 household items whose names start with the exact same letter as YOUR first name.',
+      'Bring back 3 household items whose real names start with the exact same letter as YOUR first name. Most creative valid trio wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -737,7 +758,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r22',
     title: 'Infomercial Pitch',
     wording:
-      'Grab a completely ordinary kitchen utensil and perform a frantic 20-second late-night TV infomercial solving an imaginary everyday crisis.',
+      'Grab a completely ordinary kitchen utensil and perform a frantic 20-second late-night TV infomercial solving an imaginary everyday crisis. Most irresistible sales pitch wins.',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -747,7 +768,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r23',
     title: 'The Softest Thing in the House',
     wording:
-      'Bring back the single softest, coziest thing you can find in the entire home. The Taskmaster will perform a blindfolded cheek-test if necessary.',
+      'Bring back the single softest, coziest thing you can find in the entire home. The Taskmaster will perform a blindfolded cheek-test if necessary. Supreme cloudiest object wins.',
     timeSeconds: 60,
     mode: 'roaming',
     judgeTip:
@@ -767,7 +788,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r25',
     title: 'The Most Unlikely Mug',
     wording:
-      'Bring back the funniest, quirkiest, or most interesting mug or cup in the kitchen — empty! Pitch why it deserves to be the official Taskmaster Chalice.',
+      'Bring back the funniest, quirkiest, or most interesting empty mug or cup in the kitchen and pitch why it deserves to be the official Taskmaster Chalice. Most worthy chalice wins.',
     timeSeconds: 60,
     mode: 'roaming',
     judgeTip:
@@ -777,7 +798,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r26',
     title: 'Action Figure Stand-In',
     wording:
-      'Find a small household object that best represents your exact vibe today, place it on the table, and introduce it in the third person.',
+      'Find a small household object that best represents your exact vibe today, place it on the table, and introduce it in the third person. Most eerily accurate stand-in wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -787,7 +808,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r27',
     title: 'The Great Book-Balance Walk',
     wording:
-      'Fetch a hardcover book, balance it flat on your head, walk smoothly across the room, turn around, and sit back down without touching it.',
+      'Fetch a hardcover book, balance it flat on your head, walk smoothly across the room, turn around, and sit back down without touching it. Most regal, hands-free walk wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -807,7 +828,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r29',
     title: 'The Tiny Obstacle Course',
     wording:
-      'Using 3 coasters or rolled socks, invent a 10-second tabletop finger-parkour course and narrate your fingers completing it like an X-Games announcer.',
+      'Using 3 coasters or rolled socks, invent a 10-second tabletop finger-parkour course and narrate your fingers completing it like an X-Games announcer. Most thrilling broadcast wins.',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -817,7 +838,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r30',
     title: 'The Most Dramatic Cape',
     wording:
-      'Fashion a heroic cape from a towel, blanket, or scarf, enter the room with a sweeping doorway reveal, and declare your heroic oath.',
+      'Fashion a heroic cape from a towel, blanket, or scarf, enter the room with a sweeping doorway reveal, and declare your heroic oath. Most unforgettable entrance wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -827,7 +848,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r31',
     title: 'Three-Item Time Capsule',
     wording:
-      'Collect 3 safe items from around the room to seal into a time capsule for the year 3025. Explain to future historians what they reveal about us.',
+      'Collect 3 safe items from around the room to seal into a time capsule for the year 3025 and explain to future historians what they reveal about us. Funniest future-history wins.',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -837,7 +858,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r32',
     title: 'The Coaster Tower of Doom',
     wording:
-      'Find a stackable set of coasters, cups, or coasters-and-spoons and build the widest cantilevered overhang off the edge of the table without it falling.',
+      'Find a stackable set of coasters, cups, or coasters-and-spoons and build the widest cantilevered overhang off the edge of the table. Furthest overhang standing for 3 hands-off seconds wins!',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -847,7 +868,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r33',
     title: 'The Unexpected Bouquet',
     wording:
-      'Arrange 3–5 completely non-floral household items (spoons, pens, rolled socks, whisks) into a romantic bouquet and present it dramatically to the Taskmaster.',
+      'Arrange 3–5 completely non-floral household items (spoons, pens, rolled socks, whisks) into a romantic bouquet and present it dramatically to the Taskmaster. Most romantic bouquet wins.',
     timeSeconds: 120,
     mode: 'roaming',
     judgeTip:
@@ -857,7 +878,7 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     id: 'tm-r34',
     title: 'The Exact Color Match',
     wording:
-      'Find a household object whose color matches the Taskmaster’s shirt (or marker color) as eerily closely as humanly possible.',
+      'Find a household object whose color matches the Taskmaster’s shirt (or marker color) as eerily closely as humanly possible. Closest color match wins.',
     timeSeconds: 90,
     mode: 'roaming',
     judgeTip:
@@ -866,10 +887,10 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
   },
   {
     id: 'tm-r35',
-    title: 'The 60-Second Room Remix',
+    title: 'The Cheeky Room Remix',
     wording:
-      'Secretly rearrange or swap ONE harmless visible detail in the room while the Taskmaster closes their eyes for 15 seconds — boldest change that goes unnoticed wins!',
-    timeSeconds: 90,
+      'While the Taskmaster hides their eyes, secretly alter or swap ONE harmless visible detail in the room. Boldest change that escapes detection for 15 seconds after eyes open wins!',
+    timeSeconds: 60,
     mode: 'roaming',
     judgeTip:
       'Keep it subtle yet cheeky (swapping two cushions, rotating a lamp, wearing someone’s scarf).',
@@ -883,6 +904,27 @@ export const TASKMASTER_TASKS: TaskmasterTask[] = [
     mode: 'roaming',
     judgeTip:
       'An iconic Taskmaster finale task — reward golden shimmer, height, and comedic grandeur!',
+    isLiveFinal: true,
+  },
+  {
+    id: 'tm-r37',
+    title: 'The Non-Edible Gourmet Sandwich',
+    wording:
+      'Assemble the most appetizing-looking multi-layered gourmet sandwich using strictly NON-EDIBLE household objects (coasters, folded towels, sponges, notebooks). Most mouthwatering fake sandwich wins.',
+    timeSeconds: 120,
+    mode: 'roaming',
+    judgeTip:
+      'Bonus points for realistic condiment layers and presenting it on a whiteboard like a Michelin chef.',
+  },
+  {
+    id: 'tm-r38',
+    title: 'The Surprising Mug',
+    wording:
+      'Fetch an empty mug and place inside it the single most surprising household object that fits completely below the rim. Most astonishing mug contents win!',
+    timeSeconds: 90,
+    mode: 'roaming',
+    judgeTip:
+      'Verify nothing pokes above the rim! Reward clever, unexpected reveals.',
     isLiveFinal: true,
   },
 ];

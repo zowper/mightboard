@@ -546,7 +546,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                     <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-[#1F2430] text-white mb-0.5">
                       #{idx + 1}
                     </span>
-                    <p className="font-display text-sm sm:text-base font-extrabold text-[#1F2430] truncate">
+                    <p className="font-display text-sm sm:text-base font-extrabold text-[#1F2430] leading-tight break-words">
                       {word}
                     </p>
                   </div>
@@ -575,7 +575,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                         className="rounded-lg bg-white border border-[#DDD6FE] px-1.5 py-1"
                       >
                         <p className="text-[10px] font-extrabold text-[#6B7280]">#{digit}</p>
-                        <p className="font-bold text-xs text-[#1F2430] truncate">
+                        <p className="font-bold text-[11px] sm:text-xs text-[#1F2430] leading-tight break-words">
                           {priv.keywords?.[digit - 1]}
                         </p>
                       </div>
@@ -983,7 +983,10 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
 
       {/* Progressive Disclosure Options */}
       <OptionsDisclosure
-        summary={['New Mission', showAllKeywordsFinale ? '8 Words Open' : 'Reveal All 8']}
+        summary={[
+          `${DECRYPTO_KEYWORDS.length} Keywords`,
+          showAllKeywordsFinale ? '8 Words Open' : 'Reveal All 8',
+        ]}
       >
         <div className="flex flex-wrap gap-2">
           <SecondaryButton
@@ -1280,7 +1283,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                       <p className="text-[10px] font-extrabold uppercase text-[#6B7280]">
                         Clue {idx + 1} (#{digit})
                       </p>
-                      <p className="font-bold text-xs sm:text-sm text-[#1F2430] truncate">
+                      <p className="font-bold text-[11px] sm:text-sm text-[#1F2430] leading-tight break-words">
                         {activeTeam.keywords[digit - 1]}
                       </p>
                     </div>

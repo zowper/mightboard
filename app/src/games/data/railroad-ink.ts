@@ -262,3 +262,86 @@ export function rollFourRouteDice(): RolledRouteDie[] {
     { dieIndex: 3, dieType: 'connector', face: connPick() },
   ];
 }
+
+export interface RailroadInkGoalCard {
+  id: string;
+  title: string;
+  rule: string;
+  points: number;
+}
+
+/**
+ * 10 optional Challenge Goal Cards (inspired by Railroad Ink Challenge).
+ * Deal 3 per game for optional bonus objectives (+3 pts each)!
+ */
+export const RAILROAD_INK_GOALS: readonly RailroadInkGoalCard[] = [
+  {
+    id: 'goal-center-hub',
+    title: 'Downtown Core',
+    rule: 'Fill at least 6 of the 9 squares inside your 3×3 Center Box.',
+    points: 3,
+  },
+  {
+    id: 'goal-four-borders',
+    title: 'Coast to Coast',
+    rule: 'Connect at least 1 exit on ALL FOUR sides of the board into a single network.',
+    points: 3,
+  },
+  {
+    id: 'goal-highway-stretch',
+    title: 'Interstate Express',
+    rule: 'Build a continuous Highway stretching at least 7 connected spaces long.',
+    points: 3,
+  },
+  {
+    id: 'goal-rail-stretch',
+    title: 'Transcontinental Line',
+    rule: 'Build a continuous Railway stretching at least 7 connected spaces long.',
+    points: 3,
+  },
+  {
+    id: 'goal-station-master',
+    title: 'Grand Central Network',
+    rule: 'Draw at least 5 Station squares on your 7×7 grid.',
+    points: 3,
+  },
+  {
+    id: 'goal-clean-craft',
+    title: 'Zero Loose Ends',
+    rule: 'Finish Round 7 with 2 or fewer Open-End errors across your entire board.',
+    points: 3,
+  },
+  {
+    id: 'goal-corner-visit',
+    title: 'Four Corners',
+    rule: 'Draw routes into at least 3 of the 4 outer corner squares of the 7×7 grid.',
+    points: 3,
+  },
+  {
+    id: 'goal-overpass-pro',
+    title: 'Bridge Builder',
+    rule: 'Draw at least 2 Highway Overpasses on your board.',
+    points: 3,
+  },
+  {
+    id: 'goal-full-row',
+    title: 'Completed Corridor',
+    rule: 'Fill all 7 squares of any single horizontal row or vertical column.',
+    points: 3,
+  },
+  {
+    id: 'goal-loop',
+    title: 'Scenic Beltway',
+    rule: 'Create a closed loop of connected Highways and/or Railways spanning at least 4 squares.',
+    points: 3,
+  },
+] as const;
+
+export function dealRailroadInkGoals(count = 3): RailroadInkGoalCard[] {
+  const pool = [...RAILROAD_INK_GOALS];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count);
+}

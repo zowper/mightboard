@@ -894,44 +894,60 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
         )}
 
         {pub.phase === 'reveal' && (
-          <StageCard
-            eyebrow={`${pub.artistName}'s Real Prompt`}
-            title={`"${pub.revealedRealPrompt}"`}
-            accentColor="#059669"
-            padding="compact"
-          >
-            <div className="space-y-2">
-              {pub.options.map((opt) => (
-                <div
-                  key={opt.id}
-                  className={`p-3 rounded-xl border-2 ${
-                    opt.isTruth
-                      ? 'bg-[#ECFDF5] border-[#059669]'
-                      : 'bg-white border-[#E5DFD3]'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <p className="font-bold text-sm text-[#1F2430]">{opt.text}</p>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
-                        opt.isTruth
-                          ? 'bg-[#047857] text-white'
-                          : 'bg-[#F5F3FF] text-[#5B21B6]'
-                      }`}
-                    >
-                      {opt.isTruth ? '★ REAL' : opt.authorName}
-                    </span>
+          <div className="space-y-3">
+            <StageCard
+              eyebrow={`${pub.artistName}'s Real Prompt`}
+              title={`"${pub.revealedRealPrompt}"`}
+              accentColor="#059669"
+              padding="compact"
+            >
+              <div className="space-y-2">
+                {pub.options.map((opt) => (
+                  <div
+                    key={opt.id}
+                    className={`p-3 rounded-xl border-2 ${
+                      opt.isTruth
+                        ? 'bg-[#ECFDF5] border-[#059669]'
+                        : 'bg-white border-[#E5DFD3]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <p className="font-bold text-sm text-[#1F2430]">{opt.text}</p>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                          opt.isTruth
+                            ? 'bg-[#047857] text-white'
+                            : 'bg-[#F5F3FF] text-[#5B21B6]'
+                        }`}
+                      >
+                        {opt.isTruth ? '★ REAL' : opt.authorName}
+                      </span>
+                    </div>
+                    {opt.voterNames && opt.voterNames.length > 0 && (
+                      <p className="mt-1 text-xs text-[#525B6E]">
+                        {opt.isTruth ? 'Spotted: ' : 'Fooled: '}
+                        <strong className="text-[#1F2430]">{opt.voterNames.join(', ')}</strong>
+                      </p>
+                    )}
                   </div>
-                  {opt.voterNames && opt.voterNames.length > 0 && (
-                    <p className="mt-1 text-xs text-[#525B6E]">
-                      {opt.isTruth ? 'Spotted: ' : 'Fooled: '}
-                      <strong className="text-[#1F2430]">{opt.voterNames.join(', ')}</strong>
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          </StageCard>
+                ))}
+              </div>
+            </StageCard>
+
+            {pub.revealScoreRows && pub.revealScoreRows.some((r) => r.totalDelta > 0) && (
+              <CompactScoreStrip
+                left="Earned"
+                items={pub.revealScoreRows
+                  .filter((r) => r.totalDelta > 0)
+                  .map((r) => ({
+                    label: r.playerName,
+                    value: `+${r.totalDelta}`,
+                    tone: 'emerald' as const,
+                    dotColor: getMarkerColor(r.colorId).hex,
+                  }))}
+              />
+            )}
+          </div>
         )}
       </div>
     );
@@ -998,13 +1014,13 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
         summary={[`${roster.length} Artists`, activePackLabel, 'Re-Deal']}
       >
         <ChoicePills
-          label="Prompt Pack"
+          label={`Prompt Pack (${DRAWFUL_PROMPTS.length} Prompts)`}
           size="sm"
           options={[
-            { value: 'all' as 'all' | DrawfulCategory, label: 'All Packs' },
+            { value: 'all' as 'all' | DrawfulCategory, label: `All Packs (${DRAWFUL_PROMPTS.length})` },
             ...DRAWFUL_CATEGORIES.map((cat) => ({
               value: cat.id as 'all' | DrawfulCategory,
-              label: cat.label,
+              label: `${cat.label} (${DRAWFUL_PROMPTS.filter((p) => p.category === cat.id).length})`,
             })),
           ]}
           value={categoryFilter}

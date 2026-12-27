@@ -105,8 +105,11 @@ function shuffleArray<T>(items: T[]): T[] {
   return copy;
 }
 
-function createBoard(size: CrossCluesGridSize): BoardState {
-  const picked = shuffleArray(CROSS_CLUES_WORDS).slice(0, size * 2);
+function createBoard(size: CrossCluesGridSize, presetWords?: string[]): BoardState {
+  const picked =
+    presetWords && presetWords.length === size * 2
+      ? presetWords
+      : shuffleArray(CROSS_CLUES_WORDS).slice(0, size * 2);
   const colWords = picked.slice(0, size);
   const rowWords = picked.slice(size, size * 2);
 
@@ -155,7 +158,25 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   const sync = useGameSync<CrossCluesPublicState, CrossCluesPrivateState>(game.id);
   const { addEntry } = useLeaderboard();
 
-  const [board, setBoard] = useState<BoardState>(() => createBoard(4));
+  const wordDeckRef = useRef<string[]>(shuffleArray(CROSS_CLUES_WORDS));
+  const wordCursorRef = useRef<number>(0);
+
+  const drawWordsForGrid = useCallback((size: CrossCluesGridSize): string[] => {
+    const needed = size * 2;
+    if (wordCursorRef.current + needed > wordDeckRef.current.length) {
+      wordDeckRef.current = shuffleArray(CROSS_CLUES_WORDS);
+      wordCursorRef.current = 0;
+    }
+    const slice = wordDeckRef.current.slice(wordCursorRef.current, wordCursorRef.current + needed);
+    wordCursorRef.current += needed;
+    return slice;
+  }, []);
+
+  const [board, setBoard] = useState<BoardState>(() => {
+    const initialWords = wordDeckRef.current.slice(0, 8);
+    wordCursorRef.current = 8;
+    return createBoard(4, initialWords);
+  });
   const [twoCardHand, setTwoCardHand] = useState<boolean>(
     () => players.length > 0 && players.length <= 3
   );
@@ -446,7 +467,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   );
 
   const startNewBoard = (size: CrossCluesGridSize) => {
-    setBoard(createBoard(size));
+    setBoard(createBoard(size, drawWordsForGrid(size)));
     setAssignments({});
     setLiveTimer(createInitialTimer(size));
     setSelectedCellCoord(null);
@@ -593,8 +614,12 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
               {COL_LETTERS[cIdx]}
             </span>
             <span
-              className={`w-full font-extrabold text-[#115E59] leading-tight break-words [overflow-wrap:anywhere] ${
-                fullscreen ? 'text-xs sm:text-base' : 'text-[10px] sm:text-xs'
+              className={`w-full font-extrabold text-[#115E59] leading-tight break-words ${
+                fullscreen
+                  ? 'text-xs sm:text-base'
+                  : viewSize === 5
+                    ? 'text-[9px] tracking-tight sm:text-xs'
+                    : 'text-[10px] sm:text-xs'
               }`}
             >
               {word}
@@ -618,8 +643,12 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
                 {rIdx + 1}
               </span>
               <span
-                className={`w-full font-extrabold text-[#92400E] leading-tight break-words [overflow-wrap:anywhere] ${
-                  fullscreen ? 'text-xs sm:text-base' : 'text-[10px] sm:text-xs'
+                className={`w-full font-extrabold text-[#92400E] leading-tight break-words ${
+                  fullscreen
+                    ? 'text-xs sm:text-base'
+                    : viewSize === 5
+                      ? 'text-[9px] tracking-tight sm:text-xs'
+                      : 'text-[10px] sm:text-xs'
                 }`}
               >
                 {rowWord}

@@ -21,7 +21,7 @@ export function getCoordinateLabel(index: number): string {
 }
 
 /**
- * 40 handcrafted 4x4 Topic Cards (640 tightly related words) for The Chameleon.
+ * 44 handcrafted 4x4 Topic Cards (704 tightly cohesive, equally recognizable words) for The Chameleon.
  */
 export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
   {
@@ -84,7 +84,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
     topic: 'Holidays & Celebrations',
     vibe: 'Everyday',
     words: [
-      'Christmas', 'Earth Day', 'Thanksgiving', 'New Year’s Eve',
+      'Christmas', 'Halloween', 'Thanksgiving', 'New Year’s Eve',
       'Valentine’s Day', 'Easter', '4th of July', 'St. Patrick’s Day',
       'Mother’s Day', 'Father’s Day', 'April Fools’', 'Hanukkah',
       'Lunar New Year', 'Cinco de Mayo', 'Groundhog Day', 'Diwali',
@@ -92,11 +92,11 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
   },
   {
     id: 'mythical-creatures',
-    topic: 'Storybook Creatures',
+    topic: 'Mythical Creatures',
     vibe: 'Play & Imagination',
     words: [
       'Dragon', 'Unicorn', 'Mermaid', 'Phoenix',
-      'Bigfoot', 'Jackalope', 'Garden Gnome', 'Centaur',
+      'Bigfoot', 'Werewolf', 'Vampire', 'Centaur',
       'Kraken', 'Griffin', 'Pegasus', 'Nessie',
       'Yeti', 'Leprechaun', 'Genie', 'Sphinx',
     ],
@@ -109,7 +109,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Toaster', 'Microwave', 'Blender', 'Coffee Maker',
       'Air Fryer', 'Waffle Iron', 'Dishwasher', 'Refrigerator',
       'Slow Cooker', 'Stand Mixer', 'Food Processor', 'Kettle',
-      'Ice Cream Maker', 'Espresso Machine', 'Rice Cooker', 'Oven',
+      'Ice Cream Maker', 'Juicer', 'Rice Cooker', 'Oven',
     ],
   },
   {
@@ -120,7 +120,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Vanilla', 'Chocolate', 'Strawberry', 'Mint Chip',
       'Cookies & Cream', 'Rocky Road', 'Butter Pecan', 'Cookie Dough',
       'Pistachio', 'Neapolitan', 'Coffee', 'Salted Caramel',
-      'Cotton Candy', 'Mango Sorbet', 'Peanut Butter', 'Birthday Cake',
+      'Cotton Candy', 'Black Cherry', 'Peanut Butter', 'Birthday Cake',
     ],
   },
   {
@@ -152,8 +152,8 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
     words: [
       'Paris', 'Tokyo', 'New York', 'London',
       'Rome', 'Sydney', 'Cairo', 'Rio de Janeiro',
-      'Kyoto', 'Venice', 'Hollywood', 'Amsterdam',
-      'Nashville', 'Honolulu', 'Reykjavik', 'Barcelona',
+      'Dubai', 'Athens', 'Istanbul', 'Amsterdam',
+      'Seoul', 'Mexico City', 'Reykjavik', 'Barcelona',
     ],
   },
   {
@@ -175,7 +175,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Spider-Man', 'Batman', 'Superman', 'Wonder Woman',
       'Iron Man', 'Captain America', 'Thor', 'Hulk',
       'Black Panther', 'The Flash', 'Aquaman', 'Wolverine',
-      'Doctor Strange', 'Ant-Man', 'Catwoman', 'Robin',
+      'Doctor Strange', 'Ant-Man', 'Black Widow', 'Green Lantern',
     ],
   },
   {
@@ -208,7 +208,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Math', 'History', 'Biology', 'Chemistry',
       'Art', 'Music', 'Geography', 'Gym Class',
       'Literature', 'Drama', 'Astronomy', 'Economics',
-      'Spanish', 'Computer Science', 'Physics', 'Woodshop',
+      'Psychology', 'Computer Science', 'Physics', 'Woodshop',
     ],
   },
   {
@@ -228,9 +228,9 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
     vibe: 'Food & Drink',
     words: [
       'Brownie', 'Cheesecake', 'Apple Pie', 'Cupcake',
-      'Tiramisu', 'Churros', 'Macaron', 'Creme Brulee',
-      'Banana Split', 'Chocolate Chip Cookie', 'Key Lime Pie', 'Fudge',
-      'Cannoli', 'Popsicle', 'Éclair', 'S’mores',
+      'Tiramisu', 'Churros', 'Macaron', 'Crème Brûlée',
+      'Banana Split', 'Sugar Cookie', 'Key Lime Pie', 'Fudge',
+      'Cannoli', 'Popsicle', 'Éclair', 'Gelato',
     ],
   },
   {
@@ -240,8 +240,8 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
     words: [
       'Eiffel Tower', 'Statue of Liberty', 'Great Wall', 'Pyramids of Giza',
       'Taj Mahal', 'Colosseum', 'Big Ben', 'Grand Canyon',
-      'Mount Rushmore', 'Golden Gate Bridge', 'Stonehenge', 'Machu Picchu',
-      'Sydney Opera House', 'Leaning Tower of Pisa', 'Niagara Falls', 'Mount Everest',
+      'Mount Rushmore', 'Golden Gate', 'Stonehenge', 'Machu Picchu',
+      'Sydney Opera', 'Tower of Pisa', 'Niagara Falls', 'Mount Everest',
     ],
   },
   {
@@ -263,7 +263,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Mickey Mouse', 'SpongeBob', 'Bugs Bunny', 'Scooby-Doo',
       'Snoopy', 'Pikachu', 'Garfield', 'Winnie the Pooh',
       'Homer Simpson', 'Tom & Jerry', 'Popeye', 'Kermit the Frog',
-      'Pink Panther', 'Donald Duck', 'Doraemon', 'Fred Flintstone',
+      'Pink Panther', 'Donald Duck', 'Hello Kitty', 'Fred Flintstone',
     ],
   },
   {
@@ -285,7 +285,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Shark', 'Whale', 'Jellyfish', 'Starfish',
       'Seahorse', 'Lobster', 'Sea Turtle', 'Clownfish',
       'Stingray', 'Squid', 'Walrus', 'Narwhal',
-      'Coral Reef', 'Pufferfish', 'Swordfish', 'Hermit Crab',
+      'Sea Otter', 'Pufferfish', 'Swordfish', 'Hermit Crab',
     ],
   },
   {
@@ -307,7 +307,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Knitting', 'Gardening', 'Photography', 'Baking',
       'Pottery', 'Birdwatching', 'Origami', 'Woodworking',
       'Jigsaw Puzzles', 'Calligraphy', 'Scrapbooking', 'Stargazing',
-      'Painting', 'Fishing', 'Geocaching', 'Beekeeping',
+      'Painting', 'Fishing', 'Tie-Dye', 'Beekeeping',
     ],
   },
   {
@@ -351,7 +351,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Jazz', 'Country', 'Rock & Roll', 'Classical',
       'Hip-Hop', 'Disco', 'Reggae', 'Opera',
       'Heavy Metal', 'Pop', 'Bluegrass', 'Salsa',
-      'Blues', 'Broadway', 'Punk', 'K-Pop',
+      'Blues', 'Funk', 'Punk', 'K-Pop',
     ],
   },
   {
@@ -373,7 +373,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Lemonade', 'Hot Chocolate', 'Root Beer', 'Green Tea',
       'Espresso', 'Milkshake', 'Apple Cider', 'Smoothie',
       'Orange Juice', 'Ginger Ale', 'Matcha Latte', 'Iced Tea',
-      'Sparkling Water', 'Eggnog', 'Chai', 'Punch',
+      'Sparkling Water', 'Eggnog', 'Chai', 'Boba Tea',
     ],
   },
   {
@@ -393,9 +393,9 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
     vibe: 'Pop Culture',
     words: [
       'Super Mario', 'Pac-Man', 'Tetris', 'Minecraft',
-      'Zelda', 'Pokémon', 'Mario Kart', 'Sonic',
+      'Zelda', 'Pokémon', 'Pong', 'Sonic',
       'Donkey Kong', 'Space Invaders', 'Animal Crossing', 'Fortnite',
-      'Street Fighter', 'Frogger', 'Wii Sports', 'SimCity',
+      'Street Fighter', 'Frogger', 'Wii Sports', 'The Sims',
     ],
   },
   {
@@ -425,7 +425,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
     topic: 'Around the House',
     vibe: 'Everyday',
     words: [
-      'Sofa', 'Bookshelf', 'Chandelier', 'Hammock',
+      'Sofa', 'Bookshelf', 'Chandelier', 'Dresser',
       'Fireplace', 'Bathtub', 'Bunk Bed', 'Rocking Chair',
       'Dining Table', 'Doorbell', 'Ceiling Fan', 'Window Blinds',
       'Beanbag', 'Mirror', 'Doormat', 'Grandfather Clock',
@@ -439,7 +439,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Beach Resort', 'Ski Lodge', 'Cruise Ship', 'Theme Park',
       'National Park', 'Road Trip', 'Mountain Cabin', 'Safari',
       'Island Villa', 'Campground', 'Water Park', 'Lake House',
-      'Big City Tour', 'Dude Ranch', 'Treehouse Hotel', 'Train Journey',
+      'Big City Tour', 'Spa Retreat', 'Treehouse Hotel', 'Train Journey',
     ],
   },
   {
@@ -449,7 +449,7 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
     words: [
       'The Beatles', 'Elvis Presley', 'Taylor Swift', 'Michael Jackson',
       'Queen', 'Beyoncé', 'Elton John', 'Dolly Parton',
-      'Mozart', 'Bob Marley', 'Stevie Wonder', 'ABBA',
+      'Madonna', 'Bob Marley', 'Stevie Wonder', 'ABBA',
       'Frank Sinatra', 'Whitney Houston', 'Johnny Cash', 'Prince',
     ],
   },
@@ -461,7 +461,51 @@ export const CHAMELEON_TOPIC_CARDS: ChameleonTopicCard[] = [
       'Cheeseburger', 'French Fries', 'Tacos', 'Chicken Nuggets',
       'Hot Dog', 'Onion Rings', 'Milkshake', 'Sub Sandwich',
       'Fried Chicken', 'Burrito', 'Corn Dog', 'Grilled Cheese',
-      'Mac & Cheese', 'Soft Pretzel', 'Chili Dog', 'Mozzarella Sticks',
+      'Mac & Cheese', 'Soft Pretzel', 'Chicken Wings', 'Mozzarella Sticks',
+    ],
+  },
+  {
+    id: 'movie-genres',
+    topic: 'Movie Genres',
+    vibe: 'Pop Culture',
+    words: [
+      'Action', 'Comedy', 'Horror', 'Romance',
+      'Sci-Fi', 'Fantasy', 'Western', 'Musical',
+      'Documentary', 'Thriller', 'Mystery', 'Animation',
+      'Superhero', 'Rom-Com', 'Disaster', 'Heist',
+    ],
+  },
+  {
+    id: 'fictional-duos',
+    topic: 'Fictional Duos',
+    vibe: 'Pop Culture',
+    words: [
+      'Batman & Robin', 'Tom & Jerry', 'Mario & Luigi', 'Sherlock & Watson',
+      'Romeo & Juliet', 'Buzz & Woody', 'Bert & Ernie', 'Shrek & Donkey',
+      'Mickey & Minnie', 'Lilo & Stitch', 'Scooby & Shaggy', 'Timon & Pumbaa',
+      'Han & Chewie', 'SpongeBob & Patrick', 'Wallace & Gromit', 'Winnie & Piglet',
+    ],
+  },
+  {
+    id: 'great-inventions',
+    topic: 'Great Inventions',
+    vibe: 'Everyday',
+    words: [
+      'Wheel', 'Light Bulb', 'Compass', 'Printing Press',
+      'Telephone', 'Airplane', 'Television', 'Internet',
+      'Camera', 'Microwave', 'Refrigerator', 'Telescope',
+      'Clock', 'Steam Engine', 'Battery', 'GPS',
+    ],
+  },
+  {
+    id: 'at-the-carnival',
+    topic: 'At the Carnival',
+    vibe: 'Play & Imagination',
+    words: [
+      'Ferris Wheel', 'Roller Coaster', 'Cotton Candy', 'Funnel Cake',
+      'Bumper Cars', 'Carousel', 'Dunk Tank', 'Ring Toss',
+      'Haunted House', 'Clown', 'Popcorn', 'Magic Show',
+      'Mirror Maze', 'Balloon Animal', 'Corn Dog', 'Fireworks',
     ],
   },
 ];

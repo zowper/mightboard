@@ -575,7 +575,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
             <p className="text-xs font-bold uppercase tracking-widest text-[#6B7280] mb-3">
               {pub.judgeName} asks the table:
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] leading-snug">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] leading-snug break-words">
               &ldquo;{pub.prompt.text}&rdquo;
             </h2>
           </div>
@@ -955,7 +955,12 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
   };
 
   const nextPrompt = (advanceJudge = false) => {
-    setDeckIdx((i) => i + 1);
+    if (deckIdx + 1 >= filteredDeck.length) {
+      setDeck(shufflePrompts(SAY_ANYTHING_PROMPTS));
+      setDeckIdx(0);
+    } else {
+      setDeckIdx((i) => i + 1);
+    }
     setRound((r) => r + 1);
     if (advanceJudge && activeRoster.length > 0) {
       setJudgeIndex((j) => (j + 1) % activeRoster.length);
@@ -1212,7 +1217,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
             <p className="text-[11px] font-bold uppercase tracking-widest text-[#6B7280] mb-2">
               {judgePlayer ? `${judgePlayer.name} asks:` : 'Judge reads aloud:'}
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] leading-snug">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] leading-snug break-words">
               &ldquo;{currentPrompt.text}&rdquo;
             </h2>
           </div>
@@ -1607,7 +1612,9 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
         label="Options"
         summary={[
           isCoop ? 'Co-op' : 'Classic',
-          vibeFilter === 'all' ? 'All Vibes' : vibeMeta.label,
+          vibeFilter === 'all'
+            ? `All (${SAY_ANYTHING_PROMPTS.length})`
+            : `${vibeMeta.label} (${filteredDeck.length})`,
         ]}
       >
         <ChoicePills<SayAnythingPlayMode>

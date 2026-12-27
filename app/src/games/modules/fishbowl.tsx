@@ -42,6 +42,7 @@ type FishbowlPhase = 'builder' | 'ready' | 'playing' | 'carryover' | 'turn-over'
 interface BowlSlip {
   id: string;
   text: string;
+  category?: string;
   authorId?: string;
 }
 
@@ -75,6 +76,7 @@ interface FishbowlPrivateState {
   isActiveClueGiver: boolean;
   /** STRICT ZERO-LEAK: ONLY sent to the active Clue-Giver while playing! */
   activeSlipText: string | null;
+  activeSlipCategory?: string | null;
   mySubmittedCount: number;
 }
 
@@ -225,19 +227,28 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
     sync.members.find((m) => m.id === effectiveClueGiverId)?.name ??
     (activeTeam === 'coral' ? 'Team Coral Player' : 'Team Cobalt Player');
 
-  const addSlipToBowl = useCallback((rawText: string, authorId?: string) => {
+  const addSlipToBowl = useCallback((rawText: string, authorId?: string): 'added' | 'duplicate' | 'empty' => {
     const clean = rawText.trim();
-    if (!clean) return false;
-    setMasterBowl((prev) => [
-      ...prev,
-      {
-        id: `slip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        text: clean,
-        authorId,
-      },
-    ]);
+    if (!clean) return 'empty';
+    const lower = clean.toLowerCase();
+    let isDup = false;
+    setMasterBowl((prev) => {
+      if (prev.some((s) => s.text.trim().toLowerCase() === lower)) {
+        isDup = true;
+        return prev;
+      }
+      return [
+        ...prev,
+        {
+          id: `slip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          text: clean,
+          authorId,
+        },
+      ];
+    });
+    if (isDup) return 'duplicate';
     playClick(soundRef.current);
-    return true;
+    return 'added';
   }, []);
 
   const buildToppedUpBowl = (current: BowlSlip[], targetCount: number): BowlSlip[] => {
@@ -250,6 +261,7 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
     const additions: BowlSlip[] = curatedPool.slice(0, needed).map((p) => ({
       id: `curated-${p.id}-${Date.now()}`,
       text: p.text,
+      category: p.category,
     }));
     return [...current, ...additions];
   };
@@ -426,6 +438,8 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
       privateByMemberId[m.id] = {
         isActiveClueGiver: isGiver,
         activeSlipText: phase === 'playing' && isGiver && activeSlip ? activeSlip.text : null,
+        activeSlipCategory:
+          phase === 'playing' && isGiver && activeSlip ? (activeSlip.category ?? null) : null,
         mySubmittedCount: myCount,
       };
     });
@@ -618,7 +632,12 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
 
               {amGiver && priv?.activeSlipText ? (
                 <div className="space-y-3">
-                  <div className="whiteboard-frame rounded-2xl p-6">
+                  <div className="whiteboard-frame rounded-2xl p-6 space-y-1.5">
+                    {priv.activeSlipCategory && (
+                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3]">
+                        {priv.activeSlipCategory}
+                      </span>
+                    )}
                     <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] break-words">
                       {priv.activeSlipText}
                     </h2>
@@ -701,7 +720,13 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
 
   const handleHostAddSlip = (e: React.FormEvent) => {
     e.preventDefault();
-    if (addSlipToBowl(customPromptInput, sync.me?.id)) {
+    const clean = customPromptInput.trim();
+    if (!clean) return;
+    if (masterBowl.some((s) => s.text.trim().toLowerCase() === clean.toLowerCase())) {
+      setJustAddedToast('That slip is already in the bowl!');
+      return;
+    }
+    if (addSlipToBowl(clean, sync.me?.id) === 'added') {
       setCustomPromptInput('');
       setJustAddedToast('Added secret slip to bowl!');
     }
@@ -769,8 +794,8 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
             title="Fill the Fishbowl"
             hint={
               sync.isLiveRoom
-                ? 'Quick-start with curated slips or let guests toss secret slips.'
-                : 'Same bowl for Describe It → Charades → One Word.'
+                ? `Quick-start from ${FISHBOWL_PROMPTS.length} curated slips or let guests toss secret slips.`
+                : `Same bowl for Describe It → Charades → One Word (${FISHBOWL_PROMPTS.length} curated prompts ready).`
             }
             accentColor={game.accentColor}
           >
@@ -946,10 +971,17 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
 
                 {hostIsClueGiver && activeSlip ? (
                   <div className="space-y-4">
-                    <div className="whiteboard-frame rounded-2xl p-7 sm:p-9">
-                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280] mb-1">
-                        {rMeta.title}
-                      </p>
+                    <div className="whiteboard-frame rounded-2xl p-7 sm:p-9 space-y-1.5">
+                      <div className="flex items-center justify-center gap-2 flex-wrap">
+                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
+                          {rMeta.title}
+                        </p>
+                        {activeSlip.category && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3]">
+                            {activeSlip.category}
+                          </span>
+                        )}
+                      </div>
                       <h2 className="font-display text-3xl sm:text-5xl font-extrabold text-[#1F2430] break-words">
                         {activeSlip.text}
                       </h2>

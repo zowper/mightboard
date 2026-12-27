@@ -272,7 +272,10 @@ const CATEGORIES = [
 
 const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({
   value: c,
-  label: c === 'All' ? `All (${WITS_AND_WAGERS_QUESTIONS.length})` : c,
+  label:
+    c === 'All'
+      ? `All (${WITS_AND_WAGERS_QUESTIONS.length})`
+      : `${c} (${WITS_AND_WAGERS_QUESTIONS.filter((q) => q.category === c).length})`,
 }));
 
 const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
@@ -964,8 +967,15 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               Verified Answer
             </span>
             <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] mt-0.5 tabular-nums">
-              {formatNumber(viewRevealedAnswer, viewUnit === 'year')}{' '}
-              {viewUnit && <span className="text-base font-sans font-bold text-[#047857]">{viewUnit}</span>}
+              {formatNumber(viewRevealedAnswer, viewUnit === 'year')}
+              {viewUnit === '%' ? (
+                <span className="text-2xl sm:text-3xl font-bold text-[#047857]">%</span>
+              ) : viewUnit && viewUnit !== 'year' ? (
+                <>
+                  {' '}
+                  <span className="text-base font-sans font-bold text-[#047857]">{viewUnit}</span>
+                </>
+              ) : null}
             </div>
             {viewRevealedFact && (
               <p className="mt-1.5 text-xs text-[#1F2430] inline-flex items-start gap-1">
@@ -1390,11 +1400,11 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                     <div>
                       <div className="flex items-center justify-between gap-1">
                         {slot.isAllTooHigh ? (
-                          <span className="font-display text-xs sm:text-sm font-extrabold text-[#9F1239] leading-tight truncate">
+                          <span className="font-display text-xs sm:text-sm font-extrabold text-[#9F1239] leading-tight">
                             ALL TOO HIGH
                           </span>
                         ) : (
-                          <span className="font-display text-lg sm:text-xl font-extrabold text-[#1F2430] tabular-nums leading-tight truncate">
+                          <span className="font-display text-base sm:text-xl font-extrabold text-[#1F2430] tabular-nums leading-tight break-all">
                             {formatNumber(slot.value!, viewUnit === 'year')}
                           </span>
                         )}
@@ -1600,7 +1610,15 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 <span className="font-bold text-[#1F2430] truncate">
                   Rd {h.round}: {h.chosenSlotLabel}
                 </span>
-                <span className="font-extrabold tabular-nums shrink-0 text-[#047857]">
+                <span
+                  className={`font-extrabold tabular-nums shrink-0 ${
+                    h.netDelta < 0
+                      ? 'text-[#BE123C]'
+                      : h.netDelta > 0
+                        ? 'text-[#047857]'
+                        : 'text-[#525B6E]'
+                  }`}
+                >
                   {h.netDelta > 0 ? `+${h.netDelta}` : h.netDelta} ({h.bankrollAfter})
                 </span>
               </div>

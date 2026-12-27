@@ -100,7 +100,7 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'forest',
     categoryLabel: 'Forest Edict',
     title: 'Sentinel Woods',
-    scoringRule: 'Earn 1 ★ for each Forest square drawn along the outer border edge of your map.',
+    scoringRule: 'Earn 1 ★ for each Forest square drawn along the outer border edge of your map (corners count once).',
     tip: 'Hug the 4 outer edges early before storms or villages block your borders!',
   },
   {
@@ -116,15 +116,15 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'forest',
     categoryLabel: 'Forest Edict',
     title: 'Deepwood Canopy',
-    scoringRule: 'Earn 1 ★ for each Forest square completely surrounded on all 4 orthogonal sides (by filled squares or map edges).',
-    tip: 'Tuck Forests into corners or pack other terrains snugly around them.',
+    scoringRule: 'Earn 1 ★ for each Forest square completely surrounded on all 4 sides (up, down, left, right) by filled squares or map edges.',
+    tip: 'Tuck Forests into corners or pack other terrains snugly around them — Mountains and Storms count as filled!',
   },
   {
     id: 'forest-treetop',
     category: 'forest',
     categoryLabel: 'Forest Edict',
     title: 'Whispering Trail',
-    scoringRule: 'Earn 3 ★ for each Mountain peak connected to at least one OTHER Mountain peak by a continuous Forest cluster.',
+    scoringRule: 'Earn 3 ★ for each Mountain peak connected to at least one OTHER Mountain peak via a continuous orthogonally linked Forest cluster (e.g., 2 linked peaks = 6 ★, 3 = 9 ★).',
     tip: 'Bridge two or more Mountain peaks with a single winding ribbon of emerald trees!',
   },
 
@@ -134,7 +134,7 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'water-farm',
     categoryLabel: 'Water & Farm Edict',
     title: 'Canal Lake',
-    scoringRule: 'Earn 1 ★ for each Water square adjacent to a Farm, AND 1 ★ for each Farm square adjacent to Water.',
+    scoringRule: 'Earn 1 ★ for each Water square sharing a side with a Farm, AND 1 ★ for each Farm square sharing a side with Water (each square scores at most 1 ★).',
     tip: 'Alternate long strips of Water and Farm side-by-side for double-counted stars!',
   },
   {
@@ -142,7 +142,7 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'water-farm',
     categoryLabel: 'Water & Farm Edict',
     title: 'Mages’ Valley',
-    scoringRule: 'Earn 2 ★ for each Water square orthogonally adjacent to a Mountain, and 1 ★ for each Farm square adjacent to a Mountain.',
+    scoringRule: 'Earn 2 ★ for each Water square sharing a side with a Mountain, and 1 ★ for each Farm square sharing a side with a Mountain.',
     tip: 'Claim the 4 spaces touching each Mountain peak with Water first — and collect the Mountain Coin too!',
   },
   {
@@ -150,7 +150,7 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'water-farm',
     categoryLabel: 'Water & Farm Edict',
     title: 'Sunlit Irrigation',
-    scoringRule: 'Earn 3 ★ for each horizontal row that contains BOTH at least one Farm square and at least one Water square.',
+    scoringRule: 'Earn 2 ★ for each horizontal row that contains BOTH at least one Farm square and at least one Water square.',
     tip: 'Vertical shapes shine here — a tall 3-square strip can irrigate 3 rows in one turn!',
   },
   {
@@ -158,7 +158,7 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'water-farm',
     categoryLabel: 'Water & Farm Edict',
     title: 'Shoreside Expanse',
-    scoringRule: 'Earn 3 ★ for each Farm cluster NOT touching Water or a map edge, AND 3 ★ for each Water cluster NOT touching Farm or a map edge.',
+    scoringRule: 'Earn 3 ★ for each separate Farm cluster NOT touching Water or a map edge, AND 3 ★ for each Water cluster NOT touching Farm or a map edge (1-square clusters count!).',
     tip: 'Keep small tidy inland ponds and orchards tucked inside the middle of your kingdom.',
   },
 
@@ -168,7 +168,7 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'village',
     categoryLabel: 'Village Edict',
     title: 'Wildholds',
-    scoringRule: 'Earn 8 ★ for each separate Village cluster containing 6 or more connected Village squares.',
+    scoringRule: 'Earn 8 ★ for each separate Village cluster containing 6 or more orthogonally connected Village squares (diagonal corners do not connect).',
     tip: 'Stop expanding a Village right at 6 squares, then start a second 6-square town elsewhere!',
   },
   {
@@ -176,7 +176,7 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'village',
     categoryLabel: 'Village Edict',
     title: 'Greengold Plains',
-    scoringRule: 'Earn 3 ★ for each Village cluster orthogonally touching 3 or more different terrain types (Forest, Farm, Water, or Mountain).',
+    scoringRule: 'Earn 3 ★ for each separate Village cluster sharing a side with 3 or more different terrain types (Forest, Farm, Water, Mountain, or Storm).',
     tip: 'Even tiny 1- or 2-square hamlets score a full 3 ★ if wedged at a crossroads of terrains!',
   },
   {
@@ -184,7 +184,7 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'village',
     categoryLabel: 'Village Edict',
     title: 'Great City',
-    scoringRule: 'Earn 1 ★ for each square in your single LARGEST Village cluster that does NOT orthogonally touch any Mountain.',
+    scoringRule: 'Earn 1 ★ for each square in your single LARGEST Village cluster that does NOT share a side with any Mountain.',
     tip: 'Leave a 1-square buffer around Mountain peaks while growing one sprawling metropolis.',
   },
   {
@@ -192,7 +192,7 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'village',
     categoryLabel: 'Village Edict',
     title: 'Shieldgate',
-    scoringRule: 'Earn 2 ★ for each square in your SECOND-largest Village cluster (if two tie for largest, one counts as second!).',
+    scoringRule: 'Earn 2 ★ for each square in your SECOND-largest Village cluster (requires 2+ separate clusters; if two tie for largest, one counts as second!).',
     tip: 'Build two twin cities of equal size so every square pays out double!',
   },
 
@@ -202,15 +202,15 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'geometry',
     categoryLabel: 'Geometry Edict',
     title: 'Borderlands',
-    scoringRule: 'Earn 6 ★ for each completely filled row AND 6 ★ for each completely filled column (no empty spaces left).',
-    tip: 'Mountains and Storms count as filled squares — aim to complete rows that already contain Mountains!',
+    scoringRule: 'Earn 6 ★ for each completely filled row AND 6 ★ for each completely filled column (no empty squares left; Mountains & Storms count as filled).',
+    tip: 'Aim to finish rows and columns that already have Mountains or Storms inside them!',
   },
   {
     id: 'geo-barony',
     category: 'geometry',
     categoryLabel: 'Geometry Edict',
     title: 'Lost Barony',
-    scoringRule: 'Find the largest solid filled square block (e.g., 3×3 or 4×4) on your map: earn 3 ★ per square along ONE side.',
+    scoringRule: 'Find the largest solid filled square block (e.g., 3×3 or 4×4; Mountains & Storms count as filled): earn 3 ★ per square along ONE side.',
     tip: 'A solid 4×4 block scores 12 ★, and a 5×5 block scores 15 ★ — patch interior gaps early!',
   },
   {
@@ -218,16 +218,16 @@ export const CARTOGRAPHERS_EDICTS: readonly RoyalEdict[] = [
     category: 'geometry',
     categoryLabel: 'Geometry Edict',
     title: 'The Broken Road',
-    scoringRule: 'Earn 3 ★ for each complete unbroken diagonal of filled squares running from the left edge to the bottom edge.',
-    tip: 'Start with the short 2- and 3-square corner diagonals in the bottom-left for quick stars!',
+    scoringRule: 'Earn 3 ★ for each complete unbroken diagonal of filled squares sloping down-right (↘) from the left edge to the bottom edge (the bottom-left corner alone counts!).',
+    tip: 'Start with the short 1-, 2-, and 3-square corner diagonals in the bottom-left for quick stars!',
   },
   {
     id: 'geo-cauldrons',
     category: 'geometry',
     categoryLabel: 'Geometry Edict',
     title: 'Hidden Courtyards',
-    scoringRule: 'Earn 1 ★ for each EMPTY square completely enclosed on all 4 orthogonal sides by filled squares or map edges.',
-    tip: 'Checkerboard single-square pockets carefully — just don’t leave empty gaps next to a Storm!',
+    scoringRule: 'Earn 1 ★ for each EMPTY square completely enclosed on all 4 sides (up, down, left, right) by filled squares or map edges.',
+    tip: 'Checkerboard single-square pockets carefully — just never leave empty gaps next to a Storm (−1 ★)!',
   },
 ] as const;
 
@@ -455,7 +455,7 @@ export const CARTOGRAPHERS_CARDS: readonly ExploreCard[] = [
     shapes: [
       { label: 'Temple Wild Mark', cells: [[0, 0]] },
     ],
-    flavor: 'Time 0! Draw the NEXT Explore card so it covers a Temple star (✦) on your map — or if none fit, draw any single 1×1 wild terrain square!',
+    flavor: 'Time 0 — Flip the next card immediately! Draw the next Explore shape so it overlaps an empty Temple star (✦). If no shape fits on a Temple, draw any single 1×1 wild terrain square anywhere!',
   },
   {
     id: 'temple-starlight',
@@ -466,7 +466,7 @@ export const CARTOGRAPHERS_CARDS: readonly ExploreCard[] = [
     shapes: [
       { label: 'Shrine Wild Mark', cells: [[0, 0]] },
     ],
-    flavor: 'Time 0! Overlap a Temple star (✦) with the very next Explore shape — or claim any 1×1 wild terrain square if blocked!',
+    flavor: 'Time 0 — Flip the next card immediately! The next Explore shape must cover an empty Temple star (✦) — or if blocked, claim any 1×1 wild terrain square!',
   },
 
   // 4 Cozy Family-Friendly Mischievous Storm Cards (Pass Whiteboards Left/Right!)
@@ -480,7 +480,7 @@ export const CARTOGRAPHERS_CARDS: readonly ExploreCard[] = [
       { label: 'Diagonal Squall', cells: [[0, 0], [1, 1], [2, 2]] },
     ],
     passDirection: 'left',
-    flavor: 'Pass whiteboards LEFT! Draw this playful storm swirl on your neighbor’s map. Each empty space touching a storm costs −1 ★ at season end!',
+    flavor: 'Pass whiteboards LEFT! Draw this 3-tile diagonal storm on your neighbor’s empty squares (rotate/flip freely). At season end, each empty space sharing a side with any storm costs −1 ★ (counted once per empty space)!',
   },
   {
     id: 'storm-cloudburst',
@@ -492,7 +492,7 @@ export const CARTOGRAPHERS_CARDS: readonly ExploreCard[] = [
       { label: '2×2 Tempest', cells: [[0, 0], [0, 1], [1, 0], [1, 1]] },
     ],
     passDirection: 'right',
-    flavor: 'Pass whiteboards RIGHT! Draw this bouncy 2×2 storm cloud anywhere empty on your neighbor’s map (−1 ★ per empty adjacent edge).',
+    flavor: 'Pass whiteboards RIGHT! Draw this 2×2 storm cloud anywhere empty on your neighbor’s map (if it cannot fit, they draw a 1×1 storm anywhere). Empty spaces touching a storm cost −1 ★ once each at season end.',
   },
   {
     id: 'storm-zephyr',
@@ -504,7 +504,7 @@ export const CARTOGRAPHERS_CARDS: readonly ExploreCard[] = [
       { label: 'U-Shaped Gust', cells: [[0, 0], [0, 2], [1, 0], [1, 1], [1, 2]] },
     ],
     passDirection: 'left',
-    flavor: 'Pass whiteboards LEFT! Sketch this breezy U-shaped swirl onto your neighbor’s kingdom — they can still patch around it to cancel penalties!',
+    flavor: 'Pass whiteboards LEFT! Sketch this breezy U-shaped swirl onto your neighbor’s empty squares — they can still fill around it later to cancel the −1 ★ empty-space penalties!',
   },
   {
     id: 'storm-cyclone',
@@ -516,7 +516,7 @@ export const CARTOGRAPHERS_CARDS: readonly ExploreCard[] = [
       { label: 'T-Swirl', cells: [[0, 0], [0, 1], [0, 2], [1, 1]] },
     ],
     passDirection: 'right',
-    flavor: 'Pass whiteboards RIGHT! Drop this mischievous T-shaped swirl onto your neighbor’s empty squares!',
+    flavor: 'Pass whiteboards RIGHT! Drop this mischievous T-shaped swirl onto your neighbor’s empty squares (−1 ★ per empty adjacent square at season end, counted once each).',
   },
 ] as const;
 

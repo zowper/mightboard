@@ -134,6 +134,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
   const [soloStep, setSoloStep] = useState<0 | 1 | 2>(0); // 0=Pick 1-5, 1=Reveal Word, 2=Score
   const [curtainMode, setCurtainMode] = useState<'tap' | 'hold'>('tap');
   const [hideLiveClueCard, setHideLiveClueCard] = useState(false);
+  const [showStep3Word, setShowStep3Word] = useState(false);
   const [savedToLeaderboard, setSavedToLeaderboard] = useState(false);
 
   const [score, setScore] = useState(0);
@@ -390,6 +391,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
     setSlots(nextSlots);
     setPhase('picking');
     setSoloStep(0);
+    setShowStep3Word(false);
     setHistory((prev) => [
       {
         roundNumber: prev.length + 1,
@@ -443,6 +445,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
     setSelectedNum(1);
     setPhase('picking');
     setSoloStep(0);
+    setShowStep3Word(false);
     setSavedToLeaderboard(false);
     setCardCursor((c) => advanceCursor(c));
     playChime(soundEnabled);
@@ -474,6 +477,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
     setCardCursor((c) => advanceCursor(c));
     setPhase('picking');
     setSoloStep(0);
+    setShowStep3Word(false);
     playClick(soundEnabled);
   };
 
@@ -760,7 +764,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
                       </div>
                     ) : (
                       <div className="text-center py-2 space-y-3">
-                        <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] tracking-tight">
+                        <div className="font-display text-3xl sm:text-5xl font-extrabold text-[#1F2430] tracking-tight break-words">
                           {myLivePrivate.chosenWord}
                         </div>
                         <button
@@ -808,7 +812,7 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
                   resetKey={`${cardCursor}-${selectedNum}`}
                 >
                   <div className="text-center py-2 space-y-3">
-                    <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] tracking-tight">
+                    <div className="font-display text-3xl sm:text-5xl font-extrabold text-[#1F2430] tracking-tight break-words">
                       {activeWord}
                     </div>
                     <button
@@ -849,9 +853,25 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
               title={
                 sync.isLiveRoom && viewRevealedWord
                   ? viewRevealedWord
-                  : 'Record the Guesser’s Result'
+                  : !sync.isLiveRoom && showStep3Word
+                    ? activeWord
+                    : 'Record the Guesser’s Result'
               }
               accentColor="#059669"
+              headerAction={
+                !sync.isLiveRoom ? (
+                  <SecondaryButton
+                    size="sm"
+                    icon={showStep3Word ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    onClick={() => {
+                      setShowStep3Word((v) => !v);
+                      playClick(soundEnabled);
+                    }}
+                  >
+                    {showStep3Word ? 'Hide Word' : 'Reveal Word'}
+                  </SecondaryButton>
+                ) : undefined
+              }
             >
               {!sync.isGuest ? (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">

@@ -1130,7 +1130,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                         {item.text}
                       </div>
                       <span
-                        className="inline-block mt-0.5 px-2 py-0.2 rounded-full text-[10px] font-extrabold"
+                        className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold"
                         style={{ backgroundColor: deckMeta.badgeBg, color: deckMeta.badgeText }}
                       >
                         {deckMeta.label}
@@ -1700,12 +1700,13 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
               {(Object.keys(TELESTRATIONS_DECK_META) as TelestrationsDeckId[]).map((deckId) => {
                 const meta = TELESTRATIONS_DECK_META[deckId];
                 const active = selectedDecks.includes(deckId);
+                const deckCount = TELESTRATIONS_PROMPTS.filter((p) => p.deck === deckId).length;
                 return (
                   <button
                     key={deckId}
                     type="button"
                     onClick={() => toggleDeck(deckId)}
-                    className={`px-2.5 py-2 rounded-xl border-2 text-left text-xs font-extrabold transition ${
+                    className={`px-2.5 py-2 rounded-xl border-2 text-left text-xs font-extrabold transition flex items-center justify-between gap-1 ${
                       active ? '' : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#525B6E]'
                     }`}
                     style={
@@ -1714,7 +1715,8 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
                         : undefined
                     }
                   >
-                    {meta.label}
+                    <span className="truncate">{meta.label}</span>
+                    <span className="text-[10px] opacity-75 shrink-0 tabular-nums">{deckCount}</span>
                   </button>
                 );
               })}

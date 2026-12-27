@@ -1141,7 +1141,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               }`}
             >
               {clue ? (
-                <span className="font-mono text-xs font-extrabold tracking-wider truncate">
+                <span className="font-mono text-xs font-extrabold tracking-wider break-all leading-tight">
                   {clue.status === 'guess-miss' ? (
                     <>
                       <span className="text-[#047857]">{clue.letters}</span>
@@ -1719,7 +1719,12 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         )}
 
         {pub.isGuessingObject && (
-          <StageCard title="Spelling Secret Object" accentColor="#047857" padding="compact">
+          <StageCard
+            title="Spelling Secret Object"
+            hint="Spell 1 letter at a time — spaces & hyphens are skipped automatically."
+            accentColor="#047857"
+            padding="compact"
+          >
             <div className="space-y-3">
               <div className="whiteboard-frame rounded-xl p-4 min-h-[60px] flex flex-wrap items-center justify-center gap-1.5">
                 {pub.liveGuessPrefix.length === 0 ? (
@@ -2532,7 +2537,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 : '⭐ Star Team Guess'
           }
           title="Spell the Secret Object"
-          hint="Type 1 letter at a time — right gets a tap, wrong ends the turn."
+          hint="Type 1 letter at a time — right gets a tap, wrong ends the turn (spaces & hyphens auto-skipped)."
           accentColor="#047857"
           padding="compact"
         >

@@ -261,8 +261,17 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
     playClick(soundEnabled);
   };
 
+  const advanceDeck = () => {
+    if (deckIdx + 1 >= filteredDeck.length) {
+      setDeck(shuffleBlueprints(MINUTE_BLUEPRINTS));
+      setDeckIdx(0);
+    } else {
+      setDeckIdx((i) => i + 1);
+    }
+  };
+
   const nextBlueprint = () => {
-    setDeckIdx((i) => i + 1);
+    advanceDeck();
     setTimerRunning(false);
     setSecondsLeft(CLOCK_SECONDS);
     setTurnStep('ready');
@@ -322,7 +331,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
     }
 
     setActiveTeam((t) => (t === 1 ? 2 : 1));
-    setDeckIdx((i) => i + 1);
+    advanceDeck();
     setSecondsLeft(CLOCK_SECONDS);
     setTurnStep('ready');
   };
@@ -342,7 +351,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
         },
         ...prev,
       ]);
-      setDeckIdx((i) => i + 1);
+      advanceDeck();
       setSecondsLeft(CLOCK_SECONDS);
       playChime(soundEnabled);
     } else {
@@ -359,7 +368,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
         ...prev,
       ]);
       if (advanceCardOnFail) {
-        setDeckIdx((i) => i + 1);
+        advanceDeck();
       }
       setSecondsLeft(CLOCK_SECONDS);
       playBuzzer(soundEnabled);
@@ -383,7 +392,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
       setCoopSynced(false);
     }
     setHistory([]);
-    setDeckIdx((i) => i + 1);
+    advanceDeck();
     playChime(soundEnabled);
   };
 
@@ -548,12 +557,22 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
           }
         >
           <div className="space-y-2.5 text-sm">
-            <span
-              className="inline-block px-2.5 py-0.5 rounded-full text-xs font-extrabold border"
-              style={{ backgroundColor: tier.bg, color: tier.text, borderColor: tier.border }}
-            >
-              {tier.label}
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className="inline-block px-2.5 py-0.5 rounded-full text-xs font-extrabold border"
+                style={{ backgroundColor: tier.bg, color: tier.text, borderColor: tier.border }}
+              >
+                {tier.label}
+              </span>
+              {pub.blueprint.propsNeeded.map((prop) => (
+                <span
+                  key={prop}
+                  className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]"
+                >
+                  {prop}
+                </span>
+              ))}
+            </div>
             <p className="text-[#1F2430]">
               <strong className="text-[#1D4ED8]">Setup:</strong> {pub.blueprint.setup}
             </p>
@@ -582,7 +601,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
   const stepIndex = turnStep === 'ready' ? 0 : turnStep === 'clock' ? 1 : 2;
   const propSummary =
     propFilter === 'zero-whiteboard'
-      ? 'Zero Props'
+      ? 'Zero + Board'
       : propFilter === 'household'
         ? 'Household'
         : 'All Props';
@@ -737,7 +756,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
       {/* STEP 1: BLUEPRINT READY */}
       {turnStep === 'ready' && (
         <StageCard
-          eyebrow={`${currentBlueprint.category} · ${playMode === 'teams' ? activeTeamName : `Rung ${Math.min(coopRung, COOP_MAX_RUNGS)}`}`}
+          eyebrow={`${currentBlueprint.category} · #${(deckIdx % filteredDeck.length) + 1}/${filteredDeck.length} · ${playMode === 'teams' ? activeTeamName : `Rung ${Math.min(coopRung, COOP_MAX_RUNGS)}`}`}
           title={currentBlueprint.title}
           accentColor={game.accentColor}
           headerAction={
@@ -880,7 +899,18 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
             </div>
           }
         >
-          <div className="py-2">{renderClockGauge(secondsLeft, timerRunning, false)}</div>
+          <div className="space-y-3 py-2">
+            {renderClockGauge(secondsLeft, timerRunning, false)}
+            <details className="rounded-xl bg-[#FFF1F2] border border-[#FECDD3] px-3 py-1.5 text-xs">
+              <summary className="font-extrabold text-[#9F1239] cursor-pointer flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <span>Referee Foul Rule</span>
+              </summary>
+              <p className="mt-1 text-[#1F2430] font-medium leading-snug">
+                {currentBlueprint.foulRule}
+              </p>
+            </details>
+          </div>
         </StageCard>
       )}
 
@@ -996,7 +1026,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
           }}
           size="sm"
           options={[
-            { value: 'zero-whiteboard', label: 'Zero Props', badge: String(zeroWhiteboardCount) },
+            { value: 'zero-whiteboard', label: 'Zero + Board', badge: String(zeroWhiteboardCount) },
             { value: 'household', label: 'Household', badge: String(householdCount) },
             { value: 'all', label: 'All', badge: String(MINUTE_BLUEPRINTS.length) },
           ]}

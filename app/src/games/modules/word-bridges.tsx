@@ -755,7 +755,13 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                 <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#5B21B6] truncate">
                   {pub.partnerAName}
                 </div>
-                <div className="py-4 font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] leading-tight break-words">
+                <div
+                  className={`py-4 font-display font-extrabold text-[#1F2430] leading-tight break-words ${
+                    (pub.wordA?.word.length ?? 0) >= 10
+                      ? 'text-lg sm:text-2xl'
+                      : 'text-xl sm:text-3xl'
+                  }`}
+                >
                   {pub.wordA ? pub.wordA.word : '—'}
                 </div>
               </div>
@@ -763,7 +769,13 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                 <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#1E40AF] truncate">
                   {pub.partnerBName}
                 </div>
-                <div className="py-4 font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] leading-tight break-words">
+                <div
+                  className={`py-4 font-display font-extrabold text-[#1F2430] leading-tight break-words ${
+                    (pub.wordB?.word.length ?? 0) >= 10
+                      ? 'text-lg sm:text-2xl'
+                      : 'text-xl sm:text-3xl'
+                  }`}
+                >
                   {pub.wordB ? pub.wordB.word : '—'}
                 </div>
               </div>
@@ -949,7 +961,13 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                   <RefreshCw className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <div className="py-4 sm:py-5 font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] tracking-tight leading-tight break-words">
+              <div
+                className={`py-4 sm:py-5 font-display font-extrabold text-[#1F2430] tracking-tight leading-tight break-words ${
+                  (wordA?.word.length ?? 0) >= 10
+                    ? 'text-lg sm:text-2xl'
+                    : 'text-xl sm:text-3xl'
+                }`}
+              >
                 {wordA ? wordA.word : 'Pick Hand'}
               </div>
               {wordA && (
@@ -974,7 +992,13 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                   <RefreshCw className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <div className="py-4 sm:py-5 font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] tracking-tight leading-tight break-words">
+              <div
+                className={`py-4 sm:py-5 font-display font-extrabold text-[#1F2430] tracking-tight leading-tight break-words ${
+                  (wordB?.word.length ?? 0) >= 10
+                    ? 'text-lg sm:text-2xl'
+                    : 'text-xl sm:text-3xl'
+                }`}
+              >
                 {wordB ? wordB.word : 'Pick Hand'}
               </div>
               {wordB && (
@@ -1094,11 +1118,19 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                 tone="plum"
                 onClick={() => {
                   rotateActivePair();
-                  dealNewPair();
+                  if (dealMode === 'hands') {
+                    setWordA(null);
+                    setWordB(null);
+                    setRound((r) => r + 1);
+                    resetAttemptState();
+                    playClick(soundEnabled);
+                  } else {
+                    dealNewPair();
+                  }
                 }}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
-                Next Pair &amp; Deal
+                {dealMode === 'hands' ? 'Next Pair (Pick From Hands)' : 'Next Pair & Deal'}
               </PrimaryButton>
             </div>
           ) : (

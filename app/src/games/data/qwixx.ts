@@ -78,6 +78,39 @@ export const QWIXX_ROW_MAP: Record<QwixxColorId, QwixxRowConfig> = QWIXX_ROWS.re
   {} as Record<QwixxColorId, QwixxRowConfig>
 );
 
+export type QwixxVariantId = 'classic' | 'mixed';
+
+/**
+ * Official Qwixx Mixed Numbers variant sheet layout.
+ * Same 6 dice & rules, but each row has 2..12 in a fresh scrambled order (rightmost number locks the row!).
+ */
+export const QWIXX_MIXED_ROWS: readonly QwixxRowConfig[] = [
+  {
+    ...QWIXX_ROW_MAP.red,
+    numbers: [10, 6, 2, 8, 3, 4, 12, 5, 9, 7, 11],
+    lockNumber: 11,
+  },
+  {
+    ...QWIXX_ROW_MAP.yellow,
+    numbers: [9, 12, 4, 6, 7, 2, 5, 8, 11, 3, 10],
+    lockNumber: 10,
+  },
+  {
+    ...QWIXX_ROW_MAP.green,
+    numbers: [8, 2, 10, 12, 6, 9, 7, 4, 5, 11, 3],
+    lockNumber: 3,
+  },
+  {
+    ...QWIXX_ROW_MAP.blue,
+    numbers: [5, 7, 11, 9, 12, 3, 8, 10, 2, 6, 4],
+    lockNumber: 4,
+  },
+] as const;
+
+export function getQwixxRowsForVariant(variant: QwixxVariantId): readonly QwixxRowConfig[] {
+  return variant === 'mixed' ? QWIXX_MIXED_ROWS : QWIXX_ROWS;
+}
+
 export interface QwixxDiceState {
   white1: number;
   white2: number;

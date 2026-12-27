@@ -452,6 +452,12 @@ function WaxSealEnvelope({
               )}
               {modeLabel}
             </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+              <TimerIcon className="w-3 h-3" />
+              {revealedTask.timeSeconds >= 60
+                ? formatTimerClock(revealedTask.timeSeconds)
+                : `${revealedTask.timeSeconds}s`}
+            </span>
             {revealedTask.isLiveFinal && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-extrabold bg-[#B45309] text-white">
                 <Flame className="w-3 h-3" />
@@ -732,10 +738,12 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
         const nextIdx = deckIndex + 1;
         if (nextIdx >= deck.length || (filterOverride && filterOverride !== modeFilter)) {
           const fresh = shuffle(filteredPool);
-          const pick = fresh.find((t) => t.id !== currentTask.id) ?? fresh[0];
+          if (fresh.length > 1 && fresh[0].id === currentTask.id) {
+            [fresh[0], fresh[1]] = [fresh[1], fresh[0]];
+          }
           setDeck(fresh);
           setDeckIndex(0);
-          nextTask = pick;
+          nextTask = fresh[0];
         } else {
           const candidate = deck[nextIdx];
           if (activeFilter === 'all' || candidate.mode === activeFilter) {
@@ -743,6 +751,9 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
             nextTask = candidate;
           } else {
             const fresh = shuffle(filteredPool);
+            if (fresh.length > 1 && fresh[0].id === currentTask.id) {
+              [fresh[0], fresh[1]] = [fresh[1], fresh[0]];
+            }
             setDeck(fresh);
             setDeckIndex(0);
             nextTask = fresh[0];
@@ -1393,6 +1404,18 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
           }
         >
           <div className="space-y-3">
+            <details className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] px-3 py-2 text-xs">
+              <summary className="font-extrabold text-[#991B1B] cursor-pointer">
+                Check Task Wording &amp; Judge Tip
+              </summary>
+              <p className="mt-1.5 text-[#1F2430] font-semibold leading-snug">
+                {currentTask.wording}
+              </p>
+              <p className="mt-1 text-[#78350F] font-medium leading-snug">
+                Tip: {currentTask.judgeTip}
+              </p>
+            </details>
+
             <div className="space-y-2">
               {activeContestants.map((contestant) => {
                 const color = getMarkerColor(contestant.colorId);

@@ -536,63 +536,99 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
     }
   };
 
+  const headLiftY =
+    monster.bodyShape === 'tall' ? -10 : monster.bodyShape === 'star' ? -5 : 0;
+
   const renderEarsOrHorns = () => {
+    const hasHat = monster.headgear !== 'none';
+    const isTriangle = monster.bodyShape === 'triangle';
+    const earDx = isTriangle ? 14 : hasHat ? -14 : 0;
+    const earDy = isTriangle ? 22 : headLiftY + (hasHat ? 4 : 0);
+
     switch (monster.earsOrHorns) {
       case 'none':
         return null;
       case 'pom-poms':
         return (
           <g stroke={INK} strokeWidth="3.5">
-            <line x1="168" y1="108" x2="152" y2="74" strokeLinecap="round" strokeWidth="5" />
-            <circle cx="150" cy="68" r="15" fill="#EC4899" />
-            <line x1="232" y1="108" x2="248" y2="74" strokeLinecap="round" strokeWidth="5" />
-            <circle cx="250" cy="68" r="15" fill="#F59E0B" />
+            <g transform={`translate(${earDx}, ${earDy})`}>
+              <line x1="168" y1="108" x2="152" y2="74" strokeLinecap="round" strokeWidth="5" />
+              <circle cx="150" cy="68" r="15" fill="#EC4899" />
+            </g>
+            <g transform={`translate(${-earDx}, ${earDy})`}>
+              <line x1="232" y1="108" x2="248" y2="74" strokeLinecap="round" strokeWidth="5" />
+              <circle cx="250" cy="68" r="15" fill="#F59E0B" />
+            </g>
           </g>
         );
       case 'curved-horns':
         return (
           <g fill="#FDE68A" stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-            <path d="M 150 116 C 110 106, 102 64, 134 58 C 122 80, 140 94, 166 104 Z" />
-            <path d="M 250 116 C 290 106, 298 64, 266 58 C 278 80, 260 94, 234 104 Z" />
+            <path
+              transform={`translate(${earDx}, ${earDy})`}
+              d="M 150 116 C 110 106, 102 64, 134 58 C 122 80, 140 94, 166 104 Z"
+            />
+            <path
+              transform={`translate(${-earDx}, ${earDy})`}
+              d="M 250 116 C 290 106, 298 64, 266 58 C 278 80, 260 94, 234 104 Z"
+            />
           </g>
         );
       case 'antennae':
         return (
           <g stroke={INK} strokeWidth="3.5" fill="none">
-            <path d="M 176 108 Q 162 66 144 64" />
-            <circle cx="142" cy="64" r="9" fill="#F59E0B" />
-            <path d="M 224 108 Q 238 66 256 64" />
-            <circle cx="258" cy="64" r="9" fill="#F59E0B" />
+            <g transform={`translate(${earDx}, ${earDy})`}>
+              <path d="M 176 108 Q 162 66 144 64" />
+              <circle cx="142" cy="64" r="9" fill="#F59E0B" />
+            </g>
+            <g transform={`translate(${-earDx}, ${earDy})`}>
+              <path d="M 224 108 Q 238 66 256 64" />
+              <circle cx="258" cy="64" r="9" fill="#F59E0B" />
+            </g>
           </g>
         );
       case 'bunny-ears':
         return (
           <g stroke={INK} strokeWidth="3.5">
-            <ellipse cx="166" cy="66" rx="15" ry="42" transform="rotate(-14 166 66)" fill={monster.bodyColor} />
-            <ellipse cx="166" cy="68" rx="7" ry="26" transform="rotate(-14 166 68)" fill="#FECDD3" stroke="none" />
-            <ellipse cx="234" cy="66" rx="15" ry="42" transform="rotate(14 234 66)" fill={monster.bodyColor} />
-            <ellipse cx="234" cy="68" rx="7" ry="26" transform="rotate(14 234 68)" fill="#FECDD3" stroke="none" />
+            <g transform={`translate(${earDx}, ${earDy})`}>
+              <ellipse cx="166" cy="66" rx="15" ry="42" transform="rotate(-14 166 66)" fill={monster.bodyColor} />
+              <ellipse cx="166" cy="68" rx="7" ry="26" transform="rotate(-14 166 68)" fill="#FECDD3" stroke="none" />
+            </g>
+            <g transform={`translate(${-earDx}, ${earDy})`}>
+              <ellipse cx="234" cy="66" rx="15" ry="42" transform="rotate(14 234 66)" fill={monster.bodyColor} />
+              <ellipse cx="234" cy="68" rx="7" ry="26" transform="rotate(14 234 68)" fill="#FECDD3" stroke="none" />
+            </g>
           </g>
         );
       case 'cat-ears':
         return (
           <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-            <polygon points="146,120 138,76 176,102" fill={monster.bodyColor} />
-            <polygon points="150,112 146,88 168,104" fill="#FECDD3" stroke="none" />
-            <polygon points="254,120 262,76 224,102" fill={monster.bodyColor} />
-            <polygon points="250,112 254,88 232,104" fill="#FECDD3" stroke="none" />
+            <g transform={`translate(${earDx}, ${earDy})`}>
+              <polygon points="146,120 138,76 176,102" fill={monster.bodyColor} />
+              <polygon points="150,112 146,88 168,104" fill="#FECDD3" stroke="none" />
+            </g>
+            <g transform={`translate(${-earDx}, ${earDy})`}>
+              <polygon points="254,120 262,76 224,102" fill={monster.bodyColor} />
+              <polygon points="250,112 254,88 232,104" fill="#FECDD3" stroke="none" />
+            </g>
           </g>
         );
       case 'lightning-bolts':
         return (
           <g fill="#F59E0B" stroke={INK} strokeWidth="3" strokeLinejoin="round">
-            <polygon points="156,112 132,82 148,80 130,48 162,78 148,82 168,104" />
-            <polygon points="244,112 268,82 252,80 270,48 238,78 252,82 232,104" />
+            <polygon
+              transform={`translate(${earDx}, ${earDy})`}
+              points="156,112 132,82 148,80 130,48 162,78 148,82 168,104"
+            />
+            <polygon
+              transform={`translate(${-earDx}, ${earDy})`}
+              points="244,112 268,82 252,80 270,48 238,78 252,82 232,104"
+            />
           </g>
         );
       case 'flower-sprout': {
         const shiftX = monster.headgear !== 'none' ? -46 : 0;
-        const shiftY = monster.headgear !== 'none' ? 14 : 0;
+        const shiftY = headLiftY + (monster.headgear !== 'none' ? 14 : 0);
         return (
           <g transform={`translate(${shiftX}, ${shiftY})`} stroke={INK} strokeWidth="3">
             <path d="M 200 106 Q 202 74 208 58" fill="none" stroke="#059669" strokeWidth="5" />
@@ -609,13 +645,19 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
       case 'antlers':
         return (
           <g fill="none" stroke="#92400E" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M 164 108 L 146 68 L 128 54 M 146 68 L 154 46 M 154 88 L 130 82" />
-            <path d="M 236 108 L 254 68 L 272 54 M 254 68 L 246 46 M 246 88 L 270 82" />
+            <path
+              transform={`translate(${earDx}, ${earDy})`}
+              d="M 164 108 L 146 68 L 128 54 M 146 68 L 154 46 M 154 88 L 130 82"
+            />
+            <path
+              transform={`translate(${-earDx}, ${earDy})`}
+              d="M 236 108 L 254 68 L 272 54 M 254 68 L 246 46 M 246 88 L 270 82"
+            />
           </g>
         );
       case 'fin': {
         const shiftX = monster.headgear !== 'none' ? 42 : 0;
-        const shiftY = monster.headgear !== 'none' ? 14 : 0;
+        const shiftY = headLiftY + (monster.headgear !== 'none' ? 14 : 0);
         return (
           <path
             transform={`translate(${shiftX}, ${shiftY})`}
@@ -631,101 +673,110 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
   };
 
   const renderHeadgear = () => {
-    switch (monster.headgear) {
-      case 'none':
-        return null;
-      case 'top-hat':
-        return (
-          <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-            <rect x="164" y="42" width="72" height="54" rx="6" fill="#334155" />
-            <rect x="164" y="78" width="72" height="12" fill="#E11D48" />
-            <rect x="144" y="92" width="112" height="12" rx="6" fill="#334155" />
-          </g>
-        );
-      case 'crown':
-        return (
-          <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-            <polygon
-              points="162,102 156,56 180,76 200,48 220,76 244,56 238,102"
-              fill="#F59E0B"
+    const hatContent = (() => {
+      switch (monster.headgear) {
+        case 'none':
+          return null;
+        case 'top-hat':
+          return (
+            <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
+              <rect x="164" y="42" width="72" height="54" rx="6" fill="#334155" />
+              <rect x="164" y="78" width="72" height="12" fill="#E11D48" />
+              <rect x="144" y="92" width="112" height="12" rx="6" fill="#334155" />
+            </g>
+          );
+        case 'crown':
+          return (
+            <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
+              <polygon
+                points="162,102 156,56 180,76 200,48 220,76 244,56 238,102"
+                fill="#F59E0B"
+              />
+              <circle cx="180" cy="88" r="4.5" fill="#E11D48" />
+              <circle cx="200" cy="84" r="5" fill="#2563EB" />
+              <circle cx="220" cy="88" r="4.5" fill="#059669" />
+            </g>
+          );
+        case 'party-hat':
+          return (
+            <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
+              <polygon points="168,102 200,32 232,102" fill="#EC4899" />
+              <line x1="176" y1="84" x2="224" y2="84" stroke="#FDE68A" strokeWidth="6" />
+              <line x1="185" y1="64" x2="215" y2="64" stroke="#38BDF8" strokeWidth="6" />
+              <circle cx="200" cy="30" r="10" fill="#FDE68A" />
+            </g>
+          );
+        case 'propeller':
+          return (
+            <g stroke={INK} strokeWidth="3.5">
+              <path d="M 164 102 A 36 30 0 0 1 236 102 Z" fill="#2563EB" />
+              <path d="M 182 102 A 18 30 0 0 1 218 102 Z" fill="#F59E0B" />
+              <line x1="200" y1="72" x2="200" y2="56" strokeWidth="4" />
+              <ellipse cx="180" cy="56" rx="20" ry="6" fill="#E11D48" />
+              <ellipse cx="220" cy="56" rx="20" ry="6" fill="#059669" />
+              <circle cx="200" cy="56" r="5" fill="#FDE68A" />
+            </g>
+          );
+        case 'chef-hat':
+          return (
+            <g stroke={INK} strokeWidth="3.5" fill="#FFFFFF" strokeLinejoin="round">
+              <path d="M 164 94 C 148 80, 154 56, 174 58 C 180 40, 220 40, 226 58 C 246 56, 252 80, 236 94 Z" />
+              <rect x="166" y="88" width="68" height="16" rx="4" />
+            </g>
+          );
+        case 'sun-hat':
+          return (
+            <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
+              <ellipse cx="200" cy="96" rx="64" ry="13" fill="#FDE68A" />
+              <path d="M 164 94 A 36 32 0 0 1 236 94 Z" fill="#F59E0B" />
+              <path d="M 165 88 Q 200 94 235 88" fill="none" stroke="#E11D48" strokeWidth="7" />
+            </g>
+          );
+        case 'beret':
+          return (
+            <g stroke={INK} strokeWidth="3.5">
+              <ellipse cx="196" cy="90" rx="46" ry="18" transform="rotate(-10 196 90)" fill="#E11D48" />
+              <path d="M 192 72 Q 196 60 202 66" fill="none" strokeWidth="4" strokeLinecap="round" />
+            </g>
+          );
+        case 'halo':
+          return (
+            <ellipse
+              cx="200"
+              cy="72"
+              rx="42"
+              ry="11"
+              fill="none"
+              stroke="#F59E0B"
+              strokeWidth="7"
             />
-            <circle cx="180" cy="88" r="4.5" fill="#E11D48" />
-            <circle cx="200" cy="84" r="5" fill="#2563EB" />
-            <circle cx="220" cy="88" r="4.5" fill="#059669" />
-          </g>
-        );
-      case 'party-hat':
-        return (
-          <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-            <polygon points="168,102 200,32 232,102" fill="#EC4899" />
-            <line x1="176" y1="84" x2="224" y2="84" stroke="#FDE68A" strokeWidth="6" />
-            <line x1="185" y1="64" x2="215" y2="64" stroke="#38BDF8" strokeWidth="6" />
-            <circle cx="200" cy="30" r="10" fill="#FDE68A" />
-          </g>
-        );
-      case 'propeller':
-        return (
-          <g stroke={INK} strokeWidth="3.5">
-            <path d="M 164 102 A 36 30 0 0 1 236 102 Z" fill="#2563EB" />
-            <path d="M 182 102 A 18 30 0 0 1 218 102 Z" fill="#F59E0B" />
-            <line x1="200" y1="72" x2="200" y2="56" strokeWidth="4" />
-            <ellipse cx="180" cy="56" rx="20" ry="6" fill="#E11D48" />
-            <ellipse cx="220" cy="56" rx="20" ry="6" fill="#059669" />
-            <circle cx="200" cy="56" r="5" fill="#FDE68A" />
-          </g>
-        );
-      case 'chef-hat':
-        return (
-          <g stroke={INK} strokeWidth="3.5" fill="#FFFFFF" strokeLinejoin="round">
-            <path d="M 164 94 C 148 80, 154 56, 174 58 C 180 40, 220 40, 226 58 C 246 56, 252 80, 236 94 Z" />
-            <rect x="166" y="88" width="68" height="16" rx="4" />
-          </g>
-        );
-      case 'sun-hat':
-        return (
-          <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-            <ellipse cx="200" cy="96" rx="64" ry="13" fill="#FDE68A" />
-            <path d="M 164 94 A 36 32 0 0 1 236 94 Z" fill="#F59E0B" />
-            <path d="M 165 88 Q 200 94 235 88" fill="none" stroke="#E11D48" strokeWidth="7" />
-          </g>
-        );
-      case 'beret':
-        return (
-          <g stroke={INK} strokeWidth="3.5">
-            <ellipse cx="196" cy="90" rx="46" ry="18" transform="rotate(-10 196 90)" fill="#E11D48" />
-            <path d="M 192 72 Q 196 60 202 66" fill="none" strokeWidth="4" strokeLinecap="round" />
-          </g>
-        );
-      case 'halo':
-        return (
-          <ellipse
-            cx="200"
-            cy="72"
-            rx="42"
-            ry="11"
-            fill="none"
-            stroke="#F59E0B"
-            strokeWidth="7"
-          />
-        );
-      case 'bow':
-        return (
-          <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round" fill="#EC4899">
-            <polygon points="200,94 162,72 162,110" />
-            <polygon points="200,94 238,72 238,110" />
-            <circle cx="200" cy="92" r="10" fill="#FDE68A" />
-          </g>
-        );
-      case 'viking':
-        return (
-          <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-            <path d="M 156 102 A 44 38 0 0 1 244 102 Z" fill="#64748B" />
-            <rect x="152" y="94" width="96" height="12" rx="5" fill="#F59E0B" />
-            <path d="M 158 84 Q 124 72 134 46 Q 144 68 166 72 Z" fill="#FFFBEB" />
-            <path d="M 242 84 Q 276 72 266 46 Q 256 68 234 72 Z" fill="#FFFBEB" />
-          </g>
-        );
-    }
+          );
+        case 'bow':
+          return (
+            <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round" fill="#EC4899">
+              <polygon points="200,94 162,72 162,110" />
+              <polygon points="200,94 238,72 238,110" />
+              <circle cx="200" cy="92" r="10" fill="#FDE68A" />
+            </g>
+          );
+        case 'viking':
+          return (
+            <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
+              <path d="M 156 102 A 44 38 0 0 1 244 102 Z" fill="#64748B" />
+              <rect x="152" y="94" width="96" height="12" rx="5" fill="#F59E0B" />
+              <path d="M 158 84 Q 124 72 134 46 Q 144 68 166 72 Z" fill="#FFFBEB" />
+              <path d="M 242 84 Q 276 72 266 46 Q 256 68 234 72 Z" fill="#FFFBEB" />
+            </g>
+          );
+      }
+    })();
+
+    if (!hatContent) return null;
+    return headLiftY !== 0 ? (
+      <g transform={`translate(0, ${headLiftY})`}>{hatContent}</g>
+    ) : (
+      hatContent
+    );
   };
 
   const renderEyes = () => {
@@ -762,6 +813,7 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
                 ];
 
     const radius = style === 'cyclops-huge' ? 28 : count >= 4 ? 12 : style === 'wide' ? 18 : 15;
+    const stalkRise = monster.headgear !== 'none' ? 16 : 28;
 
     return (
       <g>
@@ -770,9 +822,9 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
             <line
               key={`stalk-${i}`}
               x1={x}
-              y1={y + 22}
+              y1={y + 18}
               x2={x}
-              y2={y - 24}
+              y2={y - stalkRise + 4}
               stroke={INK}
               strokeWidth="6"
               strokeLinecap="round"
@@ -780,7 +832,7 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
           ))}
         {positions.map(([bx, by], i) => {
           const x = bx;
-          const y = style === 'stalks' ? by - 28 : by;
+          const y = style === 'stalks' ? by - stalkRise : by;
           const isWink = style === 'winking' && i === 1;
 
           if (isWink) {
@@ -949,68 +1001,81 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
   };
 
   const renderAccessory = () => {
-    switch (monster.accessory) {
-      case 'none':
-      case 'cape':
-        return null;
-      case 'bowtie':
-        return (
-          <g stroke={INK} strokeWidth="3" strokeLinejoin="round" fill="#F59E0B">
-            <polygon points="200,234 176,222 176,246" />
-            <polygon points="200,234 224,222 224,246" />
-            <circle cx="200" cy="234" r="7" fill="#E11D48" />
-          </g>
-        );
-      case 'scarf':
-        return (
-          <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-            <rect x="148" y="222" width="104" height="18" rx="9" fill="#E11D48" />
-            <path d="M 222 238 L 244 274 L 222 276 L 208 240 Z" fill="#E11D48" />
-            <line x1="164" y1="222" x2="164" y2="240" stroke="#FDE68A" strokeWidth="4" />
-            <line x1="192" y1="222" x2="192" y2="240" stroke="#FDE68A" strokeWidth="4" />
-            <line x1="220" y1="222" x2="220" y2="240" stroke="#FDE68A" strokeWidth="4" />
-          </g>
-        );
-      case 'necktie':
-        return (
-          <g stroke={INK} strokeWidth="3" strokeLinejoin="round" fill="#2563EB">
-            <polygon points="193,224 207,224 204,234 196,234" />
-            <polygon points="196,234 204,234 210,264 200,274 190,264" />
-            <line x1="193" y1="248" x2="207" y2="244" stroke="#FDE68A" strokeWidth="3" />
-          </g>
-        );
-      case 'necklace':
-        return (
-          <g stroke={INK} strokeWidth="2.5">
-            {[164, 178, 192, 208, 222, 236].map((x, idx) => (
-              <circle
-                key={x}
-                cx={x}
-                cy={226 + Math.sin((idx / 5) * Math.PI) * 12}
-                r="6"
-                fill={idx % 2 === 0 ? '#FFFFFF' : '#FDE68A'}
+    const isStar = monster.bodyShape === 'star';
+    const content = (() => {
+      switch (monster.accessory) {
+        case 'none':
+        case 'cape':
+          return null;
+        case 'bowtie':
+          return (
+            <g stroke={INK} strokeWidth="3" strokeLinejoin="round" fill="#F59E0B">
+              <polygon points="200,234 176,222 176,246" />
+              <polygon points="200,234 224,222 224,246" />
+              <circle cx="200" cy="234" r="7" fill="#E11D48" />
+            </g>
+          );
+        case 'scarf':
+          return (
+            <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
+              <rect x="148" y="222" width="104" height="18" rx="9" fill="#E11D48" />
+              <path d="M 222 238 L 244 274 L 222 276 L 208 240 Z" fill="#E11D48" />
+              <line x1="164" y1="222" x2="164" y2="240" stroke="#FDE68A" strokeWidth="4" />
+              <line x1="192" y1="222" x2="192" y2="240" stroke="#FDE68A" strokeWidth="4" />
+              <line x1="220" y1="222" x2="220" y2="240" stroke="#FDE68A" strokeWidth="4" />
+            </g>
+          );
+        case 'necktie':
+          return (
+            <g stroke={INK} strokeWidth="3" strokeLinejoin="round" fill="#2563EB">
+              <polygon points="193,224 207,224 204,234 196,234" />
+              <polygon points="196,234 204,234 210,264 200,274 190,264" />
+              <line x1="193" y1="248" x2="207" y2="244" stroke="#FDE68A" strokeWidth="3" />
+            </g>
+          );
+        case 'necklace':
+          return (
+            <g stroke={INK} strokeWidth="2.5">
+              {[164, 178, 192, 208, 222, 236].map((x, idx) => (
+                <circle
+                  key={x}
+                  cx={x}
+                  cy={226 + Math.sin((idx / 5) * Math.PI) * 12}
+                  r="6"
+                  fill={idx % 2 === 0 ? '#FFFFFF' : '#FDE68A'}
+                />
+              ))}
+            </g>
+          );
+        case 'suspenders':
+          return (
+            <g stroke={INK} strokeWidth="3">
+              <line x1="168" y1="138" x2="168" y2="244" stroke="#E11D48" strokeWidth="8" />
+              <line x1="232" y1="138" x2="232" y2="244" stroke="#E11D48" strokeWidth="8" />
+              <circle cx="168" cy="242" r="5" fill="#FDE68A" />
+              <circle cx="232" cy="242" r="5" fill="#FDE68A" />
+            </g>
+          );
+        case 'belt':
+          return (
+            <g stroke={INK} strokeWidth="3">
+              <rect
+                x={isStar ? '152' : '134'}
+                y="232"
+                width={isStar ? '96' : '132'}
+                height="16"
+                rx="5"
+                fill="#334155"
               />
-            ))}
-          </g>
-        );
-      case 'suspenders':
-        return (
-          <g stroke={INK} strokeWidth="3">
-            <line x1="168" y1="138" x2="168" y2="244" stroke="#E11D48" strokeWidth="8" />
-            <line x1="232" y1="138" x2="232" y2="244" stroke="#E11D48" strokeWidth="8" />
-            <circle cx="168" cy="242" r="5" fill="#FDE68A" />
-            <circle cx="232" cy="242" r="5" fill="#FDE68A" />
-          </g>
-        );
-      case 'belt':
-        return (
-          <g stroke={INK} strokeWidth="3">
-            <rect x="134" y="232" width="132" height="16" rx="5" fill="#334155" />
-            <rect x="188" y="229" width="24" height="22" rx="4" fill="#F59E0B" />
-            <rect x="194" y="235" width="12" height="10" rx="2" fill="#334155" />
-          </g>
-        );
-    }
+              <rect x="188" y="229" width="24" height="22" rx="4" fill="#F59E0B" />
+              <rect x="194" y="235" width="12" height="10" rx="2" fill="#334155" />
+            </g>
+          );
+      }
+    })();
+
+    if (!content) return null;
+    return isStar ? <g transform="translate(0, -18)">{content}</g> : content;
   };
 
   const renderArms = () => {
@@ -1307,9 +1372,13 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
     }
   };
 
+  const heldItemShiftX =
+    monster.arms === 'tiny-trex' || monster.arms.startsWith('wings-') ? -16 : 0;
+
   return (
     <svg
       viewBox="0 0 400 360"
+      preserveAspectRatio="xMidYMid meet"
       className={`w-full h-auto block select-none ${className}`}
       role="img"
       aria-label={`Doodle creature illustration: ${monster.name}`}
@@ -1328,9 +1397,9 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
 
       <ellipse
         cx="200"
-        cy="226"
-        rx="44"
-        ry="28"
+        cy={monster.bodyShape === 'star' ? 206 : 226}
+        rx={monster.bodyShape === 'star' ? 32 : 44}
+        ry={monster.bodyShape === 'star' ? 20 : 28}
         fill={monster.bellyColor}
         opacity="0.88"
         clipPath={`url(#${clipId})`}
@@ -1341,7 +1410,11 @@ function MonsterSvg({ monster, className = '' }: { monster: MonsterSpec; classNa
       {renderEyes()}
       {renderMouth()}
       {renderHeadgear()}
-      {renderHeldItem()}
+      {heldItemShiftX !== 0 ? (
+        <g transform={`translate(${heldItemShiftX}, 0)`}>{renderHeldItem()}</g>
+      ) : (
+        renderHeldItem()
+      )}
       {renderSceneProp()}
     </svg>
   );
@@ -3153,9 +3226,18 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
           size="sm"
           options={[
             { value: 'All', label: `All (${CURATED_MONSTERS.length})` },
-            { value: 'Classic', label: 'Classic' },
-            { value: 'Wild', label: 'Wild' },
-            { value: 'Chaos', label: 'Chaos' },
+            {
+              value: 'Classic',
+              label: `Classic (${CURATED_MONSTERS.filter((m) => m.difficulty === 'Classic').length})`,
+            },
+            {
+              value: 'Wild',
+              label: `Wild (${CURATED_MONSTERS.filter((m) => m.difficulty === 'Wild').length})`,
+            },
+            {
+              value: 'Chaos',
+              label: `Chaos (${CURATED_MONSTERS.filter((m) => m.difficulty === 'Chaos').length})`,
+            },
           ]}
         />
 

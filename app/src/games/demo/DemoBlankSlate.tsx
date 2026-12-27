@@ -45,7 +45,11 @@ export function DemoBlankSlate({
   };
 
   const shuffleDeck = () => {
-    const copy = [...deck].sort(() => Math.random() - 0.5);
+    const copy = [...deck];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
     setDeck(copy);
     setIndex(0);
     setAwardedThisRound({});
@@ -89,7 +93,7 @@ export function DemoBlankSlate({
           <p className="text-xs font-bold uppercase tracking-widest text-[#6B7280] mb-3">
             Write 1 word on your whiteboard
           </p>
-          <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] tracking-tight">
+          <div className="font-display text-3xl sm:text-5xl font-extrabold text-[#1F2430] tracking-tight break-words">
             {currentPrompt}
           </div>
         </div>

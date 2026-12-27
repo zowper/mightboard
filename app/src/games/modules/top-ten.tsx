@@ -191,7 +191,8 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
   }, [scenarioDeck, selectedCategory]);
 
   const currentScenario = filteredScenarios[scenarioIndex % filteredScenarios.length];
-  const altScenario = filteredScenarios[(scenarioIndex + 1) % filteredScenarios.length];
+  const altOffset = Math.max(1, Math.floor(filteredScenarios.length / 2));
+  const altScenario = filteredScenarios[(scenarioIndex + altOffset) % filteredScenarios.length];
 
   // Auto-sync party roster names & player count cleanly
   useEffect(() => {
@@ -313,7 +314,12 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
         setAllRevealed(true);
         playChime(soundRef.current);
       } else if (type === 'next-scenario') {
-        setScenarioIndex((i) => (i + 1) % filteredScenarios.length);
+        if (scenarioIndex + 1 >= filteredScenarios.length) {
+          setScenarioDeck(shuffle(TOP_TEN_SCENARIOS));
+          setScenarioIndex(0);
+        } else {
+          setScenarioIndex((i) => i + 1);
+        }
         playClick(soundRef.current);
       } else if (type === 'resolve-capn-bonus' && typeof data.guess === 'number') {
         resolveExpertCapnBonus(data.guess, true);
@@ -408,12 +414,17 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
   const isDefeat = poopCount >= maxTokens;
 
   const nextScenario = () => {
-    setScenarioIndex((i) => (i + 2) % filteredScenarios.length);
+    if (scenarioIndex + 1 >= filteredScenarios.length) {
+      setScenarioDeck(shuffle(TOP_TEN_SCENARIOS));
+      setScenarioIndex(0);
+    } else {
+      setScenarioIndex((i) => i + 1);
+    }
     playClick(soundEnabled);
   };
 
   const switchToAltTheme = () => {
-    setScenarioIndex((i) => (i + 1) % filteredScenarios.length);
+    setScenarioIndex((i) => (i + altOffset) % filteredScenarios.length);
     playClick(soundEnabled);
   };
 
@@ -553,7 +564,12 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
       return;
     }
     setRound((r) => r + 1);
-    setScenarioIndex((i) => (i + 2) % filteredScenarios.length);
+    if (scenarioIndex + 1 >= filteredScenarios.length) {
+      setScenarioDeck(shuffle(TOP_TEN_SCENARIOS));
+      setScenarioIndex(0);
+    } else {
+      setScenarioIndex((i) => i + 1);
+    }
     setPhase('setup');
     setDealtPlayers([]);
     setLiveDealtSlots([]);
@@ -662,25 +678,35 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
   const renderScenarioBody = (scenario: TopTenScenario) => (
     <div className="space-y-3">
       <div className="whiteboard-frame rounded-xl p-4 sm:p-5 text-center">
-        <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] leading-snug">
+        <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] leading-snug break-words">
           {scenario.prompt}
         </h2>
         <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
-          <div className="rounded-xl px-3 py-2.5 bg-[#ECFDF5] border border-[#047857] flex items-start gap-2">
-            <span className="w-5 h-5 rounded-full bg-[#047857] text-white text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+          <div className="rounded-xl px-3 py-2.5 bg-[#ECFDF5] border border-[#047857] flex items-start gap-2.5 min-w-0">
+            <span className="w-6 h-6 rounded-full bg-[#047857] text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
               1
             </span>
-            <p className="text-xs sm:text-sm font-bold text-[#065F46] leading-snug">
-              {scenario.lowAnchor}
-            </p>
+            <div className="min-w-0">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#047857]">
+                Low End (1)
+              </div>
+              <p className="text-xs sm:text-sm font-bold text-[#065F46] leading-snug break-words">
+                {scenario.lowAnchor}
+              </p>
+            </div>
           </div>
-          <div className="rounded-xl px-3 py-2.5 bg-[#FFF1F2] border border-[#BE123C] flex items-start gap-2">
-            <span className="w-5 h-5 rounded-full bg-[#BE123C] text-white text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+          <div className="rounded-xl px-3 py-2.5 bg-[#FFF1F2] border border-[#BE123C] flex items-start gap-2.5 min-w-0">
+            <span className="w-6 h-6 rounded-full bg-[#BE123C] text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
               10
             </span>
-            <p className="text-xs sm:text-sm font-bold text-[#9F1239] leading-snug">
-              {scenario.highAnchor}
-            </p>
+            <div className="min-w-0">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#BE123C]">
+                High End (10)
+              </div>
+              <p className="text-xs sm:text-sm font-bold text-[#9F1239] leading-snug break-words">
+                {scenario.highAnchor}
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -1047,7 +1073,9 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
             label="Options"
             summary={[
               `${sync.members.length} Players`,
-              selectedCategory === 'All' ? 'All Themes' : selectedCategory,
+              selectedCategory === 'All'
+                ? `All (${TOP_TEN_SCENARIOS.length})`
+                : `${selectedCategory} (${filteredScenarios.length})`,
               expertMode ? 'Expert' : 'Standard',
             ]}
           >
@@ -1503,7 +1531,9 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
         label="Options"
         summary={[
           `${playerCount} Players`,
-          selectedCategory === 'All' ? 'All Themes' : selectedCategory,
+          selectedCategory === 'All'
+            ? `All (${TOP_TEN_SCENARIOS.length})`
+            : `${selectedCategory} (${filteredScenarios.length})`,
           expertMode ? 'Expert' : 'Standard',
         ]}
       >

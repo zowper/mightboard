@@ -154,6 +154,19 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
   const currentItem = filteredDeck[deckIdx % filteredDeck.length];
   const categoryMeta =
     CATCH_PHRASE_CATEGORIES.find((c) => c.id === category) ?? CATCH_PHRASE_CATEGORIES[0];
+  const currentItemCategoryMeta =
+    CATCH_PHRASE_CATEGORIES.find((c) => c.id === currentItem.category) ?? categoryMeta;
+
+  const advancePhrase = useCallback(() => {
+    setDeckIdx((prev) => {
+      const next = prev + 1;
+      if (next >= filteredDeck.length) {
+        setDeck(shuffleItems(CATCH_PHRASE_ITEMS));
+        return 0;
+      }
+      return next;
+    });
+  }, [filteredDeck.length]);
 
   const scheduleAcceleratingTick = useCallback(() => {
     clearTimerChain();
@@ -186,6 +199,8 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
     }, nextDelay);
   }, [clearTimerChain]);
 
+  const hasStartedOnceRef = useRef(false);
+
   const startRound = useCallback(() => {
     unlockAudio();
     clearTimerChain();
@@ -193,11 +208,15 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
     elapsedBeforePauseMsRef.current = 0;
     startedAtMsRef.current = Date.now();
     setWordsSolvedThisRound(0);
-    setDeckIdx((i) => i + 1);
+    if (hasStartedOnceRef.current) {
+      advancePhrase();
+    } else {
+      hasStartedOnceRef.current = true;
+    }
     setStatus('running');
     setTickUrgency('calm');
     scheduleAcceleratingTick();
-  }, [clearTimerChain, scheduleAcceleratingTick]);
+  }, [clearTimerChain, scheduleAcceleratingTick, advancePhrase]);
 
   const pauseRound = useCallback(() => {
     if (status !== 'running') return;
@@ -230,18 +249,18 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
   const handleGotIt = useCallback(() => {
     if (status !== 'running') return;
     setWordsSolvedThisRound((c) => c + 1);
-    setDeckIdx((i) => i + 1);
+    advancePhrase();
     if (autoSwapTeamOnGotIt) {
       setActiveTeam((t) => (t === 1 ? 2 : 1));
     }
     playChime(soundEnabled);
-  }, [status, autoSwapTeamOnGotIt, soundEnabled]);
+  }, [status, autoSwapTeamOnGotIt, soundEnabled, advancePhrase]);
 
   const handleSkip = useCallback(() => {
     if (status !== 'running') return;
-    setDeckIdx((i) => i + 1);
+    advancePhrase();
     playClick(soundEnabled);
-  }, [status, soundEnabled]);
+  }, [status, soundEnabled, advancePhrase]);
 
   const resolveBuzzerRound = (winnerTeam: 1 | 2, includeBonusSteal: boolean) => {
     const pts = includeBonusSteal ? 2 : 1;
@@ -785,11 +804,29 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
               </div>
             </div>
 
-            <div className="whiteboard-frame rounded-2xl p-6 sm:p-8">
-              <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#6B7280] mb-1.5">
-                {activeTeam === 1 ? team1Name : team2Name} Describing
-              </p>
-              <h2 className="font-display text-3xl sm:text-5xl font-extrabold text-[#1F2430] tracking-tight break-words">
+            <div className="whiteboard-frame rounded-2xl p-6 sm:p-8 space-y-2">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#6B7280]">
+                  {activeTeam === 1 ? team1Name : team2Name} Describing
+                </span>
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border"
+                  style={{
+                    backgroundColor: currentItemCategoryMeta.softBg,
+                    color: currentItemCategoryMeta.softText,
+                    borderColor: currentItemCategoryMeta.borderHex,
+                  }}
+                >
+                  {currentItemCategoryMeta.label}
+                </span>
+              </div>
+              <h2
+                className={`font-display font-extrabold text-[#1F2430] tracking-tight leading-tight break-words ${
+                  currentItem.phrase.length >= 18
+                    ? 'text-2xl sm:text-4xl'
+                    : 'text-3xl sm:text-5xl'
+                }`}
+              >
                 {currentItem.phrase}
               </h2>
             </div>

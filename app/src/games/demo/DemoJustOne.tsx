@@ -137,7 +137,7 @@ export function DemoJustOne({ soundEnabled }: GameCompanionProps) {
               <span className="text-xs font-bold uppercase tracking-widest text-[#047857]">
                 Word #{selectedNum}
               </span>
-              <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] mt-1">
+              <div className="font-display text-3xl sm:text-5xl font-extrabold text-[#1F2430] mt-1 break-words">
                 {activeWord}
               </div>
             </div>

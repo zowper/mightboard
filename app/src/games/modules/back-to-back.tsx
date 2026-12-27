@@ -603,9 +603,18 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
             size="sm"
             options={[
               { value: 'all', label: `All (${BACK_TO_BACK_WORDS.length})` },
-              { value: 'family', label: 'Family' },
-              { value: 'classic', label: 'Classic' },
-              { value: 'tricky', label: 'Tricky' },
+              {
+                value: 'family',
+                label: `Family (${BACK_TO_BACK_WORDS.filter((w) => w.tier === 'family').length})`,
+              },
+              {
+                value: 'classic',
+                label: `Classic (${BACK_TO_BACK_WORDS.filter((w) => w.tier === 'classic').length})`,
+              },
+              {
+                value: 'tricky',
+                label: `Tricky (${BACK_TO_BACK_WORDS.filter((w) => w.tier === 'tricky').length})`,
+              },
             ]}
           />
 
@@ -846,7 +855,8 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
             !sync.isHost ? 'Waiting for Host to start the next round…' : undefined
           }
         >
-          {viewSlateMode === 'digital' && shuffledSlates.length > 0 && (
+          {viewSlateMode === 'digital' &&
+            (sync.isGuest ? viewRevealedSlates.length > 0 : shuffledSlates.length > 0) && (
             <div className="flex flex-wrap gap-1.5">
               {(sync.isGuest
                 ? [...viewRevealedSlates, ...(viewBonusSlates ?? [])]

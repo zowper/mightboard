@@ -8,11 +8,11 @@ const SPECTRUMS: [string, string][] = [
   ['Cold', 'Hot'],
   ['Underrated', 'Overrated'],
   ['Rough', 'Smooth'],
-  ['Cheap Gift', 'Extravagant Gift'],
+  ['Bad Pizza Topping', 'Elite Pizza Topping'],
   ['Guilty Pleasure', 'Openly Loved'],
   ['Harmless', 'Dangerous'],
   ['Boring Hobby', 'Thrilling Hobby'],
-  ['Tastes Terrible', 'Tastes Amazing'],
+  ['Tastes Awful', 'Tastes Amazing'],
 ];
 
 function scoreDial(guess: number, target: number): { points: number; label: string } {
@@ -66,19 +66,19 @@ export function DemoWavelength({ soundEnabled }: GameCompanionProps) {
         </div>
 
         <div className="grid grid-cols-2 gap-3 mb-5">
-          <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-4 text-center">
+          <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-4 text-center min-w-0">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
               Left Pole (0)
             </span>
-            <div className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] mt-0.5">
+            <div className="font-display text-lg sm:text-2xl font-extrabold text-[#1F2430] mt-0.5 leading-tight break-words">
               {leftLabel}
             </div>
           </div>
-          <div className="rounded-xl bg-[#FFF1F2] border border-[#FECDD3] p-4 text-center">
+          <div className="rounded-xl bg-[#FFF1F2] border border-[#FECDD3] p-4 text-center min-w-0">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#9F1239]">
               Right Pole (100)
             </span>
-            <div className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] mt-0.5">
+            <div className="font-display text-lg sm:text-2xl font-extrabold text-[#1F2430] mt-0.5 leading-tight break-words">
               {rightLabel}
             </div>
           </div>

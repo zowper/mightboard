@@ -20,7 +20,7 @@ export const FAKE_ARTIST_CATEGORIES = [
 export type FakeArtistCategory = (typeof FAKE_ARTIST_CATEGORIES)[number];
 
 export const FAKE_ARTIST_WORDS: FakeArtistPrompt[] = [
-  // === ANIMALS (20) ===
+  // === ANIMALS (24) ===
   { id: 'fa-a01', category: 'Animals', word: 'Elephant' },
   { id: 'fa-a02', category: 'Animals', word: 'Giraffe' },
   { id: 'fa-a03', category: 'Animals', word: 'Octopus' },
@@ -41,8 +41,12 @@ export const FAKE_ARTIST_WORDS: FakeArtistPrompt[] = [
   { id: 'fa-a18', category: 'Animals', word: 'Hedgehog' },
   { id: 'fa-a19', category: 'Animals', word: 'Jellyfish' },
   { id: 'fa-a20', category: 'Animals', word: 'Toucan' },
+  { id: 'fa-a21', category: 'Animals', word: 'Whale' },
+  { id: 'fa-a22', category: 'Animals', word: 'Rhino' },
+  { id: 'fa-a23', category: 'Animals', word: 'Spider' },
+  { id: 'fa-a24', category: 'Animals', word: 'Bat' },
 
-  // === FOOD & DRINK (20) ===
+  // === FOOD & DRINK (24) ===
   { id: 'fa-f01', category: 'Food & Drink', word: 'Pizza Slice' },
   { id: 'fa-f02', category: 'Food & Drink', word: 'Ice Cream Cone' },
   { id: 'fa-f03', category: 'Food & Drink', word: 'Hamburger' },
@@ -63,8 +67,12 @@ export const FAKE_ARTIST_WORDS: FakeArtistPrompt[] = [
   { id: 'fa-f18', category: 'Food & Drink', word: 'Croissant' },
   { id: 'fa-f19', category: 'Food & Drink', word: 'Lollipop' },
   { id: 'fa-f20', category: 'Food & Drink', word: 'Spaghetti Bowl' },
+  { id: 'fa-f21', category: 'Food & Drink', word: 'Milkshake' },
+  { id: 'fa-f22', category: 'Food & Drink', word: 'Cheese Wedge' },
+  { id: 'fa-f23', category: 'Food & Drink', word: 'French Fries' },
+  { id: 'fa-f24', category: 'Food & Drink', word: 'Grapes' },
 
-  // === EVERYDAY OBJECTS (20) ===
+  // === EVERYDAY OBJECTS (24) ===
   { id: 'fa-o01', category: 'Everyday Objects', word: 'Umbrella' },
   { id: 'fa-o02', category: 'Everyday Objects', word: 'Scissors' },
   { id: 'fa-o03', category: 'Everyday Objects', word: 'Toothbrush' },
@@ -85,8 +93,12 @@ export const FAKE_ARTIST_WORDS: FakeArtistPrompt[] = [
   { id: 'fa-o18', category: 'Everyday Objects', word: 'Backpack' },
   { id: 'fa-o19', category: 'Everyday Objects', word: 'Microscope' },
   { id: 'fa-o20', category: 'Everyday Objects', word: 'Envelope' },
+  { id: 'fa-o21', category: 'Everyday Objects', word: 'Toaster' },
+  { id: 'fa-o22', category: 'Everyday Objects', word: 'Broom' },
+  { id: 'fa-o23', category: 'Everyday Objects', word: 'Anchor' },
+  { id: 'fa-o24', category: 'Everyday Objects', word: 'Compass' },
 
-  // === PLACES & LANDMARKS (20) ===
+  // === PLACES & LANDMARKS (24) ===
   { id: 'fa-p01', category: 'Places & Landmarks', word: 'Eiffel Tower' },
   { id: 'fa-p02', category: 'Places & Landmarks', word: 'Statue of Liberty' },
   { id: 'fa-p03', category: 'Places & Landmarks', word: 'Lighthouse' },
@@ -100,15 +112,19 @@ export const FAKE_ARTIST_WORDS: FakeArtistPrompt[] = [
   { id: 'fa-p11', category: 'Places & Landmarks', word: 'Taj Mahal' },
   { id: 'fa-p12', category: 'Places & Landmarks', word: 'Barn' },
   { id: 'fa-p13', category: 'Places & Landmarks', word: 'Skyscraper' },
-  { id: 'fa-p14', category: 'Places & Landmarks', word: 'Tent Campsite' },
+  { id: 'fa-p14', category: 'Places & Landmarks', word: 'Camping Tent' },
   { id: 'fa-p15', category: 'Places & Landmarks', word: 'Pagoda' },
   { id: 'fa-p16', category: 'Places & Landmarks', word: 'Roller Coaster' },
   { id: 'fa-p17', category: 'Places & Landmarks', word: 'Colosseum' },
   { id: 'fa-p18', category: 'Places & Landmarks', word: 'Log Cabin' },
-  { id: 'fa-p19', category: 'Places & Landmarks', word: 'Water Tower' },
-  { id: 'fa-p20', category: 'Places & Landmarks', word: 'Greenhouse' },
+  { id: 'fa-p19', category: 'Places & Landmarks', word: 'Circus Tent' },
+  { id: 'fa-p20', category: 'Places & Landmarks', word: 'Stonehenge' },
+  { id: 'fa-p21', category: 'Places & Landmarks', word: 'Fountain' },
+  { id: 'fa-p22', category: 'Places & Landmarks', word: 'Aquarium' },
+  { id: 'fa-p23', category: 'Places & Landmarks', word: 'Leaning Tower of Pisa' },
+  { id: 'fa-p24', category: 'Places & Landmarks', word: 'Clock Tower' },
 
-  // === VEHICLES (20) ===
+  // === VEHICLES (24) ===
   { id: 'fa-v01', category: 'Vehicles', word: 'Hot Air Balloon' },
   { id: 'fa-v02', category: 'Vehicles', word: 'Submarine' },
   { id: 'fa-v03', category: 'Vehicles', word: 'Helicopter' },
@@ -128,9 +144,13 @@ export const FAKE_ARTIST_WORDS: FakeArtistPrompt[] = [
   { id: 'fa-v17', category: 'Vehicles', word: 'Motorcycle' },
   { id: 'fa-v18', category: 'Vehicles', word: 'Bulldozer' },
   { id: 'fa-v19', category: 'Vehicles', word: 'Sleigh' },
-  { id: 'fa-v20', category: 'Vehicles', word: 'UFO Saucer' },
+  { id: 'fa-v20', category: 'Vehicles', word: 'Flying Saucer' },
+  { id: 'fa-v21', category: 'Vehicles', word: 'Scooter' },
+  { id: 'fa-v22', category: 'Vehicles', word: 'Tow Truck' },
+  { id: 'fa-v23', category: 'Vehicles', word: 'Cruise Ship' },
+  { id: 'fa-v24', category: 'Vehicles', word: 'Jet Ski' },
 
-  // === NATURE & SPACE (20) ===
+  // === NATURE & SPACE (24) ===
   { id: 'fa-n01', category: 'Nature & Space', word: 'Cactus' },
   { id: 'fa-n02', category: 'Nature & Space', word: 'Sunflower' },
   { id: 'fa-n03', category: 'Nature & Space', word: 'Saturn' },
@@ -145,14 +165,18 @@ export const FAKE_ARTIST_WORDS: FakeArtistPrompt[] = [
   { id: 'fa-n12', category: 'Nature & Space', word: 'Spider Web' },
   { id: 'fa-n13', category: 'Nature & Space', word: 'Lightning Bolt' },
   { id: 'fa-n14', category: 'Nature & Space', word: 'Acorn' },
-  { id: 'fa-n15', category: 'Nature & Space', word: 'Coral Reef' },
+  { id: 'fa-n15', category: 'Nature & Space', word: 'Rose' },
   { id: 'fa-n16', category: 'Nature & Space', word: 'Bonsai Tree' },
   { id: 'fa-n17', category: 'Nature & Space', word: 'Comet' },
   { id: 'fa-n18', category: 'Nature & Space', word: 'Iceberg' },
-  { id: 'fa-n19', category: 'Nature & Space', word: 'Pinecone' },
-  { id: 'fa-n20', category: 'Nature & Space', word: 'Campfire' },
+  { id: 'fa-n19', category: 'Nature & Space', word: 'Dandelion' },
+  { id: 'fa-n20', category: 'Nature & Space', word: 'Seashell' },
+  { id: 'fa-n21', category: 'Nature & Space', word: 'Maple Leaf' },
+  { id: 'fa-n22', category: 'Nature & Space', word: 'Tulip' },
+  { id: 'fa-n23', category: 'Nature & Space', word: 'Desert Island' },
+  { id: 'fa-n24', category: 'Nature & Space', word: 'Geyser' },
 
-  // === SPORTS & HOBBIES (20) ===
+  // === SPORTS & HOBBIES (24) ===
   { id: 'fa-s01', category: 'Sports & Hobbies', word: 'Bowling Pin' },
   { id: 'fa-s02', category: 'Sports & Hobbies', word: 'Tennis Racket' },
   { id: 'fa-s03', category: 'Sports & Hobbies', word: 'Basketball Hoop' },
@@ -168,35 +192,43 @@ export const FAKE_ARTIST_WORDS: FakeArtistPrompt[] = [
   { id: 'fa-s13', category: 'Sports & Hobbies', word: 'Trophy' },
   { id: 'fa-s14', category: 'Sports & Hobbies', word: 'Boxing Glove' },
   { id: 'fa-s15', category: 'Sports & Hobbies', word: 'Soccer Goal' },
-  { id: 'fa-s16', category: 'Sports & Hobbies', word: 'Baseball Cap' },
+  { id: 'fa-s16', category: 'Sports & Hobbies', word: 'Baseball Bat' },
   { id: 'fa-s17', category: 'Sports & Hobbies', word: 'Drum Set' },
   { id: 'fa-s18', category: 'Sports & Hobbies', word: 'Trampoline' },
-  { id: 'fa-s19', category: 'Sports & Hobbies', word: 'Ski Lift' },
+  { id: 'fa-s19', category: 'Sports & Hobbies', word: 'Snowboard' },
   { id: 'fa-s20', category: 'Sports & Hobbies', word: 'Yo-Yo' },
+  { id: 'fa-s21', category: 'Sports & Hobbies', word: 'Football' },
+  { id: 'fa-s22', category: 'Sports & Hobbies', word: 'Hockey Stick' },
+  { id: 'fa-s23', category: 'Sports & Hobbies', word: 'Easel' },
+  { id: 'fa-s24', category: 'Sports & Hobbies', word: 'Pogo Stick' },
 
-  // === FANTASY & CHARACTERS (20) ===
-  { id: 'fa-c01', category: 'Fantasy & Characters', word: 'Jester Hat' },
+  // === FANTASY & CHARACTERS (24) ===
+  { id: 'fa-c01', category: 'Fantasy & Characters', word: 'Wizard' },
   { id: 'fa-c02', category: 'Fantasy & Characters', word: 'Unicorn' },
   { id: 'fa-c03', category: 'Fantasy & Characters', word: 'Dragon' },
   { id: 'fa-c04', category: 'Fantasy & Characters', word: 'Mermaid' },
   { id: 'fa-c05', category: 'Fantasy & Characters', word: 'Robot' },
-  { id: 'fa-c06', category: 'Fantasy & Characters', word: 'Teddy Bear' },
-  { id: 'fa-c07', category: 'Fantasy & Characters', word: 'Pirate Flag' },
+  { id: 'fa-c06', category: 'Fantasy & Characters', word: 'Ghost' },
+  { id: 'fa-c07', category: 'Fantasy & Characters', word: 'Mummy' },
   { id: 'fa-c08', category: 'Fantasy & Characters', word: 'Astronaut' },
-  { id: 'fa-c09', category: 'Fantasy & Characters', word: 'Crown' },
+  { id: 'fa-c09', category: 'Fantasy & Characters', word: 'Pegasus' },
   { id: 'fa-c10', category: 'Fantasy & Characters', word: 'Treasure Chest' },
   { id: 'fa-c11', category: 'Fantasy & Characters', word: 'Magic Lamp' },
   { id: 'fa-c12', category: 'Fantasy & Characters', word: 'Snowman' },
   { id: 'fa-c13', category: 'Fantasy & Characters', word: 'Scarecrow' },
-  { id: 'fa-c14', category: 'Fantasy & Characters', word: 'Treasure Map' },
-  { id: 'fa-c15', category: 'Fantasy & Characters', word: 'Knight Helmet' },
+  { id: 'fa-c14', category: 'Fantasy & Characters', word: 'Vampire' },
+  { id: 'fa-c15', category: 'Fantasy & Characters', word: 'Knight' },
   { id: 'fa-c16', category: 'Fantasy & Characters', word: 'Fairy' },
   { id: 'fa-c17', category: 'Fantasy & Characters', word: 'Alien' },
-  { id: 'fa-c18', category: 'Fantasy & Characters', word: 'Superhero Cape' },
-  { id: 'fa-c19', category: 'Fantasy & Characters', word: 'Superhero Mask' },
+  { id: 'fa-c18', category: 'Fantasy & Characters', word: 'Superhero' },
+  { id: 'fa-c19', category: 'Fantasy & Characters', word: 'Genie' },
   { id: 'fa-c20', category: 'Fantasy & Characters', word: 'Clown' },
+  { id: 'fa-c21', category: 'Fantasy & Characters', word: 'Pirate' },
+  { id: 'fa-c22', category: 'Fantasy & Characters', word: 'Ninja' },
+  { id: 'fa-c23', category: 'Fantasy & Characters', word: 'Cowboy' },
+  { id: 'fa-c24', category: 'Fantasy & Characters', word: 'Ballerina' },
 
-  // === CLOTHING & GEAR (20) ===
+  // === CLOTHING & GEAR (24) ===
   { id: 'fa-g01', category: 'Clothing & Gear', word: 'Sunglasses' },
   { id: 'fa-g02', category: 'Clothing & Gear', word: 'Cowboy Hat' },
   { id: 'fa-g03', category: 'Clothing & Gear', word: 'Bowtie' },
@@ -217,13 +249,17 @@ export const FAKE_ARTIST_WORDS: FakeArtistPrompt[] = [
   { id: 'fa-g18', category: 'Clothing & Gear', word: 'Sombrero' },
   { id: 'fa-g19', category: 'Clothing & Gear', word: 'Diamond Ring' },
   { id: 'fa-g20', category: 'Clothing & Gear', word: 'Life Jacket' },
+  { id: 'fa-g21', category: 'Clothing & Gear', word: 'Crown' },
+  { id: 'fa-g22', category: 'Clothing & Gear', word: 'Apron' },
+  { id: 'fa-g23', category: 'Clothing & Gear', word: 'Beanie' },
+  { id: 'fa-g24', category: 'Clothing & Gear', word: 'Goggles' },
 
-  // === HOLIDAYS & PARTY (20) ===
+  // === HOLIDAYS & PARTY (24) ===
   { id: 'fa-h01', category: 'Holidays & Party', word: 'Christmas Tree' },
   { id: 'fa-h02', category: 'Holidays & Party', word: 'Birthday Cake' },
   { id: 'fa-h03', category: 'Holidays & Party', word: 'Gift Box' },
   { id: 'fa-h04', category: 'Holidays & Party', word: 'Candy Cane' },
-  { id: 'fa-h05', category: 'Holidays & Party', word: 'Pumpkin Pie' },
+  { id: 'fa-h05', category: 'Holidays & Party', word: "Jack-o'-Lantern" },
   { id: 'fa-h06', category: 'Holidays & Party', word: 'Piñata' },
   { id: 'fa-h07', category: 'Holidays & Party', word: 'Fireworks' },
   { id: 'fa-h08', category: 'Holidays & Party', word: 'Gingerbread Man' },
@@ -239,4 +275,8 @@ export const FAKE_ARTIST_WORDS: FakeArtistPrompt[] = [
   { id: 'fa-h18', category: 'Holidays & Party', word: 'Nutcracker' },
   { id: 'fa-h19', category: 'Holidays & Party', word: 'Ornament' },
   { id: 'fa-h20', category: 'Holidays & Party', word: 'Champagne Flute' },
+  { id: 'fa-h21', category: 'Holidays & Party', word: 'Menorah' },
+  { id: 'fa-h22', category: 'Holidays & Party', word: 'Santa Hat' },
+  { id: 'fa-h23', category: 'Holidays & Party', word: 'Mistletoe' },
+  { id: 'fa-h24', category: 'Holidays & Party', word: 'Turkey' },
 ];

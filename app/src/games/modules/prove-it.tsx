@@ -90,6 +90,7 @@ interface WannaBetPublicState {
   sideBets: Record<string, SideBet>;
   timerDuration: 30 | 60;
   secondsLeft: number;
+  elapsedSeconds: number;
   timerRunning: boolean;
   repCount: number;
   outcome: 'nailed' | 'failed' | null;
@@ -176,6 +177,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
   // Showtime clock & rep counter
   const [timerDuration, setTimerDuration] = useState<30 | 60>(30);
   const [secondsLeft, setSecondsLeft] = useState<number>(30);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [timerRunning, setTimerRunning] = useState(false);
   const [repCount, setRepCount] = useState(0);
   const [outcome, setOutcome] = useState<'nailed' | 'failed' | null>(null);
@@ -248,38 +250,49 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
   }, [manualStarId, roster, highestBidAnalysis.leaders]);
 
   const activeStarBidNum = activeStar ? parseNumericBid(activeStar.bidInput) : null;
+  const isDurationStunt = currentStunt.metricUnit === 'seconds';
 
   const champ = useMemo(() => {
     const sorted = [...roster].sort((a, b) => b.points - a.points);
     return sorted[0] && sorted[0].points >= WIN_TARGET ? sorted[0] : null;
   }, [roster]);
 
-  // Countdown clock effect
+  // Countdown clock / Elapsed stopwatch effect
   useEffect(() => {
     if (!timerRunning || sync.isGuest) return;
     const interval = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          playBuzzer(soundEnabled);
-          return 0;
-        }
-        return prev - 1;
-      });
+      if (isDurationStunt) {
+        setElapsedSeconds((prev) => {
+          const next = prev + 1;
+          if (activeStarBidNum !== null && next === activeStarBidNum) {
+            playChime(soundEnabled);
+          }
+          return next;
+        });
+      } else {
+        setSecondsLeft((prev) => {
+          if (prev <= 1) {
+            setTimerRunning(false);
+            playBuzzer(soundEnabled);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [timerRunning, soundEnabled, sync.isGuest]);
+  }, [timerRunning, isDurationStunt, activeStarBidNum, soundEnabled, sync.isGuest]);
 
-  // Urgent final-10s ticks
+  // Urgent final-10s ticks (for countdown stunts only)
   useEffect(() => {
-    if (!timerRunning || sync.isGuest) return;
+    if (!timerRunning || sync.isGuest || isDurationStunt) return;
     if (secondsLeft !== prevSecondRef.current) {
       prevSecondRef.current = secondsLeft;
       if (secondsLeft > 0 && secondsLeft <= 10) {
         playTick(true, soundEnabled);
       }
     }
-  }, [secondsLeft, timerRunning, soundEnabled, sync.isGuest]);
+  }, [secondsLeft, timerRunning, isDurationStunt, soundEnabled, sync.isGuest]);
 
   // Host receives Guest actions: submit-bid, set-side-bet
   useEffect(() => {
@@ -339,6 +352,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
       sideBets,
       timerDuration,
       secondsLeft,
+      elapsedSeconds,
       timerRunning,
       repCount,
       outcome,
@@ -370,6 +384,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
     sideBets,
     timerDuration,
     secondsLeft,
+    elapsedSeconds,
     timerRunning,
     repCount,
     outcome,
@@ -411,6 +426,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
     const dur = currentStunt.suggestedSeconds;
     setTimerDuration(dur);
     setSecondsLeft(dur);
+    setElapsedSeconds(0);
     setTimerRunning(false);
     setRepCount(0);
     setOutcome(null);
@@ -520,6 +536,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
     setOutcome(null);
     setPayouts(null);
     setTimerRunning(false);
+    setElapsedSeconds(0);
     setRepCount(0);
     setStep('draw');
     playClick(soundEnabled);
@@ -535,6 +552,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
     setOutcome(null);
     setPayouts(null);
     setTimerRunning(false);
+    setElapsedSeconds(0);
     setRepCount(0);
     setStep('draw');
     playChime(soundEnabled);
@@ -580,7 +598,13 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
     const amStar = Boolean(myId && pub.starId === myId);
     const tier = propTierBadge(pub.stunt.propTier);
     const myBet = pub.sideBets[myId] ?? priv?.mySideBet ?? null;
-    const pct = Math.max(0, Math.min(100, (pub.secondsLeft / pub.timerDuration) * 100));
+    const guestIsDuration = pub.stunt.metricUnit === 'seconds';
+    const guestStarBidNum = parseNumericBid(pub.starBid);
+    const pct = guestIsDuration
+      ? guestStarBidNum && guestStarBidNum > 0
+        ? Math.max(0, Math.min(100, ((pub.elapsedSeconds ?? 0) / guestStarBidNum) * 100))
+        : 0
+      : Math.max(0, Math.min(100, (pub.secondsLeft / pub.timerDuration) * 100));
 
     return (
       <div className="space-y-3.5">
@@ -601,6 +625,14 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
             <span className="px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
               Metric: {pub.stunt.metricUnit}
             </span>
+            {pub.stunt.propsNeeded.map((prop) => (
+              <span
+                key={prop}
+                className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]"
+              >
+                Prop: {prop}
+              </span>
+            ))}
           </div>
         </StageCard>
 
@@ -747,27 +779,61 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
                 {pub.starName}&apos;s Target: {pub.starBid || '?'} {pub.stunt.metricUnit}
               </p>
-              <div
-                className={`font-display text-6xl font-extrabold tabular-nums ${
-                  pub.secondsLeft <= 10 && pub.secondsLeft > 0
-                    ? 'text-[#BE123C]'
-                    : 'text-[#1F2430]'
-                }`}
-              >
-                0:{String(pub.secondsLeft).padStart(2, '0')}
-              </div>
-              <div className="h-3 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${pct}%`,
-                    backgroundColor: pub.secondsLeft <= 10 ? '#BE123C' : '#047857',
-                  }}
-                />
-              </div>
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-sm font-extrabold text-[#1F2430]">
-                Live Count: <span className="text-xl text-[#1D4ED8]">{pub.repCount}</span>
-              </div>
+              {guestIsDuration ? (
+                <>
+                  <div
+                    className={`font-display text-6xl font-extrabold tabular-nums ${
+                      guestStarBidNum !== null && (pub.elapsedSeconds ?? 0) >= guestStarBidNum
+                        ? 'text-[#047857]'
+                        : 'text-[#1F2430]'
+                    }`}
+                  >
+                    {Math.floor((pub.elapsedSeconds ?? 0) / 60)}:
+                    {String((pub.elapsedSeconds ?? 0) % 60).padStart(2, '0')}
+                  </div>
+                  <div className="h-3 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor:
+                          guestStarBidNum !== null && (pub.elapsedSeconds ?? 0) >= guestStarBidNum
+                            ? '#047857'
+                            : '#1D4ED8',
+                      }}
+                    />
+                  </div>
+                  {guestStarBidNum !== null && (pub.elapsedSeconds ?? 0) >= guestStarBidNum && (
+                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-xs font-extrabold text-[#065F46]">
+                      ✓ Target {guestStarBidNum}s Reached!
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div
+                    className={`font-display text-6xl font-extrabold tabular-nums ${
+                      pub.secondsLeft <= 10 && pub.secondsLeft > 0
+                        ? 'text-[#BE123C]'
+                        : 'text-[#1F2430]'
+                    }`}
+                  >
+                    0:{String(pub.secondsLeft).padStart(2, '0')}
+                  </div>
+                  <div className="h-3 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: pub.secondsLeft <= 10 ? '#BE123C' : '#047857',
+                      }}
+                    />
+                  </div>
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-sm font-extrabold text-[#1F2430]">
+                    Live Count: <span className="text-xl text-[#1D4ED8]">{pub.repCount}</span>
+                  </div>
+                </>
+              )}
             </div>
 
             {pub.payouts && (
@@ -816,7 +882,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
   const stepIndex = step === 'draw' ? 0 : step === 'bidding' ? 1 : step === 'betting' ? 2 : 3;
   const propSummary =
     propFilter === 'zero-whiteboard'
-      ? 'Zero Props'
+      ? 'Zero + Board'
       : propFilter === 'household'
         ? 'Household'
         : 'All Stunts';
@@ -886,6 +952,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
       {/* STEP 1: DRAW STUNT */}
       {step === 'draw' && (
         <StageCard
+          eyebrow={`Stunt ${(deckIdx % filteredDeck.length) + 1} of ${filteredDeck.length}`}
           title={currentStunt.title}
           accentColor={game.accentColor}
           headerAction={
@@ -1182,48 +1249,64 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
             accentColor={game.accentColor}
           >
             <div className="space-y-4">
-              {/* Countdown + Live Rep Counter */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-center space-y-2.5">
+              {/* Duration Stopwatch OR Countdown + Live Rep Counter */}
+              {isDurationStunt ? (
+                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-5 text-center space-y-3">
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    {timerDuration}s Clock
+                    Elapsed Stopwatch · Target {activeStarBidNum ?? '?'}s
                   </p>
                   <div
-                    className={`font-display text-5xl font-extrabold tabular-nums ${
-                      secondsLeft <= 10 && secondsLeft > 0 ? 'text-[#BE123C]' : 'text-[#1F2430]'
+                    className={`font-display text-6xl font-extrabold tabular-nums ${
+                      activeStarBidNum !== null && elapsedSeconds >= activeStarBidNum
+                        ? 'text-[#047857]'
+                        : 'text-[#1F2430]'
                     }`}
                   >
-                    0:{String(secondsLeft).padStart(2, '0')}
+                    {Math.floor(elapsedSeconds / 60)}:
+                    {String(elapsedSeconds % 60).padStart(2, '0')}
                   </div>
-                  <div className="h-2.5 rounded-full bg-white overflow-hidden border border-[#D3C9B8]">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: `${timerPct}%`,
-                        backgroundColor: secondsLeft <= 10 ? '#BE123C' : '#047857',
-                      }}
-                    />
-                  </div>
+                  {activeStarBidNum !== null && activeStarBidNum > 0 && (
+                    <>
+                      <div className="h-3 rounded-full bg-white overflow-hidden border border-[#D3C9B8]">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${Math.min(100, (elapsedSeconds / activeStarBidNum) * 100)}%`,
+                            backgroundColor:
+                              elapsedSeconds >= activeStarBidNum ? '#047857' : '#1D4ED8',
+                          }}
+                        />
+                      </div>
+                      <p
+                        className={`text-xs font-extrabold ${
+                          elapsedSeconds >= activeStarBidNum ? 'text-[#047857]' : 'text-[#525B6E]'
+                        }`}
+                      >
+                        {elapsedSeconds >= activeStarBidNum
+                          ? `✓ Target ${activeStarBidNum}s Reached!`
+                          : `${Math.max(0, activeStarBidNum - elapsedSeconds)}s left to beat target`}
+                      </p>
+                    </>
+                  )}
                   <div className="flex justify-center gap-2">
                     <PrimaryButton
-                      size="sm"
+                      size="md"
                       tone={timerRunning ? 'amber' : 'emerald'}
-                      icon={timerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      icon={timerRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                       onClick={() => {
-                        if (secondsLeft === 0) setSecondsLeft(timerDuration);
                         setTimerRunning((r) => !r);
                         playClick(soundEnabled);
                       }}
                     >
-                      {timerRunning ? 'Pause' : 'Start'}
+                      {timerRunning ? 'Pause' : elapsedSeconds > 0 ? 'Resume' : 'Start Stopwatch'}
                     </PrimaryButton>
                     <SecondaryButton
-                      size="sm"
+                      size="md"
                       variant="outline"
-                      icon={<RotateCcw className="w-3.5 h-3.5" />}
+                      icon={<RotateCcw className="w-4 h-4" />}
                       onClick={() => {
                         setTimerRunning(false);
-                        setSecondsLeft(timerDuration);
+                        setElapsedSeconds(0);
                         playClick(soundEnabled);
                       }}
                     >
@@ -1231,53 +1314,110 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                     </SecondaryButton>
                   </div>
                 </div>
-
-                {/* Live Rep Counter */}
-                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-center space-y-2.5 flex flex-col justify-between">
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    Live Count
-                  </p>
-                  <div className="font-display text-5xl font-extrabold text-[#1D4ED8] tabular-nums">
-                    {repCount}
-                  </div>
-                  {activeStarBidNum !== null && (
-                    <p
-                      className={`text-xs font-extrabold ${
-                        repCount >= activeStarBidNum ? 'text-[#047857]' : 'text-[#525B6E]'
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-center space-y-2.5">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                      {timerDuration}s Clock
+                    </p>
+                    <div
+                      className={`font-display text-5xl font-extrabold tabular-nums ${
+                        secondsLeft <= 10 && secondsLeft > 0 ? 'text-[#BE123C]' : 'text-[#1F2430]'
                       }`}
                     >
-                      {repCount >= activeStarBidNum
-                        ? `✓ Target ${activeStarBidNum} Reached!`
-                        : `${Math.max(0, activeStarBidNum - repCount)} to go`}
+                      0:{String(secondsLeft).padStart(2, '0')}
+                    </div>
+                    <div className="h-2.5 rounded-full bg-white overflow-hidden border border-[#D3C9B8]">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{
+                          width: `${timerPct}%`,
+                          backgroundColor: secondsLeft <= 10 ? '#BE123C' : '#047857',
+                        }}
+                      />
+                    </div>
+                    <div className="flex justify-center gap-2">
+                      <PrimaryButton
+                        size="sm"
+                        tone={timerRunning ? 'amber' : 'emerald'}
+                        icon={timerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                        onClick={() => {
+                          if (secondsLeft === 0) setSecondsLeft(timerDuration);
+                          setTimerRunning((r) => !r);
+                          playClick(soundEnabled);
+                        }}
+                      >
+                        {timerRunning ? 'Pause' : 'Start'}
+                      </PrimaryButton>
+                      <SecondaryButton
+                        size="sm"
+                        variant="outline"
+                        icon={<RotateCcw className="w-3.5 h-3.5" />}
+                        onClick={() => {
+                          setTimerRunning(false);
+                          setSecondsLeft(timerDuration);
+                          playClick(soundEnabled);
+                        }}
+                      >
+                        Reset
+                      </SecondaryButton>
+                    </div>
+                  </div>
+
+                  {/* Live Rep Counter */}
+                  <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 text-center space-y-2.5 flex flex-col justify-between">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                      Live Count
                     </p>
-                  )}
-                  <div className="flex items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRepCount((c) => Math.max(0, c - 1));
-                        playClick(soundEnabled);
-                      }}
-                      className="w-10 h-10 rounded-xl bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] flex items-center justify-center font-bold"
-                      aria-label="Decrease count"
-                    >
-                      <Minus className="w-4 h-4" />
-                    </button>
-                    <PrimaryButton
-                      size="sm"
-                      tone="cobalt"
-                      className="flex-1 h-10"
-                      icon={<Plus className="w-4 h-4" />}
-                      onClick={() => {
-                        setRepCount((c) => c + 1);
-                        playClick(soundEnabled);
-                      }}
-                    >
-                      Count +1
-                    </PrimaryButton>
+                    <div className="font-display text-5xl font-extrabold text-[#1D4ED8] tabular-nums">
+                      {repCount}
+                    </div>
+                    {activeStarBidNum !== null && (
+                      <p
+                        className={`text-xs font-extrabold ${
+                          repCount >= activeStarBidNum ? 'text-[#047857]' : 'text-[#525B6E]'
+                        }`}
+                      >
+                        {repCount >= activeStarBidNum
+                          ? `✓ Target ${activeStarBidNum} Reached!`
+                          : `${Math.max(0, activeStarBidNum - repCount)} to go`}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRepCount((c) => Math.max(0, c - 1));
+                          playClick(soundEnabled);
+                        }}
+                        className="w-10 h-10 rounded-xl bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] flex items-center justify-center font-bold"
+                        aria-label="Decrease count"
+                      >
+                        <Minus className="w-4 h-4" />
+                      </button>
+                      <PrimaryButton
+                        size="sm"
+                        tone="cobalt"
+                        className="flex-1 h-10"
+                        icon={<Plus className="w-4 h-4" />}
+                        onClick={() => {
+                          setRepCount((c) => {
+                            const next = c + 1;
+                            if (activeStarBidNum !== null && next === activeStarBidNum) {
+                              playChime(soundEnabled);
+                            } else {
+                              playClick(soundEnabled);
+                            }
+                            return next;
+                          });
+                        }}
+                      >
+                        Count +1
+                      </PrimaryButton>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
 
               {/* Outcome Verdict Buttons */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[#EDE7DC]">
@@ -1404,7 +1544,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
           }}
           size="sm"
           options={[
-            { value: 'zero-whiteboard', label: 'Zero Props', badge: String(zeroWhiteboardCount) },
+            { value: 'zero-whiteboard', label: 'Zero + Board', badge: String(zeroWhiteboardCount) },
             { value: 'household', label: 'Household', badge: String(householdCount) },
             { value: 'all', label: 'All Stunts', badge: String(WANNA_BET_STUNTS.length) },
           ]}

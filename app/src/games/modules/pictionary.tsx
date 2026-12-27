@@ -435,6 +435,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
   const [picturistMemberIds, setPicturistMemberIds] = useState<string[]>([]);
   const [manualAllPlay, setManualAllPlay] = useState<boolean>(false);
   const [hideOwnPrompt, setHideOwnPrompt] = useState<boolean>(false);
+  const [sketchPeekOpen, setSketchPeekOpen] = useState<boolean>(false);
 
   // Synchronized 60-Second Sketch Timer State (Host-authoritative)
   const [timerTotal, setTimerTotal] = useState(60);
@@ -641,6 +642,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       setSelectedCategory(cat);
       setRevealedToTable(false);
       setHideOwnPrompt(false);
+      setSketchPeekOpen(false);
       setCurtainKey((k) => k + 1);
       if (!silent) playClick(soundRef.current);
     },
@@ -1604,7 +1606,8 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                     borderColor: active ? cat.buttonBg : cat.borderHex,
                   }}
                 >
-                  {cat.shortLabel} · {cat.name.split('/')[0].trim()}
+                  {cat.shortLabel} · {cat.name.split('/')[0].trim()}{' '}
+                  <span className="opacity-75">({PICTIONARY_PROMPTS_BY_CATEGORY[cat.id].length})</span>
                 </button>
               );
             })}
@@ -1726,6 +1729,63 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
             onPause={pauseSketchTimer}
             onReset={() => resetSketchTimer()}
           />
+
+          {/* Quick Zero-Leak Mid-Sketch Peek (essential for Speed Blitz & quick reminders) */}
+          {hostCanSeePrompt ? (
+            <div className="cardstock-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="min-w-0 flex-1">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#525B6E] block">
+                  {playMode === 'coop' && coopSubMode !== 'relay'
+                    ? `Current Word · ${coopActiveSketcherName}`
+                    : `${catMeta.name} Prompt`}
+                </span>
+                {sketchPeekOpen ? (
+                  <span className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] break-words">
+                    {currentPrompt.word}
+                  </span>
+                ) : (
+                  <span className="text-xs font-semibold text-[#525B6E]">
+                    Hidden from guessers — hold or tap to peek
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onPointerDown={() => {
+                  if (peekMode === 'hold') setSketchPeekOpen(true);
+                }}
+                onPointerUp={() => {
+                  if (peekMode === 'hold') setSketchPeekOpen(false);
+                }}
+                onPointerLeave={() => {
+                  if (peekMode === 'hold') setSketchPeekOpen(false);
+                }}
+                onClick={() => {
+                  if (peekMode === 'tap') {
+                    setSketchPeekOpen((v) => !v);
+                    playClick(soundEnabled);
+                  }
+                }}
+                className="select-none touch-none inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8] hover:bg-[#EFE7DA] transition shrink-0"
+              >
+                {sketchPeekOpen ? (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5" />
+                    {peekMode === 'hold' ? 'Peeking…' : 'Hide Word'}
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3.5 h-3.5 text-[#C2410C]" />
+                    {peekMode === 'hold' ? 'Hold to Peek' : 'Peek Word'}
+                  </>
+                )}
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-2xl px-4 py-2.5 bg-[#FAF7F2] border border-[#E5DFD3] text-center text-xs font-bold text-[#525B6E]">
+              Secret prompt visible only on <strong className="text-[#1F2430]">{activePicturistNames}</strong>&apos;s phone
+            </div>
+          )}
 
           {/* Verdict / Speed Controls */}
           {playMode === 'coop' ? (

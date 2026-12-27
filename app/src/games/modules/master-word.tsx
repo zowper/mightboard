@@ -836,7 +836,10 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
               size="sm"
               options={(['All', 'Easy', 'Medium', 'Hard'] as const).map((t) => ({
                 value: t as MasterWordTier | 'All',
-                label: t === 'All' ? 'All Tiers' : t,
+                label:
+                  t === 'All'
+                    ? `All (${MASTER_WORD_ENTRIES.length})`
+                    : `${t} (${MASTER_WORD_ENTRIES.filter((e) => e.tier === t).length})`,
               }))}
               value={tierFilter}
               onChange={handleSelectTier}
@@ -1062,7 +1065,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                   </p>
                 ) : (
                   <div className="text-center py-2">
-                    <div className="font-display text-4xl font-extrabold text-[#1F2430]">
+                    <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] break-words">
                       {myLivePrivate.secretWord}
                     </div>
                   </div>
@@ -1089,7 +1092,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                   <span className="text-xs font-extrabold uppercase tracking-wider text-[#4338CA]">
                     {currentWord.hint}
                   </span>
-                  <div className="font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] mt-1">
+                  <div className="font-display text-3xl sm:text-5xl font-extrabold text-[#1F2430] mt-1 break-words">
                     {currentWord.word}
                   </div>
                 </div>

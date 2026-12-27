@@ -67,6 +67,8 @@ interface BalderdashPublicState {
   presentedOptions: PublicBluffOption[] | null;
   /** STRICTLY null until phase === 'revealed' */
   revealedRealAnswer: string | null;
+  /** STRICTLY null until phase === 'revealed' */
+  revealedFunNote: string | null;
 }
 
 interface BalderdashPrivateState {
@@ -315,6 +317,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
       bluffCount: bluffs.length,
       presentedOptions,
       revealedRealAnswer: truthRevealed ? currentItem.realAnswer : null,
+      revealedFunNote: truthRevealed ? (currentItem.funNote ?? null) : null,
     };
 
     const privateByMemberId: Record<string, BalderdashPrivateState> = {};
@@ -526,7 +529,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                         {idx + 1}
                       </span>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-[#1F2430] leading-snug">
+                        <p className="text-sm font-semibold text-[#1F2430] leading-snug break-words">
                           {opt.text}
                         </p>
                         {pub.phase === 'revealed' && opt.authorName && (
@@ -536,6 +539,11 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                             }`}
                           >
                             {isTruth ? '★ REAL ANSWER' : `Bluff by ${opt.authorName}`}
+                          </p>
+                        )}
+                        {isTruth && pub.revealedFunNote && (
+                          <p className="mt-1.5 text-xs font-medium text-[#065F46] leading-snug break-words">
+                            {pub.revealedFunNote}
                           </p>
                         )}
                       </div>
@@ -549,9 +557,14 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
 
         {pub.phase === 'revealed' && !pub.presentedOptions && pub.revealedRealAnswer && (
           <StageCard eyebrow="Real Answer" accentColor="#059669">
-            <p className="font-display text-lg font-bold text-[#1F2430]">
+            <p className="font-display text-lg font-bold text-[#1F2430] break-words">
               {pub.revealedRealAnswer}
             </p>
+            {pub.revealedFunNote && (
+              <p className="mt-2 text-xs font-medium text-[#065F46] leading-snug break-words">
+                {pub.revealedFunNote}
+              </p>
+            )}
           </StageCard>
         )}
       </div>
@@ -637,7 +650,9 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
               : undefined
         }
         rightSlot={
-          <span className="text-xs font-bold text-[#525B6E] tabular-nums">Rd {round}</span>
+          <span className="text-xs font-bold text-[#525B6E] tabular-nums">
+            Rd {round} · {(deckIndex % filteredDeck.length) + 1}/{filteredDeck.length}
+          </span>
         }
       />
 
@@ -661,7 +676,10 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
           size="sm"
           options={[
             { value: 'all', label: `All (${BALDERDASH_ITEMS.length})` },
-            ...BALDERDASH_CATEGORIES.map((c) => ({ value: c.id, label: c.label })),
+            ...BALDERDASH_CATEGORIES.map((c) => ({
+              value: c.id,
+              label: `${c.label} (${BALDERDASH_ITEMS.filter((item) => item.category === c.id).length})`,
+            })),
           ]}
         />
 
@@ -998,7 +1016,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                 <span className="w-7 h-7 rounded-lg flex items-center justify-center text-sm font-extrabold shrink-0 bg-[#FAF7F2] text-[#1F2430] border border-[#D3C9B8]">
                   {i + 1}
                 </span>
-                <p className="text-sm sm:text-base font-semibold text-[#1F2430] leading-snug flex-1 min-w-0">
+                <p className="text-sm sm:text-base font-semibold text-[#1F2430] leading-snug flex-1 min-w-0 break-words">
                   {entry.text}
                 </p>
               </div>
@@ -1048,7 +1066,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                         {i + 1}
                       </span>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-[#1F2430] leading-snug">
+                        <p className="text-sm font-semibold text-[#1F2430] leading-snug break-words">
                           {entry.text}
                         </p>
                         <p
@@ -1058,6 +1076,11 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                         >
                           {entry.isTruth ? '★ REAL ANSWER' : `Bluff by ${entry.authorName}`}
                         </p>
+                        {entry.isTruth && currentItem.funNote && (
+                          <p className="mt-1.5 text-xs font-medium text-[#065F46] leading-snug break-words">
+                            {currentItem.funNote}
+                          </p>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -1067,9 +1090,14 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46] mb-1">
                     Official Real Answer
                   </p>
-                  <p className="font-display text-lg font-bold text-[#1F2430]">
+                  <p className="font-display text-lg font-bold text-[#1F2430] break-words">
                     {currentItem.realAnswer}
                   </p>
+                  {currentItem.funNote && (
+                    <p className="mt-2 text-xs font-medium text-[#065F46] leading-snug break-words">
+                      {currentItem.funNote}
+                    </p>
+                  )}
                 </div>
               )}
 

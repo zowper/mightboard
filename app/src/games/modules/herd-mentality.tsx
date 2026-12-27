@@ -601,7 +601,9 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
         <OptionsDisclosure
           summary={[
             playMode === 'classic' ? 'Classic' : 'Co-op',
-            selectedCategory === 'All' ? 'All Categories' : selectedCategory,
+            selectedCategory === 'All'
+              ? `All (${HERD_MENTALITY_QUESTIONS.length})`
+              : `${selectedCategory} (${deck.length})`,
             'Shuffle',
           ]}
         >
@@ -794,7 +796,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                     <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold uppercase tracking-wider bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
                       {displayQuestion.category}
                     </span>
-                    <h2 className="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold text-[#1F2430] leading-tight">
+                    <h2 className="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold text-[#1F2430] leading-tight break-words">
                       {displayQuestion.prompt}
                     </h2>
                   </div>
@@ -858,7 +860,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                 Hurry up — MOOO!
               </div>
             )}
-            <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#1F2430] leading-tight">
+            <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#1F2430] leading-tight break-words">
               {displayQuestion ? displayQuestion.prompt : 'Waiting for Host question…'}
             </h2>
           </div>

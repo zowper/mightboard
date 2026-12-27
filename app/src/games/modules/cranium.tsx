@@ -883,10 +883,21 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
   };
 
   const handleNudgeTeam = (key: TeamKey, delta: -1 | 1) => {
+    const nextPos = Math.max(0, Math.min(spaces.length - 1, (teamPositions[key] ?? 0) + delta));
     setTeamPositions((prev) => ({
       ...prev,
-      [key]: Math.max(0, Math.min(spaces.length - 1, (prev[key] ?? 0) + delta)),
+      [key]: nextPos,
     }));
+    if (key === activeTeam.key) {
+      const landed = spaces[nextPos];
+      if (landed.color !== 'purple') {
+        setSelectedDeck(landed.color);
+      } else if (landed.isCentral) {
+        const completed = centralProgress[key] ?? [];
+        const remainingColor = CRANIUM_DECKS.find((d) => !completed.includes(d.id))?.id;
+        if (remainingColor) setSelectedDeck(remainingColor);
+      }
+    }
     playClick(soundEnabled);
   };
 
@@ -1245,6 +1256,11 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
                   <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
                     {priv.secretCard.prompt}
                   </h3>
+                  {priv.secretCard.answer !== priv.secretCard.prompt && (
+                    <p className="inline-block px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                      Team must guess: {priv.secretCard.answer}
+                    </p>
+                  )}
                   <p className="text-xs font-semibold text-[#525B6E]">{priv.secretCard.note}</p>
                 </div>
               </PassPhoneCard>
@@ -1255,22 +1271,33 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
                 </h3>
                 {pub.publicOptions && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
-                    {pub.publicOptions.map((opt, idx) => (
-                      <div
-                        key={opt}
-                        className="px-3 py-2 rounded-xl bg-white border border-[#D3C9B8] text-sm font-bold text-[#1F2430]"
-                      >
-                        <span className="font-extrabold text-[#6D28D9] mr-1.5">
-                          {String.fromCharCode(65 + idx)}.
-                        </span>
-                        {opt}
-                      </div>
-                    ))}
+                    {pub.publicOptions.map((opt, idx) => {
+                      const isCorrect = Boolean(pub.answerRevealed && opt === pub.revealedAnswer);
+                      return (
+                        <div
+                          key={opt}
+                          className={`px-3 py-2 rounded-xl border text-sm font-bold ${
+                            isCorrect
+                              ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+                              : 'bg-white border-[#D3C9B8] text-[#1F2430]'
+                          }`}
+                        >
+                          <span className="font-extrabold text-[#6D28D9] mr-1.5">
+                            {String.fromCharCode(65 + idx)}.
+                          </span>
+                          {opt}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
                 {pub.answerRevealed && pub.revealedAnswer && (
                   <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
-                    <p className="font-display text-lg font-extrabold text-[#065F46]">
+                    <p
+                      className={`font-display text-lg font-extrabold text-[#065F46] ${
+                        pub.currentCardMeta.challengeType === 'Spell Backwards' ? 'tracking-wider' : ''
+                      }`}
+                    >
                       {pub.revealedAnswer}
                     </p>
                     {pub.revealedNote && (
@@ -1434,6 +1461,15 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
             const idx = activeTeams.findIndex((t) => t.key === key);
             if (idx >= 0) {
               setActiveTeamIdx(idx);
+              const pos = Math.max(0, Math.min(spaces.length - 1, teamPositions[key] ?? 0));
+              const sp = spaces[pos];
+              if (sp.color !== 'purple') {
+                setSelectedDeck(sp.color);
+              } else if (sp.isCentral) {
+                const completed = centralProgress[key] ?? [];
+                const remainingColor = CRANIUM_DECKS.find((d) => !completed.includes(d.id))?.id;
+                if (remainingColor) setSelectedDeck(remainingColor);
+              }
               playClick(soundEnabled);
             }
           }}
@@ -1579,6 +1615,9 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
                     <span className="font-display text-sm font-extrabold leading-tight">
                       {deck.name}
                     </span>
+                    <span className="text-[10px] font-semibold opacity-80 leading-snug">
+                      {CRANIUM_CARDS_BY_DECK[deck.id].length} cards
+                    </span>
                   </button>
                 );
               })}
@@ -1723,6 +1762,11 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
                     <h3 className="font-display text-3xl font-extrabold text-[#1F2430]">
                       {currentCard.prompt}
                     </h3>
+                    {currentCard.answer !== currentCard.prompt && (
+                      <p className="inline-block px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                        Team must guess: {currentCard.answer}
+                      </p>
+                    )}
                     <p className="text-xs font-semibold text-[#525B6E]">{currentCard.note}</p>
                   </div>
                 </PassPhoneCard>
@@ -1804,7 +1848,11 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
 
                   {answerRevealed && (
                     <div className="w-full rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 text-center">
-                      <p className="font-display text-lg font-extrabold text-[#065F46]">
+                      <p
+                        className={`font-display text-lg font-extrabold text-[#065F46] ${
+                          currentCard.challengeType === 'Spell Backwards' ? 'tracking-wider' : ''
+                        }`}
+                      >
                         {currentCard.answer}
                       </p>
                       <p className="text-xs font-semibold text-[#047857] mt-0.5">
@@ -1948,6 +1996,40 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
           onNudgeTeam={handleNudgeTeam}
         />
       </CollapsiblePanel>
+
+      {/* Collapsible Turn Log */}
+      {recentLog.length > 0 && (
+        <CollapsiblePanel title="Recent Turns" badge={recentLog.length}>
+          <div className="space-y-1.5">
+            {recentLog.slice(0, 8).map((entry, idx) => {
+              const entryDeck = CRANIUM_DECK_MAP[entry.deck];
+              return (
+                <div
+                  key={`${entry.teamName}-${idx}`}
+                  className="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] text-xs flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: entryDeck.hex }}
+                    />
+                    <span className="font-bold text-[#1F2430] truncate">
+                      {entry.teamName} · {entry.challengeType}
+                    </span>
+                  </div>
+                  <span
+                    className={`font-extrabold shrink-0 ${
+                      entry.success ? 'text-[#065F46]' : 'text-[#9F1239]'
+                    }`}
+                  >
+                    {entry.note}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </CollapsiblePanel>
+      )}
     </div>
   );
 };

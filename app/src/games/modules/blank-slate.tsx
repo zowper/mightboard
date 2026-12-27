@@ -522,7 +522,13 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
         )}
         <span
           className={`font-display font-extrabold text-[#1F2430] tracking-tight leading-none break-words ${
-            fullscreen ? 'text-5xl sm:text-7xl md:text-8xl' : 'text-4xl sm:text-6xl'
+            fullscreen
+              ? cue.word.length >= 9
+                ? 'text-4xl sm:text-6xl md:text-7xl'
+                : 'text-5xl sm:text-7xl md:text-8xl'
+              : cue.word.length >= 9
+                ? 'text-3xl sm:text-5xl'
+                : 'text-4xl sm:text-6xl'
           }`}
         >
           {cue.word}
@@ -880,7 +886,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
       {/* STEP 1: Word Cue */}
       {step === 'cue' ? (
         <StageCard
-          eyebrow={`Round ${round} Word Cue`}
+          eyebrow={`Round ${round} · Cue ${index + 1}/${deck.length}`}
           accentColor={game.accentColor}
           headerAction={
             <ShowTableButton

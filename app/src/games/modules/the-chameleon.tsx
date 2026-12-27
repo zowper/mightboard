@@ -431,14 +431,14 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
           )}
         </div>
 
-        <div className="p-2.5 sm:p-4 bg-white">
+        <div lang="en" className="p-1.5 sm:p-4 bg-white">
           {/* Column Headers A-D */}
-          <div className="grid grid-cols-[22px_repeat(4,minmax(0,1fr))] gap-1.5 mb-1.5">
+          <div className="grid grid-cols-[16px_repeat(4,minmax(0,1fr))] sm:grid-cols-[24px_repeat(4,minmax(0,1fr))] gap-1 sm:gap-1.5 mb-1 sm:mb-1.5">
             <div />
             {CHAMELEON_COLS.map((col) => (
               <div
                 key={col}
-                className="text-center text-[11px] font-extrabold uppercase text-[#065F46] bg-[#ECFDF5] rounded-md py-1 border border-[#A7F3D0]"
+                className="text-center text-[10px] sm:text-[11px] font-extrabold uppercase text-[#065F46] bg-[#ECFDF5] rounded-md py-0.5 sm:py-1 border border-[#A7F3D0]"
               >
                 {col}
               </div>
@@ -446,13 +446,13 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
           </div>
 
           {/* 4 Rows */}
-          <div className="space-y-1.5">
+          <div className="space-y-1 sm:space-y-1.5">
             {CHAMELEON_ROWS.map((rowNum, rIdx) => (
               <div
                 key={rowNum}
-                className="grid grid-cols-[22px_repeat(4,minmax(0,1fr))] gap-1.5 items-stretch"
+                className="grid grid-cols-[16px_repeat(4,minmax(0,1fr))] sm:grid-cols-[24px_repeat(4,minmax(0,1fr))] gap-1 sm:gap-1.5 items-stretch"
               >
-                <div className="flex items-center justify-center text-[11px] font-extrabold text-[#065F46] bg-[#ECFDF5] rounded-md border border-[#A7F3D0]">
+                <div className="flex items-center justify-center text-[10px] sm:text-[11px] font-extrabold text-[#065F46] bg-[#ECFDF5] rounded-md border border-[#A7F3D0]">
                   {rowNum}
                 </div>
                 {CHAMELEON_COLS.map((colLetter, cIdx) => {
@@ -471,12 +471,12 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                         key={coord}
                         type="button"
                         onClick={() => onGuessCell(idx)}
-                        className="min-h-[54px] sm:min-h-[64px] p-1.5 rounded-xl border-2 border-[#D3C9B8] bg-[#FAF7F2] hover:bg-[#ECFDF5] hover:border-[#059669] transition flex flex-col items-center justify-center text-center group min-w-0"
+                        className="min-h-[54px] sm:min-h-[66px] px-0.5 py-1.5 sm:p-2 rounded-lg sm:rounded-xl border sm:border-2 border-[#D3C9B8] bg-[#FAF7F2] hover:bg-[#ECFDF5] hover:border-[#059669] transition flex flex-col items-center justify-center text-center group min-w-0"
                       >
-                        <span className="text-[10px] font-extrabold text-[#6B7280] group-hover:text-[#047857]">
+                        <span className="text-[9px] sm:text-[10px] font-extrabold text-[#6B7280] group-hover:text-[#047857]">
                           {coord}
                         </span>
-                        <span className="font-bold text-[11px] sm:text-sm text-[#1F2430] leading-tight break-words w-full">
+                        <span className="font-bold text-[10px] sm:text-sm tracking-tight sm:tracking-normal text-[#1F2430] leading-tight sm:leading-snug break-words hyphens-auto w-full">
                           {word}
                         </span>
                       </button>
@@ -486,7 +486,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                   return (
                     <div
                       key={coord}
-                      className={`min-h-[54px] sm:min-h-[64px] p-1.5 rounded-xl border-2 flex flex-col items-center justify-center text-center transition min-w-0 ${
+                      className={`min-h-[54px] sm:min-h-[66px] px-0.5 py-1.5 sm:p-2 rounded-lg sm:rounded-xl border sm:border-2 flex flex-col items-center justify-center text-center transition min-w-0 ${
                         isSecret
                           ? 'bg-[#ECFDF5] border-[#059669] ring-2 ring-[#059669]/30'
                           : isWrongGuess
@@ -495,7 +495,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                       }`}
                     >
                       <span
-                        className={`text-[10px] font-extrabold ${
+                        className={`text-[9px] sm:text-[10px] font-extrabold ${
                           isSecret
                             ? 'text-[#047857]'
                             : isWrongGuess
@@ -506,7 +506,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                         {coord}
                         {isSecret ? ' ★' : ''}
                       </span>
-                      <span className="font-bold text-[11px] sm:text-sm text-[#1F2430] leading-tight break-words w-full">
+                      <span className="font-bold text-[10px] sm:text-sm tracking-tight sm:tracking-normal text-[#1F2430] leading-tight sm:leading-snug break-words hyphens-auto w-full">
                         {word}
                       </span>
                     </div>
@@ -780,9 +780,18 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
     playChime(soundEnabled);
   };
 
+  const advanceTopicCard = () => {
+    if (cardIdx + 1 >= cardDeck.length) {
+      setCardDeck(shuffleCards(CHAMELEON_TOPIC_CARDS));
+      setCardIdx(0);
+    } else {
+      setCardIdx((i) => i + 1);
+    }
+  };
+
   const nextRound = () => {
     setRound((r) => r + 1);
-    setCardIdx((i) => i + 1);
+    advanceTopicCard();
     setStartingSpeakerIdx((s) => (seats.length > 0 ? (s + 1) % seats.length : 0));
     setStage('setup');
     setAccusedSeatId(null);
@@ -842,7 +851,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
             <SecondaryButton
               size="sm"
               onClick={() => {
-                setCardIdx((i) => i + 1);
+                advanceTopicCard();
                 playClick(soundEnabled);
               }}
               icon={<Sparkles className="w-3.5 h-3.5 text-[#059669]" />}

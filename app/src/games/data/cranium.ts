@@ -127,7 +127,7 @@ function makeSpellBackwardsCard(
   };
 }
 
-// ==================== CREATIVE CAT (BLUE — 62 WHITEBOARD-ONLY CARDS, ZERO CLAY!) ====================
+// ==================== CREATIVE CAT (BLUE — 64 WHITEBOARD-ONLY CARDS, ZERO CLAY!) ====================
 const CREATIVE_CAT_CARDS: CraniumCard[] = [
   // Quick Sketch (22 cards)
   {
@@ -643,18 +643,34 @@ const CREATIVE_CAT_CARDS: CraniumCard[] = [
     answer: 'Camp Tent Under the Stars',
     note: 'Off-hand only! Triangle tent flap, crescent moon, and pine trees.',
   },
+  {
+    id: 'cc-63',
+    deck: 'blue',
+    challengeType: 'Eyes-Closed Doodle',
+    prompt: 'Pair of Roller Skates',
+    answer: 'Pair of Roller Skates',
+    note: 'Eyes shut! High-top boots, four little wheels, and laces.',
+  },
+  {
+    id: 'cc-64',
+    deck: 'blue',
+    challengeType: 'Non-Dominant-Hand Sketch',
+    prompt: 'Snowboarder Jumping a Ramp',
+    answer: 'Snowboarder Jumping a Ramp',
+    note: 'Off-hand only! Snowy slope, goggles, and mid-air grab.',
+  },
 ];
 
-// ==================== DATA HEAD (RED — 62 TRIVIA, FACT OR FICTION & MULTIPLE CHOICE) ====================
+// ==================== DATA HEAD (RED — 64 TRIVIA, FACT OR FICTION & MULTIPLE CHOICE) ====================
 const DATA_HEAD_CARDS: CraniumCard[] = [
   // Trivia (22 cards)
   {
     id: 'dh-01',
     deck: 'red',
     challengeType: 'Trivia',
-    prompt: 'What is the only planet in our solar system that rotates clockwise (on its side/retrograde) compared to most other planets — and is also the hottest?',
+    prompt: 'Which planet in our solar system is the hottest — even hotter than Mercury — due to its thick greenhouse atmosphere?',
     answer: 'Venus',
-    note: 'Venus spins backwards relative to Earth and has a thick CO₂ greenhouse atmosphere over 850°F.',
+    note: 'Venus’s dense CO₂ atmosphere traps heat above 860°F (460°C), and it also rotates backwards relative to Earth.',
   },
   {
     id: 'dh-02',
@@ -912,7 +928,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     prompt: 'Fact or Fiction: Sharks have existed on Earth longer than trees.',
     options: ['Fact', 'Fiction'],
     answer: 'Fact',
-    note: 'True! Early sharks swam the oceans around 400+ million years ago, before the first trees evolved (~350 million years ago).',
+    note: 'True! Early sharks swam the oceans over 420 million years ago, before the first trees evolved (~385 million years ago).',
     allPlay: true,
   },
   {
@@ -928,10 +944,10 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     id: 'dh-33',
     deck: 'red',
     challengeType: 'Fact or Fiction',
-    prompt: 'Fact or Fiction: A single day on Venus is longer than a full year on Venus.',
+    prompt: 'Fact or Fiction: Venus takes longer to spin once on its axis than it takes to orbit the Sun.',
     options: ['Fact', 'Fiction'],
     answer: 'Fact',
-    note: 'True! Venus takes ~243 Earth days to spin once, but only ~225 Earth days to orbit the Sun.',
+    note: 'True! One full spin (sidereal day) takes ~243 Earth days, while one orbit around the Sun takes only ~225 Earth days.',
   },
   {
     id: 'dh-34',
@@ -1016,7 +1032,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     note: 'False! They actually lie flat against the ground or sprint away at up to 43 mph.',
   },
 
-  // Multiple Choice (20 cards)
+  // Multiple Choice (21 cards — balanced across A/B/C/D!)
   {
     id: 'dh-43',
     deck: 'red',
@@ -1032,7 +1048,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'What is the fastest land animal on Earth?',
-    options: ['Pronghorn Antelope', 'Cheetah', 'Greyhound', 'Springbok'],
+    options: ['Cheetah', 'Pronghorn Antelope', 'Greyhound', 'Springbok'],
     answer: 'Cheetah',
     note: 'Cheetahs can accelerate to 60–70 mph in short bursts.',
   },
@@ -1041,7 +1057,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'Which instrument has 47 strings and 7 foot pedals in a standard concert orchestra?',
-    options: ['Harpsichord', 'Concert Harp', 'Cello', 'Sitars'],
+    options: ['Harpsichord', 'Concert Harp', 'Cello', 'Sitar'],
     answer: 'Concert Harp',
     note: 'The pedals adjust the pitch of the strings to play flats, naturals, and sharps.',
   },
@@ -1050,7 +1066,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'Which city is nicknamed "The Emerald City"?',
-    options: ['Portland', 'Seattle', 'Dublin', 'Vancouver'],
+    options: ['Portland', 'Dublin', 'Vancouver', 'Seattle'],
     answer: 'Seattle',
     note: 'Named for its lush year-round evergreen trees and parks.',
   },
@@ -1059,7 +1075,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'What was the very first toy ever advertised on television (in 1952)?',
-    options: ['Barbie', 'Mr. Potato Head', 'Slinky', 'LEGO Bricks'],
+    options: ['Mr. Potato Head', 'Barbie', 'Slinky', 'LEGO Bricks'],
     answer: 'Mr. Potato Head',
     note: 'Originally you had to supply your own real potato for the plastic pieces!',
     allPlay: true,
@@ -1078,7 +1094,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'Which desert is the largest hot desert in the world?',
-    options: ['Gobi Desert', 'Kalahari Desert', 'Sahara Desert', 'Arabian Desert'],
+    options: ['Gobi Desert', 'Kalahari Desert', 'Arabian Desert', 'Sahara Desert'],
     answer: 'Sahara Desert',
     note: 'Spanning ~3.6 million square miles across North Africa (Antarctica is the largest polar desert).',
   },
@@ -1096,7 +1112,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'Which fruit is known as the "King of Fruits" in Southeast Asia and famous for its strong smell?',
-    options: ['Jackfruit', 'Durian', 'Lychee', 'Rambutan'],
+    options: ['Durian', 'Jackfruit', 'Lychee', 'Rambutan'],
     answer: 'Durian',
     note: 'Its aroma is so pungent that many hotels and subways ban carrying it indoors!',
   },
@@ -1105,7 +1121,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'Which bird can fly straight backwards?',
-    options: ['Kingfisher', 'Hummingbird', 'Swift', 'Puffin'],
+    options: ['Kingfisher', 'Swift', 'Puffin', 'Hummingbird'],
     answer: 'Hummingbird',
     note: 'Their figure-eight wingbeat lets them hover, dive, and fly backwards effortlessly.',
     allPlay: true,
@@ -1124,9 +1140,9 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'Which famous museum in Paris houses the Mona Lisa?',
-    options: ['Musée d’Orsay', 'The Louvre', 'Centre Pompidou', 'Palace of Versailles'],
+    options: ['The Louvre', 'Musée d’Orsay', 'Centre Pompidou', 'Palace of Versailles'],
     answer: 'The Louvre',
-    note: 'Leonardo da Vinci’s masterpiece has been on permanent display there since 1797.',
+    note: 'Leonardo da Vinci’s masterpiece has hung in the Louvre since 1797 (aside from a brief stay in Napoleon’s bedroom and its famous 1911 theft).',
   },
   {
     id: 'dh-55',
@@ -1142,7 +1158,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'Which metal is liquid at standard room temperature?',
-    options: ['Aluminum', 'Mercury', 'Titanium', 'Zinc'],
+    options: ['Aluminum', 'Titanium', 'Zinc', 'Mercury'],
     answer: 'Mercury',
     note: 'Also called quicksilver, mercury melts at -38°F (-39°C).',
   },
@@ -1170,7 +1186,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'What is the traditional Japanese art of paper folding called?',
-    options: ['Ikebana', 'Origami', 'Calligraphy', 'Kintsugi'],
+    options: ['Origami', 'Ikebana', 'Calligraphy', 'Kintsugi'],
     answer: 'Origami',
     note: 'From "ori" (folding) and "kami" (paper).',
   },
@@ -1179,7 +1195,7 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'Which legendary detective lives at 221B Baker Street?',
-    options: ['Hercule Poirot', 'Sherlock Holmes', 'Nancy Drew', 'Philip Marlowe'],
+    options: ['Hercule Poirot', 'Nancy Drew', 'Philip Marlowe', 'Sherlock Holmes'],
     answer: 'Sherlock Holmes',
     note: 'Created by Sir Arthur Conan Doyle in 1887.',
   },
@@ -1197,39 +1213,57 @@ const DATA_HEAD_CARDS: CraniumCard[] = [
     deck: 'red',
     challengeType: 'Multiple Choice',
     prompt: 'Which animated Pixar film features a balloon-lifted house traveling to Paradise Falls?',
-    options: ['WALL-E', 'Up', 'Coco', 'Brave'],
+    options: ['WALL-E', 'Coco', 'Up', 'Brave'],
     answer: 'Up',
     note: 'Released in 2009, starring Carl Fredricksen and Russell.',
   },
+  {
+    id: 'dh-63',
+    deck: 'red',
+    challengeType: 'Fact or Fiction',
+    prompt: 'Fact or Fiction: Astronauts grow up to two inches taller while living in space.',
+    options: ['Fact', 'Fiction'],
+    answer: 'Fact',
+    note: 'True! Without Earth’s gravity compressing the spine, spinal discs expand slightly in microgravity.',
+  },
+  {
+    id: 'dh-64',
+    deck: 'red',
+    challengeType: 'Multiple Choice',
+    prompt: 'Which country gifted the Statue of Liberty to the United States in 1886?',
+    options: ['Spain', 'United Kingdom', 'Italy', 'France'],
+    answer: 'France',
+    note: 'Designed by Frédéric Auguste Bartholdi with an internal steel frame engineered by Gustave Eiffel.',
+  },
 ];
 
-// ==================== WORD WORM (YELLOW — 62 SPELL BACKWARDS, ANAGRAMS & ZANY DEFINITIONS) ====================
+// ==================== WORD WORM (YELLOW — 64 SPELL BACKWARDS, ANAGRAMS & ZANY DEFINITIONS) ====================
 const WORD_WORM_CARDS: CraniumCard[] = [
-  // Spell Backwards (22 cards — every answer programmatically reversed!)
-  makeSpellBackwardsCard('ww-01', 'FLAMINGO', 'Pink wading bird.', true),
+  // Spell Backwards (22 cards — every answer programmatically reversed, zero overlap!)
+  makeSpellBackwardsCard('ww-01', 'ELEPHANT', 'Largest land mammal.', true),
   makeSpellBackwardsCard('ww-02', 'PANCAKE', 'Breakfast stack favorite.'),
-  makeSpellBackwardsCard('ww-03', 'UMBRELLA', 'Rainy-day essential.'),
-  makeSpellBackwardsCard('ww-04', 'GIRAFFE', 'Tallest savanna mammal.'),
-  makeSpellBackwardsCard('ww-05', 'TREASURE', 'Pirate chest contents.', true),
-  makeSpellBackwardsCard('ww-06', 'VOLCANO', 'Molten mountain.'),
+  makeSpellBackwardsCard('ww-03', 'PLATYPUS', 'Duck-billed Aussie mammal.'),
+  makeSpellBackwardsCard('ww-04', 'PANTHER', 'Sleek dark jungle cat.'),
+  makeSpellBackwardsCard('ww-05', 'PINECONE', 'Evergreen forest drop.', true),
+  makeSpellBackwardsCard('ww-06', 'GLACIER', 'Slow-moving river of ice.'),
   makeSpellBackwardsCard('ww-07', 'PRETZEL', 'Twisted salty snack.'),
   makeSpellBackwardsCard('ww-08', 'COMPASS', 'Points north!'),
   makeSpellBackwardsCard('ww-09', 'DOLPHIN', 'Playful ocean swimmer.'),
   makeSpellBackwardsCard('ww-10', 'LANTERN', 'Campground glow.'),
-  makeSpellBackwardsCard('ww-11', 'POPCORN', 'Movie theater crunch.', true),
+  makeSpellBackwardsCard('ww-11', 'CUPCAKE', 'Frosted party treat.', true),
   makeSpellBackwardsCard('ww-12', 'RAINBOW', 'Seven colors after a storm.'),
-  makeSpellBackwardsCard('ww-13', 'HAMMOCK', 'Backyard nap sling.'),
-  makeSpellBackwardsCard('ww-14', 'PENGUIN', 'Tuxedoed Antarctic bird.'),
+  makeSpellBackwardsCard('ww-13', 'FIREFLY', 'Glowing summer beetle.'),
+  makeSpellBackwardsCard('ww-14', 'PELICAN', 'Pouch-billed coastal bird.'),
   makeSpellBackwardsCard('ww-15', 'AVOCADO', 'Guacamole star ingredient.'),
   makeSpellBackwardsCard('ww-16', 'TRUMPET', 'Bright brass instrument.'),
   makeSpellBackwardsCard('ww-17', 'WHISPER', 'Very quiet speech.', true),
   makeSpellBackwardsCard('ww-18', 'CHIMNEY', 'Santa’s rooftop entry.'),
   makeSpellBackwardsCard('ww-19', 'BLIZZARD', 'Heavy winter snowstorm.'),
-  makeSpellBackwardsCard('ww-20', 'KANGAROO', 'Hopping Aussie marsupial.'),
+  makeSpellBackwardsCard('ww-20', 'CHIPMUNK', 'Striped acorn-hoarding rodent.'),
   makeSpellBackwardsCard('ww-21', 'SYMPHONY', 'Full orchestral piece.'),
   makeSpellBackwardsCard('ww-22', 'CINNAMON', 'Warm sweet baking spice.'),
 
-  // Anagram Scramble (20 cards — 100% letter-for-letter verified!)
+  // Anagram Scramble (21 cards — 100% letter-for-letter verified, zero duplicates!)
   {
     id: 'ww-23',
     deck: 'yellow',
@@ -1251,9 +1285,9 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     id: 'ww-25',
     deck: 'yellow',
     challengeType: 'Anagram Scramble',
-    prompt: 'Unscramble this Musical Instrument: "R U G A T I"',
-    answer: 'GUITAR',
-    note: '6 letters · Strummed six-string classic.',
+    prompt: 'Unscramble this Musical Instrument: "L I O N I V"',
+    answer: 'VIOLIN',
+    note: '6 letters · Classical bowed string instrument.',
   },
   {
     id: 'ww-26',
@@ -1325,7 +1359,7 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     id: 'ww-34',
     deck: 'yellow',
     challengeType: 'Anagram Scramble',
-    prompt: 'Unscramble this School Supply: "K A P C B C A K"',
+    prompt: 'Unscramble this School Supply: "C A P K B K A C"',
     answer: 'BACKPACK',
     note: '8 letters · Worn over both shoulders.',
   },
@@ -1341,9 +1375,9 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     id: 'ww-36',
     deck: 'yellow',
     challengeType: 'Anagram Scramble',
-    prompt: 'Unscramble this Flying Vehicle: "L O B A N O L"',
-    answer: 'BALLOON',
-    note: '7 letters · Floats high with helium or hot air.',
+    prompt: 'Unscramble this Soaring Aircraft: "R I D G E L"',
+    answer: 'GLIDER',
+    note: '6 letters · Flies silently without an engine.',
   },
   {
     id: 'ww-37',
@@ -1366,25 +1400,25 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     id: 'ww-39',
     deck: 'yellow',
     challengeType: 'Anagram Scramble',
-    prompt: 'Unscramble this Party Snack: "Z E R P E T L"',
-    answer: 'PRETZEL',
-    note: '7 letters · Knotted baked dough.',
+    prompt: 'Unscramble this Tangy Condiment: "D R A M S U T"',
+    answer: 'MUSTARD',
+    note: '7 letters · Bright yellow ballpark classic.',
   },
   {
     id: 'ww-40',
     deck: 'yellow',
     challengeType: 'Anagram Scramble',
-    prompt: 'Unscramble this Camping Essential: "P A C S M O S"',
-    answer: 'COMPASS',
-    note: '7 letters · Magnetic needle guide.',
+    prompt: 'Unscramble this Referee Tool: "S L E T H W I"',
+    answer: 'WHISTLE',
+    note: '7 letters · Blown to stop play on the field.',
   },
   {
     id: 'ww-41',
     deck: 'yellow',
     challengeType: 'Anagram Scramble',
-    prompt: 'Unscramble this Sea Vessel: "B A O T L I S A"',
-    answer: 'SAILBOAT',
-    note: '8 letters · Powered by the wind.',
+    prompt: 'Unscramble this Tide-Pool Creature: "F A R S H I T S"',
+    answer: 'STARFISH',
+    note: '8 letters · Five-armed sea dweller.',
   },
   {
     id: 'ww-42',
@@ -1394,8 +1428,16 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     answer: 'COTTAGE',
     note: '7 letters · Cozy little countryside house.',
   },
+  {
+    id: 'ww-63',
+    deck: 'yellow',
+    challengeType: 'Anagram Scramble',
+    prompt: 'Unscramble this Backyard Songbird: "D R I B E L U B"',
+    answer: 'BLUEBIRD',
+    note: '8 letters · Bright sky-colored backyard visitor.',
+  },
 
-  // Zany Word Definition (20 cards)
+  // Zany Word Definition (21 cards — balanced evenly across A/B/C!)
   {
     id: 'ww-43',
     deck: 'yellow',
@@ -1430,8 +1472,8 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     prompt: 'What does "KERFUFFLE" mean?',
     options: [
       'A fluffy pastry filled with jam',
-      'A noisy fuss, commotion, or silly disagreement',
       'The sound of heavy boots in deep snow',
+      'A noisy fuss, commotion, or silly disagreement',
     ],
     answer: 'A noisy fuss, commotion, or silly disagreement',
     note: 'Originally from Scottish Scots "fuffle," meaning to ruffle or disorder.',
@@ -1469,9 +1511,9 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     challengeType: 'Zany Word Definition',
     prompt: 'What is "BUMFUZZLE"?',
     options: [
-      'To utterly confuse, fluster, or perplex someone',
       'A soft fuzzy pillow for road trips',
       'A dance move from the 1920s',
+      'To utterly confuse, fluster, or perplex someone',
     ],
     answer: 'To utterly confuse, fluster, or perplex someone',
     note: 'A delightfully expressive cousin of "bamboozle"!',
@@ -1496,8 +1538,8 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     prompt: 'What does "SNICKERSNEE" refer to?',
     options: [
       'A stifled giggle during a quiet movie',
-      'A large knife or a playful term for sword-fighting',
       'A sneeze that sounds like a whistle',
+      'A large knife or a playful term for sword-fighting',
     ],
     answer: 'A large knife or a playful term for sword-fighting',
     note: 'Adapted from an old Dutch phrase meaning "to thrust and cut."',
@@ -1535,9 +1577,9 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     challengeType: 'Zany Word Definition',
     prompt: 'What is a "FLIBBERTIGIBBET"?',
     options: [
-      'A chattering, flighty, or overly talkative person',
       'A wooden spinning toy on a string',
       'A marsh bird with bright orange knees',
+      'A chattering, flighty, or overly talkative person',
     ],
     answer: 'A chattering, flighty, or overly talkative person',
     note: 'Even Shakespeare used a form of this word in King Lear!',
@@ -1579,7 +1621,7 @@ const WORD_WORM_CARDS: CraniumCard[] = [
       'A small round wooden button on a sweater',
     ],
     answer: 'That neat wave-shaped dab of toothpaste squeezed onto a toothbrush',
-    note: 'Toothpaste advertisers actually trademarked the iconic curved nurdle look!',
+    note: 'The iconic wave-shaped toothpaste dab shown in commercials (and also a term for tiny raw plastic pellets).',
   },
   {
     id: 'ww-57',
@@ -1587,9 +1629,9 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     challengeType: 'Zany Word Definition',
     prompt: 'What does "SKEDADDLE" mean?',
     options: [
-      'To rush off or flee in a big hurry',
       'To skip stones flat across a pond',
       'To doodle absently in a notebook margin',
+      'To rush off or flee in a big hurry',
     ],
     answer: 'To rush off or flee in a big hurry',
     note: 'Became wildly popular slang in the 1860s.',
@@ -1627,11 +1669,11 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     challengeType: 'Zany Word Definition',
     prompt: 'What is a "ZARF"?',
     options: [
-      'A cardboard sleeve that keeps your hand cool around a hot coffee cup',
       'A bright neon stripe painted on a race car',
       'A quick gust of wind through an open hallway',
+      'A sleeve or holder that keeps your hand cool around a hot coffee cup',
     ],
-    answer: 'A cardboard sleeve that keeps your hand cool around a hot coffee cup',
+    answer: 'A sleeve or holder that keeps your hand cool around a hot coffee cup',
     note: 'Originally an ornate metal cup-holder from the Ottoman Empire — now your coffee sleeve!',
   },
   {
@@ -1660,9 +1702,22 @@ const WORD_WORM_CARDS: CraniumCard[] = [
     answer: 'An excited uproar, extravagant hype, or loud publicity',
     note: 'Classic early-1900s carnival slang for drummed-up excitement!',
   },
+  {
+    id: 'ww-64',
+    deck: 'yellow',
+    challengeType: 'Zany Word Definition',
+    prompt: 'What is a "PHOSPHENE"?',
+    options: [
+      'A glowing moss found only inside volcanic caves',
+      'A vintage brass lantern used on steam trains',
+      'The patterns of light you see when you gently press your closed eyes',
+    ],
+    answer: 'The patterns of light you see when you gently press your closed eyes',
+    note: 'From Greek "phos" (light) + "phainein" (to show) — light perceived without light entering the eye!',
+  },
 ];
 
-// ==================== STAR PERFORMER (GREEN — 62 HUM-DINGER, CHARADES & SILLY IMPRESSIONS) ====================
+// ==================== STAR PERFORMER (GREEN — 64 HUM-DINGER, CHARADES & SILLY IMPRESSIONS) ====================
 const STAR_PERFORMER_CARDS: CraniumCard[] = [
   // Hum-dinger (22 cards)
   {
@@ -1727,17 +1782,17 @@ const STAR_PERFORMER_CARDS: CraniumCard[] = [
     id: 'sp-08',
     deck: 'green',
     challengeType: 'Hum-dinger',
-    prompt: 'We Will Rock You (Queen)',
-    answer: 'We Will Rock You',
-    note: 'Hum the rhythm and iconic anthem melody!',
+    prompt: 'Dancing Queen (ABBA)',
+    answer: 'Dancing Queen',
+    note: 'Hum that soaring, shimmering disco chorus!',
   },
   {
     id: 'sp-09',
     deck: 'green',
     challengeType: 'Hum-dinger',
-    prompt: 'Twinkle, Twinkle, Little Star',
-    answer: 'Twinkle, Twinkle, Little Star',
-    note: 'Hum clearly — watch out for people guessing the ABC song!',
+    prompt: 'Hedwig’s Theme (Harry Potter)',
+    answer: 'Harry Potter Theme',
+    note: 'Hum that magical, mysterious movie melody!',
   },
   {
     id: 'sp-10',
@@ -1785,9 +1840,9 @@ const STAR_PERFORMER_CARDS: CraniumCard[] = [
     id: 'sp-15',
     deck: 'green',
     challengeType: 'Hum-dinger',
-    prompt: 'Shake It Off (Taylor Swift)',
-    answer: 'Shake It Off',
-    note: 'Hum the super punchy, upbeat pop hook!',
+    prompt: 'Take On Me (a-ha)',
+    answer: 'Take On Me',
+    note: 'Hum that iconic bouncy synth riff and sky-high chorus!',
   },
   {
     id: 'sp-16',
@@ -1842,9 +1897,9 @@ const STAR_PERFORMER_CARDS: CraniumCard[] = [
     id: 'sp-22',
     deck: 'green',
     challengeType: 'Hum-dinger',
-    prompt: 'Row, Row, Row Your Boat',
-    answer: 'Row, Row, Row Your Boat',
-    note: 'Hum gently down the stream!',
+    prompt: 'Indiana Jones Theme (Raiders March)',
+    answer: 'Indiana Jones Theme',
+    note: 'Hum that bold, heroic adventure fanfare!',
   },
 
   // Charades (20 cards)
@@ -2012,6 +2067,14 @@ const STAR_PERFORMER_CARDS: CraniumCard[] = [
     answer: 'Playing Ping-Pong',
     note: 'Silent acting! Serve low, spin-smash, and dive for a corner shot.',
   },
+  {
+    id: 'sp-63',
+    deck: 'green',
+    challengeType: 'Charades',
+    prompt: 'Walking Through a Spiderweb in the Dark',
+    answer: 'Walking Through a Spiderweb',
+    note: 'Silent acting! Wave wildly, brush your face, and panic silently!',
+  },
 
   // Silly Impression (20 cards)
   {
@@ -2177,6 +2240,15 @@ const STAR_PERFORMER_CARDS: CraniumCard[] = [
     prompt: 'An Enthusiastic Tour Guide on a Jungle Boat',
     answer: 'Jungle Tour Guide',
     note: 'Point out imaginary hippos on the left and tell corny river puns!',
+  },
+  {
+    id: 'sp-64',
+    deck: 'green',
+    challengeType: 'Silly Impression',
+    prompt: 'An Over-Caffeinated Squirrel Explaining Its Acorn Plan',
+    answer: 'Hyper Squirrel',
+    note: 'Talk at triple speed, twitch nervously, and guard imaginary acorns!',
+    allPlay: true,
   },
 ];
 

@@ -493,8 +493,13 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
     coopRoundHistory,
   ]);
 
-  const startTimer = () => {
-    const startFrom = timerRemaining <= 0 ? timerPresetSeconds : timerRemaining;
+  const startTimer = (overrideSeconds?: number) => {
+    const startFrom =
+      overrideSeconds !== undefined
+        ? overrideSeconds
+        : timerRemaining <= 0
+          ? timerPresetSeconds
+          : timerRemaining;
     setTimerFinished(false);
     setTimerRemaining(startFrom);
     setTimerEndAtMs(Date.now() + startFrom * 1000);
@@ -783,8 +788,10 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
       [selectedPlayerId]: { ...(prev[selectedPlayerId] ?? {}), [roundNumber]: totalRoundScore },
     }));
     setAwardedBanner(
-      `Awarded +${totalRoundScore} pts to ${player?.name ?? 'Player'} for Round ${roundNumber} (Letter ${currentLetter})!`
+      `Awarded +${totalRoundScore} pts to ${player?.name ?? 'Player'} for Round ${roundNumber} (Letter ${currentLetter}) — checklist reset for next player!`
     );
+    setRowStatus(Array(12).fill('idle'));
+    setAlliterationBonus(Array(12).fill(0));
     playChime(soundEnabled);
   };
 
@@ -1178,7 +1185,8 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                             }`}
                           >
                             <span className="inline-flex items-center gap-0.5">
-                              <Sparkles className="w-3 h-3" />+{bonus > 0 ? bonus : 1}
+                              <Sparkles className="w-3 h-3" />
+                              {bonus > 0 ? `+${bonus}` : '+Allit.'}
                             </span>
                           </button>
                         </div>
@@ -1313,9 +1321,8 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
   // ============================================================================
   const phaseIdx = wizardPhase === 'roll' ? 0 : wizardPhase === 'brainstorm' ? 1 : 2;
   const startBrainstormRound = () => {
-    resetTimer(timerPresetSeconds);
     setWizardPhase('brainstorm');
-    startTimer();
+    startTimer(timerPresetSeconds);
   };
 
   return (
@@ -2019,7 +2026,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
         {/* Category List Selector */}
         <div className="space-y-1.5 pt-2 border-t border-[#EDE7DC]">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-            Category List
+            Category List ({currentList.id} of {SCATTERGORIES_LISTS.length})
           </div>
           <div className="flex items-center gap-1.5">
             <button

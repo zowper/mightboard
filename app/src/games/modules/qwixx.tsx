@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { GameCompanionProps } from '../../types/game';
 import {
+  ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
   ConfirmButton,
@@ -23,6 +24,7 @@ import {
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
@@ -31,10 +33,11 @@ import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
 import {
   computeQwixxLegalCombos,
   getQwixxRowPoints,
-  QWIXX_ROWS,
+  getQwixxRowsForVariant,
   rollQwixxDice,
   type QwixxColorId,
   type QwixxDiceState,
+  type QwixxVariantId,
 } from '../data/qwixx';
 
 interface QwixxPublicState {
@@ -44,6 +47,8 @@ interface QwixxPublicState {
   turnCount: number;
   activeRollerIndex: number;
   gameScores: Record<string, number>;
+  variant: QwixxVariantId;
+  endedByPenalties: boolean;
 }
 
 const INITIAL_DICE: QwixxDiceState = {
@@ -180,6 +185,8 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
   const [turnCount, setTurnCount] = useState(1);
   const [activeRollerIndex, setActiveRollerIndex] = useState(0);
   const [gameScores, setGameScores] = useState<Record<string, number>>({});
+  const [variant, setVariant] = useState<QwixxVariantId>('classic');
+  const [endedByPenalties, setEndedByPenalties] = useState(false);
   const rollIntervalRef = useRef<number | null>(null);
 
   // Local UI state (Triangular Score Calculator — collapsed during play, auto-opens on 2 locks!)
@@ -236,6 +243,8 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
       turnCount,
       activeRollerIndex,
       gameScores,
+      variant,
+      endedByPenalties,
     });
   }, [
     sync.isLiveRoom,
@@ -247,6 +256,8 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
     turnCount,
     activeRollerIndex,
     gameScores,
+    variant,
+    endedByPenalties,
   ]);
 
   const rollAllActiveDice = (advanceRoller: boolean) => {
@@ -297,6 +308,7 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
     setTurnCount(1);
     setActiveRollerIndex(0);
     setGameScores({});
+    setEndedByPenalties(false);
     setRowMarks({ red: 0, yellow: 0, green: 0, blue: 0 });
     setPenalties(0);
     setAwardBanner(null);
@@ -312,19 +324,22 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
   const viewTurn = sync.isGuest ? (ps?.turnCount ?? 1) : turnCount;
   const viewRollerIdx = sync.isGuest ? (ps?.activeRollerIndex ?? 0) : activeRollerIndex;
   const viewScores = sync.isGuest ? (ps?.gameScores ?? {}) : gameScores;
+  const viewVariant: QwixxVariantId = sync.isGuest ? (ps?.variant ?? 'classic') : variant;
+  const viewEndedByPenalties = sync.isGuest ? (ps?.endedByPenalties ?? false) : endedByPenalties;
+  const activeRows = useMemo(() => getQwixxRowsForVariant(viewVariant), [viewVariant]);
 
   const lockedCount = useMemo(
     () => Object.values(viewLocks).filter(Boolean).length,
     [viewLocks]
   );
-  const isGameOverByLocks = lockedCount >= 2;
+  const isGameOver = lockedCount >= 2 || viewEndedByPenalties;
 
-  // Auto-open Score Calculator the moment 2+ rows are locked!
+  // Auto-open Score Calculator the moment 2+ rows are locked or 4th penalty ends the game!
   useEffect(() => {
-    if (isGameOverByLocks) {
+    if (isGameOver) {
       setScoreOpen(true);
     }
-  }, [isGameOverByLocks]);
+  }, [isGameOver]);
 
   const activeRoller = players.length > 0 ? players[viewRollerIdx % players.length] : null;
   const activeRollerColor = activeRoller ? getMarkerColor(activeRoller.colorId) : null;
@@ -388,7 +403,7 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
           {
             label: 'Locks',
             value: `${lockedCount}/2`,
-            tone: isGameOverByLocks ? ('coral' as const) : ('neutral' as const),
+            tone: isGameOver ? ('coral' as const) : ('neutral' as const),
           },
         ]}
         right={
@@ -401,12 +416,16 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
         }
       />
 
-      {/* Game Over Banner when 2+ Rows are Locked */}
-      {isGameOverByLocks && (
+      {/* Game Over Banner when 2+ Rows are Locked or 4th Penalty Triggered */}
+      {isGameOver && (
         <RoundEndCard
           eyebrow="Game Over"
-          title={`${lockedCount} Rows Locked — Score Now!`}
-          detail="Count X's per row (+1 bonus for any Lock icon) in Score Game below."
+          title={
+            lockedCount >= 2
+              ? `${lockedCount} Rows Locked — Score Now!`
+              : '4th Penalty Reached — Score Now!'
+          }
+          detail="Count X's per row (+1 bonus X for any Lock icon) in Score Game below."
           tone="coral"
           icon={<AlertTriangle className="w-5 h-5" />}
           primaryAction={
@@ -431,6 +450,108 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
       {/* Main 6-Dice Arena + 1-Glance Legal Combos */}
       <StageCard
         accentColor={game.accentColor}
+        headerAction={
+          <ShowTableButton
+            title={`Qwixx · Roll #${viewTurn}`}
+            subtitle={
+              activeRoller
+                ? `${activeRoller.name}'s Roll · White Sum ${combos.whiteSum}`
+                : `White Sum ${combos.whiteSum} · ${lockedCount}/2 Locks`
+            }
+            accentColor={game.accentColor}
+          >
+            <div className="bg-white rounded-3xl border border-[#E5DFD3] shadow-md p-5 sm:p-8 space-y-6">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-4 justify-items-center">
+                <DieFaceSvg
+                  value={viewDice.white1}
+                  bgHex="#FFFFFF"
+                  borderHex="#64748B"
+                  pipHex="#1F2430"
+                  label="White 1"
+                />
+                <DieFaceSvg
+                  value={viewDice.white2}
+                  bgHex="#FFFFFF"
+                  borderHex="#64748B"
+                  pipHex="#1F2430"
+                  label="White 2"
+                />
+                {activeRows.map((row) => {
+                  const isYellow = row.id === 'yellow';
+                  return (
+                    <DieFaceSvg
+                      key={`fs-${row.id}`}
+                      value={viewDice[row.id]}
+                      bgHex={isYellow ? '#FACC15' : row.solidBg}
+                      borderHex={isYellow ? '#A16207' : row.dieBorder}
+                      pipHex={isYellow ? '#1F2430' : '#FFFFFF'}
+                      label={row.label}
+                      locked={viewLocks[row.id]}
+                    />
+                  );
+                })}
+              </div>
+
+              <div className="rounded-2xl bg-[#1F2430] text-white px-5 py-4 flex items-center justify-between gap-4">
+                <div>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#FDE68A]">
+                    Everyone May Mark
+                  </span>
+                  <p className="text-sm text-[#E5DFD3]">White 1 + White 2 on any unlocked row</p>
+                </div>
+                <div className="min-w-[64px] h-14 px-4 rounded-2xl bg-white text-[#1F2430] font-display text-4xl font-extrabold flex items-center justify-center tabular-nums">
+                  {combos.whiteSum}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
+                  {activeRoller
+                    ? `${activeRoller.name} Only (White + Color)`
+                    : 'Active Roller Only (White + Color)'}
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {activeRows.map((row) => {
+                    const isLocked = viewLocks[row.id];
+                    const sums = combos.byColor[row.id];
+                    return (
+                      <div
+                        key={`fs-combo-${row.id}`}
+                        className="rounded-2xl p-3 border-2 flex items-center justify-between gap-2"
+                        style={{
+                          backgroundColor: isLocked ? '#F8FAFC' : row.softBg,
+                          borderColor: isLocked ? '#CBD5E1' : row.borderHex,
+                        }}
+                      >
+                        <span
+                          className="text-sm font-extrabold"
+                          style={{ color: isLocked ? '#64748B' : row.softText }}
+                        >
+                          {row.label}
+                        </span>
+                        {isLocked ? (
+                          <Lock className="w-5 h-5 text-[#64748B]" />
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            {sums.map((val) => (
+                              <span
+                                key={val}
+                                className="min-w-[36px] h-10 px-2 rounded-xl text-white font-display text-xl font-extrabold flex items-center justify-center tabular-nums"
+                                style={{ backgroundColor: row.chipBg }}
+                              >
+                                {val}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </ShowTableButton>
+        }
         footer={
           !sync.isGuest ? (
             <PrimaryButton
@@ -467,18 +588,21 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
                 label="White 2"
                 rolling={viewRolling}
               />
-              {QWIXX_ROWS.map((row) => (
-                <DieFaceSvg
-                  key={row.id}
-                  value={viewDice[row.id]}
-                  bgHex={row.solidBg}
-                  borderHex={row.dieBorder}
-                  pipHex="#FFFFFF"
-                  label={row.label}
-                  locked={viewLocks[row.id]}
-                  rolling={viewRolling}
-                />
-              ))}
+              {activeRows.map((row) => {
+                const isYellow = row.id === 'yellow';
+                return (
+                  <DieFaceSvg
+                    key={row.id}
+                    value={viewDice[row.id]}
+                    bgHex={isYellow ? '#FACC15' : row.solidBg}
+                    borderHex={isYellow ? '#A16207' : row.dieBorder}
+                    pipHex={isYellow ? '#1F2430' : '#FFFFFF'}
+                    label={row.label}
+                    locked={viewLocks[row.id]}
+                    rolling={viewRolling}
+                  />
+                );
+              })}
             </div>
           </div>
 
@@ -498,48 +622,64 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
             </div>
 
             {/* Active Roller: White + Color Chips */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {QWIXX_ROWS.map((row) => {
-                const isLocked = viewLocks[row.id];
-                const sums = combos.byColor[row.id];
-                return (
-                  <div
-                    key={row.id}
-                    className="rounded-xl px-2.5 py-2 border flex items-center justify-between gap-1.5"
-                    style={{
-                      backgroundColor: isLocked ? '#F8FAFC' : row.softBg,
-                      borderColor: isLocked ? '#CBD5E1' : row.borderHex,
-                    }}
-                  >
-                    <div className="min-w-0">
-                      <p
-                        className="text-xs font-extrabold leading-tight"
-                        style={{ color: isLocked ? '#64748B' : row.softText }}
-                      >
-                        {row.label}
-                      </p>
-                      <p className="text-[10px] font-bold text-[#525B6E]">
-                        {row.direction === 'asc' ? '2→12' : '12→2'}
-                      </p>
-                    </div>
-                    {isLocked ? (
-                      <Lock className="w-4 h-4 text-[#64748B] shrink-0" />
-                    ) : (
-                      <div className="flex items-center gap-1 shrink-0">
-                        {sums.map((val) => (
-                          <span
-                            key={val}
-                            className="min-w-[30px] h-8 px-1.5 rounded-lg text-white font-display text-base font-extrabold flex items-center justify-center tabular-nums"
-                            style={{ backgroundColor: row.chipBg }}
-                          >
-                            {val}
-                          </span>
-                        ))}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                  {activeRoller
+                    ? `${activeRoller.name} Only (White + Color)`
+                    : 'Active Roller Only (White + Color)'}
+                </span>
+                <span className="text-[10px] font-bold text-[#9F1239]">
+                  No mark = −5 penalty
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {activeRows.map((row) => {
+                  const isLocked = viewLocks[row.id];
+                  const sums = combos.byColor[row.id];
+                  return (
+                    <div
+                      key={row.id}
+                      className="rounded-xl px-2.5 py-2 border flex items-center justify-between gap-1.5"
+                      style={{
+                        backgroundColor: isLocked ? '#F8FAFC' : row.softBg,
+                        borderColor: isLocked ? '#CBD5E1' : row.borderHex,
+                      }}
+                    >
+                      <div className="min-w-0">
+                        <p
+                          className="text-xs font-extrabold leading-tight"
+                          style={{ color: isLocked ? '#64748B' : row.softText }}
+                        >
+                          {row.label}
+                        </p>
+                        <p className="text-[10px] font-bold text-[#525B6E]">
+                          {viewVariant === 'mixed'
+                            ? `Lock ${row.lockNumber}`
+                            : row.direction === 'asc'
+                              ? '2→12'
+                              : '12→2'}
+                        </p>
                       </div>
-                    )}
-                  </div>
-                );
-              })}
+                      {isLocked ? (
+                        <Lock className="w-4 h-4 text-[#64748B] shrink-0" />
+                      ) : (
+                        <div className="flex items-center gap-1 shrink-0">
+                          {sums.map((val) => (
+                            <span
+                              key={val}
+                              className="min-w-[30px] h-8 px-1.5 rounded-lg text-white font-display text-base font-extrabold flex items-center justify-center tabular-nums"
+                              style={{ backgroundColor: row.chipBg }}
+                            >
+                              {val}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -548,14 +688,20 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
       {/* ROW LOCKS & OPTIONS DISCLOSURE */}
       <OptionsDisclosure
         label="Row Locks & Options"
-        summary={[`${lockedCount}/2 Locks`, 'Sheet Layout']}
+        summary={[
+          `${lockedCount}/2 Locks`,
+          viewVariant === 'mixed' ? 'Mixed Sheet' : 'Classic Sheet',
+        ]}
       >
         <div className="space-y-2">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-            Row Locks (Retires Die · 2 Locks = Game Over)
+            Row Locks (Retires Die · 2 Locks or 4th Penalty = Game Over)
           </div>
+          <p className="text-[11px] text-[#525B6E]">
+            Need 5+ X&apos;s in a row to cross its end number &amp; lock it (+1 bonus X).
+          </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {QWIXX_ROWS.map((row) => {
+            {activeRows.map((row) => {
               const isLocked = viewLocks[row.id];
               return (
                 <button
@@ -589,25 +735,55 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
         </div>
 
         {!sync.isGuest && (
-          <div className="flex flex-wrap gap-2 pt-2 border-t border-[#EDE7DC]">
-            <SecondaryButton
-              size="sm"
-              variant="outline"
-              disabled={rolling}
-              icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={() => rollAllActiveDice(false)}
-            >
-              Re-Roll Same Turn
-            </SecondaryButton>
-            <ConfirmButton
-              label="New Game"
-              confirmLabel="Confirm New Game?"
-              icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onConfirm={() => {
-                resetQwixxGame();
-                setScoreOpen(false);
+          <div className="space-y-2.5 pt-2 border-t border-[#EDE7DC]">
+            <ChoicePills<QwixxVariantId>
+              label="Whiteboard Sheet Variant"
+              value={variant}
+              onChange={(next) => {
+                setVariant(next);
+                playClick(soundEnabled);
               }}
+              accentColor={game.accentColor}
+              size="sm"
+              options={[
+                { value: 'classic', label: 'Classic (2→12 / 12→2)' },
+                { value: 'mixed', label: 'Mixed Numbers' },
+              ]}
             />
+            <div className="flex flex-wrap gap-2">
+              <SecondaryButton
+                size="sm"
+                variant="outline"
+                disabled={rolling}
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
+                onClick={() => rollAllActiveDice(false)}
+              >
+                Re-Roll Same Turn
+              </SecondaryButton>
+              <SecondaryButton
+                size="sm"
+                variant={endedByPenalties ? 'warm' : 'outline'}
+                icon={<AlertTriangle className="w-3.5 h-3.5 text-[#BE123C]" />}
+                onClick={() => {
+                  setEndedByPenalties((v) => {
+                    if (!v) playBuzzer(soundEnabled);
+                    else playClick(soundEnabled);
+                    return !v;
+                  });
+                }}
+              >
+                {endedByPenalties ? 'Undo 4th Penalty End' : '4th Penalty End'}
+              </SecondaryButton>
+              <ConfirmButton
+                label="New Game"
+                confirmLabel="Confirm New Game?"
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
+                onConfirm={() => {
+                  resetQwixxGame();
+                  setScoreOpen(false);
+                }}
+              />
+            </div>
           </div>
         )}
 
@@ -615,10 +791,12 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
         <details className="pt-2 border-t border-[#EDE7DC]">
           <summary className="text-xs font-extrabold text-[#1F2430] cursor-pointer flex items-center gap-1.5">
             <LayoutGrid className="w-3.5 h-3.5 text-[#BE123C]" />
-            <span>Whiteboard Sheet Layout</span>
+            <span>
+              Whiteboard Sheet Layout ({viewVariant === 'mixed' ? 'Mixed Numbers' : 'Classic'})
+            </span>
           </summary>
           <div className="mt-2.5 space-y-1.5">
-            {QWIXX_ROWS.map((row) => (
+            {activeRows.map((row) => (
               <div key={row.id} className="flex items-center gap-1 overflow-x-auto pb-0.5">
                 <span
                   className="w-14 shrink-0 text-center py-1 rounded-md text-[10px] font-extrabold text-white"
@@ -685,7 +863,7 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
 
           {/* 4 Colored Row Mark Counters + Penalty Counter */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-            {QWIXX_ROWS.map((row) => {
+            {activeRows.map((row) => {
               const count = rowMarks[row.id];
               const pts = scoreBreakdown[row.id];
               return (

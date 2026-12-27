@@ -1,6 +1,8 @@
 /**
- * Taboo — 170+ carefully balanced, family-friendly Taboo cards.
- * Each card features a bold Target Word + 5 classic Forbidden Words.
+ * Taboo — 200 carefully balanced, family-friendly Taboo cards.
+ * Each card features a bold Target Word + 5 classic, hardest-to-avoid Forbidden Words.
+ * Every card strictly honors Taboo rules: zero forbidden words share a root,
+ * substring, or plural/form with the target word.
  */
 
 export interface TabooCard {
@@ -11,18 +13,18 @@ export interface TabooCard {
 }
 
 const RAW_TABOO_CARDS: readonly Omit<TabooCard, 'id'>[] = [
-  // Everyday & Objects
-  { word: 'TOOTHBRUSH', forbidden: ['Teeth', 'Paste', 'Bristles', 'Clean', 'Mouth'], category: 'Everyday' },
+  // Everyday & Objects (42)
+  { word: 'TOOTHBRUSH', forbidden: ['Paste', 'Bristles', 'Clean', 'Mouth', 'Floss'], category: 'Everyday' },
   { word: 'UMBRELLA', forbidden: ['Rain', 'Wet', 'Open', 'Handle', 'Storm'], category: 'Everyday' },
   { word: 'ALARM CLOCK', forbidden: ['Wake', 'Morning', 'Ring', 'Snooze', 'Time'], category: 'Everyday' },
   { word: 'BACKPACK', forbidden: ['School', 'Bag', 'Straps', 'Shoulders', 'Carry'], category: 'Everyday' },
-  { word: 'SUNGLASSES', forbidden: ['Eyes', 'Sun', 'Shades', 'Wear', 'Dark'], category: 'Everyday' },
+  { word: 'SUNGLASSES', forbidden: ['Eyes', 'Shades', 'Bright', 'Wear', 'Dark'], category: 'Everyday' },
   { word: 'FLASHLIGHT', forbidden: ['Dark', 'Beam', 'Battery', 'Shine', 'Night'], category: 'Everyday' },
   { word: 'MIRROR', forbidden: ['Reflection', 'Look', 'Glass', 'Face', 'Bathroom'], category: 'Everyday' },
   { word: 'PILLOW', forbidden: ['Sleep', 'Bed', 'Head', 'Soft', 'Case'], category: 'Everyday' },
   { word: 'BLANKET', forbidden: ['Warm', 'Bed', 'Cover', 'Cold', 'Sleep'], category: 'Everyday' },
   { word: 'SCISSORS', forbidden: ['Cut', 'Paper', 'Blades', 'Sharp', 'Snip'], category: 'Everyday' },
-  { word: 'STAPLE', forbidden: ['Paper', 'Metal', 'Fasten', 'Office', 'Together'], category: 'Everyday' },
+  { word: 'STAPLER', forbidden: ['Paper', 'Metal', 'Fasten', 'Office', 'Clip'], category: 'Everyday' },
   { word: 'CALENDAR', forbidden: ['Days', 'Month', 'Year', 'Date', 'Schedule'], category: 'Everyday' },
   { word: 'ENVELOPE', forbidden: ['Letter', 'Mail', 'Stamp', 'Seal', 'Paper'], category: 'Everyday' },
   { word: 'WALLET', forbidden: ['Money', 'Pocket', 'Cards', 'Cash', 'Leather'], category: 'Everyday' },
@@ -52,8 +54,10 @@ const RAW_TABOO_CARDS: readonly Omit<TabooCard, 'id'>[] = [
   { word: 'SHOELACE', forbidden: ['Tie', 'Knot', 'Sneaker', 'Foot', 'Bow'], category: 'Everyday' },
   { word: 'MITTEN', forbidden: ['Hand', 'Snow', 'Winter', 'Warm', 'Glove'], category: 'Everyday' },
   { word: 'SCARF', forbidden: ['Neck', 'Winter', 'Warm', 'Wrap', 'Cold'], category: 'Everyday' },
+  { word: 'VENDING MACHINE', forbidden: ['Snack', 'Coins', 'Soda', 'Button', 'Drop'], category: 'Everyday' },
+  { word: 'PASSWORD', forbidden: ['Secret', 'Login', 'Type', 'Account', 'Security'], category: 'Everyday' },
 
-  // Food & Drink
+  // Food & Drink (35)
   { word: 'PIZZA', forbidden: ['Cheese', 'Slice', 'Pepperoni', 'Crust', 'Delivery'], category: 'Food & Drink' },
   { word: 'PANCAKE', forbidden: ['Breakfast', 'Syrup', 'Flat', 'Stack', 'Butter'], category: 'Food & Drink' },
   { word: 'WAFFLE', forbidden: ['Breakfast', 'Squares', 'Syrup', 'Iron', 'Crisp'], category: 'Food & Drink' },
@@ -65,7 +69,7 @@ const RAW_TABOO_CARDS: readonly Omit<TabooCard, 'id'>[] = [
   { word: 'SPAGHETTI', forbidden: ['Pasta', 'Noodles', 'Sauce', 'Meatballs', 'Italian'], category: 'Food & Drink' },
   { word: 'SANDWICH', forbidden: ['Bread', 'Lunch', 'Meat', 'Cheese', 'Slice'], category: 'Food & Drink' },
   { word: 'CHOCOLATE', forbidden: ['Sweet', 'Candy', 'Cocoa', 'Brown', 'Bar'], category: 'Food & Drink' },
-  { word: 'MARSHMALLOW', forbidden: ['White', 'Campfire', 'Soft', 'Roast', 'Smore'], category: 'Food & Drink' },
+  { word: 'MARSHMALLOW', forbidden: ['White', 'Campfire', 'Soft', 'Roast', 'S’more'], category: 'Food & Drink' },
   { word: 'DONUT', forbidden: ['Hole', 'Glaze', 'Sweet', 'Round', 'Sprinkles'], category: 'Food & Drink' },
   { word: 'PRETZEL', forbidden: ['Twist', 'Salt', 'Soft', 'Dough', 'Snack'], category: 'Food & Drink' },
   { word: 'PICKLE', forbidden: ['Cucumber', 'Green', 'Sour', 'Jar', 'Dill'], category: 'Food & Drink' },
@@ -73,19 +77,24 @@ const RAW_TABOO_CARDS: readonly Omit<TabooCard, 'id'>[] = [
   { word: 'WATERMELON', forbidden: ['Summer', 'Red', 'Seeds', 'Green', 'Fruit'], category: 'Food & Drink' },
   { word: 'PINEAPPLE', forbidden: ['Yellow', 'Tropical', 'Spiky', 'Hawaii', 'Fruit'], category: 'Food & Drink' },
   { word: 'BANANA', forbidden: ['Yellow', 'Peel', 'Monkey', 'Fruit', 'Split'], category: 'Food & Drink' },
-  { word: 'STRAWBERRY', forbidden: ['Red', 'Berry', 'Seeds', 'Sweet', 'Shortcake'], category: 'Food & Drink' },
-  { word: 'PEANUT BUTTER', forbidden: ['Jelly', 'Sandwich', 'Nuts', 'Spread', 'Creamy'], category: 'Food & Drink' },
+  { word: 'STRAWBERRY', forbidden: ['Red', 'Seeds', 'Sweet', 'Shortcake', 'Fruit'], category: 'Food & Drink' },
+  { word: 'PEANUT BUTTER', forbidden: ['Jelly', 'Sandwich', 'Spread', 'Creamy', 'Crunchy'], category: 'Food & Drink' },
   { word: 'KETCHUP', forbidden: ['Tomato', 'Red', 'Fries', 'Bottle', 'Condiment'], category: 'Food & Drink' },
   { word: 'LEMONADE', forbidden: ['Yellow', 'Sour', 'Summer', 'Stand', 'Drink'], category: 'Food & Drink' },
   { word: 'COFFEE', forbidden: ['Morning', 'Caffeine', 'Hot', 'Mug', 'Beans'], category: 'Food & Drink' },
   { word: 'HOT CHOCOLATE', forbidden: ['Winter', 'Cocoa', 'Warm', 'Marshmallows', 'Mug'], category: 'Food & Drink' },
   { word: 'NACHOS', forbidden: ['Chips', 'Cheese', 'Salsa', 'Melted', 'Snack'], category: 'Food & Drink' },
   { word: 'SUSHI', forbidden: ['Fish', 'Rice', 'Japan', 'Roll', 'Chopsticks'], category: 'Food & Drink' },
-  { word: 'CUPCAKE', forbidden: ['Frosting', 'Sweet', 'Birthday', 'Small', 'Bake'], category: 'Food & Drink' },
+  { word: 'CUPCAKE', forbidden: ['Frosting', 'Sweet', 'Birthday', 'Muffin', 'Sprinkles'], category: 'Food & Drink' },
   { word: 'APPLE PIE', forbidden: ['Dessert', 'Crust', 'Cinnamon', 'Bake', 'Slice'], category: 'Food & Drink' },
   { word: 'COTTON CANDY', forbidden: ['Pink', 'Carnival', 'Sugar', 'Fluffy', 'Stick'], category: 'Food & Drink' },
+  { word: 'GUACAMOLE', forbidden: ['Avocado', 'Green', 'Chips', 'Dip', 'Mexican'], category: 'Food & Drink' },
+  { word: 'CINNAMON ROLL', forbidden: ['Frosting', 'Swirl', 'Sweet', 'Pastry', 'Breakfast'], category: 'Food & Drink' },
+  { word: 'GRILLED CHEESE', forbidden: ['Bread', 'Melted', 'Sandwich', 'Butter', 'Tomato'], category: 'Food & Drink' },
+  { word: 'ESPRESSO', forbidden: ['Coffee', 'Shot', 'Caffeine', 'Latte', 'Italian'], category: 'Food & Drink' },
+  { word: 'BRAIN FREEZE', forbidden: ['Cold', 'Ice Cream', 'Headache', 'Slushie', 'Fast'], category: 'Food & Drink' },
 
-  // Animals & Nature
+  // Animals & Nature (30)
   { word: 'PENGUIN', forbidden: ['Ice', 'Bird', 'Black', 'White', 'Waddle'], category: 'Nature' },
   { word: 'GIRAFFE', forbidden: ['Neck', 'Tall', 'Spots', 'Africa', 'Zoo'], category: 'Nature' },
   { word: 'ELEPHANT', forbidden: ['Trunk', 'Big', 'Ears', 'Gray', 'Ivory'], category: 'Nature' },
@@ -95,24 +104,29 @@ const RAW_TABOO_CARDS: readonly Omit<TabooCard, 'id'>[] = [
   { word: 'DOLPHIN', forbidden: ['Ocean', 'Smart', 'Jump', 'Swim', 'Fin'], category: 'Nature' },
   { word: 'SHARK', forbidden: ['Fin', 'Teeth', 'Ocean', 'Jaws', 'Fish'], category: 'Nature' },
   { word: 'TURTLE', forbidden: ['Shell', 'Slow', 'Green', 'Swim', 'Reptile'], category: 'Nature' },
-  { word: 'BUTTERFLY', forbidden: ['Wings', 'Caterpillar', 'Fly', 'Colors', 'Insect'], category: 'Nature' },
+  { word: 'BUTTERFLY', forbidden: ['Wings', 'Caterpillar', 'Cocoon', 'Colors', 'Insect'], category: 'Nature' },
   { word: 'CHAMELEON', forbidden: ['Color', 'Change', 'Lizard', 'Blend', 'Tongue'], category: 'Nature' },
-  { word: 'PORCUPINE', forbidden: ['Quills', 'Sharp', 'Spiky', 'Animal', 'Poke'], category: 'Nature' },
+  { word: 'PORCUPINE', forbidden: ['Quills', 'Sharp', 'Spiky', 'Prickly', 'Poke'], category: 'Nature' },
   { word: 'SQUIRREL', forbidden: ['Acorn', 'Tree', 'Tail', 'Nuts', 'Climb'], category: 'Nature' },
   { word: 'RACCOON', forbidden: ['Mask', 'Trash', 'Bandit', 'Stripes', 'Night'], category: 'Nature' },
-  { word: 'HEDGEHOG', forbidden: ['Spikes', 'Ball', 'Small', 'Sonic', 'Cute'], category: 'Nature' },
+  { word: 'HEDGEHOG', forbidden: ['Spikes', 'Ball', 'Quills', 'Sonic', 'Curl'], category: 'Nature' },
   { word: 'PEACOCK', forbidden: ['Feathers', 'Tail', 'Bird', 'Colorful', 'Fan'], category: 'Nature' },
+  { word: 'KOALA', forbidden: ['Australia', 'Tree', 'Eucalyptus', 'Bear', 'Gray'], category: 'Nature' },
+  { word: 'SLOTH', forbidden: ['Slow', 'Hang', 'Tree', 'Lazy', 'Claws'], category: 'Nature' },
+  { word: 'PLATYPUS', forbidden: ['Duck', 'Bill', 'Australia', 'Beaver', 'Mammal'], category: 'Nature' },
   { word: 'VOLCANO', forbidden: ['Lava', 'Erupt', 'Mountain', 'Hot', 'Ash'], category: 'Nature' },
-  { word: 'RAINBOW', forbidden: ['Colors', 'Rain', 'Sky', 'Sun', 'Arc'], category: 'Nature' },
+  { word: 'RAINBOW', forbidden: ['Colors', 'Storm', 'Sky', 'Sun', 'Arc'], category: 'Nature' },
   { word: 'LIGHTNING', forbidden: ['Thunder', 'Bolt', 'Storm', 'Flash', 'Sky'], category: 'Nature' },
   { word: 'TORNADO', forbidden: ['Wind', 'Spin', 'Funnel', 'Storm', 'Twister'], category: 'Nature' },
   { word: 'WATERFALL', forbidden: ['River', 'Drop', 'Cliff', 'Splash', 'Niagara'], category: 'Nature' },
   { word: 'ICEBERG', forbidden: ['Cold', 'Ocean', 'Titanic', 'Float', 'Frozen'], category: 'Nature' },
+  { word: 'AVALANCHE', forbidden: ['Snow', 'Mountain', 'Slide', 'Fall', 'Ski'], category: 'Nature' },
+  { word: 'ECLIPSE', forbidden: ['Sun', 'Moon', 'Shadow', 'Dark', 'Sky'], category: 'Nature' },
   { word: 'CACTUS', forbidden: ['Desert', 'Prickly', 'Green', 'Plant', 'Needles'], category: 'Nature' },
   { word: 'SUNFLOWER', forbidden: ['Yellow', 'Seeds', 'Tall', 'Plant', 'Petals'], category: 'Nature' },
-  { word: 'CAMPFIRE', forbidden: ['Wood', 'Flame', 'Smoke', 'Tent', 'Warm'], category: 'Nature' },
+  { word: 'CAMPFIRE', forbidden: ['Wood', 'Flame', 'Smoke', 'Tent', 'Roast'], category: 'Nature' },
 
-  // Places & Travel
+  // Places & Travel (25)
   { word: 'AIRPORT', forbidden: ['Plane', 'Fly', 'Luggage', 'Gate', 'Ticket'], category: 'Places' },
   { word: 'LIBRARY', forbidden: ['Books', 'Quiet', 'Read', 'Borrow', 'Shelf'], category: 'Places' },
   { word: 'LIGHTHOUSE', forbidden: ['Ocean', 'Beacon', 'Tower', 'Ships', 'Coast'], category: 'Places' },
@@ -133,13 +147,18 @@ const RAW_TABOO_CARDS: readonly Omit<TabooCard, 'id'>[] = [
   { word: 'CARNIVAL', forbidden: ['Rides', 'Games', 'Tent', 'Prizes', 'Fair'], category: 'Places' },
   { word: 'IGLOO', forbidden: ['Ice', 'Snow', 'House', 'Dome', 'Cold'], category: 'Places' },
   { word: 'PLANETARIUM', forbidden: ['Stars', 'Dome', 'Space', 'Sky', 'Show'], category: 'Places' },
+  { word: 'ESCAPE ROOM', forbidden: ['Clues', 'Puzzle', 'Locked', 'Timer', 'Solve'], category: 'Places' },
+  { word: 'DRIVE-THRU', forbidden: ['Car', 'Fast Food', 'Window', 'Order', 'Speaker'], category: 'Places' },
+  { word: 'ROAD TRIP', forbidden: ['Car', 'Drive', 'Highway', 'Snacks', 'Vacation'], category: 'Places' },
+  { word: 'TRAFFIC JAM', forbidden: ['Cars', 'Stuck', 'Highway', 'Horn', 'Slow'], category: 'Places' },
+  { word: 'GARAGE SALE', forbidden: ['Yard', 'Cheap', 'Sell', 'Used', 'Driveway'], category: 'Places' },
 
-  // Sports, Games & Actions
+  // Sports, Games & Actions (33)
   { word: 'BASKETBALL', forbidden: ['Hoop', 'Dribble', 'Court', 'Dunk', 'Orange'], category: 'Sports & Fun' },
   { word: 'BASEBALL', forbidden: ['Bat', 'Home', 'Run', 'Pitcher', 'Diamond'], category: 'Sports & Fun' },
   { word: 'SOCCER', forbidden: ['Kick', 'Goal', 'Ball', 'Field', 'Net'], category: 'Sports & Fun' },
   { word: 'TENNIS', forbidden: ['Racket', 'Net', 'Court', 'Serve', 'Love'], category: 'Sports & Fun' },
-  { word: 'GOLF', forbidden: ['Club', 'Hole', 'Green', 'Tee', 'Put'], category: 'Sports & Fun' },
+  { word: 'GOLF', forbidden: ['Club', 'Hole', 'Green', 'Tee', 'Putt'], category: 'Sports & Fun' },
   { word: 'SKATEBOARD', forbidden: ['Wheels', 'Ride', 'Trick', 'Ramp', 'Deck'], category: 'Sports & Fun' },
   { word: 'TRAMPOLINE', forbidden: ['Jump', 'Bounce', 'Springs', 'Backyard', 'Air'], category: 'Sports & Fun' },
   { word: 'ROLLER COASTER', forbidden: ['Track', 'Loop', 'Fast', 'Scream', 'Ride'], category: 'Sports & Fun' },
@@ -154,14 +173,22 @@ const RAW_TABOO_CARDS: readonly Omit<TabooCard, 'id'>[] = [
   { word: 'CHARADES', forbidden: ['Act', 'Silent', 'Guess', 'Words', 'Hands'], category: 'Sports & Fun' },
   { word: 'SNOWMAN', forbidden: ['Winter', 'Carrot', 'Three', 'Cold', 'Frosty'], category: 'Sports & Fun' },
   { word: 'SANDCASTLE', forbidden: ['Beach', 'Bucket', 'Shovel', 'Waves', 'Build'], category: 'Sports & Fun' },
-  { word: 'PINATA', forbidden: ['Candy', 'Hit', 'Stick', 'Blindfold', 'Party'], category: 'Sports & Fun' },
+  { word: 'PIÑATA', forbidden: ['Candy', 'Hit', 'Stick', 'Blindfold', 'Party'], category: 'Sports & Fun' },
   { word: 'KITE', forbidden: ['Wind', 'String', 'Fly', 'Sky', 'Tail'], category: 'Sports & Fun' },
   { word: 'FRISBEE', forbidden: ['Throw', 'Catch', 'Plastic', 'Disc', 'Park'], category: 'Sports & Fun' },
   { word: 'JUMP ROPE', forbidden: ['Skip', 'Swing', 'Playground', 'Double', 'Handles'], category: 'Sports & Fun' },
   { word: 'HULA HOOP', forbidden: ['Waist', 'Spin', 'Circle', 'Plastic', 'Hips'], category: 'Sports & Fun' },
-  { word: 'BOOMERANG', forbidden: ['Throw', 'Return', 'Australia', 'Curved', 'Come'], category: 'Sports & Fun' },
+  { word: 'BOOMERANG', forbidden: ['Throw', 'Return', 'Australia', 'Curved', 'Spin'], category: 'Sports & Fun' },
+  { word: 'SNORKELING', forbidden: ['Ocean', 'Mask', 'Underwater', 'Fish', 'Breathe'], category: 'Sports & Fun' },
+  { word: 'YOGA', forbidden: ['Stretch', 'Mat', 'Pose', 'Breathe', 'Flexible'], category: 'Sports & Fun' },
+  { word: 'BINGO', forbidden: ['Numbers', 'Card', 'Free', 'Letters', 'Shout'], category: 'Sports & Fun' },
+  { word: 'SLEEPWALK', forbidden: ['Night', 'Bed', 'Eyes', 'Dream', 'Move'], category: 'Sports & Fun' },
+  { word: 'HICCUP', forbidden: ['Water', 'Scare', 'Breath', 'Sound', 'Chest'], category: 'Sports & Fun' },
+  { word: 'SELFIE', forbidden: ['Phone', 'Camera', 'Photo', 'Pose', 'Smile'], category: 'Sports & Fun' },
+  { word: 'DAYDREAM', forbidden: ['Imagine', 'Stare', 'Mind', 'Wander', 'Zone'], category: 'Sports & Fun' },
+  { word: 'GOOSEBUMPS', forbidden: ['Cold', 'Skin', 'Scared', 'Chills', 'Arms'], category: 'Sports & Fun' },
 
-  // Pop Culture, People & Holidays
+  // Pop Culture, People & Holidays (35)
   { word: 'ASTRONAUT', forbidden: ['Space', 'Rocket', 'Moon', 'Suit', 'NASA'], category: 'Pop & People' },
   { word: 'PIRATE', forbidden: ['Ship', 'Treasure', 'Eye', 'Patch', 'Parrot'], category: 'Pop & People' },
   { word: 'DETECTIVE', forbidden: ['Clue', 'Mystery', 'Solve', 'Magnifying', 'Crime'], category: 'Pop & People' },
@@ -190,8 +217,13 @@ const RAW_TABOO_CARDS: readonly Omit<TabooCard, 'id'>[] = [
   { word: 'TREASURE MAP', forbidden: ['Gold', 'Pirate', 'Spot', 'Island', 'Dig'], category: 'Pop & People' },
   { word: 'TIME MACHINE', forbidden: ['Past', 'Future', 'Travel', 'Clock', 'Year'], category: 'Pop & People' },
   { word: 'PHOTOGRAPH', forbidden: ['Camera', 'Picture', 'Smile', 'Frame', 'Snapshot'], category: 'Pop & People' },
-  { word: 'COMIC BOOK', forbidden: ['Panels', 'Hero', 'Read', 'Draw', 'Bubbles'], category: 'Pop & People' },
+  { word: 'COMIC BOOK', forbidden: ['Panels', 'Superhero', 'Read', 'Marvel', 'Bubbles'], category: 'Pop & People' },
   { word: 'ORCHESTRA', forbidden: ['Conductor', 'Music', 'Instruments', 'Symphony', 'Stage'], category: 'Pop & People' },
+  { word: 'VAMPIRE', forbidden: ['Blood', 'Fangs', 'Bat', 'Dracula', 'Garlic'], category: 'Pop & People' },
+  { word: 'GENIE', forbidden: ['Lamp', 'Wish', 'Rub', 'Aladdin', 'Three'], category: 'Pop & People' },
+  { word: 'DEJA VU', forbidden: ['Before', 'Again', 'Feeling', 'Repeat', 'Memory'], category: 'Pop & People' },
+  { word: 'BUCKET LIST', forbidden: ['Goals', 'Die', 'Travel', 'Dream', 'Check'], category: 'Pop & People' },
+  { word: 'SURPRISE PARTY', forbidden: ['Secret', 'Birthday', 'Jump', 'Hide', 'Yell'], category: 'Pop & People' },
 ];
 
 export const TABOO_CARDS: readonly TabooCard[] = RAW_TABOO_CARDS.map((card, idx) => ({
