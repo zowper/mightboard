@@ -2136,7 +2136,7 @@
       "timers": [],
       "passAndPlay": true,
       "scoreHelper": "Calculates exact needle-to-wedge angle (2/3/4 pts), awards Left/Right 1 pt, triggers Catch-Up extra turns, and enforces first-to-10.",
-      "notes": "This interactive dial is a centerpiece hero widget of Melinda's companion web app—make the shutter slide and needle drag silky smooth!"
+      "notes": "This interactive dial is a centerpiece hero widget of the companion web app—make the shutter slide and needle drag silky smooth!"
     },
     "artDirection": {
       "visualConcept": "Sleek retro-futuristic mid-century audio-dial poster with bold rainbow bullseye arcs radiating behind a gleaming scarlet pointer needle.",

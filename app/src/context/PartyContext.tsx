@@ -23,20 +23,49 @@ const DEFAULT_PLAYERS: Player[] = [
 
 function loadInitialPlayers(): Player[] {
   const stored = readStorage<Player[]>('players', DEFAULT_PLAYERS);
-  if (
-    Array.isArray(stored) &&
-    stored.length === 4 &&
-    stored[0]?.id === 'p-1' &&
-    stored[0]?.name === 'Melinda' &&
-    stored[1]?.id === 'p-2' &&
-    stored[1]?.name === 'Player 2' &&
-    stored[2]?.id === 'p-3' &&
-    stored[2]?.name === 'Player 3' &&
-    stored[3]?.id === 'p-4' &&
-    stored[3]?.name === 'Player 4' &&
-    stored.every((p) => p.score === 0)
-  ) {
-    return stored.map((p, idx) => (idx === 0 ? { ...p, name: 'Player 1' } : p));
+  if (!Array.isArray(stored) || stored.length === 0) {
+    return DEFAULT_PLAYERS;
+  }
+  if (!readStorage<boolean>('migratedMelindaDefault_v1', false)) {
+    const hasLegacyMelinda = stored.some(
+      (p) => typeof p?.name === 'string' && p.name.trim().toLowerCase() === 'melinda'
+    );
+    if (hasLegacyMelinda) {
+      const migrated = stored.map((p, idx) =>
+        typeof p?.name === 'string' && p.name.trim().toLowerCase() === 'melinda'
+          ? { ...p, name: idx === 0 ? 'Player 1' : `Player ${idx + 1}` }
+          : p
+      );
+      writeStorage('players', migrated);
+      writeStorage('migratedMelindaDefault_v1', true);
+      return migrated;
+    }
+    writeStorage('migratedMelindaDefault_v1', true);
+  }
+  return stored;
+}
+
+function loadInitialHistory(): ScoreHistoryEntry[] {
+  const stored = readStorage<ScoreHistoryEntry[]>('scoreHistory', []);
+  if (!Array.isArray(stored)) return [];
+  if (!readStorage<boolean>('migratedMelindaHistory_v1', false)) {
+    const hasLegacyMelinda = stored.some(
+      (entry) =>
+        typeof entry?.playerName === 'string' &&
+        entry.playerName.trim().toLowerCase() === 'melinda'
+    );
+    if (hasLegacyMelinda) {
+      const migrated = stored.map((entry) =>
+        typeof entry?.playerName === 'string' &&
+        entry.playerName.trim().toLowerCase() === 'melinda'
+          ? { ...entry, playerName: 'Player 1' }
+          : entry
+      );
+      writeStorage('scoreHistory', migrated);
+      writeStorage('migratedMelindaHistory_v1', true);
+      return migrated;
+    }
+    writeStorage('migratedMelindaHistory_v1', true);
   }
   return stored;
 }
@@ -103,9 +132,7 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
   const [teamMode, setTeamModeState] = useState<boolean>(() =>
     readStorage<boolean>('teamMode', false)
   );
-  const [history, setHistory] = useState<ScoreHistoryEntry[]>(() =>
-    readStorage<ScoreHistoryEntry[]>('scoreHistory', [])
-  );
+  const [history, setHistory] = useState<ScoreHistoryEntry[]>(loadInitialHistory);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
     readStorage<boolean>('soundEnabled', true)
   );

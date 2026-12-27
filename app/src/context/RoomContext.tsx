@@ -83,6 +83,19 @@ interface RoomContextValue {
   requestSync: () => void;
 }
 
+function loadInitialProfileName(): string {
+  const stored = readStorage<string>('profileName', 'Player 1') || 'Player 1';
+  if (!readStorage<boolean>('migratedProfileName_v1', false)) {
+    if (stored.trim().toLowerCase() === 'melinda') {
+      writeStorage('profileName', 'Player 1');
+      writeStorage('migratedProfileName_v1', true);
+      return 'Player 1';
+    }
+    writeStorage('migratedProfileName_v1', true);
+  }
+  return stored;
+}
+
 const RoomContext = createContext<RoomContextValue | null>(null);
 
 export function RoomProvider({ children }: { children: React.ReactNode }) {
@@ -96,9 +109,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
 
   const deviceIdRef = useRef<string>(getOrCreateDeviceId());
 
-  const [preferredName, setPreferredName] = useState<string>(() =>
-    readStorage<string>('profileName', 'Player 1') || 'Player 1'
-  );
+  const [preferredName, setPreferredName] = useState<string>(loadInitialProfileName);
   const [preferredColorId, setPreferredColorId] = useState<MarkerColorId>(() =>
     readStorage<MarkerColorId>('profileColor', 'coral')
   );
