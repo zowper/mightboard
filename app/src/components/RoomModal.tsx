@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import QRCode from 'qrcode';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -17,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { MarkerColorId } from '../types/game';
 import { useRoom } from '../context/RoomContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { MARKER_COLORS, getMarkerColor } from '../utils/colors';
 import { normalizeRoomCode } from '../sync/transport';
 
@@ -26,6 +26,7 @@ export function RoomModal() {
     roomCode,
     connectionStatus,
     brokerName,
+    brokerIndex,
     connectionError,
     me,
     members,
@@ -33,6 +34,8 @@ export function RoomModal() {
     setRoomModalOpen,
     pendingJoinCode,
     setPendingJoinCode,
+    pendingBrokerIndex,
+    setPendingBrokerIndex,
     preferredName,
     preferredColorId,
     startHosting,
@@ -42,6 +45,7 @@ export function RoomModal() {
     requestSync,
   } = useRoom();
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const [activeTab, setActiveTab] = useState<'host' | 'join'>('host');
   const [nameInput, setNameInput] = useState<string>(preferredName);
   const [colorInput, setColorInput] = useState<MarkerColorId>(preferredColorId);
@@ -51,15 +55,11 @@ export function RoomModal() {
   const [profileSaved, setProfileSaved] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
 
-  // Close on Escape key
-  useEffect(() => {
-    if (!roomModalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setRoomModalOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [roomModalOpen, setRoomModalOpen]);
+  useModalBehavior({
+    open: roomModalOpen,
+    onClose: () => setRoomModalOpen(false),
+    containerRef: dialogRef,
+  });
 
   // Sync defaults when modal opens or pendingJoinCode arrives from ?room=CODE
   useEffect(() => {
@@ -82,28 +82,32 @@ export function RoomModal() {
   const joinUrl = useMemo(() => {
     if (!roomCode) return '';
     if (typeof window === 'undefined') {
-      return `https://zowper.github.io/mightboard/?room=${roomCode}`;
+      return `https://zowper.github.io/mightboard/?room=${roomCode}&b=${brokerIndex}`;
     }
     const base = `${window.location.origin}${window.location.pathname}`;
-    return `${base}?room=${roomCode}`;
-  }, [roomCode]);
+    return `${base}?room=${roomCode}&b=${brokerIndex}`;
+  }, [roomCode, brokerIndex]);
 
-  // Generate crisp vector SVG QR code whenever roomCode changes
+  // Dynamically load qrcode & generate crisp vector SVG QR code whenever roomCode/broker changes
   useEffect(() => {
     if (!joinUrl) {
       setQrSvg('');
       return;
     }
     let cancelled = false;
-    QRCode.toString(joinUrl, {
-      type: 'svg',
-      margin: 2,
-      errorCorrectionLevel: 'M',
-      color: {
-        dark: '#221D1A',
-        light: '#FFFFFF',
-      },
-    })
+    import('qrcode')
+      .then((mod) => {
+        const qr = (mod as typeof import('qrcode') & { default?: typeof import('qrcode') }).default ?? mod;
+        return qr.toString(joinUrl, {
+          type: 'svg',
+          margin: 2,
+          errorCorrectionLevel: 'M',
+          color: {
+            dark: '#221D1A',
+            light: '#FFFFFF',
+          },
+        });
+      })
       .then((svg) => {
         if (!cancelled) setQrSvg(svg);
       })
@@ -150,12 +154,14 @@ export function RoomModal() {
   const handleStep1Submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (activeTab === 'host') {
+      setPendingJoinCode('');
       startHosting(nameInput, colorInput);
     } else {
       const clean = normalizeRoomCode(codeInput);
+      const brokerIdx = pendingBrokerIndex ?? undefined;
       setCodeInput(clean);
+      joinRoom(clean, nameInput, colorInput, brokerIdx);
       setPendingJoinCode('');
-      joinRoom(clean, nameInput, colorInput);
     }
   };
 
@@ -197,10 +203,11 @@ export function RoomModal() {
         aria-hidden="true"
       />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Live Multi-Phone Table"
-        className="relative z-10 w-full sm:max-w-md bg-[#FBF6EC] paper-canvas rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#DFD2BC] overflow-hidden max-h-[92vh] flex flex-col animate-pop-in"
+        className="relative z-10 w-full sm:max-w-md bg-[#FBF6EC] paper-canvas rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#DFD2BC] overflow-hidden max-h-[92vh] flex flex-col animate-pop-in pb-[env(safe-area-inset-bottom)]"
       >
         {/* Top Accent Strip */}
         <div
@@ -297,7 +304,10 @@ export function RoomModal() {
                     required
                     maxLength={4}
                     value={codeInput}
-                    onChange={(e) => setCodeInput(normalizeRoomCode(e.target.value))}
+                    onChange={(e) => {
+                      setPendingBrokerIndex(null);
+                      setCodeInput(normalizeRoomCode(e.target.value));
+                    }}
                     placeholder="MINT"
                     autoComplete="off"
                     className="w-full px-4 py-2.5 rounded-2xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] font-mono text-2xl font-extrabold tracking-[0.28em] uppercase text-center focus:outline-none focus:ring-2 focus:ring-[#047857] focus:border-[#047857]"

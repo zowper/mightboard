@@ -37,8 +37,9 @@ import {
 } from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import { getMarkerColor } from '../../utils/colors';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { playChime, playClick } from '../../utils/audio';
 import {
   LIVE_FINAL_TASKS,
   ROAMING_TASKS,
@@ -58,15 +59,6 @@ interface TaskmasterContestant {
   name: string;
   colorId: MarkerColorId;
   isRealPlayer: boolean;
-}
-
-interface SyncedTaskTimer {
-  running: boolean;
-  endAtMs: number | null;
-  remainingSeconds: number;
-  totalSeconds: number;
-  finished: boolean;
-  syncedAtMs: number;
 }
 
 interface EpisodeTaskRecord {
@@ -101,7 +93,7 @@ interface TaskmasterPublicState {
   episodeTotals: Record<string, number>;
   episodeHistory: EpisodeTaskRecord[];
   episodeComplete: boolean;
-  timer: SyncedTaskTimer;
+  timer: SyncedTimerSnapshot;
 }
 
 interface TaskmasterPrivateState {
@@ -570,20 +562,16 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
   const [episodeHistory, setEpisodeHistory] = useState<EpisodeTaskRecord[]>([]);
   const [episodeComplete, setEpisodeComplete] = useState(false);
 
-  const [timerTotal, setTimerTotal] = useState<TaskmasterTimeSeconds>(
-    () => currentTask.timeSeconds
-  );
-  const [timerRemaining, setTimerRemaining] = useState<number>(() => currentTask.timeSeconds);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerFinished, setTimerFinished] = useState(false);
-  const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
-
-  const [guestRemaining, setGuestRemaining] = useState(60);
-  const [guestFinished, setGuestFinished] = useState(false);
-  const guestLocalEndRef = useRef<number | null>(null);
-
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
+
+  const timer = useSyncedTimer({
+    initialSeconds: currentTask.timeSeconds,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.timer,
+    clockOffsetMs: sync.clockOffsetMs,
+  });
 
   const roster: TaskmasterContestant[] = useMemo(() => {
     if (sync.isLiveRoom && sync.members.length > 0) {
@@ -629,96 +617,22 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     return roster.filter((r) => r.id !== currentTaskmaster.id);
   }, [roster, currentTaskmaster, taskmasterCompetes]);
 
-  const resetTimerTo = useCallback((secs: TaskmasterTimeSeconds) => {
-    setTimerRunning(false);
-    setTimerFinished(false);
-    setTimerEndAtMs(null);
-    setTimerTotal(secs);
-    setTimerRemaining(secs);
-  }, []);
+  const { reset: timerReset, start: timerStart, pause: timerPause } = timer;
+
+  const resetTimerTo = useCallback(
+    (secs: TaskmasterTimeSeconds) => {
+      timerReset(secs);
+    },
+    [timerReset]
+  );
 
   const startTimer = useCallback(() => {
-    const startFrom = timerRemaining <= 0 ? timerTotal : timerRemaining;
-    setTimerFinished(false);
-    setTimerRemaining(startFrom);
-    setTimerEndAtMs(Date.now() + startFrom * 1000);
-    setTimerRunning(true);
-    playChime(soundRef.current);
-  }, [timerRemaining, timerTotal]);
+    timerStart();
+  }, [timerStart]);
 
   const pauseTimer = useCallback(() => {
-    if (timerEndAtMs) {
-      setTimerRemaining(Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000)));
-    }
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
-  }, [timerEndAtMs]);
-
-  useEffect(() => {
-    if (!timerRunning || !timerEndAtMs) return;
-    const id = window.setInterval(() => {
-      const secs = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
-      setTimerRemaining((prev) => {
-        if (secs !== prev) {
-          if (secs === 0) playBuzzer(soundRef.current);
-          else if (secs <= 5) playTick(true, soundRef.current);
-          else if (secs <= 10) playTick(false, soundRef.current);
-        }
-        return secs;
-      });
-      if (secs <= 0) {
-        setTimerRunning(false);
-        setTimerFinished(true);
-        setTimerEndAtMs(null);
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [timerRunning, timerEndAtMs]);
-
-  useEffect(() => {
-    if (!sync.isGuest) return;
-    const t = sync.publicState?.timer;
-    if (!t) return;
-    if (t.running && t.endAtMs !== null) {
-      const remMs = Math.max(0, t.endAtMs - t.syncedAtMs);
-      guestLocalEndRef.current = Date.now() + remMs;
-      setGuestRemaining(Math.ceil(remMs / 1000));
-      setGuestFinished(false);
-    } else {
-      guestLocalEndRef.current = null;
-      setGuestRemaining(t.remainingSeconds);
-      setGuestFinished(t.finished);
-    }
-  }, [
-    sync.isGuest,
-    sync.publicState?.timer?.running,
-    sync.publicState?.timer?.endAtMs,
-    sync.publicState?.timer?.syncedAtMs,
-    sync.publicState?.timer?.remainingSeconds,
-    sync.publicState?.timer?.finished,
-  ]);
-
-  useEffect(() => {
-    if (!sync.isGuest || !sync.publicState?.timer?.running) return;
-    const id = window.setInterval(() => {
-      const endAt = guestLocalEndRef.current;
-      if (!endAt) return;
-      const secs = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      setGuestRemaining((prev) => {
-        if (secs !== prev) {
-          if (secs === 0) playBuzzer(soundRef.current);
-          else if (secs <= 5) playTick(true, soundRef.current);
-          else if (secs <= 10) playTick(false, soundRef.current);
-        }
-        return secs;
-      });
-      if (secs <= 0) {
-        setGuestFinished(true);
-        guestLocalEndRef.current = null;
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, sync.publicState?.timer?.running]);
+    timerPause();
+  }, [timerPause]);
 
   const drawNextTask = useCallback(
     (filterOverride?: TaskFilter, preferLiveFinal = false) => {
@@ -917,7 +831,7 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
       } else if (type === 'timer-pause') {
         pauseTimer();
       } else if (type === 'timer-reset') {
-        resetTimerTo(timerTotal);
+        resetTimerTo(timer.totalSeconds as TaskmasterTimeSeconds);
       } else if (type === 'timer-preset') {
         const secs = (payload as { seconds?: TaskmasterTimeSeconds } | undefined)?.seconds;
         if (secs && [45, 60, 90, 120, 180].includes(secs)) {
@@ -965,14 +879,7 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
       episodeTotals,
       episodeHistory,
       episodeComplete,
-      timer: {
-        running: timerRunning,
-        endAtMs: timerEndAtMs,
-        remainingSeconds: timerRemaining,
-        totalSeconds: timerTotal,
-        finished: timerFinished,
-        syncedAtMs: Date.now(),
-      },
+      timer: timer.snapshot,
     };
 
     const privateByMemberId: Record<string, TaskmasterPrivateState> = {};
@@ -1004,11 +911,7 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
     episodeTotals,
     episodeHistory,
     episodeComplete,
-    timerRunning,
-    timerEndAtMs,
-    timerRemaining,
-    timerTotal,
-    timerFinished,
+    timer.snapshot,
   ]);
 
   const rankedLeaderboard = useMemo(() => {
@@ -1113,10 +1016,10 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
         {pub.envelopeOpened && (
           <>
             <TaskTimerPanel
-              totalSeconds={pub.timer.totalSeconds}
-              remainingSeconds={guestRemaining}
-              running={pub.timer.running}
-              finished={guestFinished}
+              totalSeconds={timer.totalSeconds}
+              remainingSeconds={timer.remainingSeconds}
+              running={timer.running}
+              finished={timer.finished}
               canControl={amTaskmaster}
               onStart={() => sync.sendAction('timer-start')}
               onPause={() => sync.sendAction('timer-pause')}
@@ -1357,17 +1260,19 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
           />
 
           <TaskTimerPanel
-            totalSeconds={timerTotal}
-            remainingSeconds={timerRemaining}
-            running={timerRunning}
-            finished={timerFinished}
+            totalSeconds={timer.totalSeconds}
+            remainingSeconds={timer.remainingSeconds}
+            running={timer.running}
+            finished={timer.finished}
             canControl={true}
             onStart={startTimer}
             onPause={pauseTimer}
-            onReset={() => resetTimerTo(timerTotal)}
-            onSelectPreset={(secs) => {
-              resetTimerTo(secs);
+            onReset={() => {
+              resetTimerTo(timer.totalSeconds as TaskmasterTimeSeconds);
               playClick(soundEnabled);
+            }}
+            onSelectPreset={(secs) => {
+              timer.setDuration(secs, false);
             }}
           />
 

@@ -36,6 +36,7 @@ import {
 } from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import { useLeaderboard } from '../../context/LeaderboardContext';
 import {
   PICTIONARY_CATEGORIES,
@@ -221,15 +222,6 @@ function getPictionaryCoopRank(
   };
 }
 
-interface SyncedSketchTimer {
-  running: boolean;
-  endAtMs: number | null;
-  remainingSeconds: number;
-  totalSeconds: number;
-  finished: boolean;
-  syncedAtMs: number;
-}
-
 interface PictionaryPublicState {
   playMode: PictionaryPlayMode;
   coop: PictionaryCoopState;
@@ -246,7 +238,7 @@ interface PictionaryPublicState {
   teamPositions: Record<TeamKey, number>;
   winningTeam: TeamKey | null;
   recentResults: { word: string; category: PictionaryCategoryId; hit: boolean }[];
-  timer: SyncedSketchTimer;
+  timer: SyncedTimerSnapshot;
   previewSecs: number | null;
 }
 
@@ -438,18 +430,21 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
   const [sketchPeekOpen, setSketchPeekOpen] = useState<boolean>(false);
 
   // Synchronized 60-Second Sketch Timer State (Host-authoritative)
-  const [timerTotal, setTimerTotal] = useState(60);
-  const [timerRemaining, setTimerRemaining] = useState(60);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerFinished, setTimerFinished] = useState(false);
-  const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
 
-  // Guest lockstep clock display
-  const [guestRemaining, setGuestRemaining] = useState(60);
-  const [guestFinished, setGuestFinished] = useState(false);
-  const guestLocalEndRef = useRef<number | null>(null);
+  const timer = useSyncedTimer({
+    initialSeconds: 60,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.timer,
+    clockOffsetMs: sync.clockOffsetMs,
+    onExpire: () => {
+      if (playMode === 'coop' && coopSubMode !== 'relay') {
+        setCoopFinished(true);
+      }
+    },
+  });
 
   // 5-second Preview Countdown (transitions cleanly into 60s sketch timer!)
   const [previewSecs, setPreviewSecs] = useState<number | null>(null);
@@ -498,80 +493,6 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     }
   }, [sync.isLiveRoom, sync.isHost, sync.members, picturistMemberIds]);
 
-  // Host Timer Ticker
-  useEffect(() => {
-    if (!timerRunning || !timerEndAtMs) return;
-    const id = window.setInterval(() => {
-      const secs = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
-      setTimerRemaining((prev) => {
-        if (secs !== prev) {
-          if (secs === 0) {
-            playBuzzer(soundRef.current);
-          } else if (secs <= 5) {
-            playTick(true, soundRef.current);
-          } else if (secs <= 10) {
-            playTick(false, soundRef.current);
-          }
-        }
-        return secs;
-      });
-      if (secs <= 0) {
-        setTimerRunning(false);
-        setTimerFinished(true);
-        setTimerEndAtMs(null);
-        if (playMode === 'coop' && coopSubMode !== 'relay') {
-          setCoopFinished(true);
-        }
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [timerRunning, timerEndAtMs, playMode, coopSubMode]);
-
-  // Guest Lockstep Timer Sync
-  useEffect(() => {
-    if (!sync.isGuest) return;
-    const t = sync.publicState?.timer;
-    if (!t) return;
-    if (t.running && t.endAtMs !== null) {
-      const remMs = Math.max(0, t.endAtMs - t.syncedAtMs);
-      guestLocalEndRef.current = Date.now() + remMs;
-      setGuestRemaining(Math.ceil(remMs / 1000));
-      setGuestFinished(false);
-    } else {
-      guestLocalEndRef.current = null;
-      setGuestRemaining(t.remainingSeconds);
-      setGuestFinished(t.finished);
-    }
-  }, [
-    sync.isGuest,
-    sync.publicState?.timer?.running,
-    sync.publicState?.timer?.endAtMs,
-    sync.publicState?.timer?.syncedAtMs,
-    sync.publicState?.timer?.remainingSeconds,
-    sync.publicState?.timer?.finished,
-  ]);
-
-  useEffect(() => {
-    if (!sync.isGuest || !sync.publicState?.timer?.running) return;
-    const id = window.setInterval(() => {
-      const endAt = guestLocalEndRef.current;
-      if (!endAt) return;
-      const secs = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      setGuestRemaining((prev) => {
-        if (secs !== prev) {
-          if (secs === 0) playBuzzer(soundRef.current);
-          else if (secs <= 5) playTick(true, soundRef.current);
-        }
-        return secs;
-      });
-      if (secs <= 0) {
-        setGuestFinished(true);
-        guestLocalEndRef.current = null;
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, sync.publicState?.timer?.running]);
-
   useEffect(() => {
     return () => {
       if (previewTimerRef.current !== null) window.clearInterval(previewTimerRef.current);
@@ -579,41 +500,24 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     };
   }, []);
 
+  const { start: timerStart, pause: timerPause, reset: timerReset } = timer;
+
   const startSketchTimer = useCallback(
     (overrideSecs?: number) => {
-      const startFrom =
-        typeof overrideSecs === 'number'
-          ? overrideSecs
-          : timerRemaining <= 0
-            ? timerTotal
-            : timerRemaining;
-      setTimerFinished(false);
-      setTimerRemaining(startFrom);
-      setTimerEndAtMs(Date.now() + startFrom * 1000);
-      setTimerRunning(true);
-      playChime(soundRef.current);
+      timerStart(overrideSecs);
     },
-    [timerRemaining, timerTotal]
+    [timerStart]
   );
 
   const pauseSketchTimer = useCallback(() => {
-    if (timerEndAtMs) {
-      setTimerRemaining(Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000)));
-    }
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
-  }, [timerEndAtMs]);
+    timerPause();
+  }, [timerPause]);
 
   const resetSketchTimer = useCallback(
     (nextTotal?: number) => {
-      const dur = nextTotal ?? timerTotal;
-      setTimerRunning(false);
-      setTimerFinished(false);
-      setTimerEndAtMs(null);
-      setTimerTotal(dur);
-      setTimerRemaining(dur);
+      timerReset(nextTotal);
     },
-    [timerTotal]
+    [timerReset]
   );
 
   const cancelPreview = useCallback(() => {
@@ -932,14 +836,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       teamPositions,
       winningTeam,
       recentResults,
-      timer: {
-        running: timerRunning,
-        endAtMs: timerEndAtMs,
-        remainingSeconds: timerRemaining,
-        totalSeconds: timerTotal,
-        finished: timerFinished,
-        syncedAtMs: Date.now(),
-      },
+      timer: timer.snapshot,
       previewSecs,
     };
 
@@ -982,11 +879,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     teamPositions,
     winningTeam,
     recentResults,
-    timerRunning,
-    timerEndAtMs,
-    timerRemaining,
-    timerTotal,
-    timerFinished,
+    timer.snapshot,
     previewSecs,
   ]);
 
@@ -1017,7 +910,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       cancelPreview();
       return;
     }
-    const targetDuration = timerTotal;
+    const targetDuration = timer.totalSeconds;
     resetSketchTimer(targetDuration);
     let remaining = 5;
     setPreviewSecs(remaining);
@@ -1407,10 +1300,10 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
 
           <div className="lg:col-span-5 space-y-5">
             <SyncedCircularClock
-              totalSeconds={pub.timer.totalSeconds}
-              remainingSeconds={guestRemaining}
-              running={pub.timer.running}
-              finished={guestFinished}
+              totalSeconds={timer.totalSeconds}
+              remainingSeconds={timer.remainingSeconds}
+              running={timer.running}
+              finished={timer.finished}
               label={
                 isGuestCoop
                   ? `${guestCoopMeta.shortLabel} Clock`
@@ -1527,7 +1420,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
 
       {/* 3-Step Turn Wizard Bar */}
       <GameStepBar
-        steps={['Peek Prompt', `${formatTimerClock(timerTotal)} Sketch`, 'Result & Next']}
+        steps={['Peek Prompt', `${formatTimerClock(timer.totalSeconds)} Sketch`, 'Result & Next']}
         currentStep={stepIndex}
         accentColor={game.accentColor}
         onBack={
@@ -1693,10 +1586,10 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
               onClick={() => {
                 cancelPreview();
                 setTurnStep('sketch');
-                startSketchTimer(timerTotal);
+                startSketchTimer(timer.totalSeconds);
               }}
             >
-              Start {formatTimerClock(timerTotal)} Sketch
+              Start {formatTimerClock(timer.totalSeconds)} Sketch
             </PrimaryButton>
             <SecondaryButton
               size="lg"
@@ -1715,10 +1608,10 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       {turnStep === 'sketch' && !coopFinished && (
         <div className="space-y-3">
           <SyncedCircularClock
-            totalSeconds={timerTotal}
-            remainingSeconds={timerRemaining}
-            running={timerRunning}
-            finished={timerFinished}
+            totalSeconds={timer.totalSeconds}
+            remainingSeconds={timer.remainingSeconds}
+            running={timer.running}
+            finished={timer.finished}
             label={
               playMode === 'coop'
                 ? `${coopMeta.shortLabel} · ${coopActiveSketcherName}`
@@ -1727,7 +1620,10 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
             canControl={true}
             onStart={() => startSketchTimer()}
             onPause={pauseSketchTimer}
-            onReset={() => resetSketchTimer()}
+            onReset={() => {
+              resetSketchTimer();
+              playClick(soundEnabled);
+            }}
           />
 
           {/* Quick Zero-Leak Mid-Sketch Peek (essential for Speed Blitz & quick reminders) */}
@@ -1916,7 +1812,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
         label="Options"
         summary={[
           playMode === 'coop' ? coopMeta.shortLabel : 'Classic',
-          formatTimerClock(timerTotal),
+          formatTimerClock(timer.totalSeconds),
           peekMode === 'hold' ? 'Hold Peek' : 'Tap Peek',
         ]}
       >
@@ -1946,10 +1842,9 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
 
         <ChoicePills<number>
           label="Timer Duration"
-          value={timerTotal}
+          value={timer.totalSeconds}
           onChange={(sec) => {
-            resetSketchTimer(sec);
-            playClick(soundEnabled);
+            timer.setDuration(sec, false);
           }}
           size="sm"
           options={(playMode === 'coop' && coopSubMode !== 'relay'
@@ -1983,7 +1878,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
           >
             {previewSecs !== null
               ? `5s Preview: ${previewSecs}s (Cancel)`
-              : `5s Preview → ${formatTimerClock(timerTotal)} Clock`}
+              : `5s Preview → ${formatTimerClock(timer.totalSeconds)} Clock`}
           </SecondaryButton>
 
           {playMode === 'classic' && (

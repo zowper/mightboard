@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -21,7 +21,11 @@ import {
   X,
 } from 'lucide-react';
 import type { GameDefinition, GameRegistryEntry, RulePeekSection } from '../types/game';
-import { useParty } from '../context/PartyContext';
+import {
+  usePartyRoster,
+  usePartyTimerActions,
+  usePartyTimerState,
+} from '../context/PartyContext';
 import { useLeaderboard } from '../context/LeaderboardContext';
 import { useRoom } from '../context/RoomContext';
 import { useWakeLock } from '../utils/ergonomics';
@@ -31,14 +35,159 @@ import {
   getGameTheme,
   getGameThemeCssVars,
   getMotifClass,
+  type GameTheme,
 } from '../utils/gameThemes';
+import { ErrorBoundary } from './ErrorBoundary';
 import { RulesPeekProvider } from './GameFlow';
 import { QuickRulesSheet } from './QuickRulesSheet';
-import { RulesView } from './RulesView';
 import { formatTimerClock, TimerWidget } from './TimerWidget';
-import { LeaderboardPanel } from './LeaderboardPanel';
 import { LiveTableBanner } from './LiveTableBanner';
 import { QuickRosterSheet } from './QuickRosterSheet';
+
+const LazyRulesView = lazy(() =>
+  import('./RulesView').then((mod) => ({ default: mod.RulesView }))
+);
+const LazyLeaderboardPanel = lazy(() =>
+  import('./LeaderboardPanel').then((mod) => ({ default: mod.LeaderboardPanel }))
+);
+
+function WorkspaceChunkFallback({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-2xl border-2 border-[#E5D9C5] bg-[#FFFDF9] p-6 sm:p-8 text-center shadow-xs"
+    >
+      <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold text-[#5C5249]">
+        <span className="w-2.5 h-2.5 rounded-full bg-[#B45309] animate-pulse" />
+        <span>Loading {label}…</span>
+      </div>
+    </div>
+  );
+}
+
+function WorkspaceHeaderTimerButton({
+  theme,
+  defaultTimerSeconds,
+}: {
+  theme: GameTheme;
+  defaultTimerSeconds?: number;
+}) {
+  const { openTimer, setTimerOpen } = usePartyTimerActions();
+  const { timerRunning, timerRemaining, timerDuration, timerFinished } =
+    usePartyTimerState();
+
+  const timerActive =
+    timerRunning || timerFinished || timerRemaining < timerDuration;
+
+  if (timerActive) {
+    return (
+      <button
+        type="button"
+        onClick={() => setTimerOpen(true)}
+        className={`inline-flex items-center gap-1 h-9 px-2 sm:px-2.5 rounded-xl text-xs font-extrabold border shadow-2xs transition ${
+          timerFinished
+            ? 'bg-[#BE123C] text-white border-[#BE123C] animate-pulse'
+            : timerRunning
+              ? 'text-white border-transparent'
+              : 'bg-[#FFFDF9] text-[#221D1A] border-[#CEBFA7] hover:bg-[#F5ECDC]'
+        }`}
+        style={
+          !timerFinished && timerRunning
+            ? { backgroundColor: theme.primary, color: theme.primaryText }
+            : undefined
+        }
+        title="Open Party Timer"
+        aria-label={
+          timerFinished
+            ? "Timer finished — Time's Up"
+            : `Open Party Timer (${formatTimerClock(timerRemaining)} remaining)`
+        }
+      >
+        <Timer className="w-3.5 h-3.5 shrink-0" />
+        <span className="tabular-nums font-extrabold text-[11px] sm:text-xs">
+          {timerFinished ? (
+            <>
+              <span className="sm:hidden">0:00</span>
+              <span className="hidden sm:inline">Time&apos;s Up</span>
+            </>
+          ) : (
+            formatTimerClock(timerRemaining)
+          )}
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => openTimer(defaultTimerSeconds ?? 60, false)}
+      title="Open Round Timer"
+      aria-label="Open Round Timer"
+      className="hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-extrabold text-[#221D1A] bg-[#FFFDF9] border hover:bg-[#F5ECDC] shadow-2xs transition"
+      style={{ borderColor: theme.border }}
+    >
+      <Timer className="w-3.5 h-3.5" style={{ color: theme.primary }} />
+      <span className="hidden lg:inline">Timer</span>
+    </button>
+  );
+}
+
+function ToolsMenuTimerRow({
+  theme,
+  defaultTimerSeconds,
+  onSelect,
+}: {
+  theme: GameTheme;
+  defaultTimerSeconds?: number;
+  onSelect: () => void;
+}) {
+  const { openTimer, setTimerOpen } = usePartyTimerActions();
+  const { timerRunning, timerRemaining, timerDuration, timerFinished } =
+    usePartyTimerState();
+
+  const timerActive =
+    timerRunning || timerFinished || timerRemaining < timerDuration;
+
+  const handleClick = () => {
+    onSelect();
+    if (timerActive) {
+      setTimerOpen(true);
+    } else {
+      openTimer(defaultTimerSeconds ?? 60, false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={handleClick}
+      className="w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 text-left text-xs font-bold text-[#221D1A] hover:bg-[#FBF6EC] transition"
+    >
+      <span className="inline-flex items-center gap-2.5">
+        <Timer className="w-4 h-4 shrink-0" style={{ color: theme.primary }} />
+        <span>Timer</span>
+      </span>
+      <span
+        className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+          timerFinished
+            ? 'bg-[#FFF1F2] text-[#BE123C] border border-[#FECDD3]'
+            : timerRunning
+              ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
+              : 'bg-[#F5ECDC] text-[#5C5249]'
+        }`}
+      >
+        {timerFinished
+          ? "Time's Up"
+          : timerActive
+            ? formatTimerClock(timerRemaining)
+            : `${defaultTimerSeconds ?? 60}s`}
+      </span>
+    </button>
+  );
+}
 
 export type WorkspaceTab = 'play' | 'rules' | 'leaderboard';
 
@@ -120,18 +269,13 @@ export function GameWorkspace({
   const { definition: game, Component } = entry;
   const {
     players,
+    isGuestControlled,
     awardPoints,
     setScorekeeperOpen,
-    openTimer,
-    setTimerOpen,
     openToolkit,
-    timerRunning,
-    timerRemaining,
-    timerDuration,
-    timerFinished,
     soundEnabled,
     toggleSound,
-  } = useParty();
+  } = usePartyRoster();
   const { getEntriesForGame } = useLeaderboard();
   const {
     mode: roomMode,
@@ -146,8 +290,8 @@ export function GameWorkspace({
   const cardStyleClass = getCardStyleClass(theme.cardStyle);
 
   const leaderboardCount = getEntriesForGame(game.id).length;
-  const timerActive = timerRunning || timerFinished || timerRemaining < timerDuration;
   const isLiveConnected = roomMode !== 'solo' && Boolean(roomCode);
+  const isGuest = isGuestControlled || roomMode === 'guest';
   const supportsCoop = game.mode === 'Cooperative' || Boolean(game.hasCoopMode);
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(initialTab);
@@ -167,12 +311,12 @@ export function GameWorkspace({
 
   const heroImgRef = useRef<HTMLImageElement | null>(null);
   const toolsMenuRef = useRef<HTMLDivElement | null>(null);
-  const artworkSrc = game.artworkUrl || `./artwork/${game.id}.png`;
+  const artworkSrc = game.artworkUrl || `./artwork/${game.id}.webp`;
   const suppliesSummary = useMemo(() => formatSuppliesSummary(game), [game]);
   const isLongTitle = game.title.length > 18;
 
-  // Keep phone/tablet screen awake while playing or while a timer is ticking
-  useWakeLock(activeTab === 'play' || timerRunning);
+  // Keep phone/tablet screen awake while playing (TimerWakeLock handles timerRunning)
+  useWakeLock(activeTab === 'play');
 
   // Record recently played games (most recent first, deduped, capped at 6)
   useEffect(() => {
@@ -245,14 +389,6 @@ export function GameWorkspace({
     setQuickRulesOpen(true);
   };
 
-  const handleOpenTimer = () => {
-    if (timerActive) {
-      setTimerOpen(true);
-    } else {
-      openTimer(game.defaultTimerSeconds ?? 60, false);
-    }
-  };
-
   const handleDismissSupplies = () => {
     const dismissed = readStorage<Record<string, boolean>>('dismissedSupplies', {});
     writeStorage('dismissedSupplies', { ...dismissed, [game.id]: true });
@@ -316,60 +452,49 @@ export function GameWorkspace({
 
           {/* Right: Clean mobile controls + inline desktop utilities + Tools/⋯ popover */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Live ticking Timer pill */}
-            {timerActive && (
-              <button
-                type="button"
-                onClick={() => setTimerOpen(true)}
-                className={`inline-flex items-center gap-1 h-9 px-2 sm:px-2.5 rounded-xl text-xs font-extrabold border shadow-2xs transition ${
-                  timerFinished
-                    ? 'bg-[#BE123C] text-white border-[#BE123C] animate-pulse'
-                    : timerRunning
-                      ? 'text-white border-transparent'
-                      : 'bg-[#FFFDF9] text-[#221D1A] border-[#CEBFA7] hover:bg-[#F5ECDC]'
-                }`}
-                style={
-                  !timerFinished && timerRunning
-                    ? { backgroundColor: theme.primary, color: theme.primaryText }
-                    : undefined
-                }
-                title="Open Party Timer"
-                aria-label={
-                  timerFinished
-                    ? "Timer finished — Time's Up"
-                    : `Open Party Timer (${formatTimerClock(timerRemaining)} remaining)`
-                }
-              >
-                <Timer className="w-3.5 h-3.5 shrink-0" />
-                <span className="tabular-nums font-extrabold text-[11px] sm:text-xs">
-                  {timerFinished ? (
-                    <>
-                      <span className="sm:hidden">0:00</span>
-                      <span className="hidden sm:inline">Time&apos;s Up</span>
-                    </>
-                  ) : (
-                    formatTimerClock(timerRemaining)
-                  )}
-                </span>
-              </button>
-            )}
+            {/* Live ticking Timer pill (1 Hz isolated leaf) */}
+            <WorkspaceHeaderTimerButton
+              theme={theme}
+              defaultTimerSeconds={game.defaultTimerSeconds}
+            />
 
-            {/* Silent-mute indicator */}
-            {!soundEnabled && (
+            {/* Audio toggle indicator: calm neutral Guest pill, or Muted badge in Host/Solo */}
+            {isGuest ? (
               <button
                 type="button"
                 onClick={toggleSound}
-                title="Sound effects muted — tap to unmute"
-                aria-label="Sound effects muted — tap to unmute"
-                className={`inline-flex items-center justify-center gap-1 min-h-[32px] h-9 rounded-xl text-xs font-extrabold bg-[#BE123C] text-white border border-[#BE123C] hover:bg-[#9F1239] shadow-2xs transition shrink-0 ${
-                  timerActive ? 'w-9 sm:w-auto sm:px-2.5' : 'px-2 sm:px-2.5'
-                }`}
+                title={
+                  soundEnabled
+                    ? 'Phone audio on — tap to turn off'
+                    : 'Phone audio off — tap to turn on'
+                }
+                aria-label={
+                  soundEnabled ? 'Audio On — tap to turn off' : 'Audio Off — tap to turn on'
+                }
+                className="inline-flex items-center justify-center gap-1 min-h-[32px] h-9 px-2 sm:px-2.5 rounded-xl text-xs font-extrabold bg-[#FFFDF9] text-[#5C5249] border border-[#CEBFA7] hover:bg-[#F5ECDC] shadow-2xs transition shrink-0"
               >
-                <VolumeX className="w-3.5 h-3.5 shrink-0" />
-                <span className={timerActive ? 'hidden sm:inline' : 'text-[11px] sm:text-xs'}>
-                  Muted
+                {soundEnabled ? (
+                  <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span className="text-[11px] sm:text-xs whitespace-nowrap">
+                  {soundEnabled ? 'Audio On' : 'Audio Off'}
                 </span>
               </button>
+            ) : (
+              !soundEnabled && (
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  title="Sound effects muted — tap to unmute"
+                  aria-label="Sound effects muted — tap to unmute"
+                  className="inline-flex items-center justify-center gap-1 min-h-[32px] h-9 px-2 sm:px-2.5 rounded-xl text-xs font-extrabold bg-[#BE123C] text-white border border-[#BE123C] hover:bg-[#9F1239] shadow-2xs transition shrink-0"
+                >
+                  <VolumeX className="w-3.5 h-3.5 shrink-0" />
+                  <span className="text-[11px] sm:text-xs">Muted</span>
+                </button>
+              )
             )}
 
             {/* Sticky ? Quick Rules Drawer Trigger (never switches away from Play!) */}
@@ -432,20 +557,6 @@ export function GameWorkspace({
                 {players.length}
               </span>
             </button>
-
-            {!timerActive && (
-              <button
-                type="button"
-                onClick={handleOpenTimer}
-                title="Open Round Timer"
-                aria-label="Open Round Timer"
-                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-extrabold text-[#221D1A] bg-[#FFFDF9] border hover:bg-[#F5ECDC] shadow-2xs transition"
-                style={{ borderColor: theme.border }}
-              >
-                <Timer className="w-3.5 h-3.5" style={{ color: theme.primary }} />
-                <span className="hidden lg:inline">Timer</span>
-              </button>
-            )}
 
             <button
               type="button"
@@ -563,35 +674,11 @@ export function GameWorkspace({
                         </span>
                       </button>
 
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setToolsOpen(false);
-                          handleOpenTimer();
-                        }}
-                        className="w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 text-left text-xs font-bold text-[#221D1A] hover:bg-[#FBF6EC] transition"
-                      >
-                        <span className="inline-flex items-center gap-2.5">
-                          <Timer className="w-4 h-4 shrink-0" style={{ color: theme.primary }} />
-                          <span>Timer</span>
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
-                            timerFinished
-                              ? 'bg-[#FFF1F2] text-[#BE123C] border border-[#FECDD3]'
-                              : timerRunning
-                                ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
-                                : 'bg-[#F5ECDC] text-[#5C5249]'
-                          }`}
-                        >
-                          {timerFinished
-                            ? "Time's Up"
-                            : timerActive
-                              ? formatTimerClock(timerRemaining)
-                              : `${game.defaultTimerSeconds ?? 60}s`}
-                        </span>
-                      </button>
+                      <ToolsMenuTimerRow
+                        theme={theme}
+                        defaultTimerSeconds={game.defaultTimerSeconds}
+                        onSelect={() => setToolsOpen(false)}
+                      />
 
                       <button
                         type="button"
@@ -696,20 +783,36 @@ export function GameWorkspace({
                       >
                         <span className="inline-flex items-center gap-2.5">
                           {soundEnabled ? (
-                            <Volume2 className="w-4 h-4 text-[#047857] shrink-0" />
+                            <Volume2
+                              className={`w-4 h-4 shrink-0 ${
+                                isGuest ? 'text-[#5C5249]' : 'text-[#047857]'
+                              }`}
+                            />
                           ) : (
-                            <VolumeX className="w-4 h-4 text-[#BE123C] shrink-0" />
+                            <VolumeX
+                              className={`w-4 h-4 shrink-0 ${
+                                isGuest ? 'text-[#5C5249]' : 'text-[#BE123C]'
+                              }`}
+                            />
                           )}
                           <span>Sound Effects</span>
                         </span>
                         <span
                           className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${
-                            soundEnabled
-                              ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                              : 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]'
+                            isGuest
+                              ? 'bg-[#FFFDF9] text-[#5C5249] border-[#CEBFA7]'
+                              : soundEnabled
+                                ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                                : 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]'
                           }`}
                         >
-                          {soundEnabled ? 'On' : 'Muted'}
+                          {isGuest
+                            ? soundEnabled
+                              ? 'Audio On'
+                              : 'Audio Off'
+                            : soundEnabled
+                              ? 'On'
+                              : 'Muted'}
                         </span>
                       </button>
                     </div>
@@ -1052,14 +1155,20 @@ export function GameWorkspace({
               )}
 
               {Component ? (
-                <Component
-                  game={game}
-                  players={players}
-                  awardPoints={awardPoints}
-                  openScorekeeper={() => setScorekeeperOpen(true)}
-                  openTimer={openTimer}
-                  soundEnabled={soundEnabled}
-                />
+                <ErrorBoundary
+                  resetKey={`${game.id}:${activeTab}`}
+                  title={`Couldn't load ${game.title}`}
+                >
+                  <Suspense fallback={<WorkspaceChunkFallback label={game.title} />}>
+                    <Component
+                      game={game}
+                      players={players}
+                      awardPoints={awardPoints}
+                      openScorekeeper={() => setScorekeeperOpen(true)}
+                      soundEnabled={soundEnabled}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
               ) : (
                 /* Clean Fallback Companion if a game is registered with rules only */
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -1097,10 +1206,24 @@ export function GameWorkspace({
         </RulesPeekProvider>
 
         {activeTab === 'rules' && (
-          <RulesView game={game} onBackToGame={() => handleSelectTab('play')} />
+          <ErrorBoundary
+            resetKey={`${game.id}:${activeTab}`}
+            title={`Couldn't load ${game.title} Rules`}
+          >
+            <Suspense fallback={<WorkspaceChunkFallback label="Rules" />}>
+              <LazyRulesView game={game} onBackToGame={() => handleSelectTab('play')} />
+            </Suspense>
+          </ErrorBoundary>
         )}
         {activeTab === 'leaderboard' && (
-          <LeaderboardPanel game={game} onBackToGame={() => handleSelectTab('play')} />
+          <ErrorBoundary
+            resetKey={`${game.id}:${activeTab}`}
+            title={`Couldn't load ${game.title} Hall of Fame`}
+          >
+            <Suspense fallback={<WorkspaceChunkFallback label="Hall of Fame" />}>
+              <LazyLeaderboardPanel game={game} onBackToGame={() => handleSelectTab('play')} />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </main>
 

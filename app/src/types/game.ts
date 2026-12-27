@@ -195,7 +195,7 @@ export interface GameDefinition {
   fullRulesMarkdown: string;
   appModuleSpec?: string | GameAppModuleSpec;
   artDirection?: GameArtDirection;
-  /** Optional custom artwork path override; defaults to `./artwork/${id}.png` */
+  /** Optional custom artwork path override; defaults to `./artwork/${id}.webp` */
   artworkUrl?: string;
   /** Optional default timer duration in seconds when launching timer from this game */
   defaultTimerSeconds?: number;
@@ -260,13 +260,10 @@ export interface GameCompanionProps {
   players: Player[];
   awardPoints: (playerId: string, delta: number, reason?: string) => void;
   openScorekeeper: () => void;
-  openTimer: (initialSeconds?: number, autoStart?: boolean) => void;
   soundEnabled: boolean;
 }
 
 export interface GameRegistryEntry {
   definition: GameDefinition;
   Component?: ComponentType<GameCompanionProps>;
-  /** True for initial Phase 1 placeholder entries that Phase 2 replaces */
-  isDemo?: boolean;
 }

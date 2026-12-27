@@ -40,8 +40,9 @@ import {
 } from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import { getMarkerColor } from '../../utils/colors';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { playChime, playClick, playTick } from '../../utils/audio';
 import {
   CRANIUM_CARDS_BY_DECK,
   CRANIUM_DECKS,
@@ -71,15 +72,6 @@ interface TeamConfig {
   name: string;
   short: string;
   colorId: MarkerColorId;
-}
-
-interface SyncedCraniumTimer {
-  running: boolean;
-  endAtMs: number | null;
-  remainingSeconds: number;
-  totalSeconds: number;
-  finished: boolean;
-  syncedAtMs: number;
 }
 
 interface CraniumTurnLog {
@@ -121,7 +113,7 @@ interface CraniumPublicState {
   winningTeam: TeamKey | null;
   turnCount: number;
   recentLog: CraniumTurnLog[];
-  timer: SyncedCraniumTimer;
+  timer: SyncedTimerSnapshot;
 }
 
 interface CraniumPrivateState {
@@ -678,15 +670,13 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
   const [awardPlayerId, setAwardPlayerId] = useState<string>(() => players[0]?.id ?? '');
   const [awardedVictoryPoints, setAwardedVictoryPoints] = useState(false);
 
-  const [timerTotal, setTimerTotal] = useState(60);
-  const [timerRemaining, setTimerRemaining] = useState(60);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerFinished, setTimerFinished] = useState(false);
-  const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
-
-  const [guestRemaining, setGuestRemaining] = useState(60);
-  const [guestFinished, setGuestFinished] = useState(false);
-  const guestLocalEndRef = useRef<number | null>(null);
+  const timer = useSyncedTimer({
+    initialSeconds: 60,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.timer,
+    clockOffsetMs: sync.clockOffsetMs,
+  });
 
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
@@ -710,74 +700,6 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
     };
   }, []);
 
-  // Host Timer Loop
-  useEffect(() => {
-    if (!timerRunning || !timerEndAtMs) return;
-    const id = window.setInterval(() => {
-      const secs = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
-      setTimerRemaining((prev) => {
-        if (secs !== prev) {
-          if (secs === 0) playBuzzer(soundRef.current);
-          else if (secs <= 5) playTick(true, soundRef.current);
-          else if (secs <= 10) playTick(false, soundRef.current);
-        }
-        return secs;
-      });
-      if (secs <= 0) {
-        setTimerRunning(false);
-        setTimerFinished(true);
-        setTimerEndAtMs(null);
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [timerRunning, timerEndAtMs]);
-
-  // Guest Lockstep Timer Sync
-  useEffect(() => {
-    if (!sync.isGuest) return;
-    const t = sync.publicState?.timer;
-    if (!t) return;
-    if (t.running && t.endAtMs !== null) {
-      const remMs = Math.max(0, t.endAtMs - t.syncedAtMs);
-      guestLocalEndRef.current = Date.now() + remMs;
-      setGuestRemaining(Math.ceil(remMs / 1000));
-      setGuestFinished(false);
-    } else {
-      guestLocalEndRef.current = null;
-      setGuestRemaining(t.remainingSeconds);
-      setGuestFinished(t.finished);
-    }
-  }, [
-    sync.isGuest,
-    sync.publicState?.timer?.running,
-    sync.publicState?.timer?.endAtMs,
-    sync.publicState?.timer?.syncedAtMs,
-    sync.publicState?.timer?.remainingSeconds,
-    sync.publicState?.timer?.finished,
-  ]);
-
-  useEffect(() => {
-    if (!sync.isGuest || !sync.publicState?.timer?.running) return;
-    const id = window.setInterval(() => {
-      const endAt = guestLocalEndRef.current;
-      if (!endAt) return;
-      const secs = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      setGuestRemaining((prev) => {
-        if (secs !== prev) {
-          if (secs === 0) playBuzzer(soundRef.current);
-          else if (secs <= 5) playTick(true, soundRef.current);
-          else if (secs <= 10) playTick(false, soundRef.current);
-        }
-        return secs;
-      });
-      if (secs <= 0) {
-        setGuestFinished(true);
-        guestLocalEndRef.current = null;
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, sync.publicState?.timer?.running]);
-
   const activeTeam = activeTeams[activeTeamIdx % activeTeams.length];
   const activeSpaceIdx = Math.max(
     0,
@@ -793,34 +715,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
   const isAllPlay = !inCraniumCentral && (manualAllPlay || Boolean(currentCard.allPlay));
   const deckMeta = CRANIUM_DECK_MAP[currentCard.deck];
 
-  const resetTimer = useCallback(
-    (secs?: number) => {
-      const dur = secs ?? timerTotal;
-      setTimerRunning(false);
-      setTimerFinished(false);
-      setTimerEndAtMs(null);
-      setTimerTotal(dur);
-      setTimerRemaining(dur);
-    },
-    [timerTotal]
-  );
-
-  const startTimer = useCallback(() => {
-    const startFrom = timerRemaining <= 0 ? timerTotal : timerRemaining;
-    setTimerFinished(false);
-    setTimerRemaining(startFrom);
-    setTimerEndAtMs(Date.now() + startFrom * 1000);
-    setTimerRunning(true);
-    playChime(soundRef.current);
-  }, [timerRemaining, timerTotal]);
-
-  const pauseTimer = useCallback(() => {
-    if (timerEndAtMs) {
-      setTimerRemaining(Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000)));
-    }
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
-  }, [timerEndAtMs]);
+  const { reset: timerReset, start: timerStart, pause: timerPause } = timer;
 
   const drawCard = useCallback(
     (deckColor: CraniumDeckColor, silent = false) => {
@@ -839,10 +734,10 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
       setManualAllPlay(false);
       setAnswerRevealed(false);
       setCurtainKey((k) => k + 1);
-      resetTimer(timerTotal);
+      timerReset();
       if (!silent) playClick(soundRef.current);
     },
-    [decks, cursors, resetTimer, timerTotal]
+    [decks, cursors, timerReset]
   );
 
   const advanceToNextTeam = useCallback(
@@ -908,8 +803,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
 
   const handleRegularSuccess = () => {
     if (winningTeam) return;
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
+    timerPause();
     playChime(soundEnabled);
 
     if (inCraniumCentral) {
@@ -965,8 +859,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
 
   const handleCardMissed = () => {
     if (winningTeam) return;
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
+    timerPause();
     setAnswerRevealed(true);
     playClick(soundEnabled);
     setLastMoveBanner(`${activeTeam.name} missed — next team's turn.`);
@@ -985,8 +878,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
 
   const handleAllPlayWinner = (winnerKey: TeamKey | 'none') => {
     if (winningTeam) return;
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
+    timerPause();
 
     if (winnerKey === 'none') {
       setLastMoveBanner('All-Play stumped everyone!');
@@ -1135,14 +1027,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
       winningTeam,
       turnCount,
       recentLog: recentLog.slice(0, 8),
-      timer: {
-        running: timerRunning,
-        endAtMs: timerEndAtMs,
-        remainingSeconds: timerRemaining,
-        totalSeconds: timerTotal,
-        finished: timerFinished,
-        syncedAtMs: Date.now(),
-      },
+      timer: timer.snapshot,
     };
 
     const privateByMemberId: Record<string, CraniumPrivateState> = {};
@@ -1181,11 +1066,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
     winningTeam,
     turnCount,
     recentLog,
-    timerRunning,
-    timerEndAtMs,
-    timerRemaining,
-    timerTotal,
-    timerFinished,
+    timer.snapshot,
   ]);
 
   // ==================== GUEST LIVE TABLE VIEW ====================
@@ -1317,10 +1198,10 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
             )}
 
             <InlineSandTimer
-              totalSeconds={pub.timer.totalSeconds}
-              remainingSeconds={guestRemaining}
-              running={pub.timer.running}
-              finished={guestFinished}
+              totalSeconds={timer.totalSeconds}
+              remainingSeconds={timer.remainingSeconds}
+              running={timer.running}
+              finished={timer.finished}
               canControl={false}
               onStart={() => {}}
               onPause={() => {}}
@@ -1394,7 +1275,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
 
       {/* Options Disclosure */}
       <OptionsDisclosure
-        summary={[`${teamCount} Teams`, `${orbitLength} Spaces`, `${timerTotal}s`]}
+        summary={[`${teamCount} Teams`, `${orbitLength} Spaces`, `${timer.totalSeconds}s`]}
       >
         <div className="flex flex-wrap gap-3">
           <ChoicePills
@@ -1444,9 +1325,9 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
 
         <ChoicePills
           label="Timer Duration"
-          value={timerTotal}
+          value={timer.totalSeconds}
           onChange={(secs) => {
-            resetTimer(secs);
+            timerReset(secs);
             playClick(soundEnabled);
           }}
           accentColor="#6D28D9"
@@ -1866,14 +1747,17 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
 
             {/* Sleek Inline 60s Sand Timer */}
             <InlineSandTimer
-              totalSeconds={timerTotal}
-              remainingSeconds={timerRemaining}
-              running={timerRunning}
-              finished={timerFinished}
+              totalSeconds={timer.totalSeconds}
+              remainingSeconds={timer.remainingSeconds}
+              running={timer.running}
+              finished={timer.finished}
               canControl={true}
-              onStart={startTimer}
-              onPause={pauseTimer}
-              onReset={() => resetTimer(timerTotal)}
+              onStart={() => timerStart()}
+              onPause={timerPause}
+              onReset={() => {
+                timerReset();
+                playClick(soundEnabled);
+              }}
             />
           </div>
         </StageCard>

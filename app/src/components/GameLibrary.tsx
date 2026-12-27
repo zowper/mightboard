@@ -202,7 +202,7 @@ function GameThumb({
   game: GameDefinition;
   sizeClass: string;
 }) {
-  const artworkSrc = game.artworkUrl || `./artwork/${game.id}.png`;
+  const artworkSrc = game.artworkUrl || `./artwork/${game.id}.webp`;
   const [imgStatus, setImgStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
   const imgRef = useRef<HTMLImageElement | null>(null);
   const numberLabel = String(game.number).padStart(2, '0');

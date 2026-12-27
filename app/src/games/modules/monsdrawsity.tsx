@@ -38,9 +38,10 @@ import {
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import { useLeaderboard } from '../../context/LeaderboardContext';
 import { getMarkerColor } from '../../utils/colors';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { playChime, playClick } from '../../utils/audio';
 import {
   CURATED_MONSTERS,
   MONSTER_COLOR_NAMES,
@@ -1541,13 +1542,6 @@ function getMonsCoopRank(accuracyPct: number): {
   };
 }
 
-interface SyncedClock {
-  running: boolean;
-  endAtMs: number | null;
-  remainingSeconds: number;
-  totalSeconds: number;
-}
-
 interface MonsPublicState {
   playMode: MonsPlayMode;
   coop: MonsCoopState;
@@ -1557,8 +1551,8 @@ interface MonsPublicState {
   witnessName: string;
   difficulty: MonsterDifficulty;
   isProcedural: boolean;
-  peekTimer: SyncedClock;
-  sketchTimer: SyncedClock;
+  peekTimer: SyncedTimerSnapshot;
+  sketchTimer: SyncedTimerSnapshot;
   witnessHasPicked: boolean;
   /** STRICTLY null until phase === 'reveal' so Witness Pick stays secret before voting! */
   witnessPickId: string | null;
@@ -1573,27 +1567,6 @@ interface MonsPrivateState {
   monster: MonsterSpec | null;
   /** ONLY populated for the Witness so they can see/edit their own secret pick during sketching */
   myWitnessPickId: string | null;
-}
-
-function useLiveSeconds(clock: SyncedClock | null | undefined): number {
-  const [secs, setSecs] = useState<number>(clock?.remainingSeconds ?? 0);
-  useEffect(() => {
-    if (!clock) {
-      setSecs(0);
-      return;
-    }
-    if (!clock.running || !clock.endAtMs) {
-      setSecs(clock.remainingSeconds);
-      return;
-    }
-    const update = () => {
-      setSecs(Math.max(0, Math.ceil((clock.endAtMs! - Date.now()) / 1000)));
-    };
-    update();
-    const id = window.setInterval(update, 250);
-    return () => window.clearInterval(id);
-  }, [clock?.running, clock?.endAtMs, clock?.remainingSeconds]);
-  return secs;
 }
 
 function shuffleMonsters(list: MonsterSpec[]): MonsterSpec[] {
@@ -1638,15 +1611,8 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
   const [phase, setPhase] = useState<Phase>('briefing');
   const [curtainKey, setCurtainKey] = useState(0);
 
-  // 20-second Witness Peek countdown
-  const [peekRemaining, setPeekRemaining] = useState(20);
-  const [peekEndAtMs, setPeekEndAtMs] = useState<number | null>(null);
-
-  // 2-minute Sketch Artist countdown
+  // 2-minute Sketch Artist duration setting
   const [sketchDuration, setSketchDuration] = useState(120);
-  const [sketchRemaining, setSketchRemaining] = useState(120);
-  const [sketchRunning, setSketchRunning] = useState(false);
-  const [sketchEndAtMs, setSketchEndAtMs] = useState<number | null>(null);
 
   // Scoring state
   const [witnessPickId, setWitnessPickId] = useState<string | null>(null);
@@ -1656,8 +1622,28 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
 
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
-  const lastPeekSecRef = useRef<number | null>(null);
-  const lastSketchSecRef = useRef<number | null>(null);
+
+  // 20-second Witness Peek countdown (instance #1)
+  // 2-minute Sketch Artist countdown (instance #2)
+  const sketchTimer = useSyncedTimer({
+    initialSeconds: 120,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.sketchTimer,
+    clockOffsetMs: sync.clockOffsetMs,
+  });
+
+  const peekTimer = useSyncedTimer({
+    initialSeconds: 20,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.peekTimer,
+    clockOffsetMs: sync.clockOffsetMs,
+    onExpire: () => {
+      setPhase('sketching');
+      sketchTimer.reset(sketchDuration);
+    },
+  });
 
   const filteredDeck = useMemo(() => {
     if (difficultyFilter === 'All') return deck;
@@ -1691,85 +1677,21 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     [activeRoster, witnessPlayer]
   );
 
-  // 20-Second Witness Peek Timer (drift-free, synced to peekEndAtMs) — auto-hides the creature at 0!
-  useEffect(() => {
-    if (sync.isGuest) return;
-    if (phase !== 'studying' || !peekEndAtMs) {
-      lastPeekSecRef.current = null;
-      return;
-    }
-    const tick = () => {
-      const next = Math.max(0, Math.ceil((peekEndAtMs - Date.now()) / 1000));
-      setPeekRemaining(next);
-      if (lastPeekSecRef.current !== null && next < lastPeekSecRef.current) {
-        if (next === 0) {
-          playBuzzer(soundRef.current);
-          setPeekEndAtMs(null);
-          setPhase('sketching');
-          setSketchRemaining(sketchDuration);
-          setSketchRunning(false);
-          setSketchEndAtMs(null);
-        } else if (next <= 5) {
-          playTick(true, soundRef.current);
-        } else if (next <= 10) {
-          playTick(false, soundRef.current);
-        }
-      }
-      lastPeekSecRef.current = next;
-    };
-    tick();
-    const id = window.setInterval(tick, 250);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, phase, peekEndAtMs, sketchDuration]);
-
-  // 2-Minute Sketch Artist Timer (drift-free, synced to sketchEndAtMs)
-  useEffect(() => {
-    if (sync.isGuest) return;
-    if (phase !== 'sketching' || !sketchRunning || !sketchEndAtMs) {
-      lastSketchSecRef.current = null;
-      return;
-    }
-    const tick = () => {
-      const next = Math.max(0, Math.ceil((sketchEndAtMs - Date.now()) / 1000));
-      setSketchRemaining(next);
-      if (lastSketchSecRef.current !== null && next < lastSketchSecRef.current) {
-        if (next === 0) {
-          setSketchRunning(false);
-          setSketchEndAtMs(null);
-          playBuzzer(soundRef.current);
-        } else if (next <= 5) {
-          playTick(true, soundRef.current);
-        } else if (next <= 10) {
-          playTick(false, soundRef.current);
-        }
-      }
-      lastSketchSecRef.current = next;
-    };
-    tick();
-    const id = window.setInterval(tick, 250);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, phase, sketchRunning, sketchEndAtMs]);
-
   const startWitnessSighting = () => {
-    setPeekRemaining(20);
-    setPeekEndAtMs(Date.now() + 20 * 1000);
+    peekTimer.setDuration(20, true);
     setPhase('studying');
-    playChime(soundEnabled);
   };
 
   const finishSightingEarly = () => {
-    setPeekEndAtMs(null);
+    peekTimer.reset(20);
     setPhase('sketching');
-    setSketchRemaining(sketchDuration);
-    setSketchRunning(false);
-    setSketchEndAtMs(null);
+    sketchTimer.reset(sketchDuration);
     playClick(soundEnabled);
   };
 
   const revealMonster = () => {
-    setSketchRunning(false);
-    setSketchEndAtMs(null);
-    setPeekEndAtMs(null);
+    sketchTimer.pause();
+    peekTimer.reset(20);
     setPhase('reveal');
     playChime(soundEnabled);
   };
@@ -1784,10 +1706,8 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     setGroupWinnerIds([]);
     setRoundAwarded(false);
     setCoopCheckedTraitKeys([]);
-    setSketchRunning(false);
-    setSketchEndAtMs(null);
-    setPeekEndAtMs(null);
-    setSketchRemaining(sketchDuration);
+    peekTimer.reset(20);
+    sketchTimer.reset(sketchDuration);
     playClick(soundEnabled);
   };
 
@@ -1802,9 +1722,8 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     setGroupWinnerIds([]);
     setRoundAwarded(false);
     setCoopCheckedTraitKeys([]);
-    setSketchRunning(false);
-    setSketchEndAtMs(null);
-    setPeekEndAtMs(null);
+    peekTimer.reset(20);
+    sketchTimer.reset(sketchDuration);
     playChime(soundEnabled);
   };
 
@@ -1847,8 +1766,8 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     setDeckIdx(0);
     setPhase('briefing');
     setCurtainKey((k) => k + 1);
-    setPeekEndAtMs(null);
-    setSketchEndAtMs(null);
+    peekTimer.reset(20);
+    sketchTimer.reset(sketchDuration);
     playChime(soundEnabled);
   };
 
@@ -1895,18 +1814,8 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
       witnessName: witnessPlayer?.name ?? 'Witness',
       difficulty: currentMonster.difficulty,
       isProcedural: Boolean(customMonster),
-      peekTimer: {
-        running: phase === 'studying',
-        endAtMs: phase === 'studying' ? peekEndAtMs : null,
-        remainingSeconds: peekRemaining,
-        totalSeconds: 20,
-      },
-      sketchTimer: {
-        running: phase === 'sketching' && sketchRunning,
-        endAtMs: phase === 'sketching' && sketchRunning ? sketchEndAtMs : null,
-        remainingSeconds: sketchRemaining,
-        totalSeconds: sketchDuration,
-      },
+      peekTimer: peekTimer.snapshot,
+      sketchTimer: sketchTimer.snapshot,
       witnessHasPicked: Boolean(witnessPickId),
       witnessPickId: phase === 'reveal' ? witnessPickId : null,
       witnessPickName: phase === 'reveal' ? witnessPickName : null,
@@ -1941,19 +1850,12 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
     witnessPlayer?.name,
     currentMonster,
     customMonster,
-    peekEndAtMs,
-    peekRemaining,
-    sketchRunning,
-    sketchEndAtMs,
-    sketchRemaining,
-    sketchDuration,
+    peekTimer.snapshot,
+    sketchTimer.snapshot,
     witnessPickId,
     activeRoster,
   ]);
 
-  // Guest synchronized countdown hooks
-  const guestPeekSecs = useLiveSeconds(sync.publicState?.peekTimer);
-  const guestSketchSecs = useLiveSeconds(sync.publicState?.sketchTimer);
   const traits = useMemo(() => describeMonsterTraits(currentMonster), [currentMonster]);
   const coopChecklist = useMemo(() => buildCoopTraitChecklist(currentMonster), [currentMonster]);
 
@@ -2107,10 +2009,10 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 <div className="flex items-center gap-3">
                   <span
                     className={`font-display text-2xl font-extrabold tabular-nums ${
-                      guestPeekSecs <= 5 ? 'text-[#BE123C]' : 'text-[#5B21B6]'
+                      peekTimer.remainingSeconds <= 5 ? 'text-[#BE123C]' : 'text-[#5B21B6]'
                     }`}
                   >
-                    {guestPeekSecs}s
+                    {peekTimer.remainingSeconds}s
                   </span>
                   <button
                     type="button"
@@ -2125,9 +2027,9 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
               <div className="h-2.5 w-full bg-[#EDE9FE]">
                 <div
                   className={`h-full transition-all duration-300 ease-linear ${
-                    guestPeekSecs <= 5 ? 'bg-[#E11D48]' : 'bg-[#7C3AED]'
+                    peekTimer.remainingSeconds <= 5 ? 'bg-[#E11D48]' : 'bg-[#7C3AED]'
                   }`}
-                  style={{ width: `${(guestPeekSecs / 20) * 100}%` }}
+                  style={{ width: `${(peekTimer.remainingSeconds / 20) * 100}%` }}
                 />
               </div>
               <div className="p-4 sm:p-6 bg-white flex flex-col items-center">
@@ -2149,7 +2051,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 {pub.witnessName} is memorizing the doodle creature…
               </h3>
               <div className="font-display text-5xl font-extrabold tabular-nums text-[#5B21B6]">
-                {guestPeekSecs}s
+                {peekTimer.remainingSeconds}s
               </div>
               <p className="text-sm text-[#525B6E] max-w-md mx-auto">
                 Grab your whiteboards &amp; colored markers — sketching begins the instant the
@@ -2172,15 +2074,15 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             <div className="py-5 px-4 rounded-2xl bg-[#FAF7F2] border-2 border-[#E5DFD3]">
               <div
                 className={`font-display text-6xl font-extrabold tabular-nums ${
-                  guestSketchSecs <= 10 ? 'text-[#BE123C]' : 'text-[#1F2430]'
+                  sketchTimer.remainingSeconds <= 10 ? 'text-[#BE123C]' : 'text-[#1F2430]'
                 }`}
               >
-                {formatClock(guestSketchSecs)}
+                {formatClock(sketchTimer.remainingSeconds)}
               </div>
               <p className="text-xs font-bold uppercase tracking-widest text-[#525B6E] mt-1">
-                {guestSketchSecs === 0
+                {sketchTimer.remainingSeconds === 0
                   ? 'Markers Down! Hold Up Your Whiteboards!'
-                  : pub.sketchTimer.running
+                  : sketchTimer.running
                     ? 'Synced Live Timer Running'
                     : 'Waiting for Host to Start Timer'}
               </p>
@@ -2607,10 +2509,10 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
               <div className="flex items-center gap-2.5 shrink-0">
                 <span
                   className={`font-display text-2xl font-extrabold tabular-nums ${
-                    peekRemaining <= 5 ? 'text-[#BE123C]' : 'text-[#5B21B6]'
+                    peekTimer.remainingSeconds <= 5 ? 'text-[#BE123C]' : 'text-[#5B21B6]'
                   }`}
                 >
-                  {peekRemaining}s
+                  {peekTimer.remainingSeconds}s
                 </span>
                 <SecondaryButton
                   size="sm"
@@ -2626,9 +2528,9 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             <div className="h-2 w-full bg-[#EDE9FE]">
               <div
                 className={`h-full transition-all duration-1000 ease-linear ${
-                  peekRemaining <= 5 ? 'bg-[#E11D48]' : 'bg-[#7C3AED]'
+                  peekTimer.remainingSeconds <= 5 ? 'bg-[#E11D48]' : 'bg-[#7C3AED]'
                 }`}
-                style={{ width: `${(peekRemaining / 20) * 100}%` }}
+                style={{ width: `${(peekTimer.remainingSeconds / 20) * 100}%` }}
               />
             </div>
 
@@ -2660,7 +2562,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
           >
             <div className="py-4 text-center space-y-2">
               <div className="font-display text-6xl font-extrabold tabular-nums text-[#5B21B6]">
-                {peekRemaining}s
+                {peekTimer.remainingSeconds}s
               </div>
               <p className="text-xs text-[#525B6E]">Grab your whiteboard &amp; markers!</p>
             </div>
@@ -2692,34 +2594,28 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
               <div>
                 <div
                   className={`font-display text-6xl font-extrabold tabular-nums tracking-tight ${
-                    sketchRemaining <= 10 ? 'text-[#BE123C]' : 'text-[#1F2430]'
+                    sketchTimer.remainingSeconds <= 10 ? 'text-[#BE123C]' : 'text-[#1F2430]'
                   }`}
                 >
-                  {formatClock(sketchRemaining)}
+                  {formatClock(sketchTimer.remainingSeconds)}
                 </div>
                 <p className="text-[11px] font-bold uppercase tracking-widest text-[#525B6E] mt-1">
-                  {sketchRemaining === 0
+                  {sketchTimer.remainingSeconds === 0
                     ? 'Markers Down! Hold Up Whiteboards!'
-                    : sketchRunning
+                    : sketchTimer.running
                       ? 'Sketching…'
                       : 'Ready'}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-2">
-                {!sketchRunning ? (
+                {!sketchTimer.running ? (
                   <PrimaryButton
                     tone="cobalt"
                     icon={<Play className="w-4 h-4 fill-current" />}
-                    onClick={() => {
-                      const nextSecs = sketchRemaining === 0 ? sketchDuration : sketchRemaining;
-                      setSketchRemaining(nextSecs);
-                      setSketchEndAtMs(Date.now() + nextSecs * 1000);
-                      setSketchRunning(true);
-                      playChime(soundEnabled);
-                    }}
+                    onClick={() => sketchTimer.start()}
                   >
-                    {sketchRemaining < sketchDuration && sketchRemaining > 0
+                    {sketchTimer.remainingSeconds < sketchDuration && sketchTimer.remainingSeconds > 0
                       ? 'Resume'
                       : `Start ${formatClock(sketchDuration)}`}
                   </PrimaryButton>
@@ -2727,10 +2623,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   <PrimaryButton
                     tone="amber"
                     icon={<Pause className="w-4 h-4 fill-current" />}
-                    onClick={() => {
-                      setSketchRunning(false);
-                      setSketchEndAtMs(null);
-                    }}
+                    onClick={sketchTimer.pause}
                   >
                     Pause
                   </PrimaryButton>
@@ -2741,9 +2634,8 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   variant="outline"
                   icon={<RotateCcw className="w-4 h-4" />}
                   onClick={() => {
-                    setSketchRunning(false);
-                    setSketchEndAtMs(null);
-                    setSketchRemaining(sketchDuration);
+                    sketchTimer.reset(sketchDuration);
+                    playClick(soundEnabled);
                   }}
                 >
                   Reset
@@ -2754,11 +2646,15 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   variant="outline"
                   icon={<Timer className="w-3.5 h-3.5 text-[#2563EB]" />}
                   onClick={() => {
-                    setSketchRemaining((r) => r + 30);
-                    if (sketchRunning && sketchEndAtMs) {
-                      setSketchEndAtMs(sketchEndAtMs + 30 * 1000);
+                    if (sketchTimer.running && sketchTimer.endAtMs !== null) {
+                      const nextSecs = Math.max(
+                        1,
+                        Math.ceil((sketchTimer.endAtMs - Date.now()) / 1000) + 30
+                      );
+                      sketchTimer.start(nextSecs);
+                    } else {
+                      sketchTimer.setDuration(sketchTimer.remainingSeconds + 30, false);
                     }
-                    playClick(soundEnabled);
                   }}
                 >
                   +30s
@@ -3245,11 +3141,8 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
           label="Sketch Timer"
           value={sketchDuration}
           onChange={(sec) => {
-            setSketchRunning(false);
-            setSketchEndAtMs(null);
             setSketchDuration(sec);
-            setSketchRemaining(sec);
-            playClick(soundEnabled);
+            sketchTimer.setDuration(sec, false);
           }}
           size="sm"
           options={[

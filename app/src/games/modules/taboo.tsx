@@ -29,8 +29,9 @@ import {
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import { getMarkerColor } from '../../utils/colors';
-import { playBuzzer, playChime, playClick, playTick, unlockAudio } from '../../utils/audio';
+import { playBuzzer, playChime, playClick, unlockAudio } from '../../utils/audio';
 import { TABOO_CARDS, type TabooCard } from '../data/taboo';
 
 type TeamKey = 'A' | 'B';
@@ -45,13 +46,6 @@ interface TurnLogEntry {
   byName?: string;
 }
 
-interface SyncedClock {
-  running: boolean;
-  endAtMs: number | null;
-  remainingSeconds: number;
-  totalSeconds: number;
-}
-
 interface TabooPublicState {
   teamAName: string;
   teamBName: string;
@@ -61,7 +55,7 @@ interface TabooPublicState {
   activeTeam: TeamKey;
   turnNumber: number;
   turnPhase: TurnPhase;
-  clock: SyncedClock;
+  clock: SyncedTimerSnapshot;
   clueGiverId: string | null;
   clueGiverName: string;
   watchdogId: string | null;
@@ -129,27 +123,6 @@ function shuffleCards<T>(arr: readonly T[]): T[] {
   return copy;
 }
 
-function useSyncedSeconds(clock: SyncedClock | null | undefined): number {
-  const [secs, setSecs] = useState<number>(clock?.remainingSeconds ?? 0);
-  useEffect(() => {
-    if (!clock) {
-      setSecs(0);
-      return;
-    }
-    if (!clock.running || !clock.endAtMs) {
-      setSecs(clock.remainingSeconds);
-      return;
-    }
-    const tick = () => {
-      setSecs(Math.max(0, Math.ceil((clock.endAtMs! - Date.now()) / 1000)));
-    };
-    tick();
-    const id = window.setInterval(tick, 200);
-    return () => window.clearInterval(id);
-  }, [clock?.running, clock?.endAtMs, clock?.remainingSeconds]);
-  return secs;
-}
-
 const TIMER_OPTIONS = [
   { value: 45, label: '45s' },
   { value: 60, label: '60s' },
@@ -185,8 +158,6 @@ const TabooModule: React.FC<GameCompanionProps> = ({
   const [turnNumber, setTurnNumber] = useState(1);
   const [turnPhase, setTurnPhase] = useState<TurnPhase>('ready');
   const [turnDuration, setTurnDuration] = useState(60);
-  const [remainingSeconds, setRemainingSeconds] = useState(60);
-  const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
   const [turnLog, setTurnLog] = useState<TurnLogEntry[]>([]);
   const [lastBuzzBanner, setLastBuzzBanner] = useState<{
     seq: number;
@@ -203,40 +174,21 @@ const TabooModule: React.FC<GameCompanionProps> = ({
   useEffect(() => {
     soundRef.current = soundEnabled;
   }, [soundEnabled]);
-  const lastTickSecRef = useRef<number | null>(null);
+
+  const timer = useSyncedTimer({
+    initialSeconds: 60,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.clock,
+    clockOffsetMs: sync.clockOffsetMs,
+    playStartChime: false,
+    onExpire: () => setTurnPhase('summary'),
+  });
 
   const currentCard = deck[deckIdx % deck.length];
   const rivalTeam: TeamKey = activeTeam === 'A' ? 'B' : 'A';
   const activeTeamName = activeTeam === 'A' ? teamAName : teamBName;
   const rivalTeamName = rivalTeam === 'A' ? teamAName : teamBName;
-
-  // Authoritative countdown timer (Host / Solo)
-  useEffect(() => {
-    if (sync.isGuest) return;
-    if (turnPhase !== 'active' || !timerEndAtMs) {
-      lastTickSecRef.current = null;
-      return;
-    }
-    const tick = () => {
-      const next = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
-      setRemainingSeconds(next);
-      if (lastTickSecRef.current !== null && next < lastTickSecRef.current) {
-        if (next === 0) {
-          setTimerEndAtMs(null);
-          setTurnPhase('summary');
-          playBuzzer(soundRef.current);
-        } else if (next <= 5) {
-          playTick(true, soundRef.current);
-        } else if (next <= 10) {
-          playTick(false, soundRef.current);
-        }
-      }
-      lastTickSecRef.current = next;
-    };
-    tick();
-    const id = window.setInterval(tick, 200);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, turnPhase, timerEndAtMs]);
 
   const effectiveClueGiverId = useMemo(() => {
     if (!sync.isLiveRoom) return null;
@@ -306,12 +258,12 @@ const TabooModule: React.FC<GameCompanionProps> = ({
       advanceDeck();
 
       if (nextScoreA >= targetScore || nextScoreB >= targetScore) {
-        setTimerEndAtMs(null);
+        timer.pause();
         setTurnPhase('finished');
         playChime(soundRef.current);
       }
     },
-    [turnPhase, deck, deckIdx, activeTeam, rivalTeam, scoreA, scoreB, watchdogName, targetScore, advanceDeck]
+    [turnPhase, deck, deckIdx, activeTeam, rivalTeam, scoreA, scoreB, watchdogName, targetScore, advanceDeck, timer]
   );
 
   const undoLastEntry = () => {
@@ -327,20 +279,18 @@ const TabooModule: React.FC<GameCompanionProps> = ({
   };
 
   const startTurn = () => {
-    unlockAudio();
     setTurnLog([]);
     setLastBuzzBanner(null);
     if (turnNumber > 1) {
       advanceDeck();
     }
-    setRemainingSeconds(turnDuration);
-    setTimerEndAtMs(Date.now() + turnDuration * 1000);
+    timer.setDuration(turnDuration, true);
     setTurnPhase('active');
     playClick(soundEnabled);
   };
 
   const finishTurnEarly = () => {
-    setTimerEndAtMs(null);
+    timer.pause();
     setTurnPhase('summary');
     playClick(soundEnabled);
   };
@@ -348,8 +298,7 @@ const TabooModule: React.FC<GameCompanionProps> = ({
   const prepareNextTurn = () => {
     setActiveTeam((t) => (t === 'A' ? 'B' : 'A'));
     setTurnNumber((n) => n + 1);
-    setRemainingSeconds(turnDuration);
-    setTimerEndAtMs(null);
+    timer.reset(turnDuration);
     setTurnLog([]);
     setLastBuzzBanner(null);
     setTurnPhase('ready');
@@ -362,8 +311,7 @@ const TabooModule: React.FC<GameCompanionProps> = ({
     setActiveTeam('A');
     setTurnNumber(1);
     setTurnPhase('ready');
-    setRemainingSeconds(turnDuration);
-    setTimerEndAtMs(null);
+    timer.reset(turnDuration);
     setTurnLog([]);
     setLastBuzzBanner(null);
     setAwardedPlayerIds([]);
@@ -413,12 +361,7 @@ const TabooModule: React.FC<GameCompanionProps> = ({
       activeTeam,
       turnNumber,
       turnPhase,
-      clock: {
-        running: turnPhase === 'active' && timerEndAtMs !== null,
-        endAtMs: turnPhase === 'active' ? timerEndAtMs : null,
-        remainingSeconds,
-        totalSeconds: turnDuration,
-      },
+      clock: timer.snapshot,
       clueGiverId: effectiveClueGiverId,
       clueGiverName,
       watchdogId: effectiveWatchdogId,
@@ -458,9 +401,7 @@ const TabooModule: React.FC<GameCompanionProps> = ({
     activeTeam,
     turnNumber,
     turnPhase,
-    timerEndAtMs,
-    remainingSeconds,
-    turnDuration,
+    timer.snapshot,
     effectiveClueGiverId,
     clueGiverName,
     effectiveWatchdogId,
@@ -469,8 +410,6 @@ const TabooModule: React.FC<GameCompanionProps> = ({
     lastBuzzBanner,
     currentCard,
   ]);
-
-  const guestClockSecs = useSyncedSeconds(sync.publicState?.clock);
 
   // Play synced buzz audio on Guest phones when someone hits BUZZ!
   const lastGuestBuzzSeqRef = useRef<number>(0);
@@ -617,13 +556,13 @@ const TabooModule: React.FC<GameCompanionProps> = ({
             <div className="flex items-center justify-center">
               <span
                 className={`inline-flex items-center gap-2 px-5 py-1.5 rounded-full font-display text-2xl font-extrabold tabular-nums ${
-                  guestClockSecs <= 10
+                  timer.remainingSeconds <= 10
                     ? 'bg-[#B91C1C] text-white animate-pulse'
                     : 'bg-[#1F2430] text-white'
                 }`}
               >
                 <Timer className="w-5 h-5" />
-                {guestClockSecs}s
+                {timer.remainingSeconds}s
               </span>
             </div>
 
@@ -856,13 +795,13 @@ const TabooModule: React.FC<GameCompanionProps> = ({
           <div className="flex items-center justify-between gap-2">
             <span
               className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full font-display text-2xl font-extrabold tabular-nums ${
-                remainingSeconds <= 10
+                timer.remainingSeconds <= 10
                   ? 'bg-[#B91C1C] text-white animate-pulse'
                   : 'bg-[#1F2430] text-white'
               }`}
             >
               <Timer className="w-5 h-5" />
-              {remainingSeconds}s
+              {timer.remainingSeconds}s
             </span>
 
             <div className="flex items-center gap-1.5">
@@ -1066,8 +1005,7 @@ const TabooModule: React.FC<GameCompanionProps> = ({
             value={turnDuration}
             onChange={(v) => {
               setTurnDuration(v);
-              setRemainingSeconds(v);
-              playClick(soundEnabled);
+              timer.setDuration(v, false);
             }}
             size="sm"
           />

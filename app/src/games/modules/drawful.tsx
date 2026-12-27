@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -34,8 +34,9 @@ import {
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import { getMarkerColor, MARKER_COLORS } from '../../utils/colors';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { playChime, playClick } from '../../utils/audio';
 import {
   DRAWFUL_CATEGORIES,
   DRAWFUL_PROMPTS,
@@ -92,8 +93,7 @@ interface DrawfulPublicState {
     colorId: MarkerColorId;
     score: number;
   }[];
-  timerSecondsLeft: number;
-  timerRunning: boolean;
+  timer: SyncedTimerSnapshot;
   artistIndex: number;
   totalArtists: number;
   artistId: string | null;
@@ -199,8 +199,15 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
   const [hostSelfRevealed, setHostSelfRevealed] = useState(false);
 
   // Step 2: Built-in 60s sketch timer
-  const [timerSecondsLeft, setTimerSecondsLeft] = useState(SKETCH_DURATION);
-  const [timerRunning, setTimerRunning] = useState(false);
+  const timer = useSyncedTimer({
+    initialSeconds: SKETCH_DURATION,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.timer,
+    clockOffsetMs: sync.clockOffsetMs,
+    tickMode: 'urgent-only',
+    playStartChime: false,
+  });
 
   // Step 3-4: Gallery Spotlight state
   const [artistIndex, setArtistIndex] = useState(0);
@@ -223,8 +230,6 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
   const [guestPromptVisible, setGuestPromptVisible] = useState(false);
   const [guestBluffInput, setGuestBluffInput] = useState('');
   const [guestBluffSent, setGuestBluffSent] = useState(false);
-
-  const prevSecondRef = useRef<number>(SKETCH_DURATION);
 
   const filteredDeck = useMemo(() => {
     if (categoryFilter === 'all') return deck;
@@ -276,33 +281,6 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
     setAssignedPrompts((prev) => ({ ...prev, ...additions }));
     setDeckCursor(cursor);
   }, [roster, assignedPrompts, filteredDeck, deckCursor, sync.isGuest]);
-
-  // Built-in 60s sketch countdown effect
-  useEffect(() => {
-    if (!timerRunning || sync.isGuest) return;
-    const interval = window.setInterval(() => {
-      setTimerSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          playBuzzer(soundEnabled);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [timerRunning, soundEnabled, sync.isGuest]);
-
-  // Urgent tick sounds during final 10 seconds
-  useEffect(() => {
-    if (!timerRunning || sync.isGuest) return;
-    if (timerSecondsLeft !== prevSecondRef.current) {
-      prevSecondRef.current = timerSecondsLeft;
-      if (timerSecondsLeft > 0 && timerSecondsLeft <= 10) {
-        playTick(true, soundEnabled);
-      }
-    }
-  }, [timerSecondsLeft, timerRunning, soundEnabled, sync.isGuest]);
 
   const currentArtist = roster[artistIndex % Math.max(1, roster.length)] ?? roster[0];
   const nonArtists = useMemo(
@@ -444,8 +422,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
         colorId: r.colorId,
         score: r.score,
       })),
-      timerSecondsLeft,
-      timerRunning,
+      timer: timer.snapshot,
       artistIndex,
       totalArtists: roster.length,
       artistId: currentArtist.id,
@@ -483,8 +460,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
     round,
     phase,
     roster,
-    timerSecondsLeft,
-    timerRunning,
+    timer.snapshot,
     artistIndex,
     currentArtist,
     bluffsByAuthor,
@@ -516,8 +492,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
     setPeekedIds([]);
     setHostSelfRevealed(false);
     setSketchStepActive(false);
-    setTimerRunning(false);
-    setTimerSecondsLeft(SKETCH_DURATION);
+    timer.reset(SKETCH_DURATION);
     setArtistIndex(0);
     setFinishedArtistIds([]);
     setBluffsByAuthor({});
@@ -535,7 +510,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
   };
 
   const openGalleryForArtist = (idx: number) => {
-    setTimerRunning(false);
+    timer.pause();
     setArtistIndex(idx);
     setBluffsByAuthor({});
     setShuffledOptions([]);
@@ -686,7 +661,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
     }
 
     const amArtist = Boolean(myId && pub.artistId === myId);
-    const pct = Math.max(0, Math.min(100, (pub.timerSecondsLeft / SKETCH_DURATION) * 100));
+    const pct = Math.max(0, Math.min(100, (timer.remainingSeconds / SKETCH_DURATION) * 100));
     const guestStep =
       pub.phase === 'prompts' ? 1 : pub.phase === 'bluffs' ? 2 : 3;
 
@@ -738,19 +713,19 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
               <div className="text-center space-y-2">
                 <div
                   className={`font-display text-4xl font-extrabold tabular-nums ${
-                    pub.timerSecondsLeft <= 10 && pub.timerSecondsLeft > 0
+                    timer.remainingSeconds <= 10 && timer.remainingSeconds > 0
                       ? 'text-[#BE123C]'
                       : 'text-[#1F2430]'
                   }`}
                 >
-                  0:{String(pub.timerSecondsLeft).padStart(2, '0')}
+                  0:{String(timer.remainingSeconds).padStart(2, '0')}
                 </div>
                 <div className="h-2 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
                   <div
                     className="h-full transition-all duration-500 rounded-full"
                     style={{
                       width: `${pct}%`,
-                      backgroundColor: pub.timerSecondsLeft <= 10 ? '#BE123C' : '#047857',
+                      backgroundColor: timer.remainingSeconds <= 10 ? '#BE123C' : '#047857',
                     }}
                   />
                 </div>
@@ -959,7 +934,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
   const hostOwnDecoy = hostId
     ? shuffledOptions.find((o) => !o.isTruth && o.authorId === hostId)
     : null;
-  const timerPct = Math.max(0, Math.min(100, (timerSecondsLeft / SKETCH_DURATION) * 100));
+  const timerPct = Math.max(0, Math.min(100, (timer.remainingSeconds / SKETCH_DURATION) * 100));
   const sortedLeaderboard = [...roster].sort((a, b) => b.score - a.score);
   const allArtistsDone = roster.every((p) => finishedArtistIds.includes(p.id));
 
@@ -1238,12 +1213,12 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
             <div className="text-center space-y-4">
               <div
                 className={`font-display text-6xl font-extrabold tabular-nums ${
-                  timerSecondsLeft <= 10 && timerSecondsLeft > 0
+                  timer.remainingSeconds <= 10 && timer.remainingSeconds > 0
                     ? 'text-[#BE123C]'
                     : 'text-[#1F2430]'
                 }`}
               >
-                0:{String(timerSecondsLeft).padStart(2, '0')}
+                0:{String(timer.remainingSeconds).padStart(2, '0')}
               </div>
 
               <div className="h-2.5 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
@@ -1251,29 +1226,31 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
                   className="h-full transition-all duration-500 rounded-full"
                   style={{
                     width: `${timerPct}%`,
-                    backgroundColor: timerSecondsLeft <= 10 ? '#BE123C' : '#047857',
+                    backgroundColor: timer.remainingSeconds <= 10 ? '#BE123C' : '#047857',
                   }}
                 />
               </div>
 
               <div className="flex items-center justify-center gap-2">
                 <PrimaryButton
-                  tone={timerRunning ? 'amber' : 'emerald'}
+                  tone={timer.running ? 'amber' : 'emerald'}
                   size="lg"
-                  icon={timerRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                  icon={timer.running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                   onClick={() => {
-                    if (timerSecondsLeft === 0) setTimerSecondsLeft(SKETCH_DURATION);
-                    setTimerRunning((r) => !r);
-                    playClick(soundEnabled);
+                    if (timer.running) {
+                      timer.pause();
+                    } else {
+                      timer.start();
+                      playClick(soundEnabled);
+                    }
                   }}
                 >
-                  {timerRunning ? 'Pause' : timerSecondsLeft === 60 ? 'Start 60s Timer' : 'Resume'}
+                  {timer.running ? 'Pause' : timer.remainingSeconds === 60 ? 'Start 60s Timer' : 'Resume'}
                 </PrimaryButton>
                 <SecondaryButton
                   icon={<RotateCcw className="w-4 h-4" />}
                   onClick={() => {
-                    setTimerRunning(false);
-                    setTimerSecondsLeft(SKETCH_DURATION);
+                    timer.reset(SKETCH_DURATION);
                     playClick(soundEnabled);
                   }}
                 >

@@ -9,7 +9,8 @@ import {
   RotateCw,
   RefreshCw,
 } from 'lucide-react';
-import { useParty, type ToolkitTab } from '../context/PartyContext';
+import { usePartyRoster, type ToolkitTab } from '../context/PartyContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { MARKER_COLORS, getMarkerColor } from '../utils/colors';
 import { playChime, playClick } from '../utils/audio';
 import { QuickRosterSheet } from './QuickRosterSheet';
@@ -57,7 +58,9 @@ export function PartyToolkit() {
     openToolkit,
     players,
     soundEnabled,
-  } = useParty();
+  } = usePartyRoster();
+
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   // Dice state
   const [diceCount, setDiceCount] = useState<1 | 2 | 3>(2);
@@ -110,20 +113,19 @@ export function PartyToolkit() {
     }
   }, []);
 
+  useModalBehavior({
+    open: toolkitOpen,
+    onClose: () => setToolkitOpen(false),
+    containerRef: dialogRef,
+    closeOnEscape: !rosterOpen,
+  });
+
   useEffect(() => {
     if (!toolkitOpen) {
       clearAllAnimations();
       setRosterOpen(false);
-      return;
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !rosterOpen) setToolkitOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [toolkitOpen, rosterOpen, setToolkitOpen, clearAllAnimations]);
+  }, [toolkitOpen, clearAllAnimations]);
 
   useEffect(() => {
     return () => clearAllAnimations();
@@ -276,10 +278,11 @@ export function PartyToolkit() {
           aria-hidden="true"
         />
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Party Toolkit"
-          className="relative z-10 w-full sm:max-w-xl bg-[#FBF6EC] paper-canvas rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#DFD2BC] overflow-hidden max-h-[90vh] flex flex-col animate-pop-in"
+          className="relative z-10 w-full sm:max-w-xl bg-[#FBF6EC] paper-canvas rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#DFD2BC] overflow-hidden max-h-[90vh] flex flex-col animate-pop-in pb-[env(safe-area-inset-bottom)]"
         >
           {/* Multi-color tabletop dry-erase trim */}
           <div

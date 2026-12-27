@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -36,8 +36,9 @@ import {
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import { getMarkerColor, MARKER_COLORS } from '../../utils/colors';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { playBuzzer, playChime, playClick } from '../../utils/audio';
 import {
   WANNA_BET_STUNTS,
   type WannaBetPropTier,
@@ -89,7 +90,7 @@ interface WannaBetPublicState {
   starBid: string;
   sideBets: Record<string, SideBet>;
   timerDuration: 30 | 60;
-  secondsLeft: number;
+  countdownTimer: SyncedTimerSnapshot;
   elapsedSeconds: number;
   timerRunning: boolean;
   repCount: number;
@@ -176,18 +177,25 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
 
   // Showtime clock & rep counter
   const [timerDuration, setTimerDuration] = useState<30 | 60>(30);
-  const [secondsLeft, setSecondsLeft] = useState<number>(30);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [timerRunning, setTimerRunning] = useState(false);
   const [repCount, setRepCount] = useState(0);
   const [outcome, setOutcome] = useState<'nailed' | 'failed' | null>(null);
   const [payouts, setPayouts] = useState<PayoutBreakdown[] | null>(null);
 
+  const countdownTimer = useSyncedTimer({
+    initialSeconds: 30,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.countdownTimer,
+    clockOffsetMs: sync.clockOffsetMs,
+    tickMode: 'urgent-only',
+    playStartChime: false,
+  });
+
   // Guest local bid input
   const [guestBidDraft, setGuestBidDraft] = useState('');
   const [guestBidSent, setGuestBidSent] = useState(false);
-
-  const prevSecondRef = useRef<number>(30);
 
   // Filtered stunt deck
   const filteredDeck = useMemo(() => {
@@ -257,42 +265,20 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
     return sorted[0] && sorted[0].points >= WIN_TARGET ? sorted[0] : null;
   }, [roster]);
 
-  // Countdown clock / Elapsed stopwatch effect
+  // Elapsed stopwatch effect (duration stunts only; countdown stunts use useSyncedTimer)
   useEffect(() => {
-    if (!timerRunning || sync.isGuest) return;
+    if (!timerRunning || sync.isGuest || !isDurationStunt) return;
     const interval = window.setInterval(() => {
-      if (isDurationStunt) {
-        setElapsedSeconds((prev) => {
-          const next = prev + 1;
-          if (activeStarBidNum !== null && next === activeStarBidNum) {
-            playChime(soundEnabled);
-          }
-          return next;
-        });
-      } else {
-        setSecondsLeft((prev) => {
-          if (prev <= 1) {
-            setTimerRunning(false);
-            playBuzzer(soundEnabled);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }
+      setElapsedSeconds((prev) => {
+        const next = prev + 1;
+        if (activeStarBidNum !== null && next === activeStarBidNum) {
+          playChime(soundEnabled);
+        }
+        return next;
+      });
     }, 1000);
     return () => window.clearInterval(interval);
   }, [timerRunning, isDurationStunt, activeStarBidNum, soundEnabled, sync.isGuest]);
-
-  // Urgent final-10s ticks (for countdown stunts only)
-  useEffect(() => {
-    if (!timerRunning || sync.isGuest || isDurationStunt) return;
-    if (secondsLeft !== prevSecondRef.current) {
-      prevSecondRef.current = secondsLeft;
-      if (secondsLeft > 0 && secondsLeft <= 10) {
-        playTick(true, soundEnabled);
-      }
-    }
-  }, [secondsLeft, timerRunning, isDurationStunt, soundEnabled, sync.isGuest]);
 
   // Host receives Guest actions: submit-bid, set-side-bet
   useEffect(() => {
@@ -351,9 +337,9 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
       starBid: activeStar?.bidInput.trim() || '',
       sideBets,
       timerDuration,
-      secondsLeft,
+      countdownTimer: countdownTimer.snapshot,
       elapsedSeconds,
-      timerRunning,
+      timerRunning: isDurationStunt ? timerRunning : countdownTimer.running,
       repCount,
       outcome,
       payouts,
@@ -383,9 +369,10 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
     activeStar,
     sideBets,
     timerDuration,
-    secondsLeft,
+    countdownTimer.snapshot,
     elapsedSeconds,
     timerRunning,
+    isDurationStunt,
     repCount,
     outcome,
     payouts,
@@ -425,7 +412,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
   const goToShowtime = () => {
     const dur = currentStunt.suggestedSeconds;
     setTimerDuration(dur);
-    setSecondsLeft(dur);
+    countdownTimer.reset(dur);
     setElapsedSeconds(0);
     setTimerRunning(false);
     setRepCount(0);
@@ -466,6 +453,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
   const resolveShowtime = (result: 'nailed' | 'failed') => {
     if (outcome !== null || !activeStar) return;
     setTimerRunning(false);
+    countdownTimer.pause();
     setOutcome(result);
 
     const breakdown: PayoutBreakdown[] = [];
@@ -536,6 +524,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
     setOutcome(null);
     setPayouts(null);
     setTimerRunning(false);
+    countdownTimer.reset(timerDuration);
     setElapsedSeconds(0);
     setRepCount(0);
     setStep('draw');
@@ -552,6 +541,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
     setOutcome(null);
     setPayouts(null);
     setTimerRunning(false);
+    countdownTimer.reset(timerDuration);
     setElapsedSeconds(0);
     setRepCount(0);
     setStep('draw');
@@ -604,7 +594,9 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
       ? guestStarBidNum && guestStarBidNum > 0
         ? Math.max(0, Math.min(100, ((pub.elapsedSeconds ?? 0) / guestStarBidNum) * 100))
         : 0
-      : Math.max(0, Math.min(100, (pub.secondsLeft / pub.timerDuration) * 100));
+      : countdownTimer.totalSeconds > 0
+        ? Math.max(0, Math.min(100, (countdownTimer.remainingSeconds / countdownTimer.totalSeconds) * 100))
+        : 0;
 
     return (
       <div className="space-y-3.5">
@@ -813,19 +805,19 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                 <>
                   <div
                     className={`font-display text-6xl font-extrabold tabular-nums ${
-                      pub.secondsLeft <= 10 && pub.secondsLeft > 0
+                      countdownTimer.remainingSeconds <= 10 && countdownTimer.remainingSeconds > 0
                         ? 'text-[#BE123C]'
                         : 'text-[#1F2430]'
                     }`}
                   >
-                    0:{String(pub.secondsLeft).padStart(2, '0')}
+                    0:{String(countdownTimer.remainingSeconds).padStart(2, '0')}
                   </div>
                   <div className="h-3 rounded-full bg-[#F5EFE6] overflow-hidden border border-[#E5DFD3]">
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{
                         width: `${pct}%`,
-                        backgroundColor: pub.secondsLeft <= 10 ? '#BE123C' : '#047857',
+                        backgroundColor: countdownTimer.remainingSeconds <= 10 ? '#BE123C' : '#047857',
                       }}
                     />
                   </div>
@@ -872,7 +864,10 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
 
   // ==================== HOST & SOLO VIEW ====================
   const tierMeta = propTierBadge(currentStunt.propTier);
-  const timerPct = Math.max(0, Math.min(100, (secondsLeft / timerDuration) * 100));
+  const timerPct =
+    countdownTimer.totalSeconds > 0
+      ? Math.max(0, Math.min(100, (countdownTimer.remainingSeconds / countdownTimer.totalSeconds) * 100))
+      : 0;
   const sortedStandings = [...roster].sort((a, b) => b.points - a.points);
   const leader = sortedStandings[0] ?? null;
   const zeroWhiteboardCount = WANNA_BET_STUNTS.filter(
@@ -926,6 +921,7 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                 : step === 'showtime'
                   ? () => {
                       setTimerRunning(false);
+                      countdownTimer.pause();
                       setStep('betting');
                     }
                   : undefined
@@ -1322,40 +1318,44 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                     </p>
                     <div
                       className={`font-display text-5xl font-extrabold tabular-nums ${
-                        secondsLeft <= 10 && secondsLeft > 0 ? 'text-[#BE123C]' : 'text-[#1F2430]'
+                        countdownTimer.remainingSeconds <= 10 && countdownTimer.remainingSeconds > 0
+                          ? 'text-[#BE123C]'
+                          : 'text-[#1F2430]'
                       }`}
                     >
-                      0:{String(secondsLeft).padStart(2, '0')}
+                      0:{String(countdownTimer.remainingSeconds).padStart(2, '0')}
                     </div>
                     <div className="h-2.5 rounded-full bg-white overflow-hidden border border-[#D3C9B8]">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{
                           width: `${timerPct}%`,
-                          backgroundColor: secondsLeft <= 10 ? '#BE123C' : '#047857',
+                          backgroundColor: countdownTimer.remainingSeconds <= 10 ? '#BE123C' : '#047857',
                         }}
                       />
                     </div>
                     <div className="flex justify-center gap-2">
                       <PrimaryButton
                         size="sm"
-                        tone={timerRunning ? 'amber' : 'emerald'}
-                        icon={timerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                        tone={countdownTimer.running ? 'amber' : 'emerald'}
+                        icon={countdownTimer.running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                         onClick={() => {
-                          if (secondsLeft === 0) setSecondsLeft(timerDuration);
-                          setTimerRunning((r) => !r);
-                          playClick(soundEnabled);
+                          if (countdownTimer.running) {
+                            countdownTimer.pause();
+                          } else {
+                            countdownTimer.start();
+                            playClick(soundEnabled);
+                          }
                         }}
                       >
-                        {timerRunning ? 'Pause' : 'Start'}
+                        {countdownTimer.running ? 'Pause' : 'Start'}
                       </PrimaryButton>
                       <SecondaryButton
                         size="sm"
                         variant="outline"
                         icon={<RotateCcw className="w-3.5 h-3.5" />}
                         onClick={() => {
-                          setTimerRunning(false);
-                          setSecondsLeft(timerDuration);
+                          countdownTimer.reset(timerDuration);
                           playClick(soundEnabled);
                         }}
                       >
@@ -1554,10 +1554,9 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
           label="Showtime Clock Override"
           value={timerDuration}
           onChange={(sec) => {
-            if (timerRunning) return;
+            if (timerRunning || countdownTimer.running) return;
             setTimerDuration(sec);
-            setSecondsLeft(sec);
-            playClick(soundEnabled);
+            countdownTimer.setDuration(sec, false);
           }}
           size="sm"
           options={[

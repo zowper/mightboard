@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, PenTool, Plus, RotateCcw, Users, X } from 'lucide-react';
-import { useParty } from '../context/PartyContext';
+import { Check, Lock, PenTool, Plus, RotateCcw, Users, X } from 'lucide-react';
+import { usePartyRoster } from '../context/PartyContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { MARKER_COLORS, getMarkerColor } from '../utils/colors';
 
 const MAX_PLAYERS = 12;
@@ -13,26 +14,33 @@ export function QuickRosterSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const { players, addPlayer, removePlayer, updatePlayer, resetRoster } =
-    useParty();
+  const {
+    players,
+    isGuestControlled,
+    addPlayer,
+    removePlayer,
+    updatePlayer,
+    resetRoster,
+  } = usePartyRoster();
 
   const [quickName, setQuickName] = useState('');
   const [colorPickerId, setColorPickerId] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const sheetRef = useRef<HTMLElement | null>(null);
+
+  useModalBehavior({
+    open,
+    onClose,
+    containerRef: sheetRef,
+  });
 
   useEffect(() => {
     if (!open) {
       setColorPickerId(null);
       setConfirmReset(false);
-      return;
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -71,6 +79,7 @@ export function QuickRosterSheet({
       />
 
       <section
+        ref={sheetRef}
         role="dialog"
         aria-modal="true"
         aria-label="Group Roster"
@@ -131,8 +140,17 @@ export function QuickRosterSheet({
                 </span>
               </div>
               <p className="text-[11px] font-semibold text-[#5C5249] flex items-center gap-1 mt-0.5">
-                <PenTool className="w-3 h-3 shrink-0" />
-                <span>Pick a dry-erase marker cap for each player</span>
+                {isGuestControlled ? (
+                  <>
+                    <Lock className="w-3 h-3 shrink-0" />
+                    <span>Controlled by Host</span>
+                  </>
+                ) : (
+                  <>
+                    <PenTool className="w-3 h-3 shrink-0" />
+                    <span>Pick a dry-erase marker cap for each player</span>
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -146,6 +164,17 @@ export function QuickRosterSheet({
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Guest Read-Only Lock Banner */}
+        {isGuestControlled && (
+          <div className="px-4 sm:px-5 py-2.5 bg-[#F5ECDC] border-b border-[#DFD2BC] flex items-center justify-between gap-2 text-xs font-extrabold text-[#5C5249]">
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>Controlled by Host</span>
+            </span>
+            <span className="text-[11px] font-semibold">Read-only on Guest phones</span>
+          </div>
+        )}
 
         {/* Quick-Add Bar */}
         <form
@@ -162,18 +191,20 @@ export function QuickRosterSheet({
               type="text"
               value={quickName}
               onChange={(e) => setQuickName(e.target.value)}
-              disabled={atCapacity}
+              disabled={isGuestControlled || atCapacity}
               placeholder={
-                atCapacity
-                  ? 'Max 12 players reached'
-                  : 'Add player name…'
+                isGuestControlled
+                  ? 'Roster managed by Host'
+                  : atCapacity
+                    ? 'Max 12 players reached'
+                    : 'Add player name…'
               }
               aria-label="Add player name (comma-separated supported)"
               className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-sm font-semibold placeholder:text-[#786C61] focus:outline-none focus:ring-2 focus:ring-[var(--game-primary,#B45309)] disabled:opacity-60"
             />
             <button
               type="submit"
-              disabled={atCapacity || !quickName.trim()}
+              disabled={isGuestControlled || atCapacity || !quickName.trim()}
               className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-extrabold btn-tactile disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
               style={{
                 backgroundColor: 'var(--game-primary, #B45309)',
@@ -184,7 +215,7 @@ export function QuickRosterSheet({
               Add
             </button>
           </div>
-          {!atCapacity && (
+          {!isGuestControlled && !atCapacity && (
             <p className="mt-1.5 font-marker text-xs text-[#5C5249]">
               Tip: Separate multiple names with commas (e.g. Sam, Maya, Chris)
             </p>
@@ -208,16 +239,21 @@ export function QuickRosterSheet({
                   {/* Dry-Erase Marker Cap Color Trigger */}
                   <button
                     type="button"
+                    disabled={isGuestControlled}
                     onClick={() =>
                       setColorPickerId(pickerOpen ? null : player.id)
                     }
-                    className={`relative w-8 h-8 rounded-xl shrink-0 border-2 border-white shadow-xs transition hover:scale-105 flex items-center justify-center ${
+                    className={`relative w-8 h-8 rounded-xl shrink-0 border-2 border-white shadow-xs transition hover:scale-105 disabled:hover:scale-100 disabled:cursor-not-allowed flex items-center justify-center ${
                       pickerOpen
                         ? 'ring-2 ring-[#221D1A]'
                         : 'ring-1 ring-[#CEBFA7]'
                     }`}
                     style={{ backgroundColor: color.buttonBg }}
-                    title={`Marker color: ${color.name} — tap to change`}
+                    title={
+                      isGuestControlled
+                        ? `Marker color: ${color.name} (Controlled by Host)`
+                        : `Marker color: ${color.name} — tap to change`
+                    }
                     aria-label={`Change marker color for ${player.name}`}
                     aria-expanded={pickerOpen}
                   >
@@ -229,6 +265,7 @@ export function QuickRosterSheet({
                     type="text"
                     value={player.name}
                     maxLength={24}
+                    disabled={isGuestControlled}
                     onChange={(e) =>
                       updatePlayer(player.id, { name: e.target.value })
                     }
@@ -243,19 +280,21 @@ export function QuickRosterSheet({
                       }
                     }}
                     aria-label={`Edit name for Player ${idx + 1}`}
-                    className="flex-1 min-w-0 px-2.5 py-1 rounded-lg bg-[#FFFDF9] text-[#221D1A] border border-transparent hover:border-[#E5D9C5] focus:border-[var(--game-primary,#B45309)] focus:ring-2 focus:ring-[var(--game-primary,#B45309)]/20 text-sm font-bold focus:outline-none"
+                    className="flex-1 min-w-0 px-2.5 py-1 rounded-lg bg-[#FFFDF9] text-[#221D1A] border border-transparent hover:border-[#E5D9C5] focus:border-[var(--game-primary,#B45309)] focus:ring-2 focus:ring-[var(--game-primary,#B45309)]/20 text-sm font-bold focus:outline-none disabled:opacity-80"
                   />
 
                   {/* Remove Button (Min 2 Guard) */}
                   <button
                     type="button"
                     onClick={() => removePlayer(player.id)}
-                    disabled={!canRemove}
+                    disabled={isGuestControlled || !canRemove}
                     className="p-1.5 rounded-lg text-[#786C61] hover:text-[#BE123C] hover:bg-[#FFF1F2] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[#786C61] disabled:cursor-not-allowed transition shrink-0"
                     title={
-                      canRemove
-                        ? `Remove ${player.name}`
-                        : 'At least 2 players required'
+                      isGuestControlled
+                        ? 'Controlled by Host'
+                        : canRemove
+                          ? `Remove ${player.name}`
+                          : 'At least 2 players required'
                     }
                     aria-label={`Remove ${player.name}`}
                   >
@@ -264,7 +303,7 @@ export function QuickRosterSheet({
                 </div>
 
                 {/* Inline Marker-Cap Color Picker Swatches */}
-                {pickerOpen && (
+                {pickerOpen && !isGuestControlled && (
                   <div className="mt-2.5 pt-2.5 border-t border-[#EDE3D2] grid grid-cols-6 gap-1.5">
                     {MARKER_COLORS.map((swatch) => {
                       const selected = swatch.id === player.colorId;
@@ -298,7 +337,7 @@ export function QuickRosterSheet({
 
         {/* Footer */}
         <div
-          className="px-4 sm:px-5 py-3 border-t flex items-center justify-between gap-2"
+          className="px-4 sm:px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3 border-t flex items-center justify-between gap-2"
           style={{
             backgroundColor: 'var(--game-surface, #FFFDF9)',
             borderColor: 'var(--game-border, #E5D9C5)',
@@ -307,8 +346,9 @@ export function QuickRosterSheet({
           {!confirmReset ? (
             <button
               type="button"
+              disabled={isGuestControlled}
               onClick={() => setConfirmReset(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold text-[#5C5249] hover:text-[#9F1239] hover:bg-[#FFF1F2] transition"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold text-[#5C5249] hover:text-[#9F1239] hover:bg-[#FFF1F2] disabled:opacity-45 disabled:cursor-not-allowed transition"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset to Default 4
@@ -317,12 +357,13 @@ export function QuickRosterSheet({
             <div className="inline-flex items-center gap-1.5">
               <button
                 type="button"
+                disabled={isGuestControlled}
                 onClick={() => {
                   resetRoster();
                   setConfirmReset(false);
                   setColorPickerId(null);
                 }}
-                className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#BE123C] text-white hover:bg-[#9F1239] transition"
+                className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#BE123C] text-white hover:bg-[#9F1239] disabled:opacity-45 disabled:cursor-not-allowed transition"
               >
                 Reset 4
               </button>

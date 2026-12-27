@@ -71,6 +71,7 @@ export function useGameSync<TPublic, TPrivate = unknown>(
     roomCode: room.roomCode,
     me: room.me,
     members: room.members,
+    clockOffsetMs: room.clockOffsetMs,
     publicState: matchesGame ? (room.gamePublicState as TPublic | null) : null,
     myPrivate: matchesGame ? (room.myPrivateState as TPrivate | null) : null,
     publishState,

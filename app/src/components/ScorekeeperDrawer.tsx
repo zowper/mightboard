@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
   Crown,
   History,
+  Lock,
   Plus,
   RotateCcw,
   Trash2,
@@ -12,7 +13,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useParty } from '../context/PartyContext';
+import { usePartyRoster } from '../context/PartyContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { MARKER_COLORS, getMarkerColor } from '../utils/colors';
 
 const MAX_PLAYERS = 12;
@@ -22,6 +24,7 @@ export function ScorekeeperDrawer() {
     players,
     teams,
     teamMode,
+    isGuestControlled,
     setTeamMode,
     history,
     addPlayer,
@@ -33,27 +36,28 @@ export function ScorekeeperDrawer() {
     resetScores,
     scorekeeperOpen,
     setScorekeeperOpen,
-  } = useParty();
+  } = usePartyRoster();
 
+  const drawerRef = useRef<HTMLElement | null>(null);
   const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
   const [quickAddName, setQuickAddName] = useState('');
   const [customIncrements, setCustomIncrements] = useState<Record<string, string>>({});
   const [confirmReset, setConfirmReset] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
 
+  useModalBehavior({
+    open: scorekeeperOpen,
+    onClose: () => setScorekeeperOpen(false),
+    containerRef: drawerRef,
+  });
+
   useEffect(() => {
     if (!scorekeeperOpen) {
       setConfirmReset(false);
       setExpandedPlayerId(null);
       setHistoryOpen(false);
-      return;
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setScorekeeperOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [scorekeeperOpen, setScorekeeperOpen]);
+  }, [scorekeeperOpen]);
 
   if (!scorekeeperOpen) return null;
 
@@ -105,10 +109,11 @@ export function ScorekeeperDrawer() {
         aria-hidden="true"
       />
       <aside
+        ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-label="Universal Scoreboard"
-        className="relative z-10 w-full max-w-lg bg-[#FBF6EC] paper-canvas h-full shadow-2xl border-l-2 border-[#DFD2BC] flex flex-col overflow-hidden"
+        className="relative z-10 w-full max-w-lg bg-[#FBF6EC] paper-canvas h-full shadow-2xl border-l-2 border-[#DFD2BC] flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]"
       >
         {/* Dry-erase rainbow header trim */}
         <div
@@ -136,7 +141,9 @@ export function ScorekeeperDrawer() {
                 </span>
               </div>
               <p className="font-hand text-xs sm:text-sm font-bold text-[#6E5C49] truncate">
-                Tap a player name to pick marker colors &amp; custom points
+                {isGuestControlled
+                  ? 'Viewing live scores shared by the Host'
+                  : 'Tap a player name to pick marker colors & custom points'}
               </p>
             </div>
           </div>
@@ -150,14 +157,26 @@ export function ScorekeeperDrawer() {
           </button>
         </div>
 
+        {/* Guest Read-Only Lock Banner */}
+        {isGuestControlled && (
+          <div className="px-4 sm:px-5 py-2.5 bg-[#F5ECDC] border-b border-[#DFD2BC] flex items-center justify-between gap-2 text-xs font-extrabold text-[#5C5249]">
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-[#5C5249] shrink-0" />
+              <span>Controlled by Host</span>
+            </span>
+            <span className="text-[11px] font-semibold">Read-only on Guest phones</span>
+          </div>
+        )}
+
         {/* Action Toolbar */}
         <div className="px-4 sm:px-5 py-2.5 bg-[#F5ECDC]/80 border-b border-[#E5D9C5] flex flex-wrap items-center justify-between gap-2">
           {/* Players / Teams Segmented Toggle */}
           <div className="inline-flex rounded-xl bg-[#FFFDF9] border-2 border-[#DFD2BC] p-0.5 shrink-0">
             <button
               type="button"
+              disabled={isGuestControlled}
               onClick={() => setTeamMode(false)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition disabled:opacity-55 disabled:cursor-not-allowed ${
                 !teamMode
                   ? 'bg-[#B45309] text-white shadow-2xs'
                   : 'text-[#5C5249] hover:text-[#221D1A]'
@@ -167,8 +186,9 @@ export function ScorekeeperDrawer() {
             </button>
             <button
               type="button"
+              disabled={isGuestControlled}
               onClick={() => setTeamMode(true)}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-extrabold transition disabled:opacity-55 disabled:cursor-not-allowed ${
                 teamMode
                   ? 'bg-[#B45309] text-white shadow-2xs'
                   : 'text-[#5C5249] hover:text-[#221D1A]'
@@ -183,7 +203,7 @@ export function ScorekeeperDrawer() {
             <button
               type="button"
               onClick={undoLastScore}
-              disabled={history.length === 0}
+              disabled={isGuestControlled || history.length === 0}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#FFFDF9] border-2 border-[#DFD2BC] text-[#221D1A] hover:bg-[#F5ECDC] disabled:opacity-45 disabled:cursor-not-allowed transition"
               title="Undo last score change"
             >
@@ -194,8 +214,9 @@ export function ScorekeeperDrawer() {
             {!confirmReset ? (
               <button
                 type="button"
+                disabled={isGuestControlled}
                 onClick={() => setConfirmReset(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#FFF1F2] border-2 border-[#FDA4AF] text-[#9F1239] hover:bg-[#FFE4E6] transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#FFF1F2] border-2 border-[#FDA4AF] text-[#9F1239] hover:bg-[#FFE4E6] disabled:opacity-45 disabled:cursor-not-allowed transition"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Zero All
@@ -204,11 +225,12 @@ export function ScorekeeperDrawer() {
               <div className="inline-flex items-center gap-1">
                 <button
                   type="button"
+                  disabled={isGuestControlled}
                   onClick={() => {
                     resetScores();
                     setConfirmReset(false);
                   }}
-                  className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#BE123C] text-white hover:bg-[#9F1239] transition"
+                  className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#BE123C] text-white hover:bg-[#9F1239] disabled:opacity-45 disabled:cursor-not-allowed transition"
                 >
                   Confirm
                 </button>
@@ -233,14 +255,20 @@ export function ScorekeeperDrawer() {
             type="text"
             value={quickAddName}
             onChange={(e) => setQuickAddName(e.target.value)}
-            disabled={atCapacity}
-            placeholder={atCapacity ? 'Max 12 players reached' : 'Add player (or comma-separated names)...'}
+            disabled={isGuestControlled || atCapacity}
+            placeholder={
+              isGuestControlled
+                ? 'Roster managed by Host'
+                : atCapacity
+                  ? 'Max 12 players reached'
+                  : 'Add player (or comma-separated names)...'
+            }
             aria-label="Add player name"
             className="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-sm font-semibold placeholder:text-[#786C61] focus:outline-none focus:ring-2 focus:ring-[#B45309] focus:border-[#B45309] disabled:opacity-60"
           />
           <button
             type="submit"
-            disabled={atCapacity}
+            disabled={isGuestControlled || atCapacity}
             className="btn-tactile inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#047857] hover:bg-[#065F46] text-white border-2 border-[#065F46] disabled:opacity-45 disabled:cursor-not-allowed transition shrink-0"
             title="Add player"
             aria-label="Add player"
@@ -267,6 +295,7 @@ export function ScorekeeperDrawer() {
                       <input
                         type="text"
                         value={team.name}
+                        disabled={isGuestControlled}
                         onChange={(e) => updateTeamName(team.id, e.target.value)}
                         onBlur={(e) => {
                           if (!e.target.value.trim()) {
@@ -277,7 +306,7 @@ export function ScorekeeperDrawer() {
                           }
                         }}
                         aria-label="Team name"
-                        className="w-full min-w-0 text-xs font-extrabold text-[#221D1A] bg-[#FFFDF9] border border-transparent hover:border-[#CEBFA7] focus:border-[#B45309] rounded-lg px-1.5 py-0.5 focus:outline-none"
+                        className="w-full min-w-0 text-xs font-extrabold text-[#221D1A] bg-[#FFFDF9] border border-transparent hover:border-[#CEBFA7] focus:border-[#B45309] rounded-lg px-1.5 py-0.5 focus:outline-none disabled:opacity-80 disabled:cursor-not-allowed"
                       />
                       {isTeamLeader && (
                         <Crown className="w-4 h-4 text-[#B45309] shrink-0 fill-[#FCD34D]" />
@@ -368,16 +397,18 @@ export function ScorekeeperDrawer() {
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
+                        disabled={isGuestControlled}
                         onClick={() => awardPoints(player.id, -1)}
-                        className="px-2 py-1.5 rounded-xl text-xs font-extrabold bg-[#FFFDF9] border-2 border-[#FDA4AF] text-[#9F1239] hover:bg-[#FFF1F2] transition tabular-nums"
+                        className="px-2 py-1.5 rounded-xl text-xs font-extrabold bg-[#FFFDF9] border-2 border-[#FDA4AF] text-[#9F1239] hover:bg-[#FFF1F2] disabled:opacity-45 disabled:cursor-not-allowed transition tabular-nums"
                         aria-label={`Subtract 1 from ${player.name}`}
                       >
                         −1
                       </button>
                       <button
                         type="button"
+                        disabled={isGuestControlled}
                         onClick={() => awardPoints(player.id, 1)}
-                        className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition tabular-nums hover:brightness-95"
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 disabled:opacity-45 disabled:cursor-not-allowed transition tabular-nums hover:brightness-95"
                         style={{
                           backgroundColor: color.softBg,
                           color: color.softText,
@@ -389,8 +420,9 @@ export function ScorekeeperDrawer() {
                       </button>
                       <button
                         type="button"
+                        disabled={isGuestControlled}
                         onClick={() => awardPoints(player.id, 2)}
-                        className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition tabular-nums hover:brightness-105"
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 disabled:opacity-45 disabled:cursor-not-allowed transition tabular-nums hover:brightness-105"
                         style={{
                           backgroundColor: color.buttonBg,
                           color: '#FFFFFF',
@@ -412,6 +444,7 @@ export function ScorekeeperDrawer() {
                           type="text"
                           value={player.name}
                           maxLength={24}
+                          disabled={isGuestControlled}
                           onChange={(e) =>
                             updatePlayer(player.id, { name: e.target.value })
                           }
@@ -423,17 +456,18 @@ export function ScorekeeperDrawer() {
                             }
                           }}
                           aria-label={`Edit name for ${player.name}`}
-                          className="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#B45309] focus:border-[#B45309]"
+                          className="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#B45309] focus:border-[#B45309] disabled:opacity-60"
                         />
 
                         {teamMode && (
                           <select
                             value={player.teamId || 'team-a'}
+                            disabled={isGuestControlled}
                             onChange={(e) =>
                               updatePlayer(player.id, { teamId: e.target.value })
                             }
                             aria-label={`Team for ${player.name}`}
-                            className="px-2.5 py-1.5 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#B45309]"
+                            className="px-2.5 py-1.5 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#B45309] disabled:opacity-60"
                           >
                             {teams.map((t) => (
                               <option key={t.id} value={t.id}>
@@ -452,10 +486,11 @@ export function ScorekeeperDrawer() {
                             <button
                               key={swatch.id}
                               type="button"
+                              disabled={isGuestControlled}
                               onClick={() =>
                                 updatePlayer(player.id, { colorId: swatch.id })
                               }
-                              className={`h-8 rounded-full border-2 transition flex items-center justify-center text-white ${
+                              className={`h-8 rounded-full border-2 transition flex items-center justify-center text-white disabled:opacity-55 disabled:cursor-not-allowed ${
                                 selected
                                   ? 'border-[#221D1A] ring-2 ring-[#221D1A]/20 scale-105 shadow-xs'
                                   : 'border-white hover:scale-105 shadow-2xs'
@@ -478,6 +513,7 @@ export function ScorekeeperDrawer() {
                           <input
                             type="number"
                             placeholder="± points"
+                            disabled={isGuestControlled}
                             value={customIncrements[player.id] ?? ''}
                             onChange={(e) =>
                               setCustomIncrements((prev) => ({
@@ -492,12 +528,13 @@ export function ScorekeeperDrawer() {
                               }
                             }}
                             aria-label={`Custom points for ${player.name}`}
-                            className="w-24 px-2.5 py-1.5 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-xs font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#B45309]"
+                            className="w-24 px-2.5 py-1.5 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-xs font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#B45309] disabled:opacity-60"
                           />
                           <button
                             type="button"
+                            disabled={isGuestControlled}
                             onClick={() => handleCustomSubmit(player.id)}
-                            className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition"
+                            className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] disabled:opacity-45 disabled:cursor-not-allowed transition"
                           >
                             Apply
                           </button>
@@ -506,11 +543,12 @@ export function ScorekeeperDrawer() {
                         {players.length > 1 && (
                           <button
                             type="button"
+                            disabled={isGuestControlled}
                             onClick={() => {
                               setExpandedPlayerId(null);
                               removePlayer(player.id);
                             }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold text-[#9F1239] bg-[#FFF1F2] border-2 border-[#FDA4AF] hover:bg-[#FFE4E6] transition"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold text-[#9F1239] bg-[#FFF1F2] border-2 border-[#FDA4AF] hover:bg-[#FFE4E6] disabled:opacity-45 disabled:cursor-not-allowed transition"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             Remove

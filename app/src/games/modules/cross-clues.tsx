@@ -33,7 +33,8 @@ import {
 import { formatTimerClock } from '../../components/TimerWidget';
 import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
+import { playBuzzer, playChime, playClick } from '../../utils/audio';
 import {
   CROSS_CLUES_MODES,
   CROSS_CLUES_WORDS,
@@ -62,14 +63,6 @@ interface BoardState {
   seed: number;
 }
 
-interface SyncedInlineTimer {
-  running: boolean;
-  endAtMs: number | null;
-  remainingSeconds: number;
-  totalSeconds: number;
-  finished: boolean;
-}
-
 interface CrossCluesPublicState {
   size: CrossCluesGridSize;
   colWords: string[];
@@ -82,7 +75,7 @@ interface CrossCluesPublicState {
   revealMissed: boolean;
   usedClues: string[];
   seed: number;
-  timer: SyncedInlineTimer;
+  timer: SyncedTimerSnapshot;
 }
 
 interface AssignedCoordinateView {
@@ -139,17 +132,6 @@ function createBoard(size: CrossCluesGridSize, presetWords?: string[]): BoardSta
   };
 }
 
-function createInitialTimer(size: CrossCluesGridSize): SyncedInlineTimer {
-  const secs = CROSS_CLUES_MODES[size].timerSeconds;
-  return {
-    running: false,
-    endAtMs: null,
-    remainingSeconds: secs,
-    totalSeconds: secs,
-    finished: false,
-  };
-}
-
 const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   game,
   players,
@@ -190,78 +172,22 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   const [savedToLeaderboard, setSavedToLeaderboard] = useState(false);
 
   const [assignments, setAssignments] = useState<Record<string, string[]>>({});
-  const [liveTimer, setLiveTimer] = useState<SyncedInlineTimer>(() => createInitialTimer(4));
   const [hideMySecret, setHideMySecret] = useState(false);
 
-  const [guestDisplaySeconds, setGuestDisplaySeconds] = useState<number>(300);
-  const guestTimerAnchorRef = useRef<{ remaining: number; receivedAt: number; running: boolean }>({
-    remaining: 300,
-    receivedAt: Date.now(),
-    running: false,
+  const timer = useSyncedTimer({
+    initialSeconds: CROSS_CLUES_MODES[4].timerSeconds,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.timer,
+    clockOffsetMs: sync.clockOffsetMs,
+    onExpire: () => {
+      setEndedByTimer(true);
+      setGameEnded(true);
+    },
   });
 
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
-
-  // Unified countdown timer tick (runs in BOTH Solo and Live Host!)
-  useEffect(() => {
-    if (sync.isGuest || !liveTimer.running || !liveTimer.endAtMs) return;
-    const endAt = liveTimer.endAtMs;
-    let lastSec = liveTimer.remainingSeconds;
-    const id = window.setInterval(() => {
-      const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      if (rem <= 0) {
-        window.clearInterval(id);
-        setLiveTimer((prev) =>
-          prev.running
-            ? { ...prev, running: false, endAtMs: null, remainingSeconds: 0, finished: true }
-            : prev
-        );
-        if (lastSec > 0) {
-          lastSec = 0;
-          playBuzzer(soundRef.current);
-        }
-        setEndedByTimer(true);
-        setGameEnded(true);
-        return;
-      }
-      if (rem !== lastSec) {
-        lastSec = rem;
-        setLiveTimer((prev) =>
-          prev.running && prev.remainingSeconds !== rem ? { ...prev, remainingSeconds: rem } : prev
-        );
-        if (rem <= 5) playTick(true, soundRef.current);
-        else if (rem <= 10) playTick(false, soundRef.current);
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, liveTimer.running, liveTimer.endAtMs]);
-
-  // Guest synced timer anchor & local tick
-  useEffect(() => {
-    if (!sync.isGuest || !sync.publicState?.timer) return;
-    const t = sync.publicState.timer;
-    guestTimerAnchorRef.current = {
-      remaining: t.remainingSeconds,
-      receivedAt: Date.now(),
-      running: t.running,
-    };
-    setGuestDisplaySeconds(t.remainingSeconds);
-
-    if (!t.running) return;
-    const id = window.setInterval(() => {
-      const anchor = guestTimerAnchorRef.current;
-      if (!anchor.running) return;
-      const elapsed = Math.floor((Date.now() - anchor.receivedAt) / 1000);
-      setGuestDisplaySeconds(Math.max(0, anchor.remaining - elapsed));
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [
-    sync.isGuest,
-    sync.publicState?.timer?.running,
-    sync.publicState?.timer?.remainingSeconds,
-    sync.publicState?.timer?.endAtMs,
-  ]);
 
   // Host: Maintain disjoint per-member coordinate hands
   useEffect(() => {
@@ -383,7 +309,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
       revealMissed,
       usedClues,
       seed: board.seed,
-      timer: liveTimer,
+      timer: timer.snapshot,
     };
 
     const privateMap: Record<string, CrossCluesPrivateState | null> = {};
@@ -414,7 +340,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
     endedByTimer,
     revealMissed,
     usedClues,
-    liveTimer,
+    timer.snapshot,
   ]);
 
   const viewSize = sync.isGuest ? (sync.publicState?.size ?? 4) : board.size;
@@ -425,10 +351,8 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   const viewEndedByTimer = sync.isGuest ? (sync.publicState?.endedByTimer ?? false) : endedByTimer;
   const viewRevealMissed = sync.isGuest ? (sync.publicState?.revealMissed ?? false) : revealMissed;
   const viewUsedClues = sync.isGuest ? (sync.publicState?.usedClues ?? []) : usedClues;
-  const viewTimer = sync.isGuest
-    ? (sync.publicState?.timer ?? createInitialTimer(viewSize))
-    : liveTimer;
-  const viewTimerSeconds = sync.isGuest ? guestDisplaySeconds : liveTimer.remainingSeconds;
+  const viewTimer = timer.snapshot;
+  const viewTimerSeconds = timer.remainingSeconds;
 
   const modeConfig = CROSS_CLUES_MODES[viewSize];
 
@@ -469,7 +393,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   const startNewBoard = (size: CrossCluesGridSize) => {
     setBoard(createBoard(size, drawWordsForGrid(size)));
     setAssignments({});
-    setLiveTimer(createInitialTimer(size));
+    timer.reset(CROSS_CLUES_MODES[size].timerSeconds);
     setSelectedCellCoord(null);
     setCellClueInput('');
     setUsedClues([]);
@@ -509,29 +433,15 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const toggleLiveTimer = () => {
-    if (liveTimer.running) {
-      setLiveTimer((prev) => ({
-        ...prev,
-        running: false,
-        endAtMs: null,
-      }));
-      playClick(soundEnabled);
+    if (timer.running) {
+      timer.pause();
     } else {
-      const startFrom =
-        liveTimer.remainingSeconds > 0 ? liveTimer.remainingSeconds : liveTimer.totalSeconds;
-      setLiveTimer((prev) => ({
-        ...prev,
-        running: true,
-        finished: false,
-        remainingSeconds: startFrom,
-        endAtMs: Date.now() + startFrom * 1000,
-      }));
-      playChime(soundEnabled);
+      timer.start();
     }
   };
 
   const resetLiveTimer = () => {
-    setLiveTimer(createInitialTimer(board.size));
+    timer.reset(CROSS_CLUES_MODES[board.size].timerSeconds);
     playClick(soundEnabled);
   };
 
@@ -747,13 +657,13 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold border transition tabular-nums ${
                 timerUrgent
                   ? 'bg-[#BE123C] text-white border-[#BE123C]'
-                  : liveTimer.running
+                  : timer.running
                     ? 'bg-[#B45309] text-white border-[#B45309]'
                     : 'bg-[#0F766E] text-white border-[#0F766E]'
               }`}
-              title={liveTimer.running ? 'Pause timer' : 'Start timer'}
+              title={timer.running ? 'Pause timer' : 'Start timer'}
             >
-              {liveTimer.running ? (
+              {timer.running ? (
                 <Pause className="w-3 h-3 fill-current" />
               ) : (
                 <Play className="w-3 h-3 fill-current" />

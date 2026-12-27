@@ -9,9 +9,15 @@ import {
   Timer as TimerIcon,
   BellRing,
   ChevronDown,
+  Lock,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useParty } from '../context/PartyContext';
+import {
+  usePartyRoster,
+  usePartyTimerActions,
+  usePartyTimerState,
+} from '../context/PartyContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { playBuzzer, playChime, playTick, unlockAudio } from '../utils/audio';
 import { useWakeLock } from '../utils/ergonomics';
 
@@ -38,6 +44,7 @@ interface TimerDisplayProps {
   running: boolean;
   finished: boolean;
   soundEnabled: boolean;
+  isGuest?: boolean;
   onToggleSound?: () => void;
   onStart: () => void;
   onPause: () => void;
@@ -54,6 +61,7 @@ function TimerFace({
   running,
   finished,
   soundEnabled,
+  isGuest = false,
   onToggleSound,
   onStart,
   onPause,
@@ -185,12 +193,13 @@ function TimerFace({
       </div>
 
       {/* Primary Game-Show Controls */}
-      <div className="mt-5 flex items-center gap-2.5 w-full justify-center">
+      <div className="mt-5 flex flex-wrap items-center gap-2.5 w-full justify-center">
         {!running ? (
           <button
             type="button"
+            disabled={isGuest}
             onClick={onStart}
-            className="btn-tactile inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] border-2 border-[#065F46] transition min-w-[138px]"
+            className="btn-tactile inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] border-2 border-[#065F46] disabled:opacity-45 disabled:cursor-not-allowed transition min-w-[138px]"
           >
             <Play className="w-4 h-4 fill-current" />
             {finished ? 'Restart' : remaining < duration ? 'Resume' : 'Start Timer'}
@@ -198,8 +207,9 @@ function TimerFace({
         ) : (
           <button
             type="button"
+            disabled={isGuest}
             onClick={onPause}
-            className="btn-tactile inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl font-extrabold text-sm text-white bg-[#B45309] hover:bg-[#92400E] border-2 border-[#78350F] transition min-w-[138px]"
+            className="btn-tactile inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-2xl font-extrabold text-sm text-white bg-[#B45309] hover:bg-[#92400E] border-2 border-[#78350F] disabled:opacity-45 disabled:cursor-not-allowed transition min-w-[138px]"
           >
             <Pause className="w-4 h-4 fill-current" />
             Pause
@@ -208,9 +218,10 @@ function TimerFace({
 
         <button
           type="button"
+          disabled={isGuest}
           onClick={onReset}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl font-extrabold text-sm text-[#221D1A] bg-[#FFFDF9] border-2 border-[#CEBFA7] hover:bg-[#F5ECDC] transition"
-          title="Reset timer"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl font-extrabold text-sm text-[#221D1A] bg-[#FFFDF9] border-2 border-[#CEBFA7] hover:bg-[#F5ECDC] disabled:opacity-45 disabled:cursor-not-allowed transition"
+          title={isGuest ? 'Controlled by Host' : 'Reset timer'}
         >
           <RotateCcw className="w-4 h-4" />
           Reset
@@ -220,15 +231,34 @@ function TimerFace({
           <button
             type="button"
             onClick={onToggleSound}
-            className={`inline-flex items-center justify-center p-2.5 rounded-2xl border-2 transition ${
-              soundEnabled
-                ? 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7] hover:bg-[#D1FAE5]'
-                : 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF] hover:bg-[#FFE4E6]'
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border-2 text-xs font-extrabold transition ${
+              isGuest
+                ? 'bg-[#FFFDF9] text-[#5C5249] border-[#CEBFA7] hover:bg-[#F5ECDC]'
+                : soundEnabled
+                  ? 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7] hover:bg-[#D1FAE5]'
+                  : 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF] hover:bg-[#FFE4E6]'
             }`}
-            title={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-            aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+            title={
+              isGuest
+                ? soundEnabled
+                  ? 'Local phone audio on (tap to turn off)'
+                  : 'Local phone audio off (tap to turn on)'
+                : soundEnabled
+                  ? 'Mute sound effects'
+                  : 'Enable sound effects'
+            }
+            aria-label={
+              isGuest
+                ? soundEnabled
+                  ? 'Audio On — tap to turn off'
+                  : 'Audio Off — tap to turn on'
+                : soundEnabled
+                  ? 'Mute sound effects'
+                  : 'Enable sound effects'
+            }
           >
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            {isGuest && <span>{soundEnabled ? 'Audio On' : 'Audio Off'}</span>}
           </button>
         )}
       </div>
@@ -269,8 +299,9 @@ function TimerFace({
                   <button
                     key={preset.seconds}
                     type="button"
+                    disabled={isGuest}
                     onClick={() => onSelectPreset(preset.seconds)}
-                    className={`py-2 px-2 rounded-xl text-xs font-extrabold border-2 transition ${
+                    className={`py-2 px-2 rounded-xl text-xs font-extrabold border-2 disabled:opacity-45 disabled:cursor-not-allowed transition ${
                       active
                         ? 'bg-[#1D4ED8] text-white border-[#1E3A8A] shadow-[0_2px_0_#1E3A8A]'
                         : 'bg-[#FFFDF9] text-[#221D1A] border-[#DFD2BC] hover:bg-[#F5ECDC]'
@@ -293,6 +324,7 @@ function TimerFace({
                     type="number"
                     min={0}
                     max={59}
+                    disabled={isGuest}
                     value={customMin}
                     onChange={(e) => {
                       setCustomMin(e.target.value);
@@ -302,7 +334,7 @@ function TimerFace({
                       if (e.key === 'Enter') applyCustomTime();
                     }}
                     aria-label="Custom minutes"
-                    className="w-full px-3 py-2 rounded-xl border-2 border-[#CEBFA7] bg-[#FFFDF9] text-[#221D1A] text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-[#1D4ED8]"
+                    className="w-full px-3 py-2 rounded-xl border-2 border-[#CEBFA7] bg-[#FFFDF9] text-[#221D1A] text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-[#1D4ED8] disabled:opacity-55"
                   />
                   <span className="text-xs font-bold text-[#5C5249]">min</span>
                 </div>
@@ -311,6 +343,7 @@ function TimerFace({
                     type="number"
                     min={0}
                     max={59}
+                    disabled={isGuest}
                     value={customSec}
                     onChange={(e) => {
                       setCustomSec(e.target.value);
@@ -320,14 +353,15 @@ function TimerFace({
                       if (e.key === 'Enter') applyCustomTime();
                     }}
                     aria-label="Custom seconds"
-                    className="w-full px-3 py-2 rounded-xl border-2 border-[#CEBFA7] bg-[#FFFDF9] text-[#221D1A] text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-[#1D4ED8]"
+                    className="w-full px-3 py-2 rounded-xl border-2 border-[#CEBFA7] bg-[#FFFDF9] text-[#221D1A] text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-[#1D4ED8] disabled:opacity-55"
                   />
                   <span className="text-xs font-bold text-[#5C5249]">sec</span>
                 </div>
                 <button
                   type="button"
+                  disabled={isGuest}
                   onClick={applyCustomTime}
-                  className="px-4 py-2 rounded-xl font-extrabold text-xs text-white bg-[#B45309] hover:bg-[#92400E] border-2 border-[#78350F] transition"
+                  className="px-4 py-2 rounded-xl font-extrabold text-xs text-white bg-[#B45309] hover:bg-[#92400E] border-2 border-[#78350F] disabled:opacity-45 disabled:cursor-not-allowed transition"
                 >
                   Set
                 </button>
@@ -466,31 +500,25 @@ export function TimerWidget({
  * Keeps ticking in the Top Navigation bar even when closed.
  */
 export function TimerDrawer() {
+  const { isGuestControlled, soundEnabled, toggleSound } = usePartyRoster();
   const {
     timerOpen,
     setTimerOpen,
-    timerDuration,
-    timerRemaining,
-    timerRunning,
-    timerFinished,
     startTimer,
     pauseTimer,
     resetTimer,
     setTimerPreset,
-    soundEnabled,
-    toggleSound,
-  } = useParty();
+  } = usePartyTimerActions();
+  const { timerDuration, timerRemaining, timerRunning, timerFinished } =
+    usePartyTimerState();
 
-  useWakeLock(timerRunning);
+  const drawerRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    if (!timerOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setTimerOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [timerOpen, setTimerOpen]);
+  useModalBehavior({
+    open: timerOpen,
+    onClose: () => setTimerOpen(false),
+    containerRef: drawerRef,
+  });
 
   if (!timerOpen) return null;
 
@@ -502,10 +530,11 @@ export function TimerDrawer() {
         aria-hidden="true"
       />
       <aside
+        ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-label="Party Timer"
-        className="relative z-10 w-full max-w-md bg-[#FBF6EC] paper-canvas h-full shadow-2xl border-l-2 border-[#DFD2BC] flex flex-col overflow-y-auto"
+        className="relative z-10 w-full max-w-md bg-[#FBF6EC] paper-canvas h-full shadow-2xl border-l-2 border-[#DFD2BC] flex flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]"
       >
         {/* Festive game-show accent stripe */}
         <div
@@ -541,6 +570,16 @@ export function TimerDrawer() {
           </button>
         </div>
 
+        {isGuestControlled && (
+          <div className="px-5 py-2.5 bg-[#F5ECDC] border-b border-[#DFD2BC] flex items-center justify-between gap-2 text-xs font-extrabold text-[#5C5249]">
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>Controlled by Host</span>
+            </span>
+            <span className="text-[11px] font-semibold">Audio toggle stays local</span>
+          </div>
+        )}
+
         <div className="p-5 flex-1">
           <div className="cardstock-card rounded-3xl p-5">
             <TimerFace
@@ -549,6 +588,7 @@ export function TimerDrawer() {
               running={timerRunning}
               finished={timerFinished}
               soundEnabled={soundEnabled}
+              isGuest={isGuestControlled}
               onToggleSound={toggleSound}
               onStart={startTimer}
               onPause={pauseTimer}

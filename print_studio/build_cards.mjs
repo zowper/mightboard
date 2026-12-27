@@ -24,7 +24,7 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 function parseArgs(argv) {
   const opts = {
     catalog: path.join(PROJECT_ROOT, 'docs', 'GAME_CATALOG.json'),
-    assets: path.join(PROJECT_ROOT, 'assets', 'artwork'),
+    assets: path.join(PROJECT_ROOT, 'app', 'public', 'artwork'),
     out: path.join(PROJECT_ROOT, 'print'),
     mock: false,
     only: 'all',
@@ -42,7 +42,7 @@ function parseArgs(argv) {
       console.log(`Usage: node build_cards.mjs [options]
   --mock                 Use print_studio/mock_catalog.json for smoke testing
   --catalog <path>       Path to GAME_CATALOG.json (default: ../docs/GAME_CATALOG.json)
-  --assets <path>        Path to artwork directory (default: ../assets/artwork)
+  --assets <path>        Path to artwork directory (default: ../app/public/artwork)
   --out <path>           Output directory for PDFs (default: ../print)
   --only <target>        all | 2up | fullpage | guide | individual (default: all)
   --preview-dir <path>   Render 150-DPI PNG previews of generated PDFs into this directory`);
@@ -158,13 +158,16 @@ function loadArtworkMap(games, assetsDir) {
       artMap[g.id] = null;
     }
   }
-  const coverFound = findImageFileUrl(assetsDir, [
+  const coverCandidates = [
     'gift-cover',
     'gift_cover',
     'cover',
     'melinda-cover',
     '00_gift-cover',
-  ]);
+  ];
+  const coverFound =
+    findImageFileUrl(assetsDir, coverCandidates) ??
+    findImageFileUrl(path.join(__dirname, 'assets'), coverCandidates);
   return {
     artMap,
     realCount,

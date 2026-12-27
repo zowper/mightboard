@@ -1,5 +1,9 @@
 import { Trophy, Timer, Sparkles, Volume2, VolumeX, Award, Radio } from 'lucide-react';
-import { useParty } from '../context/PartyContext';
+import {
+  usePartyRoster,
+  usePartyTimerActions,
+  usePartyTimerState,
+} from '../context/PartyContext';
 import { useLeaderboard } from '../context/LeaderboardContext';
 import { useRoom } from '../context/RoomContext';
 import { formatTimerClock } from './TimerWidget';
@@ -15,19 +19,59 @@ export function TopNav({ onGoHome, activeGameTitle }: TopNavProps) {
   return <HomeTopNav onGoHome={onGoHome} />;
 }
 
+function NavTimerButton() {
+  const { setTimerOpen } = usePartyTimerActions();
+  const { timerRunning, timerRemaining, timerDuration, timerFinished } =
+    usePartyTimerState();
+
+  const timerActive =
+    timerRunning || timerFinished || timerRemaining < timerDuration;
+
+  return (
+    <button
+      type="button"
+      onClick={() => setTimerOpen(true)}
+      className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border-2 shadow-[0_2px_0_rgba(34,29,26,0.12)] transition hover:-translate-y-0.5 active:translate-y-0 ${
+        timerFinished
+          ? 'bg-[#BE123C] text-white border-[#881337] animate-pulse'
+          : timerRunning
+            ? 'bg-[#1D4ED8] text-white border-[#1E3A8A]'
+            : 'bg-[#FFFDF9] text-[#221D1A] border-[#D8CBB6] hover:bg-[#F5ECDC]'
+      }`}
+      title="Open Party Timer"
+      aria-label={
+        timerFinished
+          ? "Party Timer finished — Time's Up"
+          : timerActive
+            ? `Open Party Timer (${formatTimerClock(timerRemaining)} remaining)`
+            : 'Open Party Timer'
+      }
+    >
+      <Timer
+        className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
+          timerRunning || timerFinished ? 'text-white' : 'text-[#BE123C]'
+        }`}
+      />
+      {timerActive ? (
+        <span className="tabular-nums font-extrabold text-[11px] sm:text-xs">
+          {timerFinished ? "Time's Up" : formatTimerClock(timerRemaining)}
+        </span>
+      ) : (
+        <span className="hidden lg:inline">Timer</span>
+      )}
+    </button>
+  );
+}
+
 function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
   const {
     players,
+    isGuestControlled,
     setScorekeeperOpen,
-    setTimerOpen,
     openToolkit,
-    timerRunning,
-    timerRemaining,
-    timerDuration,
-    timerFinished,
     soundEnabled,
     toggleSound,
-  } = useParty();
+  } = usePartyRoster();
   const { entries: leaderboardEntries, setHallOfFameOpen } = useLeaderboard();
   const {
     mode: roomMode,
@@ -36,7 +80,7 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
     setRoomModalOpen,
   } = useRoom();
 
-  const timerActive = timerRunning || timerFinished || timerRemaining < timerDuration;
+  const isGuest = isGuestControlled || roomMode === 'guest';
 
   return (
     <header className="sticky top-0 z-30 bg-[#FBF6EC]/95 backdrop-blur-md border-b-2 border-[#E5D9C5] shadow-[0_4px_16px_-10px_rgba(34,29,26,0.16)]">
@@ -122,39 +166,8 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
             )}
           </button>
 
-          {/* Active Timer Pill / Timer Button */}
-          <button
-            type="button"
-            onClick={() => setTimerOpen(true)}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border-2 shadow-[0_2px_0_rgba(34,29,26,0.12)] transition hover:-translate-y-0.5 active:translate-y-0 ${
-              timerFinished
-                ? 'bg-[#BE123C] text-white border-[#881337] animate-pulse'
-                : timerRunning
-                  ? 'bg-[#1D4ED8] text-white border-[#1E3A8A]'
-                  : 'bg-[#FFFDF9] text-[#221D1A] border-[#D8CBB6] hover:bg-[#F5ECDC]'
-            }`}
-            title="Open Party Timer"
-            aria-label={
-              timerFinished
-                ? "Party Timer finished — Time's Up"
-                : timerActive
-                  ? `Open Party Timer (${formatTimerClock(timerRemaining)} remaining)`
-                  : 'Open Party Timer'
-            }
-          >
-            <Timer
-              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
-                timerRunning || timerFinished ? 'text-white' : 'text-[#BE123C]'
-              }`}
-            />
-            {timerActive ? (
-              <span className="tabular-nums font-extrabold text-[11px] sm:text-xs">
-                {timerFinished ? "Time's Up" : formatTimerClock(timerRemaining)}
-              </span>
-            ) : (
-              <span className="hidden lg:inline">Timer</span>
-            )}
-          </button>
+          {/* Active Timer Pill / Timer Button (1 Hz isolated leaf) */}
+          <NavTimerButton />
 
           {/* Scoreboard Button */}
           <button
@@ -166,11 +179,7 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           >
             <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#B45309]" />
             <span className="hidden lg:inline">Scoreboard</span>
-            <span
-              className={`${
-                timerActive ? 'hidden sm:inline-flex' : 'inline-flex'
-              } items-center justify-center min-w-[18px] h-5 px-1 rounded-full text-[11px] font-extrabold bg-[#FFFDF9] text-[#78350F] border border-[#F59E0B] tabular-nums`}
-            >
+            <span className="hidden sm:inline-flex items-center justify-center min-w-[18px] h-5 px-1 rounded-full text-[11px] font-extrabold bg-[#FFFDF9] text-[#78350F] border border-[#F59E0B] tabular-nums">
               {players.length}
             </span>
           </button>
@@ -204,24 +213,47 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
             <span className="hidden xl:inline">Toolkit</span>
           </button>
 
-          {/* Sound Toggle */}
-          <button
-            type="button"
-            onClick={toggleSound}
-            className={`p-1.5 sm:p-2 rounded-xl border-2 shadow-[0_2px_0_rgba(34,29,26,0.10)] transition hover:-translate-y-0.5 active:translate-y-0 ${
-              soundEnabled
-                ? 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7] hover:bg-[#D1FAE5]'
-                : 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF] hover:bg-[#FFE4E6]'
-            }`}
-            title={soundEnabled ? 'Sound effects on (click to mute)' : 'Sound effects muted'}
-            aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
-          >
-            {soundEnabled ? (
-              <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            )}
-          </button>
+          {/* Sound Toggle (Calm neutral Guest audio pill when Guest) */}
+          {isGuest ? (
+            <button
+              type="button"
+              onClick={toggleSound}
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs font-extrabold bg-[#FFFDF9] text-[#5C5249] border-2 border-[#CEBFA7] hover:bg-[#F5ECDC] shadow-[0_2px_0_rgba(34,29,26,0.08)] transition hover:-translate-y-0.5 active:translate-y-0"
+              title={
+                soundEnabled
+                  ? 'Phone audio on (tap to turn off)'
+                  : 'Phone audio off (tap to turn on)'
+              }
+              aria-label={soundEnabled ? 'Audio On — tap to turn off' : 'Audio Off — tap to turn on'}
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              )}
+              <span className="hidden md:inline whitespace-nowrap">
+                {soundEnabled ? 'Audio On' : 'Audio Off'}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={toggleSound}
+              className={`p-1.5 sm:p-2 rounded-xl border-2 shadow-[0_2px_0_rgba(34,29,26,0.10)] transition hover:-translate-y-0.5 active:translate-y-0 ${
+                soundEnabled
+                  ? 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7] hover:bg-[#D1FAE5]'
+                  : 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF] hover:bg-[#FFE4E6]'
+              }`}
+              title={soundEnabled ? 'Sound effects on (click to mute)' : 'Sound effects muted'}
+              aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              )}
+            </button>
+          )}
         </div>
       </div>
     </header>

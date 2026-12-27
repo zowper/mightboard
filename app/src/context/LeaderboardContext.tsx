@@ -1,19 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { LeaderboardEntry } from '../types/leaderboard';
+import { canonicalizeGameSlug } from '../games/slugs';
 
 const STORAGE_KEY = 'mightboard:leaderboards:v1';
 
-/**
- * Legacy slug migration map so historical leaderboard records saved under
- * `medium` or `phantom-ink` seamlessly appear under `word-bridges` and `invisible-ink`.
- */
-const LEGACY_GAME_ID_MAP: Record<string, string> = {
-  medium: 'word-bridges',
-  'phantom-ink': 'invisible-ink',
-};
-
 export function normalizeLeaderboardGameId(gameId: string): string {
-  return LEGACY_GAME_ID_MAP[gameId] ?? gameId;
+  return canonicalizeGameSlug(gameId);
 }
 
 function migrateEntry(entry: LeaderboardEntry): LeaderboardEntry {

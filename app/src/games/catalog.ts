@@ -1,4 +1,4 @@
-import rawCatalog from './catalog.json';
+import rawCatalog from 'virtual:game-catalog';
 import type { GameDefinition } from '../types/game';
 
 /**
@@ -41,12 +41,10 @@ const DEFAULT_TIMER_SECONDS: Record<string, number> = {
   'word-bridges': 30,
 };
 
-export const GAME_CATALOG: GameDefinition[] = (rawCatalog as unknown as GameDefinition[]).map(
-  (game) => ({
-    ...game,
-    artworkUrl: `./artwork/${game.id}.png`,
-    defaultTimerSeconds: DEFAULT_TIMER_SECONDS[game.id] ?? 60,
-  })
-);
+export const GAME_CATALOG: GameDefinition[] = rawCatalog.map((game) => ({
+  ...game,
+  artworkUrl: `./artwork/${game.id}.webp`,
+  defaultTimerSeconds: DEFAULT_TIMER_SECONDS[game.id] ?? 60,
+}));
 
 export default GAME_CATALOG;

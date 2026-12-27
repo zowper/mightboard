@@ -1,36 +1,30 @@
-import type { ComponentType } from 'react';
+import { lazy, type ComponentType } from 'react';
 import type {
   GameCompanionProps,
   GameDefinition,
   GameRegistryEntry,
 } from '../types/game';
-import { DEMO_GAME_DEFINITIONS } from './demo/demoCatalog';
-import { DemoBlankSlate } from './demo/DemoBlankSlate';
-import { DemoWavelength } from './demo/DemoWavelength';
-import { DemoJustOne } from './demo/DemoJustOne';
+import { GAME_CATALOG } from './catalog';
+import { canonicalizeGameSlug } from './slugs';
 
 /**
- * Modular Game Registry for Melinda's Whiteboard Game Night.
+ * Modular Game Registry for Mightboard Games.
  *
- * Phase 2 Workers:
- * 1. Drop game definitions (e.g. from docs/GAME_CATALOG.json) via `registerCatalog(...)` or
- *    `registerGameDefinition(...)`.
- * 2. Drop each bespoke interactive Play Companion module into `src/games/modules/<slug>.tsx`
- *    (or `src/games/modules/<slug>/index.tsx`) exporting `default` as `ComponentType<GameCompanionProps>`
- *    — OR call `registerGameModule(slug, Component)` directly!
- *    Any matching module in `src/games/modules/` is auto-discovered via Vite `import.meta.glob`
- *    with zero merge conflicts between workers.
+ * Game definitions are seeded from GAME_CATALOG (backed by docs/GAME_CATALOG.json
+ * via virtual:game-catalog). Interactive Play Companion modules under
+ * `src/games/modules/<slug>.tsx` (or `<slug>/index.tsx`) are code-split via
+ * lazy `import.meta.glob` and cached once per canonical slug with `React.lazy`.
  */
 
 const definitionMap = new Map<string, GameDefinition>();
-const moduleMap = new Map<string, ComponentType<GameCompanionProps>>();
+const lazyModuleMap = new Map<string, ComponentType<GameCompanionProps>>();
 
 export function registerGameDefinition(def: GameDefinition): void {
   definitionMap.set(def.id, def);
 }
 
-export function registerCatalog(definitions: GameDefinition[], clearDemo = true): void {
-  if (clearDemo) {
+export function registerCatalog(definitions: GameDefinition[], clearExisting = true): void {
+  if (clearExisting) {
     definitionMap.clear();
   }
   definitions.forEach((def) => definitionMap.set(def.id, def));
@@ -40,7 +34,7 @@ export function registerGameModule(
   slug: string,
   Component: ComponentType<GameCompanionProps>
 ): void {
-  moduleMap.set(slug, Component);
+  lazyModuleMap.set(canonicalizeGameSlug(slug), Component);
 }
 
 export function registerGame(
@@ -49,59 +43,49 @@ export function registerGame(
 ): void {
   definitionMap.set(def.id, def);
   if (Component) {
-    moduleMap.set(def.id, Component);
+    lazyModuleMap.set(canonicalizeGameSlug(def.id), Component);
   }
 }
 
-// Seed Phase 1 demo catalog & companions so the app builds and runs immediately.
-DEMO_GAME_DEFINITIONS.forEach((def) => definitionMap.set(def.id, def));
-moduleMap.set('blank-slate', DemoBlankSlate);
-moduleMap.set('wavelength', DemoWavelength);
-moduleMap.set('just-one', DemoJustOne);
+// Seed catalog definitions directly from the single-source GAME_CATALOG.
+GAME_CATALOG.forEach((def) => definitionMap.set(def.id, def));
 
-// Auto-discover any Phase 2 catalog override placed at src/games/catalog.ts
-const catalogGlob = import.meta.glob<{ GAME_CATALOG?: GameDefinition[]; default?: GameDefinition[] }>(
-  './catalog.ts',
-  { eager: true }
-);
-Object.values(catalogGlob).forEach((mod) => {
-  const list = mod.GAME_CATALOG ?? mod.default;
-  if (Array.isArray(list) && list.length > 0) {
-    registerCatalog(list, true);
-  }
-});
+const moduleLoaders = import.meta.glob<{ default?: ComponentType<GameCompanionProps> }>([
+  './modules/*.tsx',
+  './modules/*/index.tsx',
+]);
 
-// Map legacy module filenames & slugs to their current family-friendly catalog slugs
-const MODULE_FILENAME_TO_SLUG: Record<string, string> = {
-  medium: 'word-bridges',
-  'phantom-ink': 'invisible-ink',
-  'wanna-bet': 'prove-it',
-  'wits-and-wagers': 'wits-and-ventures',
-};
-
-// Auto-discover Phase 2 bespoke game modules in src/games/modules/<slug>.tsx or src/games/modules/<slug>/index.tsx
-const moduleGlob = import.meta.glob<{ default?: ComponentType<GameCompanionProps> }>(
-  ['./modules/*.tsx', './modules/*/index.tsx'],
-  { eager: true }
-);
-
-// Two-pass registration: legacy filenames act only as fallback so canonical filenames always win
-Object.entries(moduleGlob).forEach(([path, mod]) => {
-  if (!mod.default) return;
-  const match = path.match(/\.\/modules\/([^/]+?)(?:\/index)?\.tsx$/);
-  if (match && match[1] && MODULE_FILENAME_TO_SLUG[match[1]]) {
-    const canonicalSlug = MODULE_FILENAME_TO_SLUG[match[1]];
-    if (!moduleMap.has(canonicalSlug)) {
-      moduleMap.set(canonicalSlug, mod.default);
+function createLazyGameComponent(
+  canonicalSlug: string,
+  loader: () => Promise<{ default?: ComponentType<GameCompanionProps> }>
+): ComponentType<GameCompanionProps> {
+  return lazy(async () => {
+    const mod = await loader();
+    if (!mod.default) {
+      throw new Error(`Game module "${canonicalSlug}" does not export a default component.`);
     }
+    return { default: mod.default };
+  });
+}
+
+// Two-pass registration: legacy filenames act only as fallback so canonical filenames always win.
+Object.entries(moduleLoaders).forEach(([path, loader]) => {
+  const match = path.match(/\.\/modules\/([^/]+?)(?:\/index)?\.tsx$/);
+  if (!match?.[1]) return;
+  const rawSlug = match[1];
+  const canonicalSlug = canonicalizeGameSlug(rawSlug);
+  if (canonicalSlug !== rawSlug && !lazyModuleMap.has(canonicalSlug)) {
+    lazyModuleMap.set(canonicalSlug, createLazyGameComponent(canonicalSlug, loader));
   }
 });
 
-Object.entries(moduleGlob).forEach(([path, mod]) => {
-  if (!mod.default) return;
+Object.entries(moduleLoaders).forEach(([path, loader]) => {
   const match = path.match(/\.\/modules\/([^/]+?)(?:\/index)?\.tsx$/);
-  if (match && match[1] && !MODULE_FILENAME_TO_SLUG[match[1]]) {
-    moduleMap.set(match[1], mod.default);
+  if (!match?.[1]) return;
+  const rawSlug = match[1];
+  const canonicalSlug = canonicalizeGameSlug(rawSlug);
+  if (canonicalSlug === rawSlug) {
+    lazyModuleMap.set(canonicalSlug, createLazyGameComponent(canonicalSlug, loader));
   }
 });
 
@@ -121,16 +105,16 @@ export function getAllGames(): GameRegistryEntry[] {
     .sort((a, b) => compareGameTitles(a.title, b.title))
     .map((definition) => ({
       definition,
-      Component: moduleMap.get(definition.id),
+      Component: lazyModuleMap.get(definition.id),
     }));
 }
 
 export function getGameBySlug(slug: string): GameRegistryEntry | undefined {
-  const canonicalSlug = MODULE_FILENAME_TO_SLUG[slug] ?? slug;
+  const canonicalSlug = canonicalizeGameSlug(slug);
   const definition = definitionMap.get(canonicalSlug);
   if (!definition) return undefined;
   return {
     definition,
-    Component: moduleMap.get(canonicalSlug),
+    Component: lazyModuleMap.get(canonicalSlug),
   };
 }

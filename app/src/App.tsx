@@ -11,7 +11,8 @@ import { PartyToolkit } from './components/PartyToolkit';
 import { HallOfFameModal } from './components/HallOfFameModal';
 import { RoomModal } from './components/RoomModal';
 import { getAllGames, getGameBySlug } from './games/registry';
-import { normalizeRoomCode } from './sync/transport';
+import { canonicalizeGameSlug } from './games/slugs';
+import { MQTT_BROKERS, normalizeRoomCode } from './sync/transport';
 import {
   getGameTheme,
   getGameThemeCssVars,
@@ -23,17 +24,9 @@ interface ParsedRoute {
   tab: WorkspaceTab;
 }
 
-const SLUG_ALIASES: Record<string, string> = {
-  medium: 'word-bridges',
-  'phantom-ink': 'invisible-ink',
-};
-
 function resolveGameEntry(slug: string | null) {
   if (!slug) return undefined;
-  return (
-    getGameBySlug(slug) ??
-    (SLUG_ALIASES[slug] ? getGameBySlug(SLUG_ALIASES[slug]) : undefined)
-  );
+  return getGameBySlug(canonicalizeGameSlug(slug));
 }
 
 function parseRouteFromLocation(): ParsedRoute {
@@ -65,6 +58,7 @@ function AppShell() {
   const { setHallOfFameOpen } = useLeaderboard();
   const {
     setPendingJoinCode,
+    setPendingBrokerIndex,
     setRoomModalOpen,
     notifyHostRouteGame,
     registerHostGameFollower,
@@ -75,7 +69,7 @@ function AppShell() {
   const routeSlugRef = useRef<string | null>(route.slug);
   routeSlugRef.current = route.slug;
 
-  // Detect ?room=CODE on initial load and open Join modal pre-filled
+  // Detect ?room=CODE&b=INDEX on initial load and open Join modal pre-filled
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const rawCode = params.get('room');
@@ -83,10 +77,23 @@ function AppShell() {
       const clean = normalizeRoomCode(rawCode);
       if (clean.length === 4) {
         setPendingJoinCode(clean);
+        const rawBroker = params.get('b');
+        const parsedBroker = rawBroker !== null ? Number.parseInt(rawBroker, 10) : NaN;
+        if (
+          rawBroker !== null &&
+          /^\d+$/.test(rawBroker.trim()) &&
+          Number.isInteger(parsedBroker) &&
+          parsedBroker >= 0 &&
+          parsedBroker < MQTT_BROKERS.length
+        ) {
+          setPendingBrokerIndex(parsedBroker);
+        } else {
+          setPendingBrokerIndex(null);
+        }
         setRoomModalOpen(true);
       }
     }
-  }, [setPendingJoinCode, setRoomModalOpen]);
+  }, [setPendingJoinCode, setPendingBrokerIndex, setRoomModalOpen]);
 
   useEffect(() => {
     const onRouteChange = () => {
@@ -218,7 +225,7 @@ function AppShell() {
 
       {/* Warm Tabletop Footer */}
       <footer
-        className="mt-10 border-t backdrop-blur-sm"
+        className="mt-10 border-t backdrop-blur-sm pb-[env(safe-area-inset-bottom)]"
         style={
           activeTheme
             ? {

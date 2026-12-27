@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -33,8 +33,9 @@ import {
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import { useLeaderboard } from '../../context/LeaderboardContext';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { playChime, playClick, playTick } from '../../utils/audio';
 import { getMarkerColor, MARKER_COLORS } from '../../utils/colors';
 import {
   TELESTRATIONS_DECK_META,
@@ -137,12 +138,7 @@ interface TelestrationsPublicState {
   coopRoundHistory: CoopRoundRecord[];
   coopQuickTally: CoopQuickTally;
   coopUseQuickTally: boolean;
-  timer: {
-    running: boolean;
-    endAtMs: number | null;
-    remainingSeconds: number;
-    finished: boolean;
-  };
+  timer: SyncedTimerSnapshot;
   dieValue: number | null;
   cardWords: TelestrationsPrompt[];
   revealEntries:
@@ -319,15 +315,15 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
   const [relayStepIdx, setRelayStepIdx] = useState(0);
   const [roundNumber, setRoundNumber] = useState(1);
 
-  const [drawSec, setDrawSec] = useState(60);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerFinished, setTimerFinished] = useState(false);
-  const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
+  const timer = useSyncedTimer({
+    initialSeconds: 60,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.timer,
+    clockOffsetMs: sync.clockOffsetMs,
+  });
 
-  const [guestNowMs, setGuestNowMs] = useState<number>(() => Date.now());
   const [myPromptVisible, setMyPromptVisible] = useState<boolean>(true);
-  const prevGuestTimerFinishedRef = useRef<boolean>(false);
-  const lastHostTickSecRef = useRef<number>(60);
 
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost || sync.members.length === 0) return;
@@ -351,49 +347,6 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
   }, [sync.isLiveRoom, sync.isHost, sync.members, players]);
 
   useEffect(() => {
-    if (!timerRunning || sync.isGuest || timerEndAtMs === null) return;
-    lastHostTickSecRef.current = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
-
-    const syncClock = () => {
-      const remaining = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
-      if (remaining <= 0) {
-        setDrawSec(0);
-        setTimerRunning(false);
-        setTimerFinished(true);
-        setTimerEndAtMs(null);
-        if (lastHostTickSecRef.current > 0) {
-          lastHostTickSecRef.current = 0;
-          playBuzzer(soundEnabled);
-        }
-        return;
-      }
-      if (remaining !== lastHostTickSecRef.current) {
-        lastHostTickSecRef.current = remaining;
-        setDrawSec(remaining);
-        if (remaining <= 5) playTick(true, soundEnabled);
-        else if (remaining <= 10) playTick(false, soundEnabled);
-      }
-    };
-
-    const id = window.setInterval(syncClock, 200);
-    const onVis = () => {
-      if (document.visibilityState === 'visible') syncClock();
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      window.clearInterval(id);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, [timerRunning, timerEndAtMs, sync.isGuest, soundEnabled]);
-
-  useEffect(() => {
-    if (!sync.isGuest || !sync.publicState?.timer.running) return;
-    setGuestNowMs(Date.now());
-    const id = window.setInterval(() => setGuestNowMs(Date.now()), 250);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, sync.publicState?.timer.running, sync.publicState?.timer.endAtMs]);
-
-  useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     const isReveal = circlePhase === 'reveal';
     const isEvenGroup = circlePlayers.length % 2 === 0;
@@ -410,12 +363,7 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
       coopRoundHistory,
       coopQuickTally,
       coopUseQuickTally,
-      timer: {
-        running: timerRunning,
-        endAtMs: timerEndAtMs,
-        remainingSeconds: drawSec,
-        finished: timerFinished,
-      },
+      timer: timer.snapshot,
       dieValue,
       cardWords,
       revealEntries: isReveal
@@ -459,38 +407,24 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
     coopRoundHistory,
     coopQuickTally,
     coopUseQuickTally,
-    timerRunning,
-    timerEndAtMs,
-    drawSec,
-    timerFinished,
+    timer.snapshot,
     dieValue,
     cardWords,
   ]);
 
-  const startDrawTimer = (fromSec = drawSec) => {
-    const startFrom = fromSec <= 0 ? 60 : fromSec;
-    setDrawSec(startFrom);
-    setTimerFinished(false);
-    setTimerRunning(true);
-    setTimerEndAtMs(Date.now() + startFrom * 1000);
-    playChime(soundEnabled);
+  const startDrawTimer = (fromSec = timer.remainingSeconds) => {
+    timer.start(fromSec <= 0 ? 60 : undefined);
   };
 
   const pauseDrawTimer = () => {
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
+    timer.pause();
   };
 
   const resetDrawTimer = (autoStart = false) => {
-    setDrawSec(60);
-    setTimerFinished(false);
     if (autoStart) {
-      setTimerRunning(true);
-      setTimerEndAtMs(Date.now() + 60 * 1000);
-      playChime(soundEnabled);
+      timer.setDuration(60, true);
     } else {
-      setTimerRunning(false);
-      setTimerEndAtMs(null);
+      timer.reset(60);
     }
   };
 
@@ -858,28 +792,9 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
 
   const coopRank = getTelestrationsCoopRank(coopLiveStats.integrityPct);
 
-  const viewDrawSec = useMemo(() => {
-    if (!sync.isGuest) return drawSec;
-    const t = ps?.timer;
-    if (!t) return 60;
-    if (t.running && t.endAtMs) {
-      return Math.max(0, Math.ceil((t.endAtMs - guestNowMs) / 1000));
-    }
-    return t.remainingSeconds;
-  }, [sync.isGuest, drawSec, ps?.timer, guestNowMs]);
-
-  const viewTimerRunning = sync.isGuest ? Boolean(ps?.timer.running && viewDrawSec > 0) : timerRunning;
-  const viewTimerFinished = sync.isGuest
-    ? Boolean(ps?.timer.finished || (ps?.timer.running && viewDrawSec === 0))
-    : timerFinished;
-
-  useEffect(() => {
-    if (!sync.isGuest) return;
-    if (viewTimerFinished && !prevGuestTimerFinishedRef.current) {
-      playBuzzer(soundEnabled);
-    }
-    prevGuestTimerFinishedRef.current = viewTimerFinished;
-  }, [sync.isGuest, viewTimerFinished, soundEnabled]);
+  const viewDrawSec = timer.remainingSeconds;
+  const viewTimerRunning = timer.running;
+  const viewTimerFinished = timer.finished;
 
   const relaySteps = useMemo(() => buildCircleSteps(viewPlayerCount), [viewPlayerCount]);
   const currentStep = relaySteps[viewRelayStepIdx];
@@ -905,14 +820,14 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
 
       {sync.isHost && (
         <div className="flex items-center gap-1.5">
-          {!timerRunning ? (
+          {!timer.running ? (
             <PrimaryButton
               size="sm"
               tone="amber"
-              onClick={() => startDrawTimer(drawSec)}
+              onClick={() => startDrawTimer(timer.remainingSeconds)}
               icon={<Play className="w-3.5 h-3.5 fill-current" />}
             >
-              {drawSec < 60 && drawSec > 0 ? 'Resume' : 'Start 60s'}
+              {timer.remainingSeconds < 60 && timer.remainingSeconds > 0 ? 'Resume' : 'Start 60s'}
             </PrimaryButton>
           ) : (
             <PrimaryButton
@@ -924,7 +839,14 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
               Pause
             </PrimaryButton>
           )}
-          <SecondaryButton size="sm" onClick={() => resetDrawTimer(false)} icon={<RotateCcw className="w-3.5 h-3.5" />}>
+          <SecondaryButton
+            size="sm"
+            onClick={() => {
+              resetDrawTimer(false);
+              playClick(soundEnabled);
+            }}
+            icon={<RotateCcw className="w-3.5 h-3.5" />}
+          >
             60s
           </SecondaryButton>
         </div>

@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { GameDefinition, RulePeekSection } from '../types/game';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { getGameTheme, getGameThemeCssVars } from '../utils/gameThemes';
 import {
   CanonicalScoringTableView,
@@ -23,7 +24,7 @@ import {
   renderBoldLeadIn,
 } from './rules/RulebookChrome';
 import { WhiteboardExampleCard } from './rules/RuleVignettes';
-import { renderInlineMarkdown } from './RulesView';
+import { renderInlineMarkdown } from '../utils/markdown';
 
 interface QuickRulesSheetProps {
   open: boolean;
@@ -53,23 +54,15 @@ export function QuickRulesSheet({
   onOpenFullRules,
 }: QuickRulesSheetProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
   const theme = getGameTheme(game.id);
   const themeVars = getGameThemeCssVars(game.id);
 
-  useEffect(() => {
-    if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open, onClose]);
+  useModalBehavior({
+    open,
+    onClose,
+    containerRef: sheetRef,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -140,6 +133,7 @@ export function QuickRulesSheet({
 
       {/* Slide-Over Sheet (Bottom sheet on mobile, right drawer on sm+) */}
       <div
+        ref={sheetRef}
         className="relative z-10 w-full sm:max-w-lg max-h-[88vh] sm:max-h-none sm:h-full rounded-t-3xl sm:rounded-none sm:rounded-l-3xl border-t-2 sm:border-t-0 sm:border-l-2 bg-[#FBF6EC] shadow-2xl flex flex-col overflow-hidden animate-pop-in"
         style={{ borderColor: theme.border }}
       >
@@ -530,7 +524,7 @@ export function QuickRulesSheet({
 
         {/* Sticky Sheet Footer */}
         <footer
-          className="shrink-0 px-4 py-3 border-t bg-[#FFFDF9] flex items-center gap-2"
+          className="shrink-0 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3 border-t bg-[#FFFDF9] flex items-center gap-2"
           style={{ borderColor: theme.border }}
         >
           {onOpenFullRules && (

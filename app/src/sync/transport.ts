@@ -1,4 +1,4 @@
-import mqtt, { type MqttClient } from 'mqtt';
+import type { IClientOptions, MqttClient } from 'mqtt';
 import type { ConnectionStatus } from '../types/room';
 
 export const MQTT_BROKERS = [
@@ -7,6 +7,20 @@ export const MQTT_BROKERS = [
 ] as const;
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const FAILOVER_WATCHDOG_MS = 7000;
+
+type MqttModule = typeof import('mqtt');
+let mqttModulePromise: Promise<MqttModule> | null = null;
+
+function loadMqtt(): Promise<MqttModule> {
+  if (!mqttModulePromise) {
+    mqttModulePromise = import('mqtt').then((mod) => {
+      const resolved = (mod as MqttModule & { default?: MqttModule }).default ?? mod;
+      return resolved;
+    });
+  }
+  return mqttModulePromise;
+}
 
 export function generateRoomCode(): string {
   let code = '';
@@ -40,7 +54,8 @@ export function getRoomTopics(roomCode: string) {
   return {
     state: `mightboard/v1/${code}/state`,
     action: `mightboard/v1/${code}/act`,
-    privateFor: (memberId: string) => `mightboard/v1/${code}/p/${memberId}`,
+    privateFor: (privateToken: string) =>
+      `mightboard/v1/${code}/p/${privateToken}`,
   };
 }
 
@@ -50,28 +65,52 @@ interface LocalBroadcastMessage {
   payload: string;
 }
 
+export interface RoomWillOptions {
+  topic: string;
+  payload: string;
+  qos?: 0 | 1 | 2;
+  retain?: boolean;
+}
+
 export interface RoomTransportOptions {
   roomCode: string;
   subscriptions: string[];
+  initialBrokerIdx?: number;
+  will?: RoomWillOptions;
   onMessage: (topic: string, payload: string) => void;
-  onStatus: (status: ConnectionStatus, brokerName?: string, error?: string) => void;
+  onStatus: (
+    status: ConnectionStatus,
+    brokerName?: string,
+    error?: string,
+    brokerIdx?: number
+  ) => void;
   onWake?: () => void;
+}
+
+function clampBrokerIdx(idx: number | undefined): number {
+  if (typeof idx !== 'number' || !Number.isFinite(idx)) return 0;
+  const intIdx = Math.trunc(idx);
+  if (intIdx < 0 || intIdx >= MQTT_BROKERS.length) return 0;
+  return intIdx;
 }
 
 /**
  * Dual-layer room transport:
- * 1. Public WSS MQTT (EMQX primary + HiveMQ automatic failover) for cross-network phones (iOS 5G + Android Wi-Fi).
+ * 1. Public WSS MQTT (HiveMQ / EMQX with bidirectional wrap-around failover) for cross-network phones.
  * 2. BroadcastChannel mirror for instant zero-latency same-device tabs & offline local testing.
- * Includes automatic iOS Safari visibilitychange reconnect & resync hooks.
+ * Includes automatic iOS Safari visibilitychange reconnect, mid-game failover watchdog, and MQTT LWT.
  */
 export class RoomTransport {
   private readonly roomCode: string;
   private readonly subscriptions: string[];
+  private readonly initialBrokerIdx: number;
+  private readonly will?: RoomWillOptions;
   private readonly onMessage: (topic: string, payload: string) => void;
   private readonly onStatus: (
     status: ConnectionStatus,
     brokerName?: string,
-    error?: string
+    error?: string,
+    brokerIdx?: number
   ) => void;
   private readonly onWake?: () => void;
 
@@ -79,13 +118,19 @@ export class RoomTransport {
   private client: MqttClient | null = null;
   private bc: BroadcastChannel | null = null;
   private brokerIdx = 0;
+  private brokersTriedInCycle = 0;
+  private hasEverConnected = false;
   private closed = false;
-  private connectTimeoutId: number | null = null;
+  private connectGen = 0;
+  private watchdogId: number | null = null;
   private connectedBrokerName = '';
 
   constructor(opts: RoomTransportOptions) {
     this.roomCode = normalizeRoomCode(opts.roomCode);
     this.subscriptions = opts.subscriptions;
+    this.initialBrokerIdx = clampBrokerIdx(opts.initialBrokerIdx);
+    this.brokerIdx = this.initialBrokerIdx;
+    this.will = opts.will;
     this.onMessage = opts.onMessage;
     this.onStatus = opts.onStatus;
     this.onWake = opts.onWake;
@@ -93,9 +138,27 @@ export class RoomTransport {
 
   start(): void {
     this.closed = false;
+    this.brokersTriedInCycle = 0;
+    this.hasEverConnected = false;
     this.setupBroadcastChannel();
     this.setupVisibilityListener();
-    this.connectBroker(0);
+    void this.connectBroker(this.initialBrokerIdx);
+  }
+
+  reconnect(): void {
+    if (this.closed) return;
+    if (this.client?.connected) {
+      this.onStatus(
+        'connected',
+        this.connectedBrokerName,
+        undefined,
+        this.brokerIdx
+      );
+      this.onWake?.();
+      return;
+    }
+    this.brokersTriedInCycle = 0;
+    void this.connectBroker(this.brokerIdx);
   }
 
   private setupBroadcastChannel(): void {
@@ -117,12 +180,23 @@ export class RoomTransport {
 
   private handleVisibility = () => {
     if (this.closed || document.visibilityState !== 'visible') return;
-    if (this.client && !this.client.connected) {
-      this.onStatus('reconnecting', this.connectedBrokerName);
-      try {
-        this.client.reconnect();
-      } catch {
-        this.connectBroker(this.brokerIdx);
+    if (!this.client || !this.client.connected) {
+      this.brokersTriedInCycle = 0;
+      this.onStatus(
+        'reconnecting',
+        this.connectedBrokerName,
+        undefined,
+        this.brokerIdx
+      );
+      if (this.client) {
+        this.startWatchdog();
+        try {
+          this.client.reconnect();
+        } catch {
+          void this.connectBroker(this.brokerIdx);
+        }
+      } else {
+        void this.connectBroker(this.brokerIdx);
       }
     }
     this.onWake?.();
@@ -130,12 +204,23 @@ export class RoomTransport {
 
   private handleOnline = () => {
     if (this.closed) return;
-    if (this.client && !this.client.connected) {
-      this.onStatus('reconnecting', this.connectedBrokerName);
-      try {
-        this.client.reconnect();
-      } catch {
-        this.connectBroker(this.brokerIdx);
+    if (!this.client || !this.client.connected) {
+      this.brokersTriedInCycle = 0;
+      this.onStatus(
+        'reconnecting',
+        this.connectedBrokerName,
+        undefined,
+        this.brokerIdx
+      );
+      if (this.client) {
+        this.startWatchdog();
+        try {
+          this.client.reconnect();
+        } catch {
+          void this.connectBroker(this.brokerIdx);
+        }
+      } else {
+        void this.connectBroker(this.brokerIdx);
       }
     }
     this.onWake?.();
@@ -150,68 +235,126 @@ export class RoomTransport {
     }
   }
 
-  private clearConnectTimeout(): void {
-    if (this.connectTimeoutId !== null) {
-      window.clearTimeout(this.connectTimeoutId);
-      this.connectTimeoutId = null;
+  private clearWatchdog(): void {
+    if (this.watchdogId !== null) {
+      window.clearTimeout(this.watchdogId);
+      this.watchdogId = null;
     }
   }
 
-  private connectBroker(idx: number): void {
+  private startWatchdog(): void {
+    // Only start if no watchdog is currently armed; never reset on 2.5s mqtt.js 'reconnect' ticks
+    if (this.closed || this.watchdogId !== null) return;
+    const expectedGen = this.connectGen;
+    this.watchdogId = window.setTimeout(() => {
+      this.watchdogId = null;
+      if (this.closed || this.connectGen !== expectedGen) return;
+      if (this.client?.connected) return;
+
+      this.brokersTriedInCycle += 1;
+      if (this.brokersTriedInCycle < MQTT_BROKERS.length) {
+        const nextIdx = (this.brokerIdx + 1) % MQTT_BROKERS.length;
+        void this.connectBroker(nextIdx);
+      } else {
+        const currentBroker = MQTT_BROKERS[this.brokerIdx % MQTT_BROKERS.length];
+        this.onStatus(
+          'error',
+          currentBroker.name,
+          'Could not reach live sync server. Check internet connection.',
+          this.brokerIdx
+        );
+      }
+    }, FAILOVER_WATCHDOG_MS);
+  }
+
+  private teardownClient(prevClient: MqttClient | null): void {
+    if (!prevClient) return;
+    try {
+      prevClient.removeAllListeners();
+      // Graceful DISCONNECT when connected so broker failover does not trigger Host LWT
+      if (prevClient.connected) {
+        prevClient.end(false);
+      } else {
+        prevClient.end(true);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  private async connectBroker(idx: number): Promise<void> {
     if (this.closed) return;
-    this.brokerIdx = idx;
-    const broker = MQTT_BROKERS[idx % MQTT_BROKERS.length];
+    const gen = ++this.connectGen;
+    const normalizedIdx =
+      ((idx % MQTT_BROKERS.length) + MQTT_BROKERS.length) % MQTT_BROKERS.length;
+    this.brokerIdx = normalizedIdx;
+    const broker = MQTT_BROKERS[normalizedIdx];
     this.connectedBrokerName = broker.name;
 
-    this.clearConnectTimeout();
-    if (this.client) {
-      try {
-        this.client.removeAllListeners();
-        this.client.end(true);
-      } catch {
-        // ignore
-      }
-      this.client = null;
-    }
+    this.clearWatchdog();
+    const prevClient = this.client;
+    this.client = null;
+    this.teardownClient(prevClient);
 
-    this.onStatus(idx === 0 ? 'connecting' : 'reconnecting', broker.name);
+    const statusKind: ConnectionStatus =
+      !this.hasEverConnected && this.brokersTriedInCycle === 0
+        ? 'connecting'
+        : 'reconnecting';
+    this.onStatus(statusKind, broker.name, undefined, normalizedIdx);
 
-    const client = mqtt.connect(broker.url, {
-      clientId: `mightboard_${this.roomCode}_${Math.random().toString(36).slice(2, 9)}`,
-      clean: true,
-      connectTimeout: 7000,
-      reconnectPeriod: 2500,
-      keepalive: 30,
-    });
-    this.client = client;
-
-    // Failover timer if primary broker does not connect within 7s
-    this.connectTimeoutId = window.setTimeout(() => {
-      if (this.closed || client.connected) return;
-      const nextIdx = idx + 1;
-      if (nextIdx < MQTT_BROKERS.length) {
-        this.connectBroker(nextIdx);
-      } else {
+    let mqttLib: MqttModule;
+    try {
+      mqttLib = await loadMqtt();
+    } catch {
+      if (!this.closed && this.connectGen === gen) {
         this.onStatus(
           'error',
           broker.name,
-          'Could not reach live sync server. Check internet connection.'
+          'Could not load live sync transport.',
+          normalizedIdx
         );
       }
-    }, 7000);
+      return;
+    }
+
+    if (this.closed || this.connectGen !== gen) return;
+
+    const connectOpts: IClientOptions = {
+      clientId: `mightboard_${this.roomCode}_${Math.random().toString(36).slice(2, 9)}`,
+      clean: true,
+      connectTimeout: FAILOVER_WATCHDOG_MS,
+      reconnectPeriod: 2500,
+      keepalive: 30,
+    };
+    if (this.will) {
+      connectOpts.will = {
+        topic: this.will.topic,
+        payload: this.will.payload,
+        qos: this.will.qos ?? 0,
+        retain: this.will.retain ?? false,
+      };
+    }
+
+    const client = mqttLib.connect(broker.url, connectOpts);
+    this.client = client;
+
+    // Arm unified 7000ms watchdog for initial connect & subsequent mid-game drops
+    this.startWatchdog();
 
     client.on('connect', () => {
       if (this.closed || this.client !== client) return;
-      this.clearConnectTimeout();
+      this.clearWatchdog();
+      this.brokersTriedInCycle = 0;
+      this.hasEverConnected = true;
       if (this.subscriptions.length > 0) {
         client.subscribe(this.subscriptions, { qos: 0 }, () => {
           if (!this.closed && this.client === client) {
-            this.onStatus('connected', broker.name);
+            this.onStatus('connected', broker.name, undefined, normalizedIdx);
             this.onWake?.();
           }
         });
       } else {
-        this.onStatus('connected', broker.name);
+        this.onStatus('connected', broker.name, undefined, normalizedIdx);
       }
     });
 
@@ -223,18 +366,27 @@ export class RoomTransport {
 
     client.on('reconnect', () => {
       if (!this.closed && this.client === client) {
-        this.onStatus('reconnecting', broker.name);
+        this.onStatus('reconnecting', broker.name, undefined, normalizedIdx);
+        this.startWatchdog();
       }
     });
 
     client.on('offline', () => {
       if (!this.closed && this.client === client) {
-        this.onStatus('reconnecting', broker.name);
+        this.onStatus('reconnecting', broker.name, undefined, normalizedIdx);
+        this.startWatchdog();
+      }
+    });
+
+    client.on('close', () => {
+      if (!this.closed && this.client === client) {
+        this.onStatus('reconnecting', broker.name, undefined, normalizedIdx);
+        this.startWatchdog();
       }
     });
 
     client.on('error', () => {
-      // Failover timer handles initial failure; reconnect handles transient drops
+      // Unified 7s watchdog handles broker failover and terminal errors
     });
   }
 
@@ -271,7 +423,8 @@ export class RoomTransport {
 
   destroy(flush = false): void {
     this.closed = true;
-    this.clearConnectTimeout();
+    this.connectGen += 1;
+    this.clearWatchdog();
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.handleVisibility);
     }

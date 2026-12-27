@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useLeaderboard } from '../context/LeaderboardContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { getAllGames } from '../games/registry';
 import { getLeaderboardConfig } from '../utils/leaderboardConfig';
 import { getGameTheme } from '../utils/gameThemes';
@@ -47,18 +48,19 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalBehavior({
+    open: hallOfFameOpen,
+    onClose: () => setHallOfFameOpen(false),
+    containerRef: dialogRef,
+  });
 
   useEffect(() => {
     if (!hallOfFameOpen) {
       setConfirmClearAll(false);
-      return;
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setHallOfFameOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [hallOfFameOpen, setHallOfFameOpen]);
+  }, [hallOfFameOpen]);
 
   const gameLookup = useMemo(() => {
     const map = new Map<string, { title: string; accentColor: string }>();
@@ -153,6 +155,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
         aria-hidden="true"
       />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Mightboard Hall of Fame"
@@ -470,7 +473,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3 bg-[#FFFDF9] border-t-2 border-[#E5D9C5] flex justify-end">
+        <div className="px-4 sm:px-6 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3 bg-[#FFFDF9] border-t-2 border-[#E5D9C5] flex justify-end">
           <button
             type="button"
             onClick={() => setHallOfFameOpen(false)}

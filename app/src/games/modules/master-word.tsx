@@ -39,7 +39,8 @@ import {
 import { TimerWidget, formatTimerClock } from '../../components/TimerWidget';
 import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
+import { playBuzzer, playChime, playClick } from '../../utils/audio';
 import {
   MASTER_WORD_ENTRIES,
   getMasterWordRank,
@@ -75,14 +76,6 @@ type GameOutcome =
   | { status: 'won'; roundSolved: number; winningGuess: string }
   | { status: 'lost'; reason: 'out-of-solutions' | 'out-of-rounds' | 'clue-trap' };
 
-interface SyncedInlineTimer {
-  running: boolean;
-  endAtMs: number | null;
-  remainingSeconds: number;
-  totalSeconds: number;
-  finished: boolean;
-}
-
 interface MasterWordPublicState {
   hint: string;
   tier: MasterWordTier;
@@ -99,7 +92,7 @@ interface MasterWordPublicState {
   revealedSecretWord: string | null;
   wordIndex: number;
   deckLength: number;
-  timer: SyncedInlineTimer;
+  timer: SyncedTimerSnapshot;
 }
 
 type MasterWordPrivateState =
@@ -128,16 +121,6 @@ function createInitialRows(): RoundRowState[] {
     clues: [],
     hotCount: null,
   }));
-}
-
-function createInitialTimer(durationSeconds = ROUND_TIMER_SECONDS): SyncedInlineTimer {
-  return {
-    running: false,
-    endAtMs: null,
-    remainingSeconds: durationSeconds,
-    totalSeconds: durationSeconds,
-    finished: false,
-  };
 }
 
 const MasterWordCompanion: React.FC<GameCompanionProps> = ({
@@ -181,12 +164,12 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   const [outcome, setOutcome] = useState<GameOutcome>({ status: 'playing' });
 
   // Synchronized 90s timer for Live Table mode
-  const [liveTimer, setLiveTimer] = useState<SyncedInlineTimer>(() => createInitialTimer());
-  const [guestDisplaySeconds, setGuestDisplaySeconds] = useState<number>(ROUND_TIMER_SECONDS);
-  const guestTimerAnchorRef = useRef<{ remaining: number; receivedAt: number; running: boolean }>({
-    remaining: ROUND_TIMER_SECONDS,
-    receivedAt: Date.now(),
-    running: false,
+  const timer = useSyncedTimer({
+    initialSeconds: ROUND_TIMER_SECONDS,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.timer,
+    clockOffsetMs: sync.clockOffsetMs,
   });
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
@@ -210,64 +193,6 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
       setGuideMemberId(effectiveLiveGuide.id);
     }
   }, [sync.isLiveRoom, sync.isHost, effectiveLiveGuide, guideMemberId]);
-
-  // Host inline synced timer tick
-  useEffect(() => {
-    if (!sync.isLiveRoom || !sync.isHost || !liveTimer.running || !liveTimer.endAtMs) return;
-    const endAt = liveTimer.endAtMs;
-    let lastSec = liveTimer.remainingSeconds;
-    const id = window.setInterval(() => {
-      const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      if (rem <= 0) {
-        window.clearInterval(id);
-        setLiveTimer((prev) =>
-          prev.running
-            ? { ...prev, running: false, endAtMs: null, remainingSeconds: 0, finished: true }
-            : prev
-        );
-        if (lastSec > 0) {
-          lastSec = 0;
-          playBuzzer(soundRef.current);
-        }
-        return;
-      }
-      if (rem !== lastSec) {
-        lastSec = rem;
-        setLiveTimer((prev) =>
-          prev.running && prev.remainingSeconds !== rem ? { ...prev, remainingSeconds: rem } : prev
-        );
-        if (rem <= 5) playTick(true, soundRef.current);
-        else if (rem <= 10) playTick(false, soundRef.current);
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [sync.isLiveRoom, sync.isHost, liveTimer.running, liveTimer.endAtMs]);
-
-  // Guest synced timer anchor & local tick
-  useEffect(() => {
-    if (!sync.isGuest || !sync.publicState?.timer) return;
-    const t = sync.publicState.timer;
-    guestTimerAnchorRef.current = {
-      remaining: t.remainingSeconds,
-      receivedAt: Date.now(),
-      running: t.running,
-    };
-    setGuestDisplaySeconds(t.remainingSeconds);
-
-    if (!t.running) return;
-    const id = window.setInterval(() => {
-      const anchor = guestTimerAnchorRef.current;
-      if (!anchor.running) return;
-      const elapsed = Math.floor((Date.now() - anchor.receivedAt) / 1000);
-      setGuestDisplaySeconds(Math.max(0, anchor.remaining - elapsed));
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [
-    sync.isGuest,
-    sync.publicState?.timer?.running,
-    sync.publicState?.timer?.remainingSeconds,
-    sync.publicState?.timer?.endAtMs,
-  ]);
 
   const applyAddClue = useCallback((roundNum: number, text: string) => {
     const cleaned = text.trim();
@@ -379,20 +304,10 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
       if (type === 'set-hot-count' && typeof data.round === 'number' && typeof data.count === 'number') {
         applySetHotCount(data.round, data.count);
       } else if (type === 'timer-toggle') {
-        if (liveTimer.running) {
-          setLiveTimer((prev) => ({ ...prev, running: false, endAtMs: null }));
-          playClick(soundRef.current);
+        if (timer.running) {
+          timer.pause();
         } else {
-          const startFrom =
-            liveTimer.remainingSeconds > 0 ? liveTimer.remainingSeconds : liveTimer.totalSeconds;
-          setLiveTimer((prev) => ({
-            ...prev,
-            running: true,
-            finished: false,
-            remainingSeconds: startFrom,
-            endAtMs: Date.now() + startFrom * 1000,
-          }));
-          playChime(soundRef.current);
+          timer.start();
         }
       } else if (type === 'timer-reset') {
         const secs =
@@ -400,7 +315,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
         if (data.durationSeconds === 60 || data.durationSeconds === 90) {
           setTimerPresetSec(data.durationSeconds);
         }
-        setLiveTimer(createInitialTimer(secs));
+        timer.reset(secs);
         playClick(soundRef.current);
       } else if (type === 'use-joker') {
         if (data.reset) {
@@ -436,9 +351,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     applySetHotCount,
     applySubmitSolution,
     timerPresetSec,
-    liveTimer.running,
-    liveTimer.remainingSeconds,
-    liveTimer.totalSeconds,
+    timer,
   ]);
 
   // Host publishes strictly isolated publicState + privateByMemberId
@@ -461,7 +374,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
       revealedSecretWord: outcome.status !== 'playing' ? currentWord.word : null,
       wordIndex: deckIndex,
       deckLength: deck.length,
-      timer: liveTimer,
+      timer: timer.snapshot,
     };
 
     const privateMap: Record<string, MasterWordPrivateState | null> = {};
@@ -495,7 +408,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     outcome,
     deckIndex,
     deck.length,
-    liveTimer,
+    timer.snapshot,
   ]);
 
   // Unified view values
@@ -524,10 +437,8 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
       ? sync.publicState?.guideName ?? 'Guide'
       : effectiveLiveGuide?.name ?? 'Guide'
     : guidePlayer?.name ?? 'Guide';
-  const viewTimer = sync.isGuest
-    ? sync.publicState?.timer ?? createInitialTimer()
-    : liveTimer;
-  const viewTimerSeconds = sync.isGuest ? guestDisplaySeconds : liveTimer.remainingSeconds;
+  const viewTimer = timer.snapshot;
+  const viewTimerSeconds = timer.remainingSeconds;
 
   const solutionsRemaining = Math.max(0, MAX_SOLUTIONS - viewSolutions.length);
   const isPlaying = viewOutcome.status === 'playing';
@@ -567,7 +478,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
     setSolutions([]);
     setOutcome({ status: 'playing' });
     setSavedToLeaderboard(false);
-    setLiveTimer(createInitialTimer(timerPresetSec));
+    timer.reset(timerPresetSec);
     setWizardStep(0);
   };
 
@@ -629,20 +540,10 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
       }
       return;
     }
-    if (liveTimer.running) {
-      setLiveTimer((prev) => ({ ...prev, running: false, endAtMs: null }));
-      playClick(soundEnabled);
+    if (timer.running) {
+      timer.pause();
     } else {
-      const startFrom =
-        liveTimer.remainingSeconds > 0 ? liveTimer.remainingSeconds : liveTimer.totalSeconds;
-      setLiveTimer((prev) => ({
-        ...prev,
-        running: true,
-        finished: false,
-        remainingSeconds: startFrom,
-        endAtMs: Date.now() + startFrom * 1000,
-      }));
-      playChime(soundEnabled);
+      timer.start();
     }
   };
 
@@ -656,7 +557,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
       }
       return;
     }
-    setLiveTimer(createInitialTimer(secs));
+    timer.reset(secs);
     playClick(soundEnabled);
   };
 

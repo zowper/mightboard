@@ -28,8 +28,9 @@ import {
 } from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import { getMarkerColor } from '../../utils/colors';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { playChime, playClick, playTick } from '../../utils/audio';
 import {
   BOGGLE_ORIENTATION_UNDERLINE_LETTERS,
   BOGGLE_SCORE_TIERS,
@@ -42,22 +43,13 @@ import {
   type BoggleTile,
 } from '../data/boggle';
 
-interface SyncedBoggleClock {
-  running: boolean;
-  endAtMs: number | null;
-  remainingSeconds: number;
-  totalSeconds: number;
-  finished: boolean;
-  syncedAtMs: number;
-}
-
 interface BogglePublicState {
   boardSize: BoggleBoardSize;
   tiles: BoggleTile[];
   shaking: boolean;
   roundNumber: number;
   randomCubeTilt: boolean;
-  timer: SyncedBoggleClock;
+  timer: SyncedTimerSnapshot;
   sessionScores: Record<string, Record<number, number>>;
   activeChallenge: BoggleBonusChallenge | null;
 }
@@ -96,15 +88,14 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
   const [localQuarterTurns, setLocalQuarterTurns] = useState<0 | 1 | 2 | 3>(0);
   const [viewStep, setViewStep] = useState<'play' | 'score'>('play');
 
-  const [timerTotal, setTimerTotal] = useState(180);
-  const [timerRemaining, setTimerRemaining] = useState(180);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerFinished, setTimerFinished] = useState(false);
-  const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
-
-  const [guestRemaining, setGuestRemaining] = useState(180);
-  const [guestFinished, setGuestFinished] = useState(false);
-  const guestLocalEndRef = useRef<number | null>(null);
+  const timer = useSyncedTimer({
+    initialSeconds: 180,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.timer,
+    clockOffsetMs: sync.clockOffsetMs,
+    onExpire: () => setViewStep('score'),
+  });
 
   const [tierCounts, setTierCounts] = useState<Record<string, number>>(createEmptyTierCounts);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(() => players[0]?.id ?? '');
@@ -126,76 +117,11 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     };
   }, []);
 
-  // Host timer tick
   useEffect(() => {
-    if (!timerRunning || !timerEndAtMs) return;
-    const id = window.setInterval(() => {
-      const secs = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
-      setTimerRemaining((prev) => {
-        if (secs !== prev) {
-          if (secs === 0) playBuzzer(soundRef.current);
-          else if (secs <= 5) playTick(true, soundRef.current);
-          else if (secs <= 10) playTick(false, soundRef.current);
-        }
-        return secs;
-      });
-      if (secs <= 0) {
-        setTimerRunning(false);
-        setTimerFinished(true);
-        setTimerEndAtMs(null);
-        setViewStep('score');
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [timerRunning, timerEndAtMs]);
-
-  // Guest lockstep timer sync
-  useEffect(() => {
-    if (!sync.isGuest) return;
-    const t = sync.publicState?.timer;
-    if (!t) return;
-    if (t.running && t.endAtMs !== null) {
-      const remMs = Math.max(0, t.endAtMs - t.syncedAtMs);
-      guestLocalEndRef.current = Date.now() + remMs;
-      setGuestRemaining(Math.ceil(remMs / 1000));
-      setGuestFinished(false);
-    } else {
-      guestLocalEndRef.current = null;
-      setGuestRemaining(t.remainingSeconds);
-      setGuestFinished(t.finished);
-      if (t.finished) setViewStep('score');
+    if (sync.isGuest && timer.finished) {
+      setViewStep('score');
     }
-  }, [
-    sync.isGuest,
-    sync.publicState?.timer?.running,
-    sync.publicState?.timer?.endAtMs,
-    sync.publicState?.timer?.syncedAtMs,
-    sync.publicState?.timer?.remainingSeconds,
-    sync.publicState?.timer?.finished,
-  ]);
-
-  useEffect(() => {
-    if (!sync.isGuest || !sync.publicState?.timer?.running) return;
-    const id = window.setInterval(() => {
-      const endAt = guestLocalEndRef.current;
-      if (!endAt) return;
-      const secs = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      setGuestRemaining((prev) => {
-        if (secs !== prev) {
-          if (secs === 0) playBuzzer(soundRef.current);
-          else if (secs <= 5) playTick(true, soundRef.current);
-          else if (secs <= 10) playTick(false, soundRef.current);
-        }
-        return secs;
-      });
-      if (secs <= 0) {
-        setGuestFinished(true);
-        guestLocalEndRef.current = null;
-        setViewStep('score');
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, sync.publicState?.timer?.running]);
+  }, [sync.isGuest, timer.finished]);
 
   const syncedRound = sync.isGuest ? (sync.publicState?.roundNumber ?? 1) : roundNumber;
   const lastRoundRef = useRef<number>(syncedRound);
@@ -241,7 +167,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     });
   }, [sync, players, awardPoints, roundNumber]);
 
-  // Host publishes live public state
+  // Host publishes live public state (discrete timer transitions only — never 1 Hz!)
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.publishState({
@@ -250,14 +176,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
       shaking,
       roundNumber,
       randomCubeTilt,
-      timer: {
-        running: timerRunning,
-        endAtMs: timerEndAtMs,
-        remainingSeconds: timerRemaining,
-        totalSeconds: timerTotal,
-        finished: timerFinished,
-        syncedAtMs: Date.now(),
-      },
+      timer: timer.snapshot,
       sessionScores,
       activeChallenge: challengeEnabled ? activeChallenge : null,
     });
@@ -270,11 +189,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     shaking,
     roundNumber,
     randomCubeTilt,
-    timerRunning,
-    timerEndAtMs,
-    timerRemaining,
-    timerTotal,
-    timerFinished,
+    timer.snapshot,
     sessionScores,
     challengeEnabled,
     activeChallenge,
@@ -310,34 +225,6 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     triggerShake(nextSize);
   };
 
-  const startTimer = () => {
-    const startFrom = timerRemaining <= 0 ? timerTotal : timerRemaining;
-    setTimerFinished(false);
-    setTimerRemaining(startFrom);
-    setTimerEndAtMs(Date.now() + startFrom * 1000);
-    setTimerRunning(true);
-    playChime(soundEnabled);
-  };
-
-  const pauseTimer = () => {
-    if (timerEndAtMs) {
-      setTimerRemaining(Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000)));
-    }
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
-    playClick(soundEnabled);
-  };
-
-  const resetTimer = (nextSeconds?: number) => {
-    const dur = nextSeconds ?? timerTotal;
-    setTimerRunning(false);
-    setTimerFinished(false);
-    setTimerEndAtMs(null);
-    setTimerTotal(dur);
-    setTimerRemaining(dur);
-    playClick(soundEnabled);
-  };
-
   const handleNextRound = () => {
     setRoundNumber((r) => r + 1);
     setTierCounts(createEmptyTierCounts());
@@ -347,7 +234,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     }
     setAwardBanner(null);
     setViewStep('play');
-    resetTimer();
+    timer.reset();
     triggerShake(boardSize);
   };
 
@@ -358,7 +245,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     setChallengeClaimed(false);
     setAwardBanner(null);
     setViewStep('play');
-    resetTimer(180);
+    timer.reset(180);
     triggerShake(boardSize);
   };
 
@@ -435,10 +322,10 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
   const viewRandomTilt = sync.isGuest ? (ps?.randomCubeTilt ?? false) : randomCubeTilt;
   const viewSessionScores = sync.isGuest ? (ps?.sessionScores ?? {}) : sessionScores;
 
-  const viewTimerTotal = sync.isGuest ? (ps?.timer?.totalSeconds ?? 180) : timerTotal;
-  const viewTimerRunning = sync.isGuest ? (ps?.timer?.running ?? false) : timerRunning;
-  const viewTimerRemaining = sync.isGuest ? guestRemaining : timerRemaining;
-  const viewTimerFinished = sync.isGuest ? guestFinished : timerFinished;
+  const viewTimerTotal = timer.totalSeconds;
+  const viewTimerRunning = timer.running;
+  const viewTimerRemaining = timer.remainingSeconds;
+  const viewTimerFinished = timer.finished;
 
   const rotatedTiles = useMemo(() => {
     if (viewTilesRaw.length !== viewBoardSize * viewBoardSize) return viewTilesRaw;
@@ -490,7 +377,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
         <OptionsDisclosure
           summary={[
             viewBoardSize === 4 ? '4×4' : '5×5',
-            formatTimerClock(timerTotal),
+            formatTimerClock(timer.totalSeconds),
             randomCubeTilt ? 'Tilt On' : '',
             challengeEnabled ? 'Twist On' : '',
           ]}
@@ -509,8 +396,8 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
 
           <ChoicePills
             label="Timer Duration"
-            value={timerTotal}
-            onChange={(secs) => resetTimer(secs)}
+            value={timer.totalSeconds}
+            onChange={(secs) => timer.setDuration(secs, false)}
             accentColor={game.accentColor}
             size="sm"
             options={BOGGLE_TIMER_PRESETS.map((p) => ({
@@ -791,17 +678,17 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                   >
                     Tally Scores
                   </PrimaryButton>
-                ) : !timerRunning ? (
+                ) : !timer.running ? (
                   <PrimaryButton
                     fullWidth
                     tone="emerald"
                     size="lg"
                     icon={<Play className="w-4 h-4 fill-current" />}
-                    onClick={startTimer}
+                    onClick={() => timer.start()}
                   >
-                    {timerRemaining < timerTotal
+                    {timer.remainingSeconds < timer.totalSeconds
                       ? 'Resume Timer'
-                      : `Start ${formatTimerClock(timerTotal)} Timer`}
+                      : `Start ${formatTimerClock(timer.totalSeconds)} Timer`}
                   </PrimaryButton>
                 ) : (
                   <PrimaryButton
@@ -809,7 +696,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                     tone="amber"
                     size="lg"
                     icon={<Pause className="w-4 h-4 fill-current" />}
-                    onClick={pauseTimer}
+                    onClick={timer.pause}
                   >
                     Pause Timer
                   </PrimaryButton>
@@ -828,10 +715,10 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
 
               <div
                 className={`grid gap-2 ${
-                  !sync.isGuest && !timerRunning ? 'grid-cols-2' : 'grid-cols-1'
+                  !sync.isGuest && !timer.running ? 'grid-cols-2' : 'grid-cols-1'
                 }`}
               >
-                {!sync.isGuest && !timerRunning && (
+                {!sync.isGuest && !timer.running && (
                   <SecondaryButton
                     fullWidth
                     size="md"
@@ -860,10 +747,13 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
 
             {!sync.isGuest && !viewTimerFinished && (
               <div className="w-full flex items-center justify-between pt-1">
-                {timerRemaining < timerTotal ? (
+                {timer.remainingSeconds < timer.totalSeconds ? (
                   <button
                     type="button"
-                    onClick={() => resetTimer()}
+                    onClick={() => {
+                      timer.reset();
+                      playClick(soundEnabled);
+                    }}
                     className="text-xs font-bold text-[#525B6E] hover:text-[#1F2430] underline"
                   >
                     Reset Clock

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -29,7 +29,8 @@ import {
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
+import { playBuzzer, playChime, playClick } from '../../utils/audio';
 import {
   MINUTE_BLUEPRINTS,
   type MinuteBlueprint,
@@ -53,8 +54,7 @@ interface RoundLogEntry {
 interface MinutePublicState {
   playMode: PlayMode;
   blueprint: MinuteBlueprint;
-  secondsLeft: number;
-  timerRunning: boolean;
+  timer: SyncedTimerSnapshot;
   /** Team Showdown */
   team1Name: string;
   team2Name: string;
@@ -117,8 +117,16 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
   const [deckIdx, setDeckIdx] = useState(0);
 
   // Oversized 60s Game-Show Clock
-  const [secondsLeft, setSecondsLeft] = useState(CLOCK_SECONDS);
-  const [timerRunning, setTimerRunning] = useState(false);
+  const timer = useSyncedTimer({
+    initialSeconds: CLOCK_SECONDS,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.timer,
+    clockOffsetMs: sync.clockOffsetMs,
+    tickMode: 'urgent-only',
+    playStartChime: false,
+    onExpire: () => setTurnStep('verdict'),
+  });
 
   // Team Showdown State
   const [team1Name, setTeam1Name] = useState('Team Cobalt');
@@ -139,8 +147,6 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
   const [lastCheer, setLastCheer] = useState<{ from: string; text: string; at: number } | null>(
     null
   );
-
-  const prevSecondRef = useRef<number>(CLOCK_SECONDS);
 
   const filteredDeck = useMemo(() => {
     const byProp = deck.filter((b) => {
@@ -168,34 +174,6 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
   const coopWon = coopRung > COOP_MAX_RUNGS;
   const coopFailed = coopLives <= 0 && !coopWon;
 
-  // Countdown tick loop
-  useEffect(() => {
-    if (!timerRunning || sync.isGuest) return;
-    const interval = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          setTurnStep('verdict');
-          playBuzzer(soundEnabled);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [timerRunning, soundEnabled, sync.isGuest]);
-
-  // Urgent 10s Web Audio ticks
-  useEffect(() => {
-    if (!timerRunning || sync.isGuest) return;
-    if (secondsLeft !== prevSecondRef.current) {
-      prevSecondRef.current = secondsLeft;
-      if (secondsLeft > 0 && secondsLeft <= 10) {
-        playTick(true, soundEnabled);
-      }
-    }
-  }, [secondsLeft, timerRunning, soundEnabled, sync.isGuest]);
-
   // Host receives Guest live cheers!
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
@@ -214,8 +192,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
     sync.publishState({
       playMode,
       blueprint: currentBlueprint,
-      secondsLeft,
-      timerRunning,
+      timer: timer.snapshot,
       team1Name,
       team2Name,
       team1Score,
@@ -233,8 +210,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
     sync.publishState,
     playMode,
     currentBlueprint,
-    secondsLeft,
-    timerRunning,
+    timer.snapshot,
     team1Name,
     team2Name,
     team1Score,
@@ -249,15 +225,13 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
 
   // ==================== HOST ACTIONS ====================
   const startRoundClock = () => {
-    setSecondsLeft((s) => (s === 0 ? CLOCK_SECONDS : s));
-    setTimerRunning(true);
+    timer.start();
     setTurnStep('clock');
     playClick(soundEnabled);
   };
 
   const resetClock = () => {
-    setTimerRunning(false);
-    setSecondsLeft(CLOCK_SECONDS);
+    timer.reset(CLOCK_SECONDS);
     playClick(soundEnabled);
   };
 
@@ -272,8 +246,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
 
   const nextBlueprint = () => {
     advanceDeck();
-    setTimerRunning(false);
-    setSecondsLeft(CLOCK_SECONDS);
+    timer.reset(CLOCK_SECONDS);
     setTurnStep('ready');
     playClick(soundEnabled);
   };
@@ -281,14 +254,13 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
   const reshuffleAll = () => {
     setDeck(shuffleBlueprints(MINUTE_BLUEPRINTS));
     setDeckIdx(0);
-    setTimerRunning(false);
-    setSecondsLeft(CLOCK_SECONDS);
+    timer.reset(CLOCK_SECONDS);
     setTurnStep('ready');
     playChime(soundEnabled);
   };
 
   const recordTeamResult = (winner: 1 | 2 | 'none') => {
-    setTimerRunning(false);
+    timer.reset(CLOCK_SECONDS);
     const pts = doubleStakes ? 2 : 1;
     if (winner === 1) {
       setTeam1Score((s) => s + pts);
@@ -332,12 +304,11 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
 
     setActiveTeam((t) => (t === 1 ? 2 : 1));
     advanceDeck();
-    setSecondsLeft(CLOCK_SECONDS);
     setTurnStep('ready');
   };
 
   const recordCoopResult = (cleared: boolean, advanceCardOnFail = false) => {
-    setTimerRunning(false);
+    timer.reset(CLOCK_SECONDS);
     if (cleared) {
       const nextRung = coopRung + 1;
       setCoopRung(nextRung);
@@ -352,7 +323,6 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
         ...prev,
       ]);
       advanceDeck();
-      setSecondsLeft(CLOCK_SECONDS);
       playChime(soundEnabled);
     } else {
       const nextLives = Math.max(0, coopLives - 1);
@@ -370,15 +340,13 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
       if (advanceCardOnFail) {
         advanceDeck();
       }
-      setSecondsLeft(CLOCK_SECONDS);
       playBuzzer(soundEnabled);
     }
     setTurnStep('ready');
   };
 
   const resetCurrentMode = () => {
-    setTimerRunning(false);
-    setSecondsLeft(CLOCK_SECONDS);
+    timer.reset(CLOCK_SECONDS);
     setTurnStep('ready');
     if (playMode === 'teams') {
       setTeam1Score(0);
@@ -524,7 +492,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
         {/* Synced 60s Clock */}
         <StageCard padding="compact" accentColor={game.accentColor}>
           <div className="text-center space-y-3">
-            {renderClockGauge(pub.secondsLeft, pub.timerRunning, true)}
+            {renderClockGauge(timer.remainingSeconds, timer.running, true)}
             <div className="flex flex-wrap justify-center gap-1.5 pt-1">
               {['🔥 YOU GOT THIS!', '👏 NICE!', '⚡ FASTER!'].map((cheer) => (
                 <button
@@ -667,7 +635,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
         onBack={
           turnStep === 'clock'
             ? () => {
-                setTimerRunning(false);
+                timer.pause();
                 setTurnStep('ready');
               }
             : turnStep === 'verdict'
@@ -864,16 +832,19 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
             <div className="w-full space-y-2.5">
               <div className="flex items-center gap-2">
                 <SecondaryButton
-                  variant={timerRunning ? 'warm' : 'outline'}
+                  variant={timer.running ? 'warm' : 'outline'}
                   className="flex-1"
-                  icon={timerRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                  icon={timer.running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                   onClick={() => {
-                    if (secondsLeft === 0) setSecondsLeft(CLOCK_SECONDS);
-                    setTimerRunning((r) => !r);
-                    playClick(soundEnabled);
+                    if (timer.running) {
+                      timer.pause();
+                    } else {
+                      timer.start();
+                      playClick(soundEnabled);
+                    }
                   }}
                 >
-                  {timerRunning ? 'Pause' : secondsLeft === CLOCK_SECONDS ? 'Start' : 'Resume'}
+                  {timer.running ? 'Pause' : timer.remainingSeconds === CLOCK_SECONDS ? 'Start' : 'Resume'}
                 </SecondaryButton>
                 <SecondaryButton
                   variant="outline"
@@ -889,7 +860,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
                 fullWidth
                 icon={<CheckCircle2 className="w-5 h-5" />}
                 onClick={() => {
-                  setTimerRunning(false);
+                  timer.pause();
                   setTurnStep('verdict');
                   playClick(soundEnabled);
                 }}
@@ -900,7 +871,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
           }
         >
           <div className="space-y-3 py-2">
-            {renderClockGauge(secondsLeft, timerRunning, false)}
+            {renderClockGauge(timer.remainingSeconds, timer.running, false)}
             <details className="rounded-xl bg-[#FFF1F2] border border-[#FECDD3] px-3 py-1.5 text-xs">
               <summary className="font-extrabold text-[#9F1239] cursor-pointer flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -919,7 +890,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
         <StageCard
           eyebrow="Record Result"
           title={currentBlueprint.title}
-          hint={secondsLeft === 0 ? 'Buzzer sounded! Record the outcome.' : `Stopped at 0:${String(secondsLeft).padStart(2, '0')} left.`}
+          hint={timer.remainingSeconds === 0 ? 'Buzzer sounded! Record the outcome.' : `Stopped at 0:${String(timer.remainingSeconds).padStart(2, '0')} left.`}
           accentColor={game.accentColor}
         >
           {playMode === 'teams' ? (
@@ -1005,8 +976,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
           onChange={(mode) => {
             setPlayMode(mode);
             setTurnStep('ready');
-            setTimerRunning(false);
-            setSecondsLeft(CLOCK_SECONDS);
+            timer.reset(CLOCK_SECONDS);
             playClick(soundEnabled);
           }}
           accentColor={game.accentColor}

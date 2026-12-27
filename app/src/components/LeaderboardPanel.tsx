@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -23,8 +23,9 @@ import type {
   LeaderboardEntry,
   LeaderboardPlayerScore,
 } from '../types/leaderboard';
-import { useParty } from '../context/PartyContext';
+import { usePartyRoster } from '../context/PartyContext';
 import { useLeaderboard } from '../context/LeaderboardContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import {
   computePlayerStandings,
   getLeaderboardConfig,
@@ -57,7 +58,7 @@ interface LeaderboardPanelProps {
 }
 
 export function LeaderboardPanel({ game, onBackToGame }: LeaderboardPanelProps) {
-  const { players: activePlayers } = useParty();
+  const { players: activePlayers } = usePartyRoster();
   const { getEntriesForGame, addEntry, updateEntry, deleteEntry } = useLeaderboard();
 
   const config = useMemo(() => getLeaderboardConfig(game.id), [game.id]);
@@ -71,6 +72,7 @@ export function LeaderboardPanel({ game, onBackToGame }: LeaderboardPanelProps) 
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
 
   useEffect(() => {
     setViewMode(config.defaultView);
@@ -80,14 +82,11 @@ export function LeaderboardPanel({ game, onBackToGame }: LeaderboardPanelProps) 
     setConfirmDeleteId(null);
   }, [game.id, config.defaultView]);
 
-  useEffect(() => {
-    if (!formOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFormOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [formOpen]);
+  useModalBehavior({
+    open: formOpen,
+    onClose: () => setFormOpen(false),
+    containerRef: formRef,
+  });
 
   // Form state
   const [formDate, setFormDate] = useState<string>(getTodayIso);
@@ -1077,6 +1076,7 @@ export function LeaderboardPanel({ game, onBackToGame }: LeaderboardPanelProps) 
             aria-hidden="true"
           />
           <form
+            ref={formRef}
             onSubmit={handleSaveEntry}
             role="dialog"
             aria-modal="true"
@@ -1315,7 +1315,7 @@ export function LeaderboardPanel({ game, onBackToGame }: LeaderboardPanelProps) 
             </div>
 
             <div
-              className="px-4 sm:px-6 py-3.5 bg-[#FFFDF9] border-t flex items-center justify-end gap-2.5"
+              className="px-4 sm:px-6 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-3.5 bg-[#FFFDF9] border-t flex items-center justify-end gap-2.5"
               style={{ borderColor: theme.border }}
             >
               <button

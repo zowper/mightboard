@@ -6,6 +6,7 @@ import type {
   PlayerStandingRow,
   StatCardData,
 } from '../types/leaderboard';
+import { canonicalizeGameSlug } from '../games/slugs';
 
 function num(val: unknown, fallback = 0): number {
   const n = typeof val === 'number' ? val : Number(val);
@@ -1468,13 +1469,8 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
   },
 };
 
-const LEGACY_CONFIG_ALIASES: Record<string, string> = {
-  medium: 'word-bridges',
-  'phantom-ink': 'invisible-ink',
-};
-
 export function getLeaderboardConfig(gameId: string): GameLeaderboardConfig {
-  const resolvedId = LEGACY_CONFIG_ALIASES[gameId] ?? gameId;
+  const resolvedId = canonicalizeGameSlug(gameId);
   if (GAME_CONFIGS[resolvedId]) return GAME_CONFIGS[resolvedId];
   return {
     gameId: resolvedId,

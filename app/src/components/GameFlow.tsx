@@ -24,9 +24,11 @@ import {
 import type { MarkerColorId, RulePeekSection } from '../types/game';
 import type { LeaderboardPlayerScore } from '../types/leaderboard';
 import { useLeaderboard } from '../context/LeaderboardContext';
-import { useParty } from '../context/PartyContext';
+import { usePartyRoster } from '../context/PartyContext';
 import { useRoom } from '../context/RoomContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { GAME_CATALOG } from '../games/catalog';
+import { canonicalizeGameSlug } from '../games/slugs';
 import { getAccessibleBadgeBg, getMarkerColor } from '../utils/colors';
 import { getLeaderboardConfig } from '../utils/leaderboardConfig';
 
@@ -1442,37 +1444,28 @@ export function ShowTableButton({
 }: ShowTableButtonProps) {
   const [open, setOpen] = useState(false);
   const [flipped, setFlipped] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
 
   const handleClose = () => {
     setOpen(false);
     setFlipped(false);
   };
 
+  useModalBehavior({
+    open,
+    onClose: handleClose,
+    containerRef: overlayRef,
+  });
+
   const iconColor = accentColor ? getAccessibleBadgeBg(accentColor) : '#1D4ED8';
 
   const overlay = open ? (
     <div
+      ref={overlayRef}
       role="dialog"
       aria-modal="true"
       aria-label={title ? `${title} tabletop display` : 'Tabletop display'}
-      className="fixed inset-0 z-50 flex flex-col"
+      className="fixed inset-0 z-50 flex flex-col pb-[env(safe-area-inset-bottom)]"
       style={{ backgroundColor: 'var(--game-page-bg, #FBF6EC)' }}
     >
       <div
@@ -1566,11 +1559,6 @@ export function ShowTableButton({
 /*  RoundEndCard                                                              */
 /* -------------------------------------------------------------------------- */
 
-const GAME_SLUG_ALIASES: Record<string, string> = {
-  medium: 'word-bridges',
-  'phantom-ink': 'invisible-ink',
-};
-
 function detectActiveGameFromLocation() {
   if (typeof window === 'undefined') return null;
   const hashMatch = window.location.hash.match(/^#\/game\/([^/?#]+)/);
@@ -1578,7 +1566,7 @@ function detectActiveGameFromLocation() {
   const rawSlug = hashMatch?.[1] ?? pathMatch?.[1];
   if (!rawSlug) return null;
   const decoded = decodeURIComponent(rawSlug);
-  const normalized = GAME_SLUG_ALIASES[decoded] ?? decoded;
+  const normalized = canonicalizeGameSlug(decoded);
   return GAME_CATALOG.find((g) => g.id === normalized) ?? null;
 }
 
@@ -1685,7 +1673,7 @@ export function RoundEndCard({
 }: RoundEndCardProps) {
   const palette = ROUND_END_STYLES[tone];
   const { addEntry } = useLeaderboard();
-  const { players } = useParty();
+  const { players } = usePartyRoster();
   const { mode: roomMode, requestSync } = useRoom();
 
   const activeGame = useMemo(() => detectActiveGameFromLocation(), []);

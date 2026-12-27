@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Shuffle,
   Eye,
@@ -31,8 +31,9 @@ import {
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import { getMarkerColor } from '../../utils/colors';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { playBuzzer, playChime, playClick } from '../../utils/audio';
 import {
   CHAMELEON_COLS,
   CHAMELEON_ROWS,
@@ -50,20 +51,13 @@ interface DealSeat {
 
 type Stage = 'setup' | 'dealing' | 'table' | 'accuse' | 'final-guess' | 'resolved';
 
-interface SyncedDiscussionClock {
-  running: boolean;
-  endAtMs: number | null;
-  remainingSeconds: number;
-  totalSeconds: number;
-}
-
 interface ChameleonPublicState {
   round: number;
   card: ChameleonTopicCard;
   stage: 'setup' | 'dealt' | 'accusing' | 'final-guess' | 'resolved';
   playerCount: number;
   startingSpeakerName: string;
-  discussionTimer: SyncedDiscussionClock;
+  discussionTimer: SyncedTimerSnapshot;
   accusedName: string | null;
   /** ONLY set once Chameleon is caught and taking their final guess (or resolved) */
   caughtChameleonId: string | null;
@@ -79,27 +73,6 @@ interface ChameleonPrivateState {
   role: 'detective' | 'chameleon';
   coord?: string;
   word?: string;
-}
-
-function useSyncedSeconds(clock: SyncedDiscussionClock | null | undefined): number {
-  const [secs, setSecs] = useState<number>(clock?.remainingSeconds ?? 0);
-  useEffect(() => {
-    if (!clock) {
-      setSecs(0);
-      return;
-    }
-    if (!clock.running || !clock.endAtMs) {
-      setSecs(clock.remainingSeconds);
-      return;
-    }
-    const tick = () => {
-      setSecs(Math.max(0, Math.ceil((clock.endAtMs! - Date.now()) / 1000)));
-    };
-    tick();
-    const id = window.setInterval(tick, 250);
-    return () => window.clearInterval(id);
-  }, [clock?.running, clock?.endAtMs, clock?.remainingSeconds]);
-  return secs;
 }
 
 function shuffleCards<T>(arr: readonly T[]): T[] {
@@ -204,9 +177,13 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
 
   // Discussion Timer
   const [timerDuration, setTimerDuration] = useState(120);
-  const [timerRemaining, setTimerRemaining] = useState(120);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
+  const timer = useSyncedTimer({
+    initialSeconds: 120,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.discussionTimer,
+    clockOffsetMs: sync.clockOffsetMs,
+  });
 
   // Resolution state
   const [accusedSeatId, setAccusedSeatId] = useState<string | null>(null);
@@ -216,42 +193,10 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
   >(null);
   const [scoresCommitted, setScoresCommitted] = useState(false);
 
-  const soundRef = useRef(soundEnabled);
-  soundRef.current = soundEnabled;
-  const lastTickSecRef = useRef<number | null>(null);
-
   const currentCard = cardDeck[cardIdx % cardDeck.length];
   const secretCoord = getCoordinateLabel(secretCellIndex);
   const secretWord = currentCard.words[secretCellIndex];
   const chameleonSeat = seats.find((s) => s.id === chameleonSeatId) ?? null;
-
-  // Drift-free discussion timer synced to timerEndAtMs (Host / Solo authoritative)
-  useEffect(() => {
-    if (sync.isGuest) return;
-    if (stage !== 'table' || !timerRunning || !timerEndAtMs) {
-      lastTickSecRef.current = null;
-      return;
-    }
-    const tick = () => {
-      const next = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
-      setTimerRemaining(next);
-      if (lastTickSecRef.current !== null && next < lastTickSecRef.current) {
-        if (next === 0) {
-          setTimerRunning(false);
-          setTimerEndAtMs(null);
-          playBuzzer(soundRef.current);
-        } else if (next <= 5) {
-          playTick(true, soundRef.current);
-        } else if (next <= 10) {
-          playTick(false, soundRef.current);
-        }
-      }
-      lastTickSecRef.current = next;
-    };
-    tick();
-    const id = window.setInterval(tick, 250);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, stage, timerRunning, timerEndAtMs]);
 
   const handleChameleonFinalGuess = (cellIdx: number) => {
     setChameleonGuessIdx(cellIdx);
@@ -304,12 +249,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
       stage: mappedStage,
       playerCount: seats.length,
       startingSpeakerName,
-      discussionTimer: {
-        running: stage === 'table' && timerRunning,
-        endAtMs: stage === 'table' && timerRunning ? timerEndAtMs : null,
-        remainingSeconds: timerRemaining,
-        totalSeconds: timerDuration,
-      },
+      discussionTimer: timer.snapshot,
       accusedName,
       caughtChameleonId: stage === 'final-guess' || stage === 'resolved' ? chameleonSeatId : null,
       caughtChameleonName:
@@ -348,10 +288,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
     stage,
     seats,
     startingSpeakerIdx,
-    timerRunning,
-    timerEndAtMs,
-    timerRemaining,
-    timerDuration,
+    timer.snapshot,
     accusedSeatId,
     chameleonSeatId,
     chameleonSeat?.name,
@@ -361,8 +298,6 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
     chameleonGuessIdx,
     outcome,
   ]);
-
-  const guestTimerSecs = useSyncedSeconds(sync.publicState?.discussionTimer);
 
   // Auto-unhide Guest's private role card when a new round is dealt
   const guestDealKey = sync.publicState
@@ -613,7 +548,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
           items={[
             { label: 'Players', value: pub.playerCount, tone: 'emerald' },
             ...(pub.stage === 'dealt'
-              ? [{ label: 'Timer', value: formatClock(guestTimerSecs), tone: 'cobalt' as const }]
+              ? [{ label: 'Timer', value: formatClock(timer.remainingSeconds), tone: 'cobalt' as const }]
               : []),
           ]}
         />
@@ -644,7 +579,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
               Starts: <strong className="text-[#1F2430]">{pub.startingSpeakerName}</strong>
             </span>
             <span className="font-extrabold text-[#1F2430] tabular-nums">
-              {formatClock(guestTimerSecs)}
+              {formatClock(timer.remainingSeconds)}
             </span>
           </div>
         )}
@@ -730,9 +665,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
     setChameleonGuessIdx(null);
     setOutcome(null);
     setScoresCommitted(false);
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
-    setTimerRemaining(timerDuration);
+    timer.reset(timerDuration);
     setRoleCardHidden(false);
     // In Live Table mode: ZERO phone passing — jump straight to 'table' while every phone receives its own secret!
     setStage(sync.isLiveRoom ? 'table' : 'dealing');
@@ -751,8 +684,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
 
   const handleAccuseSeat = (seatId: string) => {
     setAccusedSeatId(seatId);
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
+    timer.pause();
     if (seatId === chameleonSeatId) {
       setStage('final-guess');
       playChime(soundEnabled);
@@ -798,8 +730,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
     setChameleonGuessIdx(null);
     setOutcome(null);
     setScoresCommitted(false);
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
+    timer.reset(timerDuration);
     playClick(soundEnabled);
   };
 
@@ -994,24 +925,18 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                     <Timer className="w-4 h-4 text-[#059669] shrink-0" />
                     <span
                       className={`font-display text-2xl font-extrabold tabular-nums ${
-                        timerRemaining <= 10 ? 'text-[#BE123C]' : 'text-[#1F2430]'
+                        timer.remainingSeconds <= 10 ? 'text-[#BE123C]' : 'text-[#1F2430]'
                       }`}
                     >
-                      {formatClock(timerRemaining)}
+                      {formatClock(timer.remainingSeconds)}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {!timerRunning ? (
+                    {!timer.running ? (
                       <PrimaryButton
                         size="sm"
                         tone="cobalt"
-                        onClick={() => {
-                          const secs = timerRemaining === 0 ? timerDuration : timerRemaining;
-                          setTimerRemaining(secs);
-                          setTimerEndAtMs(Date.now() + secs * 1000);
-                          setTimerRunning(true);
-                          playChime(soundEnabled);
-                        }}
+                        onClick={() => timer.start()}
                         icon={<Play className="w-3.5 h-3.5 fill-current" />}
                       >
                         Start
@@ -1020,10 +945,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                       <PrimaryButton
                         size="sm"
                         tone="amber"
-                        onClick={() => {
-                          setTimerRunning(false);
-                          setTimerEndAtMs(null);
-                        }}
+                        onClick={timer.pause}
                         icon={<Pause className="w-3.5 h-3.5 fill-current" />}
                       >
                         Pause
@@ -1032,9 +954,8 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                     <SecondaryButton
                       size="sm"
                       onClick={() => {
-                        setTimerRunning(false);
-                        setTimerEndAtMs(null);
-                        setTimerRemaining(timerDuration);
+                        timer.reset(timerDuration);
+                        playClick(soundEnabled);
                       }}
                       aria-label="Reset timer"
                       icon={<RotateCcw className="w-3.5 h-3.5" />}
@@ -1048,8 +969,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
                   fullWidth
                   tone="coral"
                   onClick={() => {
-                    setTimerRunning(false);
-                    setTimerEndAtMs(null);
+                    timer.pause();
                     setStage('accuse');
                     playClick(soundEnabled);
                   }}
@@ -1253,11 +1173,8 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
           options={TIMER_PRESETS}
           value={timerDuration}
           onChange={(sec) => {
-            setTimerRunning(false);
-            setTimerEndAtMs(null);
             setTimerDuration(sec);
-            setTimerRemaining(sec);
-            playClick(soundEnabled);
+            timer.setDuration(sec, false);
           }}
           size="sm"
         />
@@ -1327,9 +1244,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
               setChameleonGuessIdx(null);
               setOutcome(null);
               setScoresCommitted(false);
-              setTimerRunning(false);
-              setTimerEndAtMs(null);
-              setTimerRemaining(timerDuration);
+              timer.reset(timerDuration);
               playChime(soundEnabled);
             }}
           />

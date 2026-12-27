@@ -39,12 +39,13 @@ import {
 import { formatTimerClock } from '../../components/TimerWidget';
 import { useLeaderboard } from '../../context/LeaderboardContext';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import {
   SCATTERGORIES_DIE_LETTERS,
   SCATTERGORIES_LISTS,
 } from '../data/scattergories';
 import { getMarkerColor } from '../../utils/colors';
-import { playBuzzer, playChime, playClick, playTick } from '../../utils/audio';
+import { playChime, playClick, playTick } from '../../utils/audio';
 
 type RoundSlot = 1 | 2 | 3 | 'TB';
 type ScattergoriesPlayMode = 'classic' | 'coop';
@@ -103,15 +104,6 @@ function getScattergoriesCoopRank(
   };
 }
 
-interface SyncedRoundClock {
-  running: boolean;
-  endAtMs: number | null;
-  remainingSeconds: number;
-  totalSeconds: number;
-  finished: boolean;
-  syncedAtMs: number;
-}
-
 interface ScattergoriesPublicState {
   playMode: ScattergoriesPlayMode;
   currentLetter: string;
@@ -122,7 +114,7 @@ interface ScattergoriesPublicState {
   listTitle: string;
   categories: string[];
   roundNumber: RoundSlot;
-  timer: SyncedRoundClock;
+  timer: SyncedTimerSnapshot;
   coopRows: CoopCategoryRow[];
   coopRoundHistory: Partial<Record<1 | 2 | 3, CoopRoundSummary>>;
 }
@@ -288,18 +280,18 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
   const [roundNumber, setRoundNumber] = useState<RoundSlot>(1);
 
   // Synchronized 3:00 / 2:30 / 2:00 Timer State (Host-authoritative)
-  const [timerPresetSeconds, setTimerPresetSeconds] = useState<number>(180);
-  const [timerRemaining, setTimerRemaining] = useState<number>(180);
-  const [timerRunning, setTimerRunning] = useState<boolean>(false);
-  const [timerFinished, setTimerFinished] = useState<boolean>(false);
-  const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
 
-  // Guest Lockstep Clock Display
-  const [guestRemaining, setGuestRemaining] = useState<number>(180);
-  const [guestFinished, setGuestFinished] = useState<boolean>(false);
-  const guestLocalEndRef = useRef<number | null>(null);
+  const timer = useSyncedTimer({
+    initialSeconds: 180,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.timer,
+    clockOffsetMs: sync.clockOffsetMs,
+    onExpire: () => setWizardPhase('tally'),
+  });
+
   const lastGuestListRoundRef = useRef<string>('');
   const [guestLastSentScore, setGuestLastSentScore] = useState<number | null>(null);
 
@@ -331,74 +323,6 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
       }
     };
   }, []);
-
-  // Host Timer Ticker
-  useEffect(() => {
-    if (!timerRunning || !timerEndAtMs) return;
-    const id = window.setInterval(() => {
-      const secs = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
-      setTimerRemaining((prev) => {
-        if (secs !== prev) {
-          if (secs === 0) playBuzzer(soundRef.current);
-          else if (secs <= 5) playTick(true, soundRef.current);
-          else if (secs <= 10) playTick(false, soundRef.current);
-        }
-        return secs;
-      });
-      if (secs <= 0) {
-        setTimerRunning(false);
-        setTimerFinished(true);
-        setTimerEndAtMs(null);
-        setWizardPhase('tally');
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [timerRunning, timerEndAtMs]);
-
-  // Guest Lockstep Timer Sync
-  useEffect(() => {
-    if (!sync.isGuest) return;
-    const t = sync.publicState?.timer;
-    if (!t) return;
-    if (t.running && t.endAtMs !== null) {
-      const remMs = Math.max(0, t.endAtMs - t.syncedAtMs);
-      guestLocalEndRef.current = Date.now() + remMs;
-      setGuestRemaining(Math.ceil(remMs / 1000));
-      setGuestFinished(false);
-    } else {
-      guestLocalEndRef.current = null;
-      setGuestRemaining(t.remainingSeconds);
-      setGuestFinished(t.finished);
-    }
-  }, [
-    sync.isGuest,
-    sync.publicState?.timer?.running,
-    sync.publicState?.timer?.endAtMs,
-    sync.publicState?.timer?.syncedAtMs,
-    sync.publicState?.timer?.remainingSeconds,
-    sync.publicState?.timer?.finished,
-  ]);
-
-  useEffect(() => {
-    if (!sync.isGuest || !sync.publicState?.timer?.running) return;
-    const id = window.setInterval(() => {
-      const endAt = guestLocalEndRef.current;
-      if (!endAt) return;
-      const secs = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      setGuestRemaining((prev) => {
-        if (secs !== prev) {
-          if (secs === 0) playBuzzer(soundRef.current);
-          else if (secs <= 5) playTick(true, soundRef.current);
-        }
-        return secs;
-      });
-      if (secs <= 0) {
-        setGuestFinished(true);
-        guestLocalEndRef.current = null;
-      }
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, sync.publicState?.timer?.running]);
 
   // Auto-reset Guest's personal checkboxes when Host switches List or Round or Letter
   useEffect(() => {
@@ -462,14 +386,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
       listTitle: currentList.title,
       categories: [...currentList.items],
       roundNumber,
-      timer: {
-        running: timerRunning,
-        endAtMs: timerEndAtMs,
-        remainingSeconds: timerRemaining,
-        totalSeconds: timerPresetSeconds,
-        finished: timerFinished,
-        syncedAtMs: Date.now(),
-      },
+      timer: timer.snapshot,
       coopRows,
       coopRoundHistory,
     });
@@ -484,44 +401,21 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
     listIndex,
     currentList,
     roundNumber,
-    timerRunning,
-    timerEndAtMs,
-    timerRemaining,
-    timerPresetSeconds,
-    timerFinished,
+    timer.snapshot,
     coopRows,
     coopRoundHistory,
   ]);
 
   const startTimer = (overrideSeconds?: number) => {
-    const startFrom =
-      overrideSeconds !== undefined
-        ? overrideSeconds
-        : timerRemaining <= 0
-          ? timerPresetSeconds
-          : timerRemaining;
-    setTimerFinished(false);
-    setTimerRemaining(startFrom);
-    setTimerEndAtMs(Date.now() + startFrom * 1000);
-    setTimerRunning(true);
-    playChime(soundEnabled);
+    timer.start(overrideSeconds);
   };
 
   const pauseTimer = () => {
-    if (timerEndAtMs) {
-      setTimerRemaining(Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000)));
-    }
-    setTimerRunning(false);
-    setTimerEndAtMs(null);
+    timer.pause();
   };
 
   const resetTimer = (nextTotal?: number) => {
-    const dur = nextTotal ?? timerPresetSeconds;
-    setTimerRunning(false);
-    setTimerFinished(false);
-    setTimerEndAtMs(null);
-    setTimerPresetSeconds(dur);
-    setTimerRemaining(dur);
+    timer.reset(nextTotal);
   };
 
   const rollLetterDie = () => {
@@ -796,8 +690,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
   };
 
   const selectTimerDuration = (seconds: number) => {
-    resetTimer(seconds);
-    playClick(soundEnabled);
+    timer.setDuration(seconds, false);
   };
 
   const roundLabel = (r: RoundSlot) => (r === 'TB' ? 'Sudden Death TB' : `Round ${r} of 3`);
@@ -1200,10 +1093,10 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
 
           <div className="lg:col-span-5 space-y-5">
             <ScattergoriesClockCard
-              totalSeconds={pub.timer.totalSeconds}
-              remainingSeconds={guestRemaining}
-              running={pub.timer.running}
-              finished={guestFinished}
+              totalSeconds={timer.totalSeconds}
+              remainingSeconds={timer.remainingSeconds}
+              running={timer.running}
+              finished={timer.finished}
               label={`${roundLabel(pub.roundNumber)} Clock`}
               canControl={false}
             />
@@ -1322,7 +1215,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
   const phaseIdx = wizardPhase === 'roll' ? 0 : wizardPhase === 'brainstorm' ? 1 : 2;
   const startBrainstormRound = () => {
     setWizardPhase('brainstorm');
-    startTimer(timerPresetSeconds);
+    startTimer(timer.totalSeconds);
   };
 
   return (
@@ -1416,7 +1309,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                 icon={<Play className="w-5 h-5 fill-current" />}
                 onClick={startBrainstormRound}
               >
-                Start {formatTimerClock(timerPresetSeconds)}
+                Start {formatTimerClock(timer.totalSeconds)}
               </PrimaryButton>
               <SecondaryButton
                 size="lg"
@@ -1458,7 +1351,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                   Letter &ldquo;{currentLetter}&rdquo;
                 </h2>
                 <p className="text-xs text-[#525B6E]">
-                  Tap the die to re-roll, or start the {formatTimerClock(timerPresetSeconds)} clock!
+                  Tap the die to re-roll, or start the {formatTimerClock(timer.totalSeconds)} clock!
                 </p>
               </div>
             </div>
@@ -1489,15 +1382,18 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
             <div className="lg:col-span-5 space-y-3">
               <ScattergoriesClockCard
-                totalSeconds={timerPresetSeconds}
-                remainingSeconds={timerRemaining}
-                running={timerRunning}
-                finished={timerFinished}
+                totalSeconds={timer.totalSeconds}
+                remainingSeconds={timer.remainingSeconds}
+                running={timer.running}
+                finished={timer.finished}
                 label={`Letter ${currentLetter} · ${roundLabel(roundNumber)}`}
                 canControl={true}
-                onStart={startTimer}
+                onStart={() => startTimer()}
                 onPause={pauseTimer}
-                onReset={() => resetTimer()}
+                onReset={() => {
+                  resetTimer();
+                  playClick(soundEnabled);
+                }}
               />
               <PrimaryButton
                 tone="cobalt"
@@ -1992,7 +1888,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
         label="Options"
         summary={[
           playMode === 'coop' ? 'Co-op' : 'Classic',
-          formatTimerClock(timerPresetSeconds),
+          formatTimerClock(timer.totalSeconds),
           `List #${currentList.id}`,
         ]}
       >
@@ -2013,7 +1909,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
 
         <ChoicePills<number>
           label="Timer Speed"
-          value={timerPresetSeconds}
+          value={timer.totalSeconds}
           onChange={selectTimerDuration}
           size="sm"
           options={[

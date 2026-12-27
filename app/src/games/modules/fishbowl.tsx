@@ -31,8 +31,9 @@ import {
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
+import { useSyncedTimer, type SyncedTimerSnapshot } from '../../hooks/useSyncedTimer';
 import { getMarkerColor } from '../../utils/colors';
-import { playBuzzer, playChime, playClick, playTick, unlockAudio } from '../../utils/audio';
+import { playChime, playClick } from '../../utils/audio';
 import { FISHBOWL_PROMPTS } from '../data/fishbowl';
 
 type TeamId = 'coral' | 'cobalt';
@@ -51,12 +52,6 @@ interface TeamRoundScores {
   cobalt: [number, number, number];
 }
 
-interface SyncedClock {
-  running: boolean;
-  endAtMs: number | null;
-  remainingSeconds: number;
-}
-
 interface FishbowlPublicState {
   phase: FishbowlPhase;
   round: RoundNumber;
@@ -66,7 +61,7 @@ interface FishbowlPublicState {
   activeClueGiverId: string | null;
   activeClueGiverName: string;
   scores: TeamRoundScores;
-  clock: SyncedClock;
+  clock: SyncedTimerSnapshot;
   carryOverSeconds: number;
   lastGuessedText: string | null;
   slipsGuessedThisTurn: number;
@@ -121,27 +116,6 @@ function shuffleArray<T>(arr: readonly T[]): T[] {
   return copy;
 }
 
-function useSyncedSeconds(clock: SyncedClock | null | undefined): number {
-  const [secs, setSecs] = useState<number>(clock?.remainingSeconds ?? 0);
-  useEffect(() => {
-    if (!clock) {
-      setSecs(0);
-      return;
-    }
-    if (!clock.running || !clock.endAtMs) {
-      setSecs(clock.remainingSeconds);
-      return;
-    }
-    const tick = () => {
-      setSecs(Math.max(0, Math.ceil((clock.endAtMs! - Date.now()) / 1000)));
-    };
-    tick();
-    const id = window.setInterval(tick, 200);
-    return () => window.clearInterval(id);
-  }, [clock?.running, clock?.endAtMs, clock?.remainingSeconds]);
-  return secs;
-}
-
 const FishbowlModule: React.FC<GameCompanionProps> = ({
   game,
   players,
@@ -163,9 +137,7 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
   });
 
   // Timer & Carry-Over Seconds
-  const [remainingSeconds, setRemainingSeconds] = useState(60);
   const [carryOverSeconds, setCarryOverSeconds] = useState(0);
-  const [timerEndAtMs, setTimerEndAtMs] = useState<number | null>(null);
   const [lastGuessedText, setLastGuessedText] = useState<string | null>(null);
   const [slipsGuessedThisTurn, setSlipsGuessedThisTurn] = useState(0);
   const [awardedPlayerIds, setAwardedPlayerIds] = useState<string[]>([]);
@@ -182,38 +154,21 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
   useEffect(() => {
     soundRef.current = soundEnabled;
   }, [soundEnabled]);
-  const lastTickSecRef = useRef<number | null>(null);
+
+  const timer = useSyncedTimer({
+    initialSeconds: 60,
+    soundEnabled,
+    isGuest: sync.isGuest,
+    remoteTimer: sync.publicState?.clock,
+    clockOffsetMs: sync.clockOffsetMs,
+    playStartChime: false,
+    onExpire: () => {
+      setCarryOverSeconds(0);
+      setPhase('turn-over');
+    },
+  });
 
   const activeSlip = remainingBowl[0] ?? null;
-
-  // Authoritative 60s (or carry-over) timer
-  useEffect(() => {
-    if (sync.isGuest) return;
-    if (phase !== 'playing' || !timerEndAtMs) {
-      lastTickSecRef.current = null;
-      return;
-    }
-    const tick = () => {
-      const next = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
-      setRemainingSeconds(next);
-      if (lastTickSecRef.current !== null && next < lastTickSecRef.current) {
-        if (next === 0) {
-          setTimerEndAtMs(null);
-          setCarryOverSeconds(0);
-          setPhase('turn-over');
-          playBuzzer(soundRef.current);
-        } else if (next <= 5) {
-          playTick(true, soundRef.current);
-        } else if (next <= 10) {
-          playTick(false, soundRef.current);
-        }
-      }
-      lastTickSecRef.current = next;
-    };
-    tick();
-    const id = window.setInterval(tick, 200);
-    return () => window.clearInterval(id);
-  }, [sync.isGuest, phase, timerEndAtMs]);
 
   const effectiveClueGiverId = useMemo(() => {
     if (!sync.isLiveRoom) return null;
@@ -273,9 +228,8 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
     setRound(1);
     setActiveTeam('coral');
     setScores({ coral: [0, 0, 0], cobalt: [0, 0, 0] });
-    setRemainingSeconds(60);
     setCarryOverSeconds(0);
-    setTimerEndAtMs(null);
+    timer.reset(60);
     setLastGuessedText(null);
     setSlipsGuessedThisTurn(0);
     setAwardedPlayerIds([]);
@@ -289,11 +243,9 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
   };
 
   const startTurn = (secondsOverride?: number) => {
-    unlockAudio();
     const secs = secondsOverride ?? (carryOverSeconds > 0 ? carryOverSeconds : 60);
     setRemainingBowl((prev) => shuffleArray(prev));
-    setRemainingSeconds(secs);
-    setTimerEndAtMs(Date.now() + secs * 1000);
+    timer.setDuration(secs, true);
     setSlipsGuessedThisTurn(0);
     setLastGuessedText(null);
     setPhase('playing');
@@ -327,29 +279,30 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
       return;
     }
 
-    const secsLeftNow = timerEndAtMs
-      ? Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000))
-      : remainingSeconds;
-    setTimerEndAtMs(null);
+    const secsLeftNow = timer.endAtMs
+      ? Math.max(0, Math.ceil((timer.endAtMs - Date.now()) / 1000))
+      : timer.remainingSeconds;
 
     if (round < 3) {
       const nextRound = (round + 1) as RoundNumber;
       setRound(nextRound);
       setRemainingBowl(shuffleArray(masterBowl));
-      setRemainingSeconds(secsLeftNow);
       if (secsLeftNow > 0) {
+        timer.reset(secsLeftNow);
         setCarryOverSeconds(secsLeftNow);
         setPhase('carryover');
       } else {
+        timer.reset(60);
         setCarryOverSeconds(0);
         setPhase('turn-over');
       }
     } else {
+      timer.reset(60);
       setRemainingBowl([]);
       setCarryOverSeconds(0);
       setPhase('finished');
     }
-  }, [phase, remainingBowl, round, activeTeam, timerEndAtMs, remainingSeconds, masterBowl]);
+  }, [phase, remainingBowl, round, activeTeam, timer, masterBowl]);
 
   const handleSkip = useCallback(() => {
     if (phase !== 'playing' || remainingBowl.length <= 1) return;
@@ -363,8 +316,7 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
   const switchToNextTeam = () => {
     setActiveTeam((t) => (t === 'coral' ? 'cobalt' : 'coral'));
     setCarryOverSeconds(0);
-    setRemainingSeconds(60);
-    setTimerEndAtMs(null);
+    timer.reset(60);
     setLastGuessedText(null);
     setPhase('ready');
     playClick(soundEnabled);
@@ -377,9 +329,8 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
     setRound(1);
     setActiveTeam('coral');
     setScores({ coral: [0, 0, 0], cobalt: [0, 0, 0] });
-    setRemainingSeconds(60);
     setCarryOverSeconds(0);
-    setTimerEndAtMs(null);
+    timer.reset(60);
     setLastGuessedText(null);
     setAwardedPlayerIds([]);
     setJustAddedToast(null);
@@ -421,11 +372,7 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
       activeClueGiverId: effectiveClueGiverId,
       activeClueGiverName,
       scores,
-      clock: {
-        running: phase === 'playing' && timerEndAtMs !== null,
-        endAtMs: phase === 'playing' ? timerEndAtMs : null,
-        remainingSeconds,
-      },
+      clock: timer.snapshot,
       carryOverSeconds,
       lastGuessedText,
       slipsGuessedThisTurn,
@@ -458,15 +405,12 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
     effectiveClueGiverId,
     activeClueGiverName,
     scores,
-    timerEndAtMs,
-    remainingSeconds,
+    timer.snapshot,
     carryOverSeconds,
     lastGuessedText,
     slipsGuessedThisTurn,
     activeSlip,
   ]);
-
-  const guestClockSecs = useSyncedSeconds(sync.publicState?.clock);
 
   const renderRoundBreakdown = (
     curScores: TeamRoundScores,
@@ -615,11 +559,11 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
             headerAction={
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-display text-lg font-extrabold tabular-nums ${
-                  guestClockSecs <= 10 ? 'bg-[#B91C1C] text-white animate-pulse' : 'bg-[#1F2430] text-white'
+                  timer.remainingSeconds <= 10 ? 'bg-[#B91C1C] text-white animate-pulse' : 'bg-[#1F2430] text-white'
                 }`}
               >
                 <Timer className="w-4 h-4" />
-                {guestClockSecs}s
+                {timer.remainingSeconds}s
               </span>
             }
           >
@@ -952,13 +896,13 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
               headerAction={
                 <span
                   className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full font-display text-xl font-extrabold tabular-nums ${
-                    remainingSeconds <= 10
+                    timer.remainingSeconds <= 10
                       ? 'bg-[#B91C1C] text-white animate-pulse'
                       : 'bg-[#1F2430] text-white'
                   }`}
                 >
                   <Timer className="w-4 h-4" />
-                  {remainingSeconds}s
+                  {timer.remainingSeconds}s
                 </span>
               }
             >

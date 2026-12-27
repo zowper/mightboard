@@ -59,6 +59,7 @@ export interface PrivateStateEnvelope {
   gameId: string | null;
   payload: unknown | null;
   seq: number;
+  error?: 'room-full';
 }
 
 export type GuestActionKind =
@@ -73,6 +74,7 @@ export interface GuestActionEnvelope {
   v: 1;
   roomCode: string;
   from: RoomMember;
+  privateToken?: string;
   kind: GuestActionKind;
   gameId?: string | null;
   actionType?: string;
@@ -100,6 +102,8 @@ export interface UseGameSyncResult<TPublic, TPrivate = unknown> {
   me: RoomMember | null;
   /** All connected players in the live room (Host + Guests) */
   members: RoomMember[];
+  /** Host clock minus local clock (ms); 0 in Solo/Host modes */
+  clockOffsetMs: number;
   publicState: TPublic | null;
   myPrivate: TPrivate | null;
   publishState: (

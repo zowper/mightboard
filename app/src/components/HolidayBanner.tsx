@@ -1,8 +1,8 @@
 import { Sparkles, X } from 'lucide-react';
-import { useParty } from '../context/PartyContext';
+import { usePartyRoster } from '../context/PartyContext';
 
 export function HolidayBanner() {
-  const { holidayBannerVisible, dismissHolidayBanner } = useParty();
+  const { holidayBannerVisible, dismissHolidayBanner } = usePartyRoster();
 
   if (!holidayBannerVisible) return null;
 

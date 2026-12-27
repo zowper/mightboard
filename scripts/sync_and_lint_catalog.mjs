@@ -4,16 +4,15 @@
  *
  * Modes:
  *   node scripts/sync_and_lint_catalog.mjs --check
- *     Verifies docs/GAME_CATALOG.json === app/src/games/catalog.json byte-for-byte,
- *     validates all 33 games against CanonicalGameRules, checks card word budgets,
- *     enforces the Canonical Glossary ban-list, checks Co-op parity, and scans
- *     visual rule helpers + print templates for legacy drift strings.
+ *     Validates docs/GAME_CATALOG.json (and ensures legacy app/src/games/catalog.json
+ *     is absent) against CanonicalGameRules, checks card word budgets, enforces
+ *     the Canonical Glossary ban-list, checks Co-op parity, and scans visual
+ *     rule helpers + print templates for legacy drift strings.
  *
  *   node scripts/sync_and_lint_catalog.mjs --merge <patch1.json> [patch2.json ...]
  *     Merges per-game patch files into docs/GAME_CATALOG.json, auto-derives clean
  *     backward-compatible cardRules and fullRulesMarkdown directly from rules,
- *     writes docs/GAME_CATALOG.json, copies it byte-for-byte to
- *     app/src/games/catalog.json, and runs all --check validations.
+ *     writes docs/GAME_CATALOG.json, and runs all --check validations.
  */
 
 import fs from 'node:fs';
@@ -23,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const DOCS_CATALOG = path.join(ROOT, 'docs', 'GAME_CATALOG.json');
-const APP_CATALOG = path.join(ROOT, 'app', 'src', 'games', 'catalog.json');
+const LEGACY_APP_CATALOG = path.join(ROOT, 'app', 'src', 'games', 'catalog.json');
 const RULES_COMPONENTS_DIR = path.join(ROOT, 'app', 'src', 'components', 'rules');
 const PRINT_TEMPLATES = path.join(ROOT, 'print_studio', 'templates.mjs');
 
@@ -342,10 +341,9 @@ function runMerge(patchPaths) {
 
   const serialized = JSON.stringify(updatedCatalog, null, 2) + '\n';
   fs.writeFileSync(DOCS_CATALOG, serialized, 'utf8');
-  fs.writeFileSync(APP_CATALOG, serialized, 'utf8');
 
   console.log(
-    `Merged ${updatedCount} game patch(es) into docs/GAME_CATALOG.json and synced byte-for-byte to app/src/games/catalog.json.\n`
+    `Merged ${updatedCount} game patch(es) into docs/GAME_CATALOG.json.\n`
   );
 }
 
@@ -588,18 +586,14 @@ function runCheck({ skipVisuals = false } = {}) {
   if (!fs.existsSync(DOCS_CATALOG)) {
     errors.push(`[PARITY] Missing ${DOCS_CATALOG}`);
   }
-  if (!fs.existsSync(APP_CATALOG)) {
-    errors.push(`[PARITY] Missing ${APP_CATALOG}`);
+  if (fs.existsSync(LEGACY_APP_CATALOG)) {
+    errors.push(
+      `[SINGLE-SOURCE] Legacy duplicate catalog found at ${LEGACY_APP_CATALOG}; docs/GAME_CATALOG.json must be the sole catalog.`
+    );
   }
 
-  if (errors.length === 0) {
+  if (fs.existsSync(DOCS_CATALOG)) {
     const docsBuf = fs.readFileSync(DOCS_CATALOG);
-    const appBuf = fs.readFileSync(APP_CATALOG);
-    if (!docsBuf.equals(appBuf)) {
-      errors.push(
-        `[PARITY] docs/GAME_CATALOG.json (${docsBuf.length}B) and app/src/games/catalog.json (${appBuf.length}B) are NOT byte-for-byte identical!`
-      );
-    }
 
     const catalog = JSON.parse(docsBuf.toString('utf8'));
     if (!Array.isArray(catalog) || catalog.length !== 33) {
@@ -657,7 +651,7 @@ function runCheck({ skipVisuals = false } = {}) {
     process.exit(1);
   }
 
-  console.log(`\n✓ All catalog parity, schema, word-budget, glossary, Co-op, and visual-drift checks PASSED!`);
+  console.log(`\n✓ All single-source catalog, schema, word-budget, glossary, Co-op, and visual-drift checks PASSED!`);
 }
 
 /* ============================================================================

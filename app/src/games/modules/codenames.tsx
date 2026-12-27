@@ -322,25 +322,28 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
     [soundEnabled]
   );
 
-  // Host receives guest actions
+  // Host receives guest actions with strict role & bounds validation
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
     sync.onAction((from, type, payload) => {
       if (type === 'toggle-spymaster') {
+        if (!sync.members.some((m) => m.id === from.id)) return;
         toggleSpymasterMember(from.id);
       } else if (type === 'submit-clue') {
-        const data = payload as { word?: string; count?: string } | undefined;
-        if (data?.word) {
-          appendClue(data.word, data.count ?? '2', from.name);
+        if (outcome || !spymasterIds.includes(from.id)) return;
+        const data = payload as { word?: unknown; count?: unknown } | undefined;
+        if (typeof data?.word === 'string' && data.word.trim()) {
+          const count = typeof data.count === 'string' ? data.count : '2';
+          appendClue(data.word, count, from.name);
         }
       } else if (type === 'reveal-tile') {
-        if (!guestsCanTapTiles || spymasterIds.includes(from.id)) return;
-        const idx = (payload as { idx?: number } | undefined)?.idx;
-        if (typeof idx === 'number') {
+        if (outcome || !guestsCanTapTiles || spymasterIds.includes(from.id)) return;
+        const idx = (payload as { idx?: unknown } | undefined)?.idx;
+        if (typeof idx === 'number' && Number.isInteger(idx) && idx >= 0 && idx < 25) {
           revealTile(idx);
         }
       } else if (type === 'pass-turn') {
-        if (!guestsCanTapTiles) return;
+        if (outcome || !guestsCanTapTiles || spymasterIds.includes(from.id)) return;
         passTurn();
       }
     });
