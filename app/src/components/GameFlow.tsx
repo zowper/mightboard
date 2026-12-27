@@ -15,6 +15,7 @@ import {
   RefreshCw,
   RotateCw,
   SlidersHorizontal,
+  Sparkles,
   Trophy,
   WifiOff,
   X,
@@ -74,12 +75,16 @@ export function GameStepBar({
   const safeTotal = Math.max(1, steps.length);
   const clampedStep = Math.max(0, Math.min(safeTotal - 1, currentStep));
   const currentLabel = getStepLabel(steps[clampedStep], clampedStep);
-  const fillBg = accentColor ? getAccessibleBadgeBg(accentColor) : '#1D4ED8';
+  const fillBg = accentColor ? getAccessibleBadgeBg(accentColor) : 'var(--game-primary, #1D4ED8)';
   const showBack = Boolean(onBack && (alwaysShowBack || clampedStep > 0));
 
   return (
     <div
-      className={`rounded-xl bg-white/95 border border-[#E5DFD3] px-3 py-1.5 shadow-2xs ${className}`}
+      className={`rounded-2xl border-2 px-3 py-2 shadow-[0_3px_0_rgba(34,29,26,0.06)] ${className}`}
+      style={{
+        backgroundColor: 'var(--game-surface, #FFFDF9)',
+        borderColor: 'var(--game-border, #E5D9C5)',
+      }}
       aria-label={`Step ${clampedStep + 1} of ${safeTotal}: ${currentLabel}`}
     >
       <div className="relative z-10 flex items-center justify-between gap-2">
@@ -88,41 +93,41 @@ export function GameStepBar({
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-[#1F2430] bg-[#FAF7F2] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition shrink-0"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold text-[#221D1A] bg-[#FFFDF9] border border-[#CEBFA7] hover:bg-[#F5ECDC] transition shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{backLabel}</span>
             </button>
           )}
-          <div className="flex items-center gap-1.5 min-w-0 text-xs sm:text-sm">
-            <span className="font-extrabold text-[#1F2430] tabular-nums shrink-0">
-              Step {clampedStep + 1} of {safeTotal}
+          <div className="flex items-center gap-2 min-w-0 text-xs sm:text-sm">
+            <span
+              className="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-extrabold text-white tabular-nums shrink-0 shadow-2xs"
+              style={{ backgroundColor: fillBg }}
+            >
+              Step {clampedStep + 1}/{safeTotal}
             </span>
-            <span className="text-[#B5A894]" aria-hidden="true">
-              ·
-            </span>
-            <span className="font-bold text-[#525B6E] truncate">{currentLabel}</span>
+            <span className="font-playful font-bold text-[#221D1A] truncate">{currentLabel}</span>
           </div>
         </div>
 
         {rightSlot && <div className="shrink-0 flex items-center gap-1.5">{rightSlot}</div>}
       </div>
 
-      {/* Compact segmented progress bar with >=32px accessible touch targets */}
-      <div className="mt-1.5 flex items-center gap-1.5" role="list">
+      {/* Tactile segmented progress bar with >=32px accessible touch targets */}
+      <div className="mt-2 flex items-center gap-1.5" role="list">
         {steps.map((step, idx) => {
           const label = getStepLabel(step, idx);
           const isCurrent = idx === clampedStep;
           const isDone = idx < clampedStep;
           const canClick = Boolean(onStepClick && (isDone || (allowFutureJump && !isCurrent)));
 
-          const barClass = `h-1.5 w-full rounded-full transition-colors ${
-            isCurrent || isDone ? '' : 'bg-[#E5DFD3]'
+          const barClass = `h-2 w-full rounded-full transition-all ${
+            isCurrent || isDone ? '' : 'bg-[#E5D9C5]'
           }`;
           const barStyle = isCurrent
             ? { backgroundColor: fillBg }
             : isDone
-              ? { backgroundColor: fillBg, opacity: 0.45 }
+              ? { backgroundColor: fillBg, opacity: 0.42 }
               : undefined;
 
           if (canClick && onStepClick) {
@@ -133,7 +138,7 @@ export function GameStepBar({
                 onClick={() => onStepClick(idx)}
                 title={`Jump to Step ${idx + 1}: ${label}`}
                 aria-label={`Go to Step ${idx + 1}: ${label}`}
-                className="flex-1 min-h-[32px] py-2 -my-[11px] flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg"
+                className="flex-1 min-h-[32px] py-2 -my-[10px] flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--game-primary,#2563EB)] rounded-lg"
               >
                 <span className={`block ${barClass} group-hover:opacity-80`} style={barStyle} />
               </button>
@@ -194,26 +199,45 @@ export function StageCard({
   const hasHeader = Boolean(title || hint || eyebrow || headerAction);
 
   return (
-    <section className={`cardstock-card rounded-2xl overflow-hidden ${className}`}>
-      {accentColor && (
+    <section
+      className={`cardstock-card rounded-2xl overflow-hidden animate-pop-in ${className}`}
+      style={{
+        backgroundColor: '#FFFDF9',
+        borderColor: 'var(--game-border, #E5D9C5)',
+      }}
+    >
+      {accentColor ? (
         <div className="h-1.5 w-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
+      ) : (
+        <div
+          className="h-1 w-full opacity-80"
+          style={{ backgroundImage: 'var(--game-gradient, linear-gradient(135deg, #B45309 0%, #9A3412 100%))' }}
+          aria-hidden="true"
+        />
       )}
 
       <div className={padClass}>
         {hasHeader && (
-          <div className="flex items-start justify-between gap-3 mb-2.5 sm:mb-3.5">
+          <div className="flex items-start justify-between gap-3 mb-3 sm:mb-4">
             <div className="min-w-0">
               {eyebrow && (
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-0.5">
+                <div
+                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider mb-1 border"
+                  style={{
+                    backgroundColor: 'var(--game-badge-bg, #FEF3C7)',
+                    color: 'var(--game-badge-text, #78350F)',
+                    borderColor: 'var(--game-border, #E5D9C5)',
+                  }}
+                >
                   {eyebrow}
                 </div>
               )}
               {title && (
-                <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#1F2430] leading-snug">
+                <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#221D1A] leading-snug">
                   {title}
                 </h2>
               )}
-              {hint && <p className="text-xs sm:text-sm text-[#525B6E] mt-0.5 leading-snug">{hint}</p>}
+              {hint && <p className="text-xs sm:text-sm text-[#5C5249] mt-0.5 leading-snug">{hint}</p>}
             </div>
             {headerAction && <div className="shrink-0">{headerAction}</div>}
           </div>
@@ -222,7 +246,10 @@ export function StageCard({
         <div>{children}</div>
 
         {footer && (
-          <div className="mt-3.5 pt-3 border-t border-[#EDE7DC] flex flex-wrap items-center gap-2.5">
+          <div
+            className="mt-3.5 pt-3 border-t flex flex-wrap items-center gap-2.5"
+            style={{ borderColor: 'var(--game-border, #EDE3D2)' }}
+          >
             {footer}
           </div>
         )}
@@ -294,7 +321,7 @@ export function PrimaryButton({
       type={type}
       disabled={disabled}
       style={colorStyle}
-      className={`inline-flex items-center justify-center font-bold border shadow-xs transition active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 ${
+      className={`inline-flex items-center justify-center font-extrabold border btn-tactile disabled:opacity-50 disabled:cursor-not-allowed ${
         BUTTON_SIZE_CLASSES[size]
       } ${
         accessibleAccent
@@ -313,9 +340,9 @@ export function PrimaryButton({
 export type SecondaryButtonVariant = 'outline' | 'warm' | 'ghost' | 'danger';
 
 const SECONDARY_VARIANT_CLASSES: Record<SecondaryButtonVariant, string> = {
-  outline: 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]',
-  warm: 'bg-[#F5EFE6] text-[#1F2430] border-[#D3C9B8] hover:bg-[#EAE1D3]',
-  ghost: 'bg-transparent text-[#374151] border-transparent hover:bg-[#F5EFE6] hover:text-[#1F2430]',
+  outline: 'bg-[#FFFDF9] text-[#221D1A] border-[#CEBFA7] hover:bg-[#F5ECDC]',
+  warm: 'bg-[#F5ECDC] text-[#221D1A] border-[#CEBFA7] hover:bg-[#EBE0CC]',
+  ghost: 'bg-transparent text-[#5C5249] border-transparent hover:bg-[#F5ECDC] hover:text-[#221D1A]',
   danger: 'bg-[#FFF1F2] text-[#9F1239] border-[#FECDD3] hover:bg-[#FFE4E6]',
 };
 
@@ -490,28 +517,39 @@ export function OptionsDisclosure({
 
   return (
     <div
-      className={`rounded-xl border border-[#D8D0C2] bg-[#FAF7F2] overflow-hidden ${className}`}
+      className={`rounded-2xl border-2 overflow-hidden ${className}`}
+      style={{
+        backgroundColor: 'var(--game-page-bg, #FBF6EC)',
+        borderColor: 'var(--game-border, #E5D9C5)',
+      }}
     >
       <button
         type="button"
         onClick={handleToggle}
         aria-expanded={isOpen}
         aria-controls={contentId}
-        className="w-full px-3 py-2 min-h-[36px] flex items-center justify-between gap-2 text-left hover:bg-[#F5EFE6] transition"
+        className="w-full px-3.5 py-2.5 min-h-[38px] flex items-center justify-between gap-2 text-left hover:brightness-97 transition"
       >
         <span className="flex items-center gap-2 min-w-0">
-          <span className="text-[#525B6E] shrink-0">
+          <span style={{ color: 'var(--game-primary, #5C5249)' }} className="shrink-0">
             {icon ?? <SlidersHorizontal className="w-4 h-4" />}
           </span>
-          <span className="text-xs sm:text-sm font-bold text-[#1F2430] shrink-0">{label}</span>
+          <span className="text-xs sm:text-sm font-extrabold text-[#221D1A] shrink-0">{label}</span>
           {summaryText && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white text-[#374151] border border-[#E5DFD3] truncate">
+            <span
+              className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border truncate"
+              style={{
+                backgroundColor: 'var(--game-badge-bg, #FEF3C7)',
+                color: 'var(--game-badge-text, #78350F)',
+                borderColor: 'var(--game-border, #E5D9C5)',
+              }}
+            >
               {summaryText}
             </span>
           )}
         </span>
         <ChevronDown
-          className={`w-4 h-4 text-[#525B6E] shrink-0 transition-transform duration-200 ${
+          className={`w-4 h-4 text-[#5C5249] shrink-0 transition-transform duration-200 ${
             isOpen ? 'rotate-180' : ''
           }`}
         />
@@ -520,7 +558,8 @@ export function OptionsDisclosure({
       {isOpen && (
         <div
           id={contentId}
-          className="px-3 pb-3 pt-2.5 border-t border-[#E5DFD3] bg-white space-y-3"
+          className="px-3.5 pb-3.5 pt-3 border-t bg-[#FFFDF9] space-y-3"
+          style={{ borderColor: 'var(--game-border, #E5D9C5)' }}
         >
           {children}
         </div>
@@ -573,7 +612,7 @@ export function ChoicePills<T extends string | number = string>(props: ChoicePil
     className = '',
   } = props;
 
-  const selectedBg = accentColor ? getAccessibleBadgeBg(accentColor) : '#1F2430';
+  const selectedBg = accentColor ? getAccessibleBadgeBg(accentColor) : 'var(--game-primary, #1F2430)';
 
   const isSelected = (val: T): boolean => {
     if (props.multiple) {
@@ -664,7 +703,7 @@ const GRID_COL_CLASSES: Record<2 | 3 | 4, string> = {
 
 export function ChoiceGrid<T extends string | number = string>(props: ChoiceGridProps<T>) {
   const { options, label, columns = 2, accentColor, className = '' } = props;
-  const activeBorder = accentColor ? getAccessibleBadgeBg(accentColor) : '#1D4ED8';
+  const activeBorder = accentColor ? getAccessibleBadgeBg(accentColor) : 'var(--game-primary, #1D4ED8)';
 
   const isSelected = (val: T): boolean => {
     if (props.multiple) {
@@ -708,11 +747,18 @@ export function ChoiceGrid<T extends string | number = string>(props: ChoiceGrid
               aria-pressed={props.multiple ? active : undefined}
               disabled={opt.disabled}
               onClick={() => handleSelect(opt.value)}
-              style={active ? { borderColor: activeBorder } : undefined}
+              style={
+                active
+                  ? {
+                      borderColor: activeBorder,
+                      backgroundColor: 'var(--game-badge-bg, #EFF6FF)',
+                    }
+                  : undefined
+              }
               className={`text-left rounded-xl p-3 border-2 transition active:scale-[0.985] disabled:opacity-45 disabled:cursor-not-allowed flex flex-col justify-between gap-1 ${
                 active
-                  ? 'bg-[#EFF6FF] text-[#1F2430] shadow-2xs'
-                  : 'bg-white text-[#1F2430] border-[#E5DFD3] hover:bg-[#FAF7F2] hover:border-[#D3C9B8]'
+                  ? 'text-[#221D1A] shadow-2xs'
+                  : 'bg-[#FFFDF9] text-[#221D1A] border-[#E5D9C5] hover:bg-[#FBF6EC] hover:border-[#CEBFA7]'
               }`}
             >
               <div className="flex items-start justify-between gap-2 w-full">
@@ -856,13 +902,19 @@ export function PassPhoneCard({
   };
 
   return (
-    <div className={`cardstock-card rounded-2xl overflow-hidden ${className}`}>
-      <div className="h-1.5 w-full" style={{ backgroundColor: color.hex }} aria-hidden="true" />
+    <div
+      className={`rounded-3xl overflow-hidden border-2 shadow-[0_5px_0_rgba(34,29,26,0.08),0_14px_28px_-12px_rgba(34,29,26,0.16)] ${className}`}
+      style={{
+        backgroundColor: 'var(--game-surface, #FFFDF9)',
+        borderColor: 'var(--game-border, #E5D9C5)',
+      }}
+    >
+      <div className="h-2 w-full" style={{ backgroundColor: color.hex }} aria-hidden="true" />
       <div className="p-4 sm:p-5">
         {/* Compact status row */}
         <div className="flex items-center justify-between gap-2 mb-3">
           <span
-            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border"
+            className="stamp-badge px-2.5 py-0.5 text-[11px]"
             style={{
               backgroundColor: color.softBg,
               color: color.softText,
@@ -872,87 +924,145 @@ export function PassPhoneCard({
             {playerName ? `${playerName}'s Turn` : 'Private View'}
           </span>
           {stepBadge && (
-            <span className="text-xs font-bold text-[#525B6E] tabular-nums">{stepBadge}</span>
+            <span className="text-xs font-extrabold text-[#5C5249] tabular-nums">{stepBadge}</span>
           )}
         </div>
 
         {!revealed ? (
-          <div className="rounded-xl border-2 border-dashed border-[#D3C9B8] bg-[#FAF7F2] px-4 py-6 text-center">
+          <div
+            className="relative overflow-hidden rounded-2xl p-2 shadow-inner"
+            style={{
+              backgroundImage:
+                'var(--game-gradient, linear-gradient(135deg, #4C1D95 0%, #312E81 100%))',
+            }}
+          >
+            {/* Dramatic velvet card-back pattern */}
             <div
-              className="mx-auto mb-2.5 w-11 h-11 rounded-xl flex items-center justify-center border"
+              className="pointer-events-none absolute inset-0"
               style={{
-                backgroundColor: color.softBg,
-                color: color.softText,
-                borderColor: color.borderHex,
+                backgroundImage:
+                  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cg fill='none' stroke='%23FFFFFF' stroke-opacity='0.14' stroke-width='1'%3E%3Cpath d='M22 2L42 22L22 42L2 22Z'/%3E%3Ccircle cx='22' cy='22' r='4'/%3E%3C/g%3E%3Ccircle cx='22' cy='22' r='1.4' fill='%23FFFFFF' fill-opacity='0.2'/%3E%3C/svg%3E\")",
+                backgroundSize: '44px 44px',
               }}
-            >
-              <EyeOff className="w-5 h-5" />
-            </div>
-            <h3 className="font-display text-xl font-extrabold text-[#1F2430] leading-tight">
-              {resolvedTitle}
-            </h3>
-            <p className="text-xs sm:text-sm text-[#525B6E] mt-1 mb-5 max-w-sm mx-auto">{hint}</p>
+              aria-hidden="true"
+            />
+            <div className="pointer-events-none absolute inset-0 riso-grain" aria-hidden="true" />
 
-            {mode === 'hold' ? (
-              <button
-                type="button"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  triggerReveal();
-                }}
-                onPointerUp={() => setRevealed(false)}
-                onPointerCancel={() => setRevealed(false)}
-                onKeyDown={(e) => {
-                  if (e.key === ' ' || e.key === 'Enter') {
-                    e.preventDefault();
-                    triggerReveal();
-                  }
-                }}
-                onContextMenu={(e) => e.preventDefault()}
-                className="w-full sm:w-auto select-none touch-none inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-base text-white shadow-sm transition active:scale-[0.98]"
-                style={{ backgroundColor: color.buttonBg }}
+            <div className="relative rounded-xl border-2 border-dashed border-white/35 bg-black/15 px-4 py-6 sm:py-7 text-center">
+              <span
+                className="pointer-events-none absolute top-2.5 left-3 text-white/45 text-xs select-none"
+                aria-hidden="true"
               >
-                <Hand className="w-5 h-5" />
-                {resolvedRevealLabel}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={triggerReveal}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-base text-white shadow-sm transition hover:brightness-95 active:scale-[0.98]"
-                style={{ backgroundColor: color.buttonBg }}
+                ✦
+              </span>
+              <span
+                className="pointer-events-none absolute top-2.5 right-3 text-white/45 text-xs select-none"
+                aria-hidden="true"
               >
-                <Eye className="w-5 h-5" />
-                {resolvedRevealLabel}
-              </button>
-            )}
+                ✦
+              </span>
+              <span
+                className="pointer-events-none absolute bottom-2.5 left-3 text-white/45 text-xs select-none"
+                aria-hidden="true"
+              >
+                ✦
+              </span>
+              <span
+                className="pointer-events-none absolute bottom-2.5 right-3 text-white/45 text-xs select-none"
+                aria-hidden="true"
+              >
+                ✦
+              </span>
 
-            {roomMode === 'solo' && (
-              <p className="mt-4 pt-3 border-t border-[#E5DFD3] text-[11px] font-medium text-[#525B6E] flex items-center justify-center gap-1.5 flex-wrap">
-                <span>Everyone have a phone?</span>
+              <div
+                className="mx-auto mb-2.5 w-12 h-12 rounded-2xl flex items-center justify-center border-2 border-white/75 shadow-md"
+                style={{
+                  backgroundColor: color.buttonBg,
+                  color: '#FFFFFF',
+                }}
+              >
+                <EyeOff className="w-5 h-5" />
+              </div>
+
+              <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] font-extrabold uppercase tracking-wider text-white mb-1.5">
+                <Sparkles className="w-3 h-3" />
+                <span>Secret Pass-the-Phone</span>
+              </div>
+
+              <h3 className="font-display text-xl sm:text-2xl font-extrabold text-white leading-tight drop-shadow-xs">
+                {resolvedTitle}
+              </h3>
+              <p className="text-xs sm:text-sm text-white/90 font-medium mt-1 mb-5 max-w-sm mx-auto">
+                {hint}
+              </p>
+
+              {mode === 'hold' ? (
                 <button
                   type="button"
-                  onClick={() => setRoomModalOpen(true)}
-                  className="font-extrabold text-[#1D4ED8] hover:text-[#1E40AF] underline underline-offset-2"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    triggerReveal();
+                  }}
+                  onPointerUp={() => setRevealed(false)}
+                  onPointerCancel={() => setRevealed(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      triggerReveal();
+                    }
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="w-full sm:w-auto select-none touch-none inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-extrabold text-base border-2 border-white/85 btn-tactile"
+                  style={{
+                    backgroundColor: 'var(--game-accent, #FBBF24)',
+                    color: 'var(--game-accent-text, #221D1A)',
+                  }}
                 >
-                  Switch to Live Table
+                  <Hand className="w-5 h-5" />
+                  {resolvedRevealLabel}
                 </button>
-              </p>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  onClick={triggerReveal}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-extrabold text-base border-2 border-white/85 btn-tactile"
+                  style={{
+                    backgroundColor: 'var(--game-accent, #FBBF24)',
+                    color: 'var(--game-accent-text, #221D1A)',
+                  }}
+                >
+                  <Eye className="w-5 h-5" />
+                  {resolvedRevealLabel}
+                </button>
+              )}
+
+              {roomMode === 'solo' && (
+                <p className="mt-4 pt-3 border-t border-white/20 text-[11px] font-semibold text-white/90 flex items-center justify-center gap-1.5 flex-wrap">
+                  <span>Everyone have a phone?</span>
+                  <button
+                    type="button"
+                    onClick={() => setRoomModalOpen(true)}
+                    className="font-extrabold text-white underline underline-offset-2 hover:opacity-85"
+                  >
+                    Switch to Live Table
+                  </button>
+                </p>
+              )}
+            </div>
           </div>
         ) : (
           <div
-            className="rounded-xl border-2 bg-white p-4 sm:p-5 select-none"
+            className="rounded-2xl border-2 bg-[#FFFDF9] p-4 sm:p-5 select-none animate-pop-in shadow-sm"
             style={{ borderColor: color.hex }}
             onPointerUp={mode === 'hold' ? () => setRevealed(false) : undefined}
             onPointerLeave={mode === 'hold' ? () => setRevealed(false) : undefined}
           >
             <div className="min-h-[96px] flex flex-col justify-center">{children}</div>
 
-            <div className="mt-4 pt-3.5 border-t border-[#EDE7DC] flex flex-wrap items-center justify-between gap-2.5">
+            <div className="mt-4 pt-3.5 border-t border-[#E5D9C5] flex flex-wrap items-center justify-between gap-2.5">
               {mode === 'hold' ? (
                 <>
-                  <span className="text-xs font-semibold text-[#525B6E]">
+                  <span className="text-xs font-bold text-[#5C5249]">
                     Release anywhere to lock
                   </span>
                   <SecondaryButton size="sm" variant="warm" onClick={() => setRevealed(false)}>
@@ -963,7 +1073,11 @@ export function PassPhoneCard({
                 <button
                   type="button"
                   onClick={handleHideAndDone}
-                  className="w-full sm:w-auto ml-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white bg-[#1F2430] hover:bg-[#11151D] transition active:scale-[0.985]"
+                  className="w-full sm:w-auto ml-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm btn-tactile"
+                  style={{
+                    backgroundColor: color.buttonBg,
+                    color: '#FFFFFF',
+                  }}
                 >
                   <EyeOff className="w-4 h-4" />
                   <span>{doneLabel}</span>
@@ -1168,11 +1282,22 @@ export function CompactScoreStrip({
 }: CompactScoreStripProps) {
   return (
     <div
-      className={`rounded-xl bg-white/95 border border-[#E5DFD3] px-2.5 py-1.5 shadow-2xs flex flex-wrap items-center justify-between gap-1.5 ${className}`}
+      className={`rounded-2xl border-2 px-3 py-2 shadow-[0_2px_0_rgba(34,29,26,0.05)] flex flex-wrap items-center justify-between gap-1.5 ${className}`}
+      style={{
+        backgroundColor: 'var(--game-page-bg, #FBF6EC)',
+        borderColor: 'var(--game-border, #E5D9C5)',
+      }}
     >
       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
         {left && (
-          <span className="text-xs font-extrabold text-[#1F2430] tabular-nums shrink-0">
+          <span
+            className="px-2 py-0.5 rounded-lg text-xs font-extrabold tabular-nums shrink-0 border"
+            style={{
+              backgroundColor: 'var(--game-badge-bg, #FEF3C7)',
+              color: 'var(--game-badge-text, #78350F)',
+              borderColor: 'var(--game-border, #E5D9C5)',
+            }}
+          >
             {left}
           </span>
         )}
@@ -1180,21 +1305,30 @@ export function CompactScoreStrip({
           const toneClasses = item.tone
             ? COMPACT_STAT_CLASSES[item.tone]
             : item.highlight
-              ? 'bg-[#EFF6FF] border-[#93C5FD] text-[#1E3A8A]'
-              : 'bg-[#FAF7F2] border-[#E5DFD3] text-[#1F2430]';
+              ? 'border-2 shadow-2xs'
+              : 'bg-[#FFFDF9] border-[#E5D9C5] text-[#221D1A]';
+          const highlightStyle =
+            !item.tone && item.highlight
+              ? {
+                  backgroundColor: 'var(--game-badge-bg, #FEF3C7)',
+                  color: 'var(--game-badge-text, #78350F)',
+                  borderColor: 'var(--game-primary, #B45309)',
+                }
+              : undefined;
           return (
             <span
               key={`${item.label}-${idx}`}
+              style={highlightStyle}
               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-xs ${toneClasses}`}
             >
               {item.dotColor && (
                 <span
-                  className="w-2 h-2 rounded-full shrink-0"
+                  className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/10"
                   style={{ backgroundColor: item.dotColor }}
                   aria-hidden="true"
                 />
               )}
-              <span className="font-semibold opacity-80 truncate max-w-[120px]">{item.label}</span>
+              <span className="font-semibold opacity-85 truncate max-w-[120px]">{item.label}</span>
               <span className="font-extrabold tabular-nums">{item.value}</span>
             </span>
           );
@@ -1259,18 +1393,27 @@ export function ShowTableButton({
       role="dialog"
       aria-modal="true"
       aria-label={title ? `${title} tabletop display` : 'Tabletop display'}
-      className="fixed inset-0 z-50 bg-[#FAF7F2] flex flex-col"
+      className="fixed inset-0 z-50 flex flex-col"
+      style={{ backgroundColor: 'var(--game-page-bg, #FBF6EC)' }}
     >
-      {accentColor && (
-        <div
-          className="h-1.5 w-full shrink-0"
-          style={{ backgroundColor: accentColor }}
-          aria-hidden="true"
-        />
-      )}
+      <div
+        className="h-2 w-full shrink-0"
+        style={
+          accentColor
+            ? { backgroundColor: accentColor }
+            : { backgroundImage: 'var(--game-gradient, linear-gradient(135deg, #B45309 0%, #9A3412 100%))' }
+        }
+        aria-hidden="true"
+      />
 
       {/* Top Control Bar */}
-      <div className="shrink-0 bg-white border-b border-[#E5DFD3] px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shadow-2xs">
+      <div
+        className="shrink-0 border-b px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shadow-2xs"
+        style={{
+          backgroundColor: 'var(--game-surface, #FFFDF9)',
+          borderColor: 'var(--game-border, #E5D9C5)',
+        }}
+      >
         <div className="min-w-0">
           {title && (
             <h2 className="font-display text-sm sm:text-base font-extrabold text-[#1F2430] truncate leading-tight">
@@ -1543,12 +1686,18 @@ export function RoundEndCard({
   };
 
   return (
-    <section className={`cardstock-card rounded-2xl overflow-hidden ${className}`}>
-      <div className="h-1.5 w-full" style={{ backgroundColor: palette.bar }} aria-hidden="true" />
+    <section
+      className={`rounded-3xl overflow-hidden border-2 shadow-[0_5px_0_rgba(34,29,26,0.08),0_14px_28px_-14px_rgba(34,29,26,0.16)] animate-pop-in ${className}`}
+      style={{
+        backgroundColor: '#FFFDF9',
+        borderColor: palette.border,
+      }}
+    >
+      <div className="h-2 w-full" style={{ backgroundColor: palette.bar }} aria-hidden="true" />
       <div className="p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center border shrink-0"
+            className="w-11 h-11 rounded-2xl flex items-center justify-center border-2 shrink-0 shadow-xs"
             style={{
               backgroundColor: palette.iconBg,
               color: palette.iconText,
@@ -1559,14 +1708,21 @@ export function RoundEndCard({
           </div>
           <div className="min-w-0 flex-1">
             {eyebrow && (
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+              <div
+                className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider mb-1 border"
+                style={{
+                  backgroundColor: palette.iconBg,
+                  color: palette.iconText,
+                  borderColor: palette.border,
+                }}
+              >
                 {eyebrow}
               </div>
             )}
-            <h3 className="font-display text-lg sm:text-xl font-extrabold text-[#1F2430] leading-snug">
+            <h3 className="font-display text-lg sm:text-xl font-extrabold text-[#221D1A] leading-snug">
               {title}
             </h3>
-            {detail && <p className="text-xs sm:text-sm text-[#525B6E] mt-0.5 leading-snug">{detail}</p>}
+            {detail && <p className="text-xs sm:text-sm text-[#5C5249] mt-0.5 leading-snug">{detail}</p>}
           </div>
         </div>
 
@@ -1666,7 +1822,7 @@ export function RoundEndCard({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[11px] font-bold text-[#374151] mb-1">
+                    <label className="block text-[11px] font-bold text-[#221D1A] mb-1">
                       Winner / Team
                     </label>
                     <input
@@ -1674,19 +1830,19 @@ export function RoundEndCard({
                       value={winnerInput}
                       onChange={(e) => setWinnerInput(e.target.value)}
                       placeholder="e.g. Alex or Team Red"
-                      className="w-full px-3 py-2 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] text-xs sm:text-sm font-semibold placeholder:text-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#B45309]"
+                      className="w-full px-3 py-2 rounded-lg bg-[#FFFDF9] text-[#221D1A] border border-[#CEBFA7] text-xs sm:text-sm font-semibold placeholder:text-[#786C61] focus:outline-none focus:ring-2 focus:ring-[#B45309]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-[#374151] mb-1">
-                      Score / Note <span className="font-medium text-[#6B7280]">(optional)</span>
+                    <label className="block text-[11px] font-bold text-[#221D1A] mb-1">
+                      Score / Note <span className="font-medium text-[#786C61]">(optional)</span>
                     </label>
                     <input
                       type="text"
                       value={noteInput}
                       onChange={(e) => setNoteInput(e.target.value)}
                       placeholder="e.g. 25 pts · Clutch win!"
-                      className="w-full px-3 py-2 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] text-xs sm:text-sm font-medium placeholder:text-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#B45309]"
+                      className="w-full px-3 py-2 rounded-lg bg-[#FFFDF9] text-[#221D1A] border border-[#CEBFA7] text-xs sm:text-sm font-medium placeholder:text-[#786C61] focus:outline-none focus:ring-2 focus:ring-[#B45309]"
                     />
                   </div>
                 </div>

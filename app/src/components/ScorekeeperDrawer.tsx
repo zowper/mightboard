@@ -98,7 +98,7 @@ export function ScorekeeperDrawer() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#1F2430]/35 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex justify-end bg-[#221D1A]/40 backdrop-blur-[3px]">
       <div
         className="fixed inset-0"
         onClick={() => setScorekeeperOpen(false)}
@@ -108,27 +108,42 @@ export function ScorekeeperDrawer() {
         role="dialog"
         aria-modal="true"
         aria-label="Universal Scoreboard"
-        className="relative z-10 w-full max-w-lg bg-[#FAF7F2] h-full shadow-2xl border-l border-[#E5DFD3] flex flex-col overflow-hidden"
+        className="relative z-10 w-full max-w-lg bg-[#FBF6EC] paper-canvas h-full shadow-2xl border-l-2 border-[#DFD2BC] flex flex-col overflow-hidden"
       >
+        {/* Dry-erase rainbow header trim */}
+        <div
+          className="h-1.5 w-full shrink-0"
+          style={{
+            background:
+              'linear-gradient(90deg, #D97706 0%, #E11D48 35%, #2563EB 70%, #059669 100%)',
+          }}
+          aria-hidden="true"
+        />
+
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 bg-white border-b border-[#E5DFD3]">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] flex items-center justify-center shrink-0">
-              <Trophy className="w-4 h-4" />
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 bg-[#FFFDF9] border-b-2 border-[#E5D9C5]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#FEF3C7] text-[#B45309] border-2 border-[#F59E0B] flex items-center justify-center shrink-0 -rotate-2 shadow-2xs">
+              <Trophy className="w-5 h-5" />
             </div>
-            <div className="flex items-center gap-2 min-w-0">
-              <h2 className="font-display text-lg font-bold text-[#1F2430] leading-tight truncate">
-                Scoreboard
-              </h2>
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold tabular-nums bg-[#F5EFE6] text-[#1F2430] border border-[#E5DFD3] shrink-0">
-                {players.length}/{MAX_PLAYERS}
-              </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#221D1A] leading-tight truncate">
+                  Scoreboard
+                </h2>
+                <span className="px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums bg-[#FEF3C7] text-[#78350F] border border-[#FCD34D] shrink-0">
+                  {players.length}/{MAX_PLAYERS}
+                </span>
+              </div>
+              <p className="font-hand text-xs sm:text-sm font-bold text-[#6E5C49] truncate">
+                Tap a player name to pick marker colors &amp; custom points
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setScorekeeperOpen(false)}
-            className="p-2 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6] transition shrink-0"
+            className="p-2 rounded-xl text-[#5C5249] hover:text-[#221D1A] hover:bg-[#F5ECDC] transition shrink-0"
             aria-label="Close scoreboard"
           >
             <X className="w-5 h-5" />
@@ -136,16 +151,16 @@ export function ScorekeeperDrawer() {
         </div>
 
         {/* Action Toolbar */}
-        <div className="px-4 sm:px-5 py-2.5 bg-[#F5EFE6]/70 border-b border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-4 sm:px-5 py-2.5 bg-[#F5ECDC]/80 border-b border-[#E5D9C5] flex flex-wrap items-center justify-between gap-2">
           {/* Players / Teams Segmented Toggle */}
-          <div className="inline-flex rounded-xl bg-white border border-[#D3C9B8] p-0.5 shrink-0">
+          <div className="inline-flex rounded-xl bg-[#FFFDF9] border-2 border-[#DFD2BC] p-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setTeamMode(false)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
                 !teamMode
-                  ? 'bg-[#1F2430] text-white'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
+                  ? 'bg-[#B45309] text-white shadow-2xs'
+                  : 'text-[#5C5249] hover:text-[#221D1A]'
               }`}
             >
               Players
@@ -153,10 +168,10 @@ export function ScorekeeperDrawer() {
             <button
               type="button"
               onClick={() => setTeamMode(true)}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
                 teamMode
-                  ? 'bg-[#1F2430] text-white'
-                  : 'text-[#525B6E] hover:text-[#1F2430]'
+                  ? 'bg-[#B45309] text-white shadow-2xs'
+                  : 'text-[#5C5249] hover:text-[#221D1A]'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
@@ -169,7 +184,7 @@ export function ScorekeeperDrawer() {
               type="button"
               onClick={undoLastScore}
               disabled={history.length === 0}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] disabled:opacity-45 disabled:cursor-not-allowed transition"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#FFFDF9] border-2 border-[#DFD2BC] text-[#221D1A] hover:bg-[#F5ECDC] disabled:opacity-45 disabled:cursor-not-allowed transition"
               title="Undo last score change"
             >
               <Undo2 className="w-3.5 h-3.5" />
@@ -180,7 +195,7 @@ export function ScorekeeperDrawer() {
               <button
                 type="button"
                 onClick={() => setConfirmReset(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#D3C9B8] text-[#9F1239] hover:bg-[#FFF1F2] transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#FFF1F2] border-2 border-[#FDA4AF] text-[#9F1239] hover:bg-[#FFE4E6] transition"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Zero All
@@ -193,14 +208,14 @@ export function ScorekeeperDrawer() {
                     resetScores();
                     setConfirmReset(false);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#BE123C] text-white hover:bg-[#9F1239] transition"
+                  className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#BE123C] text-white hover:bg-[#9F1239] transition"
                 >
                   Confirm
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#D3C9B8] text-[#1F2430]"
+                  className="px-2 py-1.5 rounded-xl text-xs font-bold bg-[#FFFDF9] border-2 border-[#DFD2BC] text-[#221D1A]"
                 >
                   Cancel
                 </button>
@@ -209,43 +224,43 @@ export function ScorekeeperDrawer() {
           </div>
         </div>
 
-        {/* Sleek 1-Row Quick-Add Player Input */}
+        {/* Sleek 1-Row Quick-Add Player Input (Light Warm Ivory — Never Black!) */}
         <form
           onSubmit={handleQuickAdd}
-          className="px-4 sm:px-5 py-2.5 bg-white border-b border-[#E5DFD3] flex items-center gap-2"
+          className="px-4 sm:px-5 py-3 bg-[#FFFDF9] border-b-2 border-[#E5D9C5] flex items-center gap-2"
         >
           <input
             type="text"
             value={quickAddName}
             onChange={(e) => setQuickAddName(e.target.value)}
             disabled={atCapacity}
-            placeholder={atCapacity ? 'Max 12 players' : 'Add player…'}
+            placeholder={atCapacity ? 'Max 12 players reached' : 'Add player (or comma-separated names)...'}
             aria-label="Add player name"
-            className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-semibold placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] disabled:opacity-60"
+            className="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-sm font-semibold placeholder:text-[#786C61] focus:outline-none focus:ring-2 focus:ring-[#B45309] focus:border-[#B45309] disabled:opacity-60"
           />
           <button
             type="submit"
             disabled={atCapacity}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white disabled:opacity-45 disabled:cursor-not-allowed transition shrink-0"
+            className="btn-tactile inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#047857] hover:bg-[#065F46] text-white border-2 border-[#065F46] disabled:opacity-45 disabled:cursor-not-allowed transition shrink-0"
             title="Add player"
             aria-label="Add player"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 stroke-[2.5]" />
           </button>
         </form>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-3.5 space-y-3">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3.5">
           {/* Team Standings Summary when Team Mode is ON */}
           {teamMode && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {activeTeams.map((team) => {
                 const color = getMarkerColor(team.colorId);
                 const isTeamLeader = maxTeamScore > 0 && team.total === maxTeamScore;
                 return (
                   <div
                     key={team.id}
-                    className="cardstock-card rounded-xl p-2.5 border-t-4 min-w-0"
+                    className="cardstock-card rounded-2xl p-3 border-t-4 min-w-0"
                     style={{ borderTopColor: color.hex }}
                   >
                     <div className="flex items-center justify-between gap-1 mb-1">
@@ -262,17 +277,17 @@ export function ScorekeeperDrawer() {
                           }
                         }}
                         aria-label="Team name"
-                        className="w-full min-w-0 text-xs font-bold text-[#1F2430] bg-white border border-transparent hover:border-[#D3C9B8] focus:border-[#2563EB] rounded px-1.5 py-0.5 focus:outline-none"
+                        className="w-full min-w-0 text-xs font-extrabold text-[#221D1A] bg-[#FFFDF9] border border-transparent hover:border-[#CEBFA7] focus:border-[#B45309] rounded-lg px-1.5 py-0.5 focus:outline-none"
                       />
                       {isTeamLeader && (
-                        <Crown className="w-3.5 h-3.5 text-[#D97706] shrink-0 fill-[#FDE68A]" />
+                        <Crown className="w-4 h-4 text-[#B45309] shrink-0 fill-[#FCD34D]" />
                       )}
                     </div>
                     <div className="flex items-baseline justify-between px-1.5">
-                      <span className="text-xl font-display font-extrabold tabular-nums text-[#1F2430]">
+                      <span className="text-2xl font-display font-extrabold tabular-nums text-[#221D1A]">
                         {team.total}
                       </span>
-                      <span className="text-[11px] font-medium text-[#525B6E]">
+                      <span className="text-[11px] font-bold text-[#5C5249]">
                         {team.members.length}p
                       </span>
                     </div>
@@ -282,8 +297,8 @@ export function ScorekeeperDrawer() {
             </div>
           )}
 
-          {/* Compact Player Rows with In-Place Progressive Disclosure */}
-          <div className="space-y-2">
+          {/* Compact Player Rows with Dry-Erase Marker Flair */}
+          <div className="space-y-2.5">
             {players.map((player, playerIdx) => {
               const color = getMarkerColor(player.colorId);
               const isLeader = hasLeader && player.score === maxScore;
@@ -294,9 +309,13 @@ export function ScorekeeperDrawer() {
               return (
                 <div
                   key={player.id}
-                  className="cardstock-card rounded-2xl px-3 py-2.5 transition-all"
+                  className={`rounded-2xl px-3.5 py-2.5 border-2 shadow-[0_3px_0_rgba(34,29,26,0.08)] transition-all ${
+                    isLeader
+                      ? 'bg-[#FFFDF5] border-[#F59E0B]'
+                      : 'bg-[#FFFDF9] border-[#E5D9C5]'
+                  }`}
                   style={{
-                    borderLeftWidth: '4px',
+                    borderLeftWidth: '6px',
                     borderLeftColor: color.hex,
                   }}
                 >
@@ -307,50 +326,50 @@ export function ScorekeeperDrawer() {
                       onClick={() =>
                         setExpandedPlayerId(isExpanded ? null : player.id)
                       }
-                      className="flex-1 min-w-0 flex items-center gap-2 text-left py-0.5 rounded-lg hover:bg-[#FAF7F2] transition group"
+                      className="flex-1 min-w-0 flex items-center gap-2 text-left py-0.5 rounded-xl hover:bg-[#FBF6EC] transition group"
                       aria-expanded={isExpanded}
                       aria-label={`Edit options for ${player.name}`}
                     >
                       <span
-                        className="w-3 h-3 rounded-full shrink-0 ring-2 ring-white shadow-2xs"
+                        className="w-3.5 h-3.5 rounded-full shrink-0 ring-2 ring-white shadow-2xs"
                         style={{ backgroundColor: color.hex }}
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1 min-w-0">
-                          <span className="text-sm font-bold text-[#1F2430] truncate">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-sm font-extrabold text-[#221D1A] truncate">
                             {player.name}
                           </span>
                           {isLeader && (
                             <Crown
-                              className="w-3.5 h-3.5 shrink-0 fill-[#F59E0B] text-[#B45309]"
+                              className="w-4 h-4 shrink-0 fill-[#FCD34D] text-[#B45309]"
                               aria-label="Current leader"
                             />
                           )}
                         </div>
                         {teamMode && (
-                          <div className="text-[11px] font-medium text-[#525B6E] truncate leading-tight">
+                          <div className="text-[11px] font-semibold text-[#5C5249] truncate leading-tight">
                             {currentTeamName}
                           </div>
                         )}
                       </div>
                       <ChevronDown
-                        className={`w-4 h-4 text-[#6B7280] group-hover:text-[#1F2430] shrink-0 transition-transform ${
+                        className={`w-4 h-4 text-[#786C61] group-hover:text-[#221D1A] shrink-0 transition-transform ${
                           isExpanded ? 'rotate-180' : ''
                         }`}
                       />
                     </button>
 
                     {/* Big Tabular Score */}
-                    <span className="font-display text-xl sm:text-2xl font-extrabold tabular-nums text-[#1F2430] min-w-[28px] text-right shrink-0">
+                    <span className="font-display text-2xl font-extrabold tabular-nums text-[#221D1A] min-w-[30px] text-right shrink-0">
                       {player.score}
                     </span>
 
-                    {/* Clean -1 / +1 / +2 Controls */}
+                    {/* Clean -1 / +1 / +2 Tactile Controls */}
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() => awardPoints(player.id, -1)}
-                        className="px-2 py-1.5 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#9F1239] hover:bg-[#FFF1F2] transition tabular-nums"
+                        className="px-2 py-1.5 rounded-xl text-xs font-extrabold bg-[#FFFDF9] border-2 border-[#FDA4AF] text-[#9F1239] hover:bg-[#FFF1F2] transition tabular-nums"
                         aria-label={`Subtract 1 from ${player.name}`}
                       >
                         −1
@@ -358,7 +377,7 @@ export function ScorekeeperDrawer() {
                       <button
                         type="button"
                         onClick={() => awardPoints(player.id, 1)}
-                        className="px-2 py-1.5 rounded-lg text-xs font-bold border transition tabular-nums"
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition tabular-nums hover:brightness-95"
                         style={{
                           backgroundColor: color.softBg,
                           color: color.softText,
@@ -371,11 +390,11 @@ export function ScorekeeperDrawer() {
                       <button
                         type="button"
                         onClick={() => awardPoints(player.id, 2)}
-                        className="px-2 py-1.5 rounded-lg text-xs font-bold border transition tabular-nums"
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition tabular-nums hover:brightness-105"
                         style={{
-                          backgroundColor: color.softBg,
-                          color: color.softText,
-                          borderColor: color.borderHex,
+                          backgroundColor: color.buttonBg,
+                          color: '#FFFFFF',
+                          borderColor: color.buttonBg,
                         }}
                         aria-label={`Add 2 to ${player.name}`}
                       >
@@ -386,7 +405,7 @@ export function ScorekeeperDrawer() {
 
                   {/* Expanded Progressive Disclosure Panel */}
                   {isExpanded && (
-                    <div className="mt-2.5 pt-3 border-t border-[#EDE7DC] space-y-3">
+                    <div className="mt-3 pt-3 border-t border-[#EDE2CF] space-y-3">
                       {/* Inline Name Edit + Team Switcher */}
                       <div className="flex flex-wrap items-center gap-2">
                         <input
@@ -404,7 +423,7 @@ export function ScorekeeperDrawer() {
                             }
                           }}
                           aria-label={`Edit name for ${player.name}`}
-                          className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB]"
+                          className="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#B45309] focus:border-[#B45309]"
                         />
 
                         {teamMode && (
@@ -414,7 +433,7 @@ export function ScorekeeperDrawer() {
                               updatePlayer(player.id, { teamId: e.target.value })
                             }
                             aria-label={`Team for ${player.name}`}
-                            className="px-2.5 py-1.5 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                            className="px-2.5 py-1.5 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#B45309]"
                           >
                             {teams.map((t) => (
                               <option key={t.id} value={t.id}>
@@ -425,7 +444,7 @@ export function ScorekeeperDrawer() {
                         )}
                       </div>
 
-                      {/* Marker Color Swatches */}
+                      {/* Dry-Erase Marker Color Swatches */}
                       <div className="grid grid-cols-6 gap-1.5">
                         {MARKER_COLORS.map((swatch) => {
                           const selected = swatch.id === player.colorId;
@@ -436,10 +455,10 @@ export function ScorekeeperDrawer() {
                               onClick={() =>
                                 updatePlayer(player.id, { colorId: swatch.id })
                               }
-                              className={`h-7 rounded-lg border-2 transition flex items-center justify-center text-white ${
+                              className={`h-8 rounded-full border-2 transition flex items-center justify-center text-white ${
                                 selected
-                                  ? 'border-[#1F2430] scale-105 shadow-xs'
-                                  : 'border-white hover:scale-105'
+                                  ? 'border-[#221D1A] ring-2 ring-[#221D1A]/20 scale-105 shadow-xs'
+                                  : 'border-white hover:scale-105 shadow-2xs'
                               }`}
                               style={{ backgroundColor: swatch.buttonBg }}
                               title={swatch.name}
@@ -473,12 +492,12 @@ export function ScorekeeperDrawer() {
                               }
                             }}
                             aria-label={`Custom points for ${player.name}`}
-                            className="w-24 px-2.5 py-1.5 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] text-xs font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                            className="w-24 px-2.5 py-1.5 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-xs font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#B45309]"
                           />
                           <button
                             type="button"
                             onClick={() => handleCustomSubmit(player.id)}
-                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1F2430] text-white hover:bg-[#11151D] transition"
+                            className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition"
                           >
                             Apply
                           </button>
@@ -491,7 +510,7 @@ export function ScorekeeperDrawer() {
                               setExpandedPlayerId(null);
                               removePlayer(player.id);
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#9F1239] bg-[#FFF1F2] border border-[#FECDD3] hover:bg-[#FFE4E6] transition"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold text-[#9F1239] bg-[#FFF1F2] border-2 border-[#FDA4AF] hover:bg-[#FFE4E6] transition"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             Remove
@@ -505,39 +524,39 @@ export function ScorekeeperDrawer() {
             })}
           </div>
 
-          {/* Collapsed Recent History Disclosure */}
-          <div className="pt-2 border-t border-[#E5DFD3]">
+          {/* Collapsed Recent History Disclosure (Ruled Scorepad Paper) */}
+          <div className="pt-2 border-t-2 border-dashed border-[#E5D9C5]">
             <button
               type="button"
               onClick={() => setHistoryOpen((prev) => !prev)}
               disabled={history.length === 0}
-              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-[#E5DFD3] text-xs font-bold text-[#1F2430] hover:bg-[#F5EFE6] disabled:opacity-50 disabled:cursor-not-allowed transition"
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[#FFFDF9] border-2 border-[#E5D9C5] text-xs font-extrabold text-[#221D1A] hover:bg-[#F5ECDC] disabled:opacity-50 disabled:cursor-not-allowed transition"
               aria-expanded={historyOpen}
             >
               <span className="inline-flex items-center gap-1.5">
-                <History className="w-3.5 h-3.5 text-[#525B6E]" />
-                History ({history.length})
+                <History className="w-3.5 h-3.5 text-[#B45309]" />
+                Scorepad Log ({history.length})
               </span>
               <ChevronDown
-                className={`w-4 h-4 text-[#525B6E] transition-transform ${
+                className={`w-4 h-4 text-[#5C5249] transition-transform ${
                   historyOpen ? 'rotate-180' : ''
                 }`}
               />
             </button>
 
             {historyOpen && history.length > 0 && (
-              <div className="mt-2 space-y-1">
+              <div className="mt-2 rounded-2xl border-2 border-[#E5D9C5] scorepad-paper p-2.5 space-y-1.5">
                 {history.slice(0, 8).map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2 text-xs text-[#525B6E] bg-white rounded-lg px-2.5 py-1.5 border border-[#EDE7DC]"
+                    className="flex items-center justify-between gap-2 text-xs text-[#5C5249] px-2 py-1 rounded-lg bg-[#FFFDF9]/80"
                   >
-                    <span className="font-semibold text-[#1F2430] truncate">
+                    <span className="font-bold text-[#221D1A] truncate">
                       {item.playerName}
                       {item.reason ? ` • ${item.reason}` : ''}
                     </span>
                     <span
-                      className={`font-bold tabular-nums shrink-0 ${
+                      className={`font-extrabold tabular-nums shrink-0 ${
                         item.delta >= 0 ? 'text-[#047857]' : 'text-[#BE123C]'
                       }`}
                     >

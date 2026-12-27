@@ -39,16 +39,26 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
   const timerActive = timerRunning || timerFinished || timerRemaining < timerDuration;
 
   return (
-    <header className="sticky top-0 z-30 bg-[#FAF7F2]/94 backdrop-blur-md border-b border-[#E5DFD3]">
+    <header className="sticky top-0 z-30 bg-[#FBF6EC]/95 backdrop-blur-md border-b-2 border-[#E5D9C5] shadow-[0_4px_16px_-10px_rgba(34,29,26,0.16)]">
+      {/* Playful dry-erase marker rainbow trim along the very top */}
+      <div
+        className="h-1 w-full"
+        style={{
+          background:
+            'linear-gradient(90deg, #047857 0%, #D97706 24%, #E11D48 50%, #2563EB 76%, #7C3AED 100%)',
+        }}
+        aria-hidden="true"
+      />
+
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 h-14 sm:h-16">
         {/* Brand Mark */}
         <button
           type="button"
           onClick={onGoHome}
           aria-label="Mightboard Games Home"
-          className="flex items-center gap-2 text-left group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 min-w-0"
+          className="flex items-center gap-2.5 text-left group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B45309] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF6EC] min-w-0"
         >
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border-2 border-[#1F2430] shadow-xs flex items-center justify-center overflow-hidden shrink-0 group-hover:scale-[1.03] transition-transform">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FFFDF9] border-2 border-[#221D1A] shadow-[0_2px_0_#221D1A] flex items-center justify-center overflow-hidden shrink-0 group-hover:-rotate-3 group-hover:scale-[1.04] transition-transform">
             <img
               src="./icon.svg"
               alt=""
@@ -58,13 +68,15 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           </div>
 
           <div className="min-w-0">
-            <div className="font-display font-bold text-sm sm:text-lg text-[#1F2430] leading-tight truncate">
+            <div className="font-display font-extrabold text-base sm:text-xl text-[#221D1A] leading-tight tracking-tight truncate">
               <span className="sm:hidden">Mightboard</span>
               <span className="hidden sm:inline">Mightboard Games</span>
             </div>
-            <div className="text-[10px] sm:text-[11px] font-semibold text-[#525B6E] tracking-wide truncate">
-              <span className="sm:hidden">Games</span>
-              <span className="hidden sm:inline">For Melinda</span>
+            <div className="flex items-center gap-1.5 leading-none mt-0.5">
+              <span className="font-hand text-xs sm:text-sm font-bold text-[#9A3412] truncate">
+                <span className="sm:hidden">Game Box</span>
+                <span className="hidden sm:inline">Melinda&apos;s Tabletop Box</span>
+              </span>
             </div>
           </div>
         </button>
@@ -75,12 +87,12 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           <button
             type="button"
             onClick={() => setRoomModalOpen(true)}
-            className={`relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border shadow-2xs transition ${
+            className={`relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border-2 shadow-[0_2px_0_rgba(34,29,26,0.12)] transition hover:-translate-y-0.5 active:translate-y-0 ${
               roomMode === 'host'
-                ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] hover:bg-[#1E40AF]'
+                ? 'bg-[#1D4ED8] text-white border-[#1E3A8A] hover:bg-[#1E40AF]'
                 : roomMode === 'guest'
-                  ? 'bg-[#047857] text-white border-[#047857] hover:bg-[#065F46]'
-                  : 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE] hover:bg-[#DBEAFE]'
+                  ? 'bg-[#047857] text-white border-[#065F46] hover:bg-[#065F46]'
+                  : 'bg-[#EFF6FF] text-[#1E3A8A] border-[#93C5FD] hover:bg-[#DBEAFE]'
             }`}
             title={
               roomCode
@@ -106,7 +118,7 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
                 </span>
               </>
             ) : (
-              <span className="hidden sm:inline">Live</span>
+              <span className="hidden sm:inline">Live Table</span>
             )}
           </button>
 
@@ -114,12 +126,12 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           <button
             type="button"
             onClick={() => setTimerOpen(true)}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border shadow-2xs transition ${
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border-2 shadow-[0_2px_0_rgba(34,29,26,0.12)] transition hover:-translate-y-0.5 active:translate-y-0 ${
               timerFinished
-                ? 'bg-[#BE123C] text-white border-[#BE123C] animate-pulse'
+                ? 'bg-[#BE123C] text-white border-[#881337] animate-pulse'
                 : timerRunning
-                  ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
-                  : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                  ? 'bg-[#1D4ED8] text-white border-[#1E3A8A]'
+                  : 'bg-[#FFFDF9] text-[#221D1A] border-[#D8CBB6] hover:bg-[#F5ECDC]'
             }`}
             title="Open Party Timer"
             aria-label={
@@ -132,7 +144,7 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           >
             <Timer
               className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
-                timerRunning || timerFinished ? 'text-white' : 'text-[#2563EB]'
+                timerRunning || timerFinished ? 'text-white' : 'text-[#BE123C]'
               }`}
             />
             {timerActive ? (
@@ -148,16 +160,16 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           <button
             type="button"
             onClick={() => setScorekeeperOpen(true)}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#78350F] bg-[#FFFBEB] border-2 border-[#FCD34D] hover:bg-[#FEF3C7] shadow-[0_2px_0_rgba(180,83,9,0.18)] transition hover:-translate-y-0.5 active:translate-y-0"
             title="Open Scoreboard"
             aria-label={`Open Scoreboard (${players.length} players)`}
           >
-            <Trophy className="w-4 h-4 text-[#B45309]" />
+            <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#B45309]" />
             <span className="hidden lg:inline">Scoreboard</span>
             <span
               className={`${
                 timerActive ? 'hidden sm:inline-flex' : 'inline-flex'
-              } items-center justify-center min-w-[18px] h-5 px-1 rounded-full text-[11px] font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] tabular-nums`}
+              } items-center justify-center min-w-[18px] h-5 px-1 rounded-full text-[11px] font-extrabold bg-[#FFFDF9] text-[#78350F] border border-[#F59E0B] tabular-nums`}
             >
               {players.length}
             </span>
@@ -167,14 +179,14 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           <button
             type="button"
             onClick={() => setHallOfFameOpen(true)}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] shadow-2xs transition"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#881337] bg-[#FFF1F2] border-2 border-[#FDA4AF] hover:bg-[#FFE4E6] shadow-[0_2px_0_rgba(190,18,60,0.14)] transition hover:-translate-y-0.5 active:translate-y-0"
             title="Open Hall of Fame & Leaderboards"
             aria-label="Open Hall of Fame"
           >
-            <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#B45309]" />
+            <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#BE123C]" />
             <span className="hidden xl:inline">Hall of Fame</span>
             {leaderboardEntries.length > 0 && (
-              <span className="hidden sm:inline-flex items-center justify-center min-w-[18px] h-5 px-1 rounded-full text-[11px] font-extrabold bg-white text-[#92400E] border border-[#FDE68A] tabular-nums">
+              <span className="hidden sm:inline-flex items-center justify-center min-w-[18px] h-5 px-1 rounded-full text-[11px] font-extrabold bg-[#FFFDF9] text-[#881337] border border-[#FDA4AF] tabular-nums">
                 {leaderboardEntries.length}
               </span>
             )}
@@ -184,7 +196,7 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           <button
             type="button"
             onClick={() => openToolkit('dice')}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#5B21B6] bg-[#F5F3FF] border-2 border-[#C4B5FD] hover:bg-[#EDE9FE] shadow-[0_2px_0_rgba(109,40,217,0.14)] transition hover:-translate-y-0.5 active:translate-y-0"
             title="Open Party Toolkit (Dice, First Player, Spinner, Coin)"
             aria-label="Open Party Toolkit"
           >
@@ -196,14 +208,18 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           <button
             type="button"
             onClick={toggleSound}
-            className="p-1.5 sm:p-2 rounded-xl text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+            className={`p-1.5 sm:p-2 rounded-xl border-2 shadow-[0_2px_0_rgba(34,29,26,0.10)] transition hover:-translate-y-0.5 active:translate-y-0 ${
+              soundEnabled
+                ? 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7] hover:bg-[#D1FAE5]'
+                : 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF] hover:bg-[#FFE4E6]'
+            }`}
             title={soundEnabled ? 'Sound effects on (click to mute)' : 'Sound effects muted'}
             aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
           >
             {soundEnabled ? (
-              <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#047857]" />
+              <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             ) : (
-              <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#BE123C]" />
+              <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             )}
           </button>
         </div>

@@ -7,14 +7,17 @@ import {
   Download,
   MessageSquareQuote,
   Trash2,
+  Trophy,
   Upload,
   X,
   CheckCircle2,
   AlertCircle,
+  Sparkles,
 } from 'lucide-react';
 import { useLeaderboard } from '../context/LeaderboardContext';
 import { getAllGames } from '../games/registry';
 import { getLeaderboardConfig } from '../utils/leaderboardConfig';
+import { getGameTheme } from '../utils/gameThemes';
 
 interface HallOfFameModalProps {
   onOpenGameLeaderboard: (slug: string) => void;
@@ -143,7 +146,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#1F2430]/45 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#221D1A]/50 backdrop-blur-[3px]">
       <div
         className="fixed inset-0"
         onClick={() => setHallOfFameOpen(false)}
@@ -153,36 +156,37 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
         role="dialog"
         aria-modal="true"
         aria-label="Mightboard Hall of Fame"
-        className="relative z-10 w-full sm:max-w-2xl bg-[#FAF7F2] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[90vh] flex flex-col"
+        className="relative z-10 w-full sm:max-w-2xl bg-[#FBF6EC] paper-canvas rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#DFD2BC] overflow-hidden max-h-[90vh] flex flex-col animate-pop-in"
       >
-        {/* Top Accent */}
+        {/* Celebratory Trophy Ribbon Trim */}
         <div
-          className="h-1.5 w-full shrink-0"
+          className="h-2 w-full shrink-0"
           style={{
             background:
-              'linear-gradient(90deg, #D97706 0%, #E11D48 50%, #2563EB 100%)',
+              'linear-gradient(90deg, #D97706 0%, #E11D48 48%, #2563EB 100%)',
           }}
+          aria-hidden="true"
         />
 
         {/* Header */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white border-b border-[#E5DFD3] flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] flex items-center justify-center shrink-0">
-              <Award className="w-5 h-5" />
+        <div className="px-4 sm:px-6 py-4 bg-[#FFFDF9] border-b-2 border-[#E5D9C5] flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#FEF3C7] border-2 border-[#F59E0B] text-[#B45309] flex items-center justify-center shrink-0 -rotate-2 shadow-[0_3px_0_rgba(180,83,9,0.2)]">
+              <Award className="w-6 h-6" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-lg sm:text-xl font-bold text-[#1F2430] leading-tight truncate">
-                Hall of Fame &amp; Game Night Memories
+              <h2 className="font-display text-lg sm:text-2xl font-extrabold text-[#221D1A] leading-tight truncate">
+                Hall of Fame &amp; Memories
               </h2>
-              <p className="text-xs text-[#525B6E] truncate">
-                All-time history across all 33 Mightboard Games • Saved offline
+              <p className="font-hand text-sm font-bold text-[#78350F] truncate">
+                All-time legends across all 33 Mightboard Games • Saved offline
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setHallOfFameOpen(false)}
-            className="p-2 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6] transition shrink-0"
+            className="p-2 rounded-xl text-[#5C5249] hover:text-[#221D1A] hover:bg-[#F5ECDC] transition shrink-0"
             aria-label="Close Hall of Fame"
           >
             <X className="w-5 h-5" />
@@ -191,29 +195,29 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
 
         {/* Scrollable Body */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
-          {/* Headline Stats */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            <div className="cardstock-card rounded-xl p-2.5 sm:p-3.5 text-center min-w-0">
-              <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
+          {/* Headline Trophy Stats */}
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+            <div className="rounded-2xl p-3 sm:p-4 text-center min-w-0 bg-[#FFFBEB] border-2 border-[#FCD34D] shadow-[0_3px_0_rgba(217,119,6,0.18)]">
+              <div className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#92400E]">
                 Games Logged
               </div>
-              <div className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] tabular-nums mt-0.5">
+              <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#78350F] tabular-nums mt-0.5">
                 {stats.totalSessions}
               </div>
             </div>
-            <div className="cardstock-card rounded-xl p-2.5 sm:p-3.5 text-center min-w-0">
-              <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
+            <div className="rounded-2xl p-3 sm:p-4 text-center min-w-0 bg-[#EFF6FF] border-2 border-[#93C5FD] shadow-[0_3px_0_rgba(29,78,216,0.16)]">
+              <div className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
                 Titles Played
               </div>
-              <div className="font-display text-xl sm:text-2xl font-extrabold text-[#1D4ED8] tabular-nums mt-0.5">
+              <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1E3A8A] tabular-nums mt-0.5">
                 {stats.distinctGames} / 33
               </div>
             </div>
-            <div className="cardstock-card rounded-xl p-2.5 sm:p-3.5 text-center min-w-0">
-              <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
+            <div className="rounded-2xl p-3 sm:p-4 text-center min-w-0 bg-[#ECFDF5] border-2 border-[#6EE7B7] shadow-[0_3px_0_rgba(4,120,87,0.16)]">
+              <div className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#065F46]">
                 Most Played
               </div>
-              <div className="font-display text-sm sm:text-lg font-extrabold text-[#047857] mt-1 truncate">
+              <div className="font-display text-sm sm:text-lg font-extrabold text-[#064E3B] mt-1.5 truncate">
                 {stats.topGameTitle}
               </div>
             </div>
@@ -222,28 +226,34 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
           {/* Quick Jump to Active Game Leaderboards */}
           {stats.gameBreakdown.length > 0 && (
             <section>
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-2.5">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#78350F] mb-2.5">
                 Jump to a Game Leaderboard
               </h3>
               <div className="flex flex-wrap gap-2">
                 {stats.gameBreakdown.map(([gid, count]) => {
                   const info = gameLookup.get(gid);
+                  const theme = getGameTheme(gid);
                   return (
                     <button
                       key={gid}
                       type="button"
                       onClick={() => jumpToGame(gid)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:border-[#1F2430] transition"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border-2 shadow-2xs hover:-translate-y-0.5 transition"
+                      style={{
+                        backgroundColor: theme.badgeBg,
+                        color: theme.badgeText,
+                        borderColor: theme.border,
+                      }}
                     >
                       <span
-                        className="w-2.5 h-2.5 rounded-full"
-                        style={{ backgroundColor: info?.accentColor || '#2563EB' }}
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: theme.primary }}
                       />
-                      {info?.title || gid}
-                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-[#F5EFE6] text-[#525B6E] tabular-nums">
+                      <span>{info?.title || gid}</span>
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FFFDF9] text-[#221D1A] tabular-nums">
                         {count}
                       </span>
-                      <ArrowUpRight className="w-3 h-3 text-[#525B6E]" />
+                      <ArrowUpRight className="w-3 h-3" />
                     </button>
                   );
                 })}
@@ -253,55 +263,73 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
 
           {/* Recent Memories Feed */}
           <section>
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-2.5">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#78350F] mb-2.5">
               Recent Game Night Memories
             </h3>
 
             {recentMemories.length === 0 ? (
-              <div className="cardstock-card rounded-2xl p-6 sm:p-8 text-center">
-                <p className="font-display text-lg font-bold text-[#1F2430] mb-1">
-                  Your Hall of Fame Awaits!
+              <div className="cardstock-card rounded-3xl p-6 sm:p-8 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-[#FEF3C7] border-2 border-[#F59E0B] text-[#B45309] flex items-center justify-center mx-auto mb-3">
+                  <Trophy className="w-6 h-6" />
+                </div>
+                <p className="font-display text-xl font-extrabold text-[#221D1A] mb-1">
+                  Your Trophy Shelf Awaits!
                 </p>
-                <p className="text-xs sm:text-sm text-[#525B6E] max-w-md mx-auto leading-relaxed">
-                  Open <strong>⋯ Tools → Leaderboard</strong> inside any game or tap{' '}
-                  <strong>Log to Hall of Fame</strong> at the end of a round to save scores and game-night memories.
+                <p className="text-xs sm:text-sm text-[#5C5249] max-w-md mx-auto leading-relaxed">
+                  Open <strong>Leaderboard</strong> inside any game or tap{' '}
+                  <strong>Log to Hall of Fame</strong> after a match to save scores, winners, and favorite table quotes.
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
                 {recentMemories.map((entry) => {
                   const info = gameLookup.get(entry.gameId);
+                  const theme = getGameTheme(entry.gameId);
                   const cfg = getLeaderboardConfig(entry.gameId);
                   const metric = cfg.computeSessionMetric(entry);
                   return (
                     <div
                       key={entry.id}
-                      className="cardstock-card rounded-xl p-4"
+                      className="rounded-2xl p-4 border-2 shadow-[0_3px_0_rgba(34,29,26,0.08)]"
+                      style={{
+                        backgroundColor: theme.surface,
+                        borderColor: theme.border,
+                        borderLeftWidth: '6px',
+                        borderLeftColor: theme.primary,
+                      }}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                         <div className="flex flex-wrap items-center gap-2">
+                          <Sparkles className="w-3.5 h-3.5" style={{ color: theme.primary }} />
                           <span
-                            className="w-2.5 h-2.5 rounded-full"
-                            style={{ backgroundColor: info?.accentColor || '#2563EB' }}
-                          />
-                          <span className="font-display font-bold text-base text-[#1F2430]">
+                            className="font-display font-extrabold text-base"
+                            style={{ color: theme.ink }}
+                          >
                             {info?.title || entry.gameId}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md text-xs font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] tabular-nums">
+                          <span
+                            className="px-2.5 py-0.5 rounded-full text-xs font-extrabold border tabular-nums"
+                            style={{
+                              backgroundColor: theme.badgeBg,
+                              color: theme.badgeText,
+                              borderColor: theme.border,
+                            }}
+                          >
                             {metric.display}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => jumpToGame(entry.gameId)}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-extrabold hover:underline"
+                          style={{ color: theme.primary }}
                         >
                           Leaderboard
                           <ArrowUpRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#525B6E] mb-2">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#5C5249] mb-2">
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
                           {formatDate(entry.date)}
@@ -312,9 +340,9 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
                       </div>
 
                       {entry.comment && (
-                        <div className="rounded-lg bg-[#FAF7F2] border border-[#EDE7DC] px-3 py-2 flex items-start gap-2">
-                          <MessageSquareQuote className="w-3.5 h-3.5 text-[#D97706] shrink-0 mt-0.5" />
-                          <p className="text-xs sm:text-sm text-[#1F2430] italic">
+                        <div className="rounded-xl sticky-note px-3.5 py-2.5 flex items-start gap-2">
+                          <MessageSquareQuote className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
+                          <p className="font-hand text-base font-bold text-[#292014] leading-snug">
                             &ldquo;{entry.comment}&rdquo;
                           </p>
                         </div>
@@ -328,19 +356,19 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
 
           {/* Export / Import Backup (Progressive Disclosure) */}
           <details className="group cardstock-card rounded-2xl overflow-hidden">
-            <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 text-sm font-bold text-[#1F2430] hover:bg-[#FAF7F2]/60 transition select-none">
+            <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 text-sm font-extrabold text-[#221D1A] hover:bg-[#FBF6EC] transition select-none">
               <span className="inline-flex items-center gap-2 min-w-0">
-                <Download className="w-4 h-4 text-[#525B6E] shrink-0" />
+                <Download className="w-4 h-4 text-[#B45309] shrink-0" />
                 <span className="truncate">Backup &amp; Restore</span>
-                <span className="text-[11px] font-semibold text-[#525B6E] shrink-0">
+                <span className="text-[11px] font-bold text-[#5C5249] shrink-0">
                   (.json)
                 </span>
               </span>
-              <ChevronDown className="w-4 h-4 text-[#525B6E] transition-transform group-open:rotate-180 shrink-0" />
+              <ChevronDown className="w-4 h-4 text-[#5C5249] transition-transform group-open:rotate-180 shrink-0" />
             </summary>
 
-            <div className="px-4 sm:px-5 pb-4 pt-2 border-t border-[#EDE7DC] space-y-3">
-              <p className="text-xs text-[#525B6E]">
+            <div className="px-4 sm:px-5 pb-4 pt-2.5 border-t border-[#EDE2CF] space-y-3">
+              <p className="text-xs text-[#5C5249]">
                 Leaderboards are saved privately on this device. Export a JSON backup anytime or import one onto a new phone or tablet.
               </p>
 
@@ -349,7 +377,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
                   type="button"
                   onClick={handleExport}
                   disabled={entries.length === 0}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D] disabled:opacity-45 disabled:cursor-not-allowed transition whitespace-nowrap"
+                  className="btn-tactile inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-[#B45309] hover:bg-[#92400E] disabled:opacity-45 disabled:cursor-not-allowed transition whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5 shrink-0" />
                   Export Backup
@@ -359,7 +387,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
                   value={importMode}
                   onChange={(e) => setImportMode(e.target.value as 'merge' | 'replace')}
                   aria-label="Import backup mode"
-                  className="px-2.5 py-2 rounded-xl text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                  className="px-3 py-2 rounded-xl text-xs font-bold bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] focus:outline-none focus:ring-2 focus:ring-[#B45309]"
                 >
                   <option value="merge">Merge</option>
                   <option value="replace">Replace</option>
@@ -368,9 +396,9 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-[#1E3A8A] bg-[#EFF6FF] border-2 border-[#93C5FD] hover:bg-[#DBEAFE] transition whitespace-nowrap"
                 >
-                  <Upload className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                  <Upload className="w-3.5 h-3.5 shrink-0" />
                   Import Backup
                 </button>
                 <input
@@ -383,15 +411,15 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
               </div>
 
               {entries.length > 0 && clearAllEntries && (
-                <div className="pt-2.5 border-t border-[#EDE7DC] flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-[#525B6E]">
+                <div className="pt-2.5 border-t border-[#EDE2CF] flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#5C5249]">
                     Reset local history
                   </span>
                   {!confirmClearAll ? (
                     <button
                       type="button"
                       onClick={() => setConfirmClearAll(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#9F1239] bg-white border border-[#FECDD3] hover:bg-[#FFF1F2] transition whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold text-[#9F1239] bg-[#FFF1F2] border-2 border-[#FDA4AF] hover:bg-[#FFE4E6] transition whitespace-nowrap"
                     >
                       <Trash2 className="w-3.5 h-3.5 shrink-0" />
                       Clear All
@@ -405,14 +433,14 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
                           setConfirmClearAll(false);
                           setStatusMsg({ ok: true, text: 'Cleared all leaderboard history.' });
                         }}
-                        className="px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition whitespace-nowrap"
+                        className="px-3 py-1.5 rounded-xl text-xs font-extrabold text-white bg-[#BE123C] hover:bg-[#9F1239] transition whitespace-nowrap"
                       >
                         Confirm Clear
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmClearAll(false)}
-                        className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-[#D3C9B8] text-[#1F2430] whitespace-nowrap"
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FFFDF9] border-2 border-[#CEBFA7] text-[#221D1A] whitespace-nowrap"
                       >
                         Cancel
                       </button>
@@ -423,10 +451,10 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
 
               {statusMsg && (
                 <div
-                  className={`rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2 border ${
+                  className={`rounded-xl px-3 py-2 text-xs font-extrabold flex items-center gap-2 border-2 ${
                     statusMsg.ok
-                      ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
-                      : 'bg-[#FFF1F2] text-[#9F1239] border-[#FECDD3]'
+                      ? 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7]'
+                      : 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF]'
                   }`}
                 >
                   {statusMsg.ok ? (
@@ -442,13 +470,13 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3 bg-white border-t border-[#E5DFD3] flex justify-end">
+        <div className="px-4 sm:px-6 py-3 bg-[#FFFDF9] border-t-2 border-[#E5D9C5] flex justify-end">
           <button
             type="button"
             onClick={() => setHallOfFameOpen(false)}
-            className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
+            className="btn-tactile px-6 py-2 rounded-xl text-sm font-extrabold text-white bg-[#B45309] hover:bg-[#92400E] transition"
           >
-            Close
+            Done
           </button>
         </div>
       </div>

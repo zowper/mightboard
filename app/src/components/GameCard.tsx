@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Users, Clock, ArrowUpRight, Sparkles } from 'lucide-react';
+import { Users, Clock, ArrowUpRight, Sparkles, BookOpen } from 'lucide-react';
 import type { GameDefinition } from '../types/game';
-import { getAccessibleBadgeBg } from '../utils/colors';
+import {
+  getGameTheme,
+  getGameThemeCssVars,
+  getMotifClass,
+  getCardStyleClass,
+} from '../utils/gameThemes';
 
 interface GameCardProps {
   game: GameDefinition;
@@ -14,8 +19,12 @@ export function GameCard({ game, hasInteractiveModule = true, onSelect }: GameCa
   const [imgStatus, setImgStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
   const imgRef = useRef<HTMLImageElement | null>(null);
   const numberLabel = String(game.number).padStart(2, '0');
-  const badgeBg = getAccessibleBadgeBg(game.accentColor);
   const showArtwork = imgStatus === 'loaded';
+
+  const theme = getGameTheme(game.id);
+  const themeVars = getGameThemeCssVars(game.id);
+  const motifClass = getMotifClass(theme.motif);
+  const cardStyleClass = getCardStyleClass(theme.cardStyle);
 
   useEffect(() => {
     setImgStatus('loading');
@@ -37,38 +46,41 @@ export function GameCard({ game, hasInteractiveModule = true, onSelect }: GameCa
       tabIndex={0}
       role="button"
       aria-label={`Open ${game.title}`}
-      className="group cardstock-card cardstock-card-hover rounded-2xl overflow-hidden flex flex-col cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF7F2]"
+      style={themeVars}
+      className={`group game-box-card ${cardStyleClass} overflow-hidden flex flex-col cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF6EC] relative`}
     >
-      {/* Portrait-Framed Artwork Showcase (object-cover object-top so upper 68% focal illustration shines!) */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-[#E5DFD3] bg-[#FAF7F2]">
-        {/* Styled Editorial Poster Fallback (also acts as zero-CLS placeholder while loading) */}
+      {/* Portrait-Framed Risograph Artwork Showcase */}
+      <div
+        className={`relative aspect-[4/3] w-full overflow-hidden border-b-2 ${motifClass}`}
+        style={{
+          backgroundColor: theme.pageBg,
+          borderBottomColor: theme.border,
+        }}
+      >
+        {/* Styled Editorial Poster Fallback (zero-CLS placeholder while loading) */}
         <div
           className={`w-full h-full relative p-5 flex flex-col items-center justify-center transition-opacity duration-300 ${
             showArtwork ? 'opacity-0' : 'opacity-100'
           }`}
         >
           <div
-            className="absolute top-0 left-0 right-0 h-2"
-            style={{ backgroundColor: game.accentColor }}
+            className="absolute -right-8 -bottom-8 w-36 h-36 rounded-full opacity-20"
+            style={{ backgroundColor: theme.primary }}
           />
           <div
-            className="absolute -right-8 -bottom-8 w-36 h-36 rounded-full opacity-15"
-            style={{ backgroundColor: game.accentColor }}
-          />
-          <div
-            className="absolute left-6 bottom-6 w-14 h-14 rounded-2xl rotate-12 border-4 opacity-20"
-            style={{ borderColor: game.accentColor }}
+            className="absolute left-6 bottom-6 w-14 h-14 rounded-2xl rotate-12 border-4 opacity-25"
+            style={{ borderColor: theme.secondary }}
           />
           <span
-            className="font-display text-5xl font-extrabold opacity-25 select-none"
-            style={{ color: badgeBg }}
+            className="font-display text-5xl font-extrabold opacity-30 select-none"
+            style={{ color: theme.primary }}
             aria-hidden="true"
           >
             #{numberLabel}
           </span>
         </div>
 
-        {/* Bespoke Portrait Illustration Overlay */}
+        {/* Bespoke Risograph Cover Illustration */}
         {imgStatus !== 'error' && (
           <img
             ref={imgRef}
@@ -76,81 +88,162 @@ export function GameCard({ game, hasInteractiveModule = true, onSelect }: GameCa
             alt={`${game.title} game cover illustration`}
             onLoad={() => setImgStatus('loaded')}
             onError={() => setImgStatus('error')}
-            className={`absolute inset-0 w-full h-full object-cover object-top group-hover:scale-[1.03] transition-all duration-300 ${
+            className={`absolute inset-0 w-full h-full object-cover object-top group-hover:scale-[1.04] transition-all duration-300 ${
               showArtwork ? 'opacity-100' : 'opacity-0'
             }`}
             loading="lazy"
           />
         )}
 
-        {/* Top Accent Strip + High-Contrast Badges */}
+        {/* Rich Per-Game Gradient Top Spine */}
         <div
-          className="absolute top-0 left-0 right-0 h-1.5"
-          style={{ backgroundColor: game.accentColor }}
+          className="absolute top-0 left-0 right-0 h-2 z-10"
+          style={{ background: theme.gradient }}
         />
+
+        {/* Subtle bottom vignette so the vibe stamp pops crisply over any artwork */}
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/25 via-black/5 to-transparent"
+          aria-hidden="true"
+        />
+
+        {/* Top-Left Number Sticker */}
         <span
-          className="absolute top-3.5 left-3 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wider uppercase text-white shadow-sm"
-          style={{ backgroundColor: badgeBg }}
+          className="absolute top-3.5 left-3 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wider uppercase sticker-pill"
+          style={{
+            backgroundColor: theme.primary,
+            color: theme.primaryText,
+          }}
         >
           No. {numberLabel}
         </span>
-        <span className="absolute top-3.5 right-3 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/95 text-[#1F2430] border border-[#E5DFD3] shadow-xs">
+
+        {/* Top-Right Mode Pill */}
+        <span
+          className="absolute top-3.5 right-3 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FFFDF9]/95 border shadow-xs"
+          style={{
+            color: theme.ink,
+            borderColor: theme.border,
+          }}
+        >
           {game.mode}
-          {game.hasCoopMode && game.mode !== 'Cooperative' ? ' · +Co-op' : ''}
+          {game.hasCoopMode && game.mode !== 'Cooperative' && (
+            <span className="ml-1 text-[#047857]">· +Co-op</span>
+          )}
+        </span>
+
+        {/* Bottom-Left Playful Vibe Label Stamp */}
+        <span
+          className="absolute bottom-2.5 left-3 z-10 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase border shadow-xs backdrop-blur-[2px]"
+          style={{
+            backgroundColor: theme.badgeBg,
+            color: theme.badgeText,
+            borderColor: theme.border,
+          }}
+        >
+          {theme.vibeLabel}
         </span>
       </div>
 
-      {/* Card Body (Always rendered so card heights never jump on image load) */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col min-w-0">
-        <div className="mb-2.5">
-          <h3 className="font-display text-xl font-extrabold text-[#1F2430] leading-snug group-hover:text-[#1D4ED8] transition-colors">
-            {game.title}
-          </h3>
-          <p className="text-xs font-medium text-[#525B6E] mt-0.5 line-clamp-2">
-            {game.tagline}
-          </p>
-        </div>
+      {/* Card Body with Subtle Per-Game Motif Tint */}
+      <div
+        className="relative p-4 sm:p-5 flex-1 flex flex-col min-w-0"
+        style={{ backgroundColor: theme.surface }}
+      >
+        {/* Ultra-gentle per-game pattern corner wash */}
+        <div
+          className={`pointer-events-none absolute inset-0 ${motifClass} opacity-45`}
+          aria-hidden="true"
+        />
 
-        {/* Quick Metadata */}
-        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[#525B6E] mb-3">
-          <span className="inline-flex items-center gap-1.5 text-[#1F2430]">
-            <Users className="w-3.5 h-3.5 text-[#2563EB]" />
-            {game.players} players
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[#1F2430]">
-            <Clock className="w-3.5 h-3.5 text-[#047857]" />
-            {game.playTime}
-          </span>
-        </div>
-
-        {/* Category Chips */}
-        <div className="flex flex-wrap gap-1.5 mb-4">
-          {game.categories.slice(0, 3).map((cat) => (
-            <span
-              key={cat}
-              className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#F5EFE6] text-[#1F2430] border border-[#E5DFD3]"
+        <div className="relative flex-1 flex flex-col min-w-0">
+          {/* Title & Tagline */}
+          <div className="mb-3">
+            <h3
+              className="font-display text-xl font-extrabold leading-snug transition-colors"
+              style={{ color: theme.ink }}
             >
-              {cat}
-            </span>
-          ))}
-        </div>
+              {game.title}
+            </h3>
+            <p className="text-xs font-medium text-[#52483F] mt-1 line-clamp-2 leading-relaxed">
+              {game.tagline}
+            </p>
+          </div>
 
-        {/* Footer CTA row */}
-        <div className="mt-auto pt-3 border-t border-[#EDE7DC] flex items-center justify-between">
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#525B6E]">
-            {hasInteractiveModule ? (
-              <>
-                <Sparkles className="w-3.5 h-3.5 text-[#B45309]" />
-                Interactive Companion
-              </>
-            ) : (
-              'Rules & Setup'
-            )}
-          </span>
-          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] group-hover:translate-x-0.5 transition-transform">
-            Open Game
-            <ArrowUpRight className="w-4 h-4" />
-          </span>
+          {/* Crisp High-Contrast Player & Time Pills */}
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold mb-3">
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-[#FFFDF9]"
+              style={{
+                color: theme.ink,
+                borderColor: theme.border,
+              }}
+            >
+              <Users className="w-3.5 h-3.5 shrink-0" style={{ color: theme.primary }} />
+              <span>{game.players} players</span>
+            </span>
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-[#FFFDF9]"
+              style={{
+                color: theme.ink,
+                borderColor: theme.border,
+              }}
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0" style={{ color: theme.secondary }} />
+              <span>{game.playTime}</span>
+            </span>
+          </div>
+
+          {/* Per-Game Tinted Category Chips */}
+          <div className="flex flex-wrap gap-1.5 mb-4">
+            {game.categories.slice(0, 3).map((cat) => (
+              <span
+                key={cat}
+                className="px-2 py-0.5 rounded-md text-[11px] font-bold border"
+                style={{
+                  backgroundColor: theme.pageBg,
+                  color: theme.badgeText,
+                  borderColor: theme.border,
+                }}
+              >
+                {cat}
+              </span>
+            ))}
+          </div>
+
+          {/* Tactile Themed Footer CTA Row */}
+          <div
+            className="mt-auto pt-3 border-t flex items-center justify-between gap-2"
+            style={{ borderTopColor: theme.border }}
+          >
+            <span
+              className="inline-flex items-center gap-1.5 text-xs font-bold min-w-0 truncate"
+              style={{ color: theme.badgeText }}
+            >
+              {hasInteractiveModule ? (
+                <>
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: theme.primary }} />
+                  <span className="truncate">Play Companion</span>
+                </>
+              ) : (
+                <>
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" style={{ color: theme.secondary }} />
+                  <span className="truncate">Rules &amp; Setup</span>
+                </>
+              )}
+            </span>
+
+            <span
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold shadow-[0_2px_0_rgba(34,29,26,0.2)] group-hover:translate-x-0.5 transition-transform shrink-0"
+              style={{
+                backgroundColor: theme.primary,
+                color: theme.primaryText,
+              }}
+            >
+              <span>Open</span>
+              <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.5]" />
+            </span>
+          </div>
         </div>
       </div>
     </article>

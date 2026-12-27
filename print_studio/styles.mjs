@@ -32,13 +32,13 @@ ${getEmbeddedFontCss()}
 }
 
 :root {
-  --paper: #FCFBF8;
-  --paper-warm: #F5F1E8;
+  --paper: #FCF9F2;
+  --paper-warm: #F5EFE3;
   --paper-card: #FFFFFF;
   --ink: #1B202C;
-  --ink-secondary: #434B5E;
-  --ink-muted: #6E7689;
-  --hairline: #E2DDD2;
+  --ink-secondary: #3E475B;
+  --ink-muted: #666F82;
+  --hairline: #E0D8C9;
   --cut-line: #CFC9BC;
   --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
   --font-sans: 'Plus Jakarta Sans', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -111,7 +111,6 @@ html, body {
   z-index: 40;
 }
 
-/* Center vertical cut ticks at top & bottom of 2-up front */
 .trim-tick-top,
 .trim-tick-bottom {
   position: absolute;
@@ -133,7 +132,6 @@ html, body {
   box-shadow: -1px 0 0 rgba(255, 255, 255, 0.78), 1px 0 0 rgba(255, 255, 255, 0.78);
 }
 
-/* Subtle hairline center guide on back sheets (ivory background) */
 .sheet-2up-back .trim-center-dashed {
   position: absolute;
   left: 5.5in;
@@ -157,7 +155,6 @@ html, body {
   justify-content: center;
 }
 
-/* Subtle outer corner registration hairlines on back sheets */
 .corner-mark {
   position: absolute;
   width: 0.12in;
@@ -200,24 +197,33 @@ html, body {
   display: block;
 }
 
-/* Subtle architectural inner frame line inside safe area */
+/* Tactile double-rule archival poster frame inside safe area */
 .card-front-frame {
   position: absolute;
-  inset: 0.22in;
-  border: 0.75pt solid rgba(255, 255, 255, 0.45);
-  border-radius: 10px;
+  inset: 0.20in;
+  border: 1pt solid rgba(255, 255, 255, 0.56);
+  border-radius: 12px;
   pointer-events: none;
   z-index: 5;
 }
 
+.card-front-frame::after {
+  content: '';
+  position: absolute;
+  inset: 3.5px;
+  border: 0.5pt dashed rgba(255, 255, 255, 0.34);
+  border-radius: 9px;
+}
+
 .card-front-top {
   position: absolute;
-  top: 0.34in;
-  left: 0.34in;
-  right: 0.34in;
+  top: 0.32in;
+  left: 0.32in;
+  right: 0.32in;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   z-index: 10;
 }
 
@@ -225,18 +231,19 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(252, 251, 248, 0.95);
-  border: 1px solid rgba(27, 32, 44, 0.12);
+  background: rgba(253, 250, 244, 0.97);
+  border: 1.5px solid var(--ink);
   border-radius: 999px;
-  padding: 5px 11px 5px 8px;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+  padding: 4.5px 11px 4.5px 7px;
+  box-shadow: 2.5px 2.5px 0 rgba(27, 32, 44, 0.26);
 }
 
 .front-num-dot {
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--accent);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45);
   flex-shrink: 0;
 }
 
@@ -248,48 +255,104 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
-.front-cat-chip {
-  background: rgba(252, 251, 248, 0.94);
-  border: 1px solid rgba(27, 32, 44, 0.12);
-  border-radius: 999px;
-  padding: 5px 11px;
-  font-size: 7.4pt;
-  font-weight: 700;
+/* Playful Vibe Stamp Chip on Card Front */
+.front-vibe-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(253, 250, 244, 0.96);
+  border: 1.5px solid var(--accent-ink);
+  border-radius: 8px;
+  padding: 4.5px 10px;
+  font-size: 7.3pt;
+  font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent-ink);
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+  box-shadow: 2.5px 2.5px 0 rgba(27, 32, 44, 0.22);
+  transform: rotate(-1.2deg);
 }
 
-/* Bottom Editorial Nameplate Placard */
+.front-vibe-star {
+  color: var(--secondary);
+  font-size: 8pt;
+  line-height: 1;
+}
+
+/* Bottom Editorial Nameplate Placard — Tactile Risograph Game Label */
 .card-front-placard {
   position: absolute;
-  left: 0.34in;
-  right: 0.34in;
-  bottom: 0.34in;
-  background: rgba(252, 251, 248, 0.965);
-  border-radius: 12px;
-  border: 1px solid rgba(27, 32, 44, 0.11);
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.20), 0 2px 6px rgba(15, 23, 42, 0.08);
+  left: 0.32in;
+  right: 0.32in;
+  bottom: 0.32in;
+  background: var(--paper-tint, rgba(253, 250, 244, 0.98));
+  border-radius: 13px;
+  border: 1.5px solid rgba(27, 32, 44, 0.82);
+  box-shadow: 4px 4px 0 rgba(27, 32, 44, 0.24), 0 12px 26px rgba(15, 23, 42, 0.22);
   overflow: hidden;
   z-index: 10;
 }
 
+/* Dual-tone tabletop ribbon stripe */
 .placard-stripe {
-  height: 4.5px;
+  height: 6.5px;
   width: 100%;
-  background: var(--accent);
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent) 68%, var(--secondary) 68%, var(--secondary) 100%);
+}
+
+.card-front.style-stamp .placard-stripe {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--accent),
+    var(--accent) 10px,
+    var(--secondary) 10px,
+    var(--secondary) 15px
+  );
+}
+
+.card-front.style-notebook .placard-stripe {
+  height: 6px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--secondary) 100%);
 }
 
 .placard-body {
-  padding: 13px 16px 12px 16px;
+  position: relative;
+  padding: 12px 15px 11px 15px;
+}
+
+.placard-kicker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.placard-cat-text {
+  font-size: 6.8pt;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+
+.placard-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+}
+
+.placard-dots span {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
 }
 
 .placard-title {
   font-family: var(--font-display);
-  font-size: 22.5pt;
-  font-weight: 700;
-  line-height: 1.08;
+  font-size: 22pt;
+  font-weight: 800;
+  line-height: 1.06;
   letter-spacing: -0.015em;
   font-variant-numeric: lining-nums;
   color: var(--ink);
@@ -298,15 +361,15 @@ html, body {
 }
 
 .placard-title.title-long {
-  font-size: 18.5pt;
+  font-size: 18pt;
 }
 
 .placard-tagline {
-  font-size: 9.2pt;
+  font-size: 9pt;
   font-weight: 500;
   color: var(--ink-secondary);
   line-height: 1.32;
-  margin-bottom: 10px;
+  margin-bottom: 9px;
   text-wrap: balance;
 }
 
@@ -316,13 +379,13 @@ html, body {
   justify-content: space-between;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--hairline);
+  border-top: 1px dashed var(--accent-border);
 }
 
 .placard-meta-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   flex-wrap: wrap;
 }
 
@@ -330,8 +393,8 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 4.5px;
-  font-size: 8.2pt;
-  font-weight: 600;
+  font-size: 8.1pt;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -345,14 +408,14 @@ html, body {
 .meta-mode-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
+  gap: 4px;
+  padding: 3.5px 9px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  color: var(--accent-ink);
-  font-size: 7.4pt;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 7.2pt;
+  font-weight: 800;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -361,38 +424,41 @@ html, body {
 .mode-fullpage .sheet-fullpage { background: #FFFFFF; }
 .mode-fullpage .card-front { background: #FFFFFF; }
 .mode-fullpage .card-front-art {
-  inset: 0.50in;
+  inset: 0.48in;
   width: auto;
   height: auto;
   border-radius: 18px;
   overflow: hidden;
-  border: 1px solid rgba(27, 32, 44, 0.14);
+  border: 1.5px solid rgba(27, 32, 44, 0.22);
 }
 .mode-fullpage .card-front-art img,
 .mode-fullpage .card-front-art svg {
   object-position: center center;
 }
 .mode-fullpage .card-front-frame {
-  inset: 0.64in;
-  border: 1pt solid rgba(255, 255, 255, 0.50);
-  border-radius: 12px;
+  inset: 0.62in;
+  border: 1.25pt solid rgba(255, 255, 255, 0.56);
+  border-radius: 13px;
 }
-.mode-fullpage .card-front-top { top: 0.78in; left: 0.78in; right: 0.78in; }
-.mode-fullpage .front-num-badge { padding: 7px 15px 7px 11px; gap: 8px; }
-.mode-fullpage .front-num-dot { width: 12px; height: 12px; }
+.mode-fullpage .card-front-top { top: 0.76in; left: 0.76in; right: 0.76in; }
+.mode-fullpage .front-num-badge { padding: 7px 15px 7px 10px; gap: 8px; }
+.mode-fullpage .front-num-dot { width: 13px; height: 13px; }
 .mode-fullpage .front-num-text { font-size: 13pt; }
-.mode-fullpage .front-cat-chip { padding: 7px 15px; font-size: 10pt; }
-.mode-fullpage .card-front-placard { left: 0.78in; right: 0.78in; bottom: 0.78in; border-radius: 14px; }
-.mode-fullpage .placard-stripe { height: 6px; }
-.mode-fullpage .placard-body { padding: 18px 22px 16px 22px; }
-.mode-fullpage .placard-title { font-size: 30pt; margin-bottom: 5px; }
-.mode-fullpage .placard-title.title-long { font-size: 24.5pt; }
-.mode-fullpage .placard-tagline { font-size: 12.2pt; margin-bottom: 12px; }
+.mode-fullpage .front-vibe-stamp { padding: 6.5px 14px; font-size: 9.8pt; border-radius: 10px; }
+.mode-fullpage .front-vibe-star { font-size: 11pt; }
+.mode-fullpage .card-front-placard { left: 0.76in; right: 0.76in; bottom: 0.76in; border-radius: 16px; box-shadow: 6px 6px 0 rgba(27, 32, 44, 0.22), 0 14px 32px rgba(15, 23, 42, 0.22); }
+.mode-fullpage .placard-stripe { height: 8.5px; }
+.mode-fullpage .placard-body { padding: 17px 22px 15px 22px; }
+.mode-fullpage .placard-cat-text { font-size: 9pt; }
+.mode-fullpage .placard-dots span { width: 7.5px; height: 7.5px; }
+.mode-fullpage .placard-title { font-size: 29.5pt; margin-bottom: 5px; }
+.mode-fullpage .placard-title.title-long { font-size: 24pt; }
+.mode-fullpage .placard-tagline { font-size: 12pt; margin-bottom: 12px; }
 .mode-fullpage .placard-meta { padding-top: 11px; }
 .mode-fullpage .placard-meta-left { gap: 16px; }
-.mode-fullpage .meta-item { font-size: 11.2pt; gap: 6px; }
+.mode-fullpage .meta-item { font-size: 11pt; gap: 6px; }
 .mode-fullpage .meta-item svg { width: 16px; height: 16px; }
-.mode-fullpage .meta-mode-pill { font-size: 9.8pt; padding: 4px 13px; }
+.mode-fullpage .meta-mode-pill { font-size: 9.6pt; padding: 5px 14px; }
 
 /* ============================================================
    CARD BACK (5.5in x 8.5in default + auto-fit density tiers)
@@ -402,111 +468,188 @@ html, body {
   position: relative;
   width: 100%;
   height: 100%;
-  background: var(--paper);
-  padding: 0.30in 0.34in 0.28in 0.34in;
+  background: var(--paper-tint, var(--paper));
+  padding: 0.27in 0.32in 0.25in 0.32in;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   color: var(--ink);
   /* Density variables (normal tier default) */
-  --cb-title-size: 17pt;
-  --cb-body-size: 8.65pt;
-  --cb-line-height: 1.38;
-  --cb-sec-gap: 10.5px;
-  --cb-item-gap: 5px;
-  --cb-label-size: 6.9pt;
-  --cb-overview-pad: 7px 10px;
-  --cb-box-pad: 8px 10px;
-  --cb-header-mb: 8px;
-  --cb-glance-mb: 10px;
-  --cb-glance-pad: 6.5px 8px;
+  --cb-title-size: 16.2pt;
+  --cb-body-size: 8.35pt;
+  --cb-line-height: 1.35;
+  --cb-sec-gap: 8.5px;
+  --cb-item-gap: 4.2px;
+  --cb-label-size: 6.7pt;
+  --cb-hero-pad: 7px 9px;
+  --cb-box-pad: 7px 9.5px;
+  --cb-header-mb: 6.5px;
+  --cb-glance-mb: 8px;
+  --cb-glance-pad: 5.5px 7px;
+  --cb-illo-w: 1.50in;
+  --cb-illo-h: 0.64in;
 }
 
 .card-back.density-compact {
-  padding: 0.27in 0.32in 0.25in 0.32in;
-  --cb-title-size: 15.2pt;
-  --cb-body-size: 7.85pt;
-  --cb-line-height: 1.30;
-  --cb-sec-gap: 7px;
-  --cb-item-gap: 3.2px;
-  --cb-label-size: 6.5pt;
-  --cb-overview-pad: 5.5px 8.5px;
-  --cb-box-pad: 6px 8.5px;
-  --cb-header-mb: 6px;
-  --cb-glance-mb: 7px;
-  --cb-glance-pad: 5px 7px;
+  padding: 0.24in 0.30in 0.22in 0.30in;
+  --cb-title-size: 14.8pt;
+  --cb-body-size: 7.7pt;
+  --cb-line-height: 1.28;
+  --cb-sec-gap: 6.2px;
+  --cb-item-gap: 3px;
+  --cb-label-size: 6.3pt;
+  --cb-hero-pad: 5.5px 8px;
+  --cb-box-pad: 5.5px 8.5px;
+  --cb-header-mb: 5px;
+  --cb-glance-mb: 6px;
+  --cb-glance-pad: 4.5px 6px;
+  --cb-illo-w: 1.38in;
+  --cb-illo-h: 0.58in;
 }
 
 .card-back.density-tight {
-  padding: 0.24in 0.30in 0.22in 0.30in;
-  --cb-title-size: 14pt;
-  --cb-body-size: 7.2pt;
-  --cb-line-height: 1.23;
-  --cb-sec-gap: 5px;
-  --cb-item-gap: 2.2px;
-  --cb-label-size: 6.1pt;
-  --cb-overview-pad: 4px 7px;
+  padding: 0.21in 0.28in 0.20in 0.28in;
+  --cb-title-size: 13.6pt;
+  --cb-body-size: 7.15pt;
+  --cb-line-height: 1.22;
+  --cb-sec-gap: 4.5px;
+  --cb-item-gap: 2.1px;
+  --cb-label-size: 6pt;
+  --cb-hero-pad: 4.5px 7px;
   --cb-box-pad: 4.5px 7.5px;
-  --cb-header-mb: 4.5px;
-  --cb-glance-mb: 5px;
-  --cb-glance-pad: 4px 6px;
+  --cb-header-mb: 4px;
+  --cb-glance-mb: 4.5px;
+  --cb-glance-pad: 3.5px 5.5px;
+  --cb-illo-w: 1.24in;
+  --cb-illo-h: 0.52in;
 }
 
-/* Full-Page 8.5in x 11in Card Back scaling (pure white outer canvas for clean non-borderless printing) */
+/* Full-Page 8.5in x 11in Card Back scaling (clean print margins + rich tabletop frame) */
 .mode-fullpage .card-back {
-  background: #FFFFFF;
-  padding: 0.50in 0.56in 0.46in 0.56in;
-  --cb-title-size: 24.5pt;
-  --cb-body-size: 11.4pt;
-  --cb-line-height: 1.40;
-  --cb-sec-gap: 13px;
-  --cb-item-gap: 6.5px;
-  --cb-label-size: 8.8pt;
-  --cb-overview-pad: 9px 14px;
-  --cb-box-pad: 9.5px 14px;
-  --cb-header-mb: 11px;
-  --cb-glance-mb: 12px;
-  --cb-glance-pad: 9px 12px;
+  background: var(--paper-tint, var(--paper));
+  padding: 0.46in 0.52in 0.44in 0.52in;
+  --cb-title-size: 23.5pt;
+  --cb-body-size: 11pt;
+  --cb-line-height: 1.38;
+  --cb-sec-gap: 11.5px;
+  --cb-item-gap: 5.8px;
+  --cb-label-size: 8.6pt;
+  --cb-hero-pad: 9px 13px;
+  --cb-box-pad: 9px 13px;
+  --cb-header-mb: 9px;
+  --cb-glance-mb: 10px;
+  --cb-glance-pad: 8px 11px;
+  --cb-illo-w: 2.25in;
+  --cb-illo-h: 0.96in;
 }
 
 .mode-fullpage .card-back.density-compact {
-  padding: 0.48in 0.54in 0.44in 0.54in;
-  --cb-title-size: 22pt;
-  --cb-body-size: 10.2pt;
-  --cb-line-height: 1.34;
-  --cb-sec-gap: 10px;
-  --cb-item-gap: 5px;
-  --cb-label-size: 8.2pt;
-  --cb-overview-pad: 7px 11px;
-  --cb-box-pad: 8px 12px;
-  --cb-header-mb: 9px;
-  --cb-glance-mb: 10px;
-  --cb-glance-pad: 7px 10px;
+  padding: 0.44in 0.50in 0.40in 0.50in;
+  --cb-title-size: 21pt;
+  --cb-body-size: 10pt;
+  --cb-line-height: 1.32;
+  --cb-sec-gap: 9px;
+  --cb-item-gap: 4.5px;
+  --cb-label-size: 8pt;
+  --cb-hero-pad: 7.5px 11px;
+  --cb-box-pad: 7.5px 11px;
+  --cb-header-mb: 7.5px;
+  --cb-glance-mb: 8.5px;
+  --cb-glance-pad: 6.5px 9px;
+  --cb-illo-w: 2.05in;
+  --cb-illo-h: 0.88in;
 }
 
 .mode-fullpage .card-back.density-tight {
-  padding: 0.44in 0.50in 0.40in 0.50in;
-  --cb-title-size: 20pt;
-  --cb-body-size: 9.5pt;
-  --cb-line-height: 1.28;
-  --cb-sec-gap: 8px;
-  --cb-item-gap: 3.5px;
-  --cb-label-size: 7.8pt;
+  padding: 0.40in 0.46in 0.38in 0.46in;
+  --cb-title-size: 19pt;
+  --cb-body-size: 9.3pt;
+  --cb-line-height: 1.26;
+  --cb-sec-gap: 7px;
+  --cb-item-gap: 3.2px;
+  --cb-label-size: 7.6pt;
+  --cb-illo-w: 1.85in;
+  --cb-illo-h: 0.78in;
 }
 
+/* Subtle print-safe per-game vector motif background layer */
+.card-back-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.card-back-pattern svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Delicate inner tabletop border frame */
+.card-back-border-frame {
+  position: absolute;
+  inset: 0.14in;
+  border: 0.75pt solid var(--accent-border);
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.78;
+}
+
+.mode-fullpage .card-back-border-frame {
+  inset: 0.28in;
+  border-width: 1pt;
+  border-radius: 14px;
+}
+
+/* All foreground content sits cleanly above pattern */
+.card-back > :not(.card-back-pattern):not(.card-back-border-frame) {
+  position: relative;
+  z-index: 2;
+}
+
+/* ============================================================
+   4 STRUCTURAL CARD BACK STYLE VARIATIONS (ribbon, stamp, banner, notebook)
+   ============================================================ */
+
+/* Top decorative bar */
 .back-accent-bar {
-  height: 4.5px;
+  height: 5.5px;
   width: 100%;
   border-radius: 999px;
-  background: var(--accent);
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent) 72%, var(--secondary) 72%, var(--secondary) 100%);
   margin-bottom: var(--cb-header-mb);
   flex-shrink: 0;
 }
 
-.mode-fullpage .back-accent-bar {
-  height: 6px;
+.card-back.style-stamp .back-accent-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--accent),
+    var(--accent) 8px,
+    var(--secondary) 8px,
+    var(--secondary) 13px
+  );
 }
 
+.card-back.style-notebook .back-accent-bar {
+  height: 5px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--secondary) 55%, var(--accent-border) 100%);
+}
+
+.card-back.style-banner .back-accent-bar {
+  display: none;
+}
+
+.mode-fullpage .back-accent-bar {
+  height: 7px;
+}
+
+/* Header variants */
 .back-header {
   display: flex;
   align-items: center;
@@ -516,10 +659,29 @@ html, body {
   flex-shrink: 0;
 }
 
+.card-back.style-banner .back-header {
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--secondary-soft) 100%);
+  border: 1.2px solid var(--accent-border);
+  border-left: 4.5px solid var(--accent);
+  border-radius: 9px;
+  padding: 5.5px 9px;
+}
+
+.mode-fullpage .card-back.style-banner .back-header {
+  padding: 8px 13px;
+  border-radius: 12px;
+  border-left-width: 6px;
+}
+
+.card-back.style-notebook .back-header {
+  padding-bottom: 5px;
+  border-bottom: 1.5px dashed var(--accent-border);
+}
+
 .back-header-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
 }
 
@@ -529,17 +691,24 @@ html, body {
   justify-content: center;
   background: var(--accent);
   color: #FFFFFF;
-  font-size: 7.6pt;
+  font-size: 7.4pt;
   font-weight: 800;
   letter-spacing: 0.03em;
   padding: 2.5px 7px;
   border-radius: 6px;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
+  box-shadow: 1.5px 1.5px 0 rgba(27, 32, 44, 0.2);
+}
+
+.card-back.style-stamp .back-num-pill {
+  border-radius: 999px;
+  border: 1.2px solid var(--ink);
+  padding: 2.5px 7.5px;
 }
 
 .mode-fullpage .back-num-pill {
-  font-size: 10.5pt;
+  font-size: 10.2pt;
   padding: 4px 10px;
   border-radius: 8px;
 }
@@ -547,53 +716,80 @@ html, body {
 .back-title {
   font-family: var(--font-display);
   font-size: var(--cb-title-size);
-  font-weight: 700;
-  line-height: 1.1;
+  font-weight: 800;
+  line-height: 1.08;
   letter-spacing: -0.015em;
   font-variant-numeric: lining-nums;
   color: var(--ink);
 }
 
+.back-header-badges {
+  display: flex;
+  align-items: center;
+  gap: 4.5px;
+  flex-shrink: 0;
+}
+
+.back-vibe-pill {
+  font-size: 6.1pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding: 2.5px 6.5px;
+  border-radius: 6px;
+  background: var(--secondary-soft);
+  border: 1px solid var(--secondary-border);
+  color: var(--secondary-ink);
+  white-space: nowrap;
+}
+
+.card-back.style-stamp .back-vibe-pill {
+  transform: rotate(-1.6deg);
+  border-style: dashed;
+}
+
 .back-diff-pill {
-  font-size: 6.7pt;
-  font-weight: 700;
+  font-size: 6.1pt;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  padding: 2.5px 7px;
+  padding: 2.5px 6.5px;
   border-radius: 999px;
-  background: var(--paper-warm);
+  background: rgba(255, 255, 255, 0.85);
   border: 1px solid var(--hairline);
   color: var(--ink-secondary);
   flex-shrink: 0;
 }
 
+.mode-fullpage .back-vibe-pill,
 .mode-fullpage .back-diff-pill {
-  font-size: 9pt;
-  padding: 4px 11px;
+  font-size: 8.4pt;
+  padding: 3.5px 10px;
 }
 
-/* At-a-Glance Strip */
+/* Tactile At-a-Glance Strip */
 .back-glance {
   display: grid;
-  grid-template-columns: 0.9fr 0.95fr 1fr 1.25fr;
-  gap: 6px;
-  background: var(--paper-warm);
-  border: 1px solid var(--hairline);
+  grid-template-columns: 0.88fr 0.96fr 1.04fr 1.24fr;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--accent-border);
   border-radius: 8px;
   padding: var(--cb-glance-pad);
   margin-bottom: var(--cb-glance-mb);
   flex-shrink: 0;
+  box-shadow: 0 1px 0 rgba(27, 32, 44, 0.04);
 }
 
 .glance-cell {
   display: flex;
   flex-direction: column;
-  gap: 1.5px;
+  gap: 1px;
   min-width: 0;
 }
 
 .glance-cell + .glance-cell {
-  border-left: 1px solid var(--hairline);
+  border-left: 1px dashed var(--hairline);
   padding-left: 6px;
 }
 
@@ -601,30 +797,30 @@ html, body {
   display: flex;
   align-items: center;
   gap: 3px;
-  font-size: 5.9pt;
-  font-weight: 700;
+  font-size: 5.7pt;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.07em;
-  color: var(--ink-muted);
+  color: var(--accent-ink);
 }
 
 .glance-k svg {
   width: 9px;
   height: 9px;
-  color: var(--accent-ink);
+  color: var(--accent);
   flex-shrink: 0;
 }
 
 .glance-v {
-  font-size: 7.4pt;
+  font-size: 7.3pt;
   font-weight: 700;
   color: var(--ink);
-  line-height: 1.2;
+  line-height: 1.18;
 }
 
-.mode-fullpage .glance-k { font-size: 7.8pt; gap: 5px; }
+.mode-fullpage .glance-k { font-size: 7.6pt; gap: 5px; }
 .mode-fullpage .glance-k svg { width: 12px; height: 12px; }
-.mode-fullpage .glance-v { font-size: 9.8pt; }
+.mode-fullpage .glance-v { font-size: 9.6pt; }
 
 /* Card Back Main Flow */
 .back-flow {
@@ -635,16 +831,91 @@ html, body {
   min-height: 0;
 }
 
-.back-overview {
-  background: var(--paper-card);
-  border: 1px solid var(--hairline);
-  border-left: 3px solid var(--accent);
-  border-radius: 6px;
-  padding: var(--cb-overview-pad);
+/* ============================================================
+   ILLUSTRATED "HOW IT PLAYS" HERO BOX (Overview + Bespoke SVG Diagram)
+   ============================================================ */
+
+.back-hero-box {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1.2px solid var(--accent-border);
+  border-left: 3.5px solid var(--accent);
+  border-radius: 9px;
+  padding: var(--cb-hero-pad);
+  box-shadow: 2px 2px 0 var(--accent-soft);
+}
+
+.mode-fullpage .back-hero-box {
+  gap: 14px;
+  border-radius: 12px;
+  border-left-width: 5px;
+}
+
+.back-hero-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+}
+
+.back-hero-label {
+  font-size: 5.8pt;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--secondary-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mode-fullpage .back-hero-label {
+  font-size: 7.6pt;
+}
+
+.back-overview-text {
   font-size: var(--cb-body-size);
   line-height: var(--cb-line-height);
   color: var(--ink);
   font-weight: 500;
+}
+
+.back-mini-diagram {
+  width: var(--cb-illo-w);
+  height: var(--cb-illo-h);
+  flex: 0 0 var(--cb-illo-w);
+  background: var(--paper-tint, #FCF9F2);
+  border: 1px solid var(--accent-border);
+  border-radius: 7px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+
+.back-mini-diagram svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ============================================================
+   DISTINCT RULE SECTIONS (Setup Checklist, Play Steps, Scorepad)
+   ============================================================ */
+
+/* Setup Checklist Box */
+.setup-card {
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px dashed var(--accent-border);
+  border-radius: 8px;
+  padding: var(--cb-box-pad);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .back-section {
@@ -664,24 +935,43 @@ html, body {
   color: var(--accent-ink);
 }
 
-.sec-heading svg {
-  width: 10.5px;
-  height: 10.5px;
+.sec-icon-pill {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
-.mode-fullpage .sec-heading svg {
-  width: 14px;
-  height: 14px;
+.sec-icon-pill svg {
+  width: 8.5px;
+  height: 8.5px;
+}
+
+.mode-fullpage .sec-icon-pill {
+  width: 19px;
+  height: 19px;
+  border-radius: 5px;
+}
+
+.mode-fullpage .sec-icon-pill svg {
+  width: 11.5px;
+  height: 11.5px;
 }
 
 .sec-heading::after {
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--hairline);
+  background: linear-gradient(90deg, var(--accent-border) 0%, rgba(224, 216, 201, 0.25) 100%);
 }
 
+/* Setup check-bullets */
 .bullet-list {
   list-style: none;
   display: flex;
@@ -691,7 +981,7 @@ html, body {
 
 .bullet-list li {
   position: relative;
-  padding-left: 12px;
+  padding-left: 13px;
   font-size: var(--cb-body-size);
   line-height: var(--cb-line-height);
   color: var(--ink);
@@ -701,16 +991,24 @@ html, body {
   content: '';
   position: absolute;
   left: 2px;
-  top: 0.52em;
-  width: 4.5px;
-  height: 4.5px;
-  border-radius: 50%;
+  top: 0.44em;
+  width: 5px;
+  height: 5px;
+  border-radius: 1.5px;
+  transform: rotate(45deg);
   background: var(--accent);
 }
 
-.mode-fullpage .bullet-list li { padding-left: 16px; }
-.mode-fullpage .bullet-list li::before { width: 6px; height: 6px; left: 3px; }
+.setup-card .bullet-list li::before {
+  border-radius: 50%;
+  transform: none;
+  background: var(--secondary);
+}
 
+.mode-fullpage .bullet-list li { padding-left: 17px; }
+.mode-fullpage .bullet-list li::before { width: 6.5px; height: 6.5px; left: 3px; }
+
+/* Playful Numbered Step Markers */
 .step-list {
   list-style: none;
   display: flex;
@@ -728,12 +1026,11 @@ html, body {
 }
 
 .step-num {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  color: var(--accent-ink);
+  background: var(--accent);
+  color: #FFFFFF;
   font-size: 6.8pt;
   font-weight: 800;
   display: inline-flex;
@@ -742,13 +1039,25 @@ html, body {
   flex-shrink: 0;
   margin-top: 1px;
   font-variant-numeric: tabular-nums;
+  box-shadow: 1px 1px 0 var(--accent-border);
+}
+
+.card-back.style-stamp .step-num {
+  border-radius: 4px;
+}
+
+.card-back.style-notebook .step-num {
+  background: var(--accent-soft);
+  border: 1.2px solid var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
 }
 
 .mode-fullpage .step-num {
-  width: 19px;
-  height: 19px;
-  font-size: 9pt;
-  margin-top: 1.5px;
+  width: 20px;
+  height: 20px;
+  font-size: 9.2pt;
+  margin-top: 1px;
 }
 
 .step-text {
@@ -756,27 +1065,59 @@ html, body {
   min-width: 0;
 }
 
+/* Tactile Tabletop Scorepad / Sticky-Note Winning Box */
 .scoring-box {
-  background: var(--paper-warm);
-  border: 1px solid var(--hairline);
-  border-radius: 7px;
+  position: relative;
+  background: var(--secondary-soft, #FFF9EB);
+  border: 1.2px solid var(--secondary-border, #E6D2A2);
+  border-top: 3px solid var(--secondary, #D97706);
+  border-radius: 8px;
   padding: var(--cb-box-pad);
   display: flex;
   flex-direction: column;
   gap: 3px;
+  box-shadow: 2px 2px 0 rgba(27, 32, 44, 0.06);
+}
+
+.scoring-box .sec-heading {
+  color: var(--secondary-ink, var(--accent-ink));
+}
+
+.scoring-box .sec-icon-pill {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: var(--secondary-border);
+  color: var(--secondary-ink);
 }
 
 .scoring-box .sec-heading::after {
-  background: #DDD6C8;
+  background: var(--secondary-border);
 }
 
-/* Companion App Footer Box */
+.scoring-box .bullet-list li::before {
+  background: var(--secondary);
+}
+
+.scoring-box .bullet-list li.coop-highlight {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--accent-border);
+  border-radius: 5px;
+  padding: 2.5px 6px 2.5px 15px;
+  margin-top: 1px;
+}
+
+.scoring-box .bullet-list li.coop-highlight::before {
+  left: 5px;
+  top: 0.62em;
+  background: var(--accent);
+}
+
+/* Companion App Footer Box — QR Geometry Preserved 100% */
 .back-footer-wrap {
   margin-top: auto;
-  padding-top: 7px;
+  padding-top: 6px;
   display: flex;
   flex-direction: column;
-  gap: 4.5px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
@@ -784,10 +1125,11 @@ html, body {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  border-radius: 8px;
-  padding: 6px 8px 6px 9px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1.2px solid var(--accent-border);
+  border-left: 3.5px solid var(--accent);
+  border-radius: 9px;
+  padding: 5.5px 7px 5.5px 8.5px;
 }
 
 .app-icon-badge {
@@ -812,7 +1154,8 @@ html, body {
 .mode-fullpage .app-callout {
   gap: 12px;
   padding: 9px 11px 9px 13px;
-  border-radius: 10px;
+  border-radius: 11px;
+  border-left-width: 5px;
 }
 
 .mode-fullpage .app-icon-badge {
@@ -849,7 +1192,7 @@ html, body {
 
 .app-url-inline {
   font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
-  font-size: 5.9pt;
+  font-size: 5.8pt;
   font-weight: 700;
   color: var(--ink-secondary);
 }
@@ -859,18 +1202,19 @@ html, body {
 }
 
 .app-callout-text {
-  font-size: calc(var(--cb-body-size) - 0.5pt);
-  line-height: 1.28;
+  font-size: calc(var(--cb-body-size) - 0.45pt);
+  line-height: 1.26;
   color: var(--ink);
   font-weight: 500;
 }
 
+/* Razor-sharp QR box with guaranteed pure #FFFFFF quiet zone */
 .app-qr-box {
   width: 0.60in;
   height: 0.60in;
   flex: 0 0 0.60in;
   background: #FFFFFF;
-  border: 1px solid rgba(31, 36, 48, 0.16);
+  border: 1px solid rgba(31, 36, 48, 0.18);
   border-radius: 6px;
   padding: 2.5px;
   display: flex;
@@ -903,11 +1247,26 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 6.1pt;
-  font-weight: 600;
+  font-size: 6pt;
+  font-weight: 700;
   color: var(--ink-muted);
   letter-spacing: 0.04em;
   padding: 0 2px;
+}
+
+.back-micro-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.back-micro-dots span {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  display: inline-block;
 }
 
 .mode-fullpage .back-micro-footer {
@@ -952,17 +1311,17 @@ html, body {
 /* Page 1: Festive Gift Cover (0.50" matted print border) */
 .cover-page {
   padding: 0;
-  background: #FFFFFF;
+  background: #FCF9F2;
 }
 
 .cover-art-bg {
   position: absolute;
-  inset: 0.50in;
+  inset: 0.46in;
   width: auto;
   height: auto;
   border-radius: 18px;
   overflow: hidden;
-  border: 1px solid rgba(27, 32, 44, 0.14);
+  border: 1.5px solid rgba(27, 32, 44, 0.22);
 }
 
 .cover-art-bg img,
@@ -976,40 +1335,48 @@ html, body {
 
 .cover-inner-frame {
   position: absolute;
-  inset: 0.64in;
-  border: 1.25pt solid rgba(255, 255, 255, 0.58);
-  border-radius: 12px;
+  inset: 0.60in;
+  border: 1.5pt solid rgba(255, 255, 255, 0.62);
+  border-radius: 13px;
   pointer-events: none;
   z-index: 4;
+}
+
+.cover-inner-frame::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 0.6pt dashed rgba(253, 230, 138, 0.52);
+  border-radius: 10px;
 }
 
 .cover-ribbon-top {
   position: relative;
   z-index: 10;
-  margin: 0.80in auto 0 auto;
+  margin: 0.78in auto 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: rgba(252, 251, 248, 0.96);
-  border: 1px solid rgba(27, 32, 44, 0.12);
+  background: rgba(253, 250, 244, 0.97);
+  border: 1.5px solid #991B1B;
   border-radius: 999px;
-  padding: 7px 18px;
-  font-size: 9pt;
+  padding: 7.5px 20px;
+  font-size: 9.2pt;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #B91C1C;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.15);
+  color: #991B1B;
+  box-shadow: 3px 3px 0 rgba(27, 32, 44, 0.22), 0 8px 20px rgba(15, 23, 42, 0.16);
 }
 
 .cover-hero-card {
   position: relative;
   z-index: 10;
-  margin: auto 0.82in 0.82in 0.82in;
-  background: rgba(252, 251, 248, 0.97);
-  border: 1px solid rgba(27, 32, 44, 0.10);
+  margin: auto 0.78in 0.78in 0.78in;
+  background: rgba(253, 250, 244, 0.98);
+  border: 1.5px solid rgba(27, 32, 44, 0.85);
   border-radius: 16px;
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.22);
+  box-shadow: 6px 6px 0 rgba(27, 32, 44, 0.22), 0 18px 44px rgba(15, 23, 42, 0.22);
   overflow: hidden;
   text-align: center;
 }
@@ -1017,18 +1384,27 @@ html, body {
 .cover-color-strip {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  height: 6px;
+  height: 8px;
 }
 
 .cover-hero-body {
-  padding: 20px 30px 20px 30px;
+  padding: 20px 30px 18px 30px;
+}
+
+.cover-kicker {
+  font-size: 8pt;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #047857;
+  margin-bottom: 5px;
 }
 
 .cover-title {
   font-family: var(--font-display);
-  font-size: 33pt;
-  font-weight: 700;
-  line-height: 1.08;
+  font-size: 34pt;
+  font-weight: 800;
+  line-height: 1.06;
   letter-spacing: -0.015em;
   font-variant-numeric: lining-nums;
   color: var(--ink);
@@ -1037,28 +1413,76 @@ html, body {
 
 .cover-subtitle {
   font-size: 12pt;
-  line-height: 1.45;
+  line-height: 1.44;
   color: var(--ink-secondary);
   max-width: 5.2in;
-  margin: 0 auto;
+  margin: 0 auto 10px auto;
   text-wrap: balance;
 }
 
-/* Page 2 (Back): Ultra-Minimalist Welcome, QR & 33-Game Directory */
+.cover-pill-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cover-pill {
+  font-size: 8pt;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3.5px 10px;
+  border-radius: 999px;
+  background: #F5EFE3;
+  border: 1px solid #DFD5C3;
+  color: var(--ink);
+}
+
+/* Page 2 (Back): Warm Festive Gift Note, Companion QR & Color-Coded 33-Game Directory */
 .guide-back-page {
-  padding: 0.65in 0.60in 0.60in 0.60in;
+  padding: 0.52in 0.54in 0.48in 0.54in;
   display: flex;
   flex-direction: column;
-  gap: 26px;
-  background: #FFFFFF;
+  gap: 17px;
+  background: #FCF9F2;
+}
+
+.guide-back-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.guide-back-pattern svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.guide-back-frame {
+  position: absolute;
+  inset: 0.28in;
+  border: 1pt solid #E2D9C7;
+  border-radius: 14px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.guide-back-page > :not(.guide-back-pattern):not(.guide-back-frame) {
+  position: relative;
+  z-index: 2;
 }
 
 .guide-top-bar {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  padding-bottom: 11px;
-  border-bottom: 1.5px solid var(--ink);
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--ink);
 }
 
 .guide-page-kicker {
@@ -1067,63 +1491,90 @@ html, body {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #B91C1C;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .guide-page-title {
   font-family: var(--font-display);
-  font-size: 22pt;
-  font-weight: 700;
+  font-size: 22.5pt;
+  font-weight: 800;
   letter-spacing: -0.015em;
   font-variant-numeric: lining-nums;
   color: var(--ink);
-  line-height: 1.08;
+  line-height: 1.06;
+}
+
+.guide-top-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+  font-size: 7.5pt;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .guide-intro-band {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--hairline);
+  gap: 16px;
 }
 
 .guide-note-col {
   flex: 1;
   min-width: 0;
+  background: #FFFFFF;
+  border: 1.2px solid #E2D8C5;
+  border-left: 4px solid #B91C1C;
+  border-radius: 10px;
+  padding: 12px 15px;
+  box-shadow: 2.5px 2.5px 0 rgba(185, 28, 28, 0.08);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .guide-note-text {
-  font-size: 10.2pt;
-  line-height: 1.56;
+  font-size: 9.8pt;
+  line-height: 1.52;
   color: var(--ink);
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .guide-note-sign {
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 700;
-  font-size: 12pt;
+  font-size: 11.5pt;
   color: #B91C1C;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .guide-qr-lockup {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding-left: 18px;
-  border-left: 1px solid var(--hairline);
+  padding: 10px 14px 10px 12px;
+  background: #FFFFFF;
+  border: 1.2px solid #D1DFD8;
+  border-top: 3.5px solid #047857;
+  border-radius: 10px;
+  box-shadow: 2.5px 2.5px 0 rgba(4, 120, 87, 0.08);
   flex-shrink: 0;
 }
 
 .guide-qr-box {
-  width: 0.92in;
-  height: 0.92in;
-  flex: 0 0 0.92in;
+  width: 0.94in;
+  height: 0.94in;
+  flex: 0 0 0.94in;
   background: #FFFFFF;
+  padding: 2px;
 }
 
 .guide-qr-box svg {
@@ -1139,41 +1590,71 @@ html, body {
 }
 
 .guide-qr-label {
-  font-size: 7.6pt;
+  font-size: 7.8pt;
   font-weight: 800;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: var(--ink);
+  color: #047857;
+}
+
+.guide-qr-sub {
+  font-size: 7.4pt;
+  color: var(--ink-secondary);
+  line-height: 1.3;
+  max-width: 1.4in;
 }
 
 .guide-qr-url {
   font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
-  font-size: 7.5pt;
-  font-weight: 600;
-  color: var(--ink-muted);
+  font-size: 7.2pt;
+  font-weight: 700;
+  color: var(--ink);
   white-space: nowrap;
+  margin-top: 2px;
 }
 
 .guide-directory-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
   flex: 1 1 auto;
   min-height: 0;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1.2px solid #E2D9C7;
+  border-radius: 12px;
+  padding: 13px 16px;
+}
+
+.guide-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .guide-section-label {
-  font-size: 7.4pt;
+  font-size: 7.6pt;
   font-weight: 800;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-muted);
+  color: var(--ink);
+}
+
+.guide-rainbow-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.guide-rainbow-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
 }
 
 .dir-minimal-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  column-gap: 26px;
+  column-gap: 22px;
   align-items: start;
 }
 
@@ -1183,21 +1664,25 @@ html, body {
 }
 
 .dir-minimal-table th {
-  font-size: 6.5pt;
-  font-weight: 700;
+  font-size: 6.4pt;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.10em;
   color: var(--ink-muted);
-  padding: 0 0 6px 0;
-  border-bottom: 1px solid var(--ink);
+  padding: 0 3px 6px 3px;
+  border-bottom: 1.5px solid var(--ink);
   text-align: left;
 }
 
 .dir-minimal-table td {
-  padding: 9.8px 0;
-  border-bottom: 1px solid #ECEAE4;
-  vertical-align: baseline;
-  line-height: 1.25;
+  padding: 9.8px 4px;
+  border-bottom: 1px solid #EFEADF;
+  vertical-align: middle;
+  line-height: 1.22;
+}
+
+.dir-minimal-table tbody tr:nth-child(even) td {
+  background: rgba(245, 239, 227, 0.36);
 }
 
 .dir-minimal-table tbody tr:last-child td {
@@ -1205,37 +1690,47 @@ html, body {
 }
 
 .dir-minimal-table .col-num {
-  width: 24px;
-  font-size: 7.5pt;
-  font-weight: 600;
+  width: 28px;
+  font-size: 7.3pt;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.dir-swatch {
+  display: inline-block;
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
 }
 
 .dir-minimal-table .col-game {
-  font-size: 8.6pt;
-  font-weight: 600;
+  font-size: 8.4pt;
+  font-weight: 700;
   color: var(--ink);
-  padding-right: 8px;
+  padding-right: 6px;
   white-space: nowrap;
 }
 
 .dir-minimal-table .col-players {
-  width: 38px;
+  width: 36px;
   text-align: right;
-  font-size: 7.8pt;
-  font-weight: 500;
+  font-size: 7.6pt;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-secondary);
   white-space: nowrap;
-  padding-right: 10px;
+  padding-right: 8px;
 }
 
 .dir-minimal-table .col-mode {
-  width: 68px;
+  width: 66px;
   text-align: right;
-  font-size: 7.3pt;
-  font-weight: 500;
+  font-size: 7pt;
+  font-weight: 700;
   color: var(--ink-muted);
   white-space: nowrap;
 }
@@ -1243,6 +1738,18 @@ html, body {
 .dir-minimal-table th.col-players,
 .dir-minimal-table th.col-mode {
   text-align: right;
+}
+
+.guide-directory-footer {
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px dashed #DFD5C3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 7.5pt;
+  font-weight: 600;
+  color: var(--ink-secondary);
 }
 
 /* Bonus Card #34 (Party Toolkit & Live Table Sync Quick-Start for odd 2-up decks) */
@@ -1255,16 +1762,39 @@ html, body {
   flex-direction: column;
   justify-content: space-between;
   padding: 0.36in;
-  background: linear-gradient(150deg, #143D33 0%, #1A4D3E 55%, #0F2D25 100%);
+  background: linear-gradient(150deg, #134034 0%, #1B5443 52%, #0E2F26 100%);
   color: #FCFBF8;
+}
+
+.bonus-front-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.bonus-front-pattern svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .bonus-front-frame {
   position: absolute;
-  inset: 0.22in;
-  border: 1.5px solid rgba(253, 230, 138, 0.42);
-  border-radius: 10px;
+  inset: 0.20in;
+  border: 1.5px solid rgba(253, 230, 138, 0.50);
+  border-radius: 12px;
   pointer-events: none;
+  z-index: 1;
+}
+
+.bonus-front-frame::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 0.6pt dashed rgba(253, 230, 138, 0.30);
+  border-radius: 9px;
 }
 
 .bonus-front-top {
@@ -1280,11 +1810,11 @@ html, body {
   align-items: center;
   gap: 5px;
   background: rgba(252, 251, 248, 0.14);
-  border: 1px solid rgba(253, 230, 138, 0.55);
+  border: 1px solid rgba(253, 230, 138, 0.60);
   color: #FDE68A;
-  padding: 3px 9px;
+  padding: 3.5px 10px;
   border-radius: 999px;
-  font-size: 7pt;
+  font-size: 7.2pt;
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -1302,12 +1832,13 @@ html, body {
 }
 
 .bonus-qr-hero {
-  width: 1.55in;
-  height: 1.55in;
+  width: 1.58in;
+  height: 1.58in;
   background: #FFFFFF;
-  border-radius: 12px;
+  border: 2px solid #FDE68A;
+  border-radius: 14px;
   padding: 7px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.30);
 }
 
 .bonus-qr-hero svg {
@@ -1319,29 +1850,30 @@ html, body {
 .bonus-front-placard {
   position: relative;
   z-index: 2;
-  background: #FCFBF8;
+  background: #FCF9F2;
   color: var(--ink);
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
-  border: 1px solid var(--hairline);
+  border: 1.5px solid rgba(27, 32, 44, 0.78);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.24);
 }
 
 .bonus-front-placard-body {
-  padding: 11px 14px 12px;
+  padding: 12px 15px 12px;
 }
 
 .bonus-front-placard h1 {
   font-family: var(--font-display);
-  font-size: 18pt;
-  font-weight: 700;
+  font-size: 18.5pt;
+  font-weight: 800;
   font-variant-numeric: lining-nums;
   color: var(--ink);
-  line-height: 1.1;
+  line-height: 1.08;
   margin-bottom: 3px;
 }
 
 .bonus-front-placard p {
-  font-size: 8.2pt;
+  font-size: 8.4pt;
   line-height: 1.35;
   color: var(--ink-secondary);
 }

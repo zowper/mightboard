@@ -100,7 +100,7 @@ export function RoomModal() {
       margin: 2,
       errorCorrectionLevel: 'M',
       color: {
-        dark: '#1F2430',
+        dark: '#221D1A',
         light: '#FFFFFF',
       },
     })
@@ -163,7 +163,7 @@ export function RoomModal() {
     if (connectionStatus === 'connected') {
       return (
         <span
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border-2 border-[#6EE7B7]"
           title={brokerName ? `Connected via ${brokerName}` : 'Connected'}
         >
           <Wifi className="w-3.5 h-3.5" />
@@ -173,14 +173,14 @@ export function RoomModal() {
     }
     if (connectionStatus === 'connecting' || connectionStatus === 'reconnecting') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FFFBEB] text-[#92400E] border-2 border-[#FCD34D]">
           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
           {connectionStatus === 'connecting' ? 'Connecting…' : 'Reconnecting…'}
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FFF1F2] text-[#9F1239] border-2 border-[#FDA4AF]">
         <WifiOff className="w-3.5 h-3.5" />
         Offline
       </span>
@@ -190,7 +190,7 @@ export function RoomModal() {
   const isConnectedStep = (mode === 'host' || mode === 'guest') && Boolean(roomCode);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#1F2430]/45 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#221D1A]/50 backdrop-blur-[3px]">
       <div
         className="fixed inset-0"
         onClick={() => setRoomModalOpen(false)}
@@ -200,33 +200,34 @@ export function RoomModal() {
         role="dialog"
         aria-modal="true"
         aria-label="Live Multi-Phone Table"
-        className="relative z-10 w-full sm:max-w-md bg-[#FAF7F2] rounded-t-3xl sm:rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[92vh] flex flex-col"
+        className="relative z-10 w-full sm:max-w-md bg-[#FBF6EC] paper-canvas rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#DFD2BC] overflow-hidden max-h-[92vh] flex flex-col animate-pop-in"
       >
         {/* Top Accent Strip */}
         <div
-          className="h-1.5 w-full shrink-0"
+          className="h-2 w-full shrink-0"
           style={{
             background:
-              'linear-gradient(90deg, #2563EB 0%, #059669 50%, #7C3AED 100%)',
+              'linear-gradient(90deg, #1D4ED8 0%, #059669 50%, #7C3AED 100%)',
           }}
+          aria-hidden="true"
         />
 
         {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 bg-white border-b border-[#E5DFD3] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] flex items-center justify-center shrink-0">
-              <Radio className="w-4 h-4" />
+        <div className="px-4 sm:px-5 py-3.5 bg-[#FFFDF9] border-b-2 border-[#E5D9C5] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#EFF6FF] border-2 border-[#93C5FD] text-[#1D4ED8] flex items-center justify-center shrink-0 -rotate-2 shadow-2xs">
+              <Radio className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-lg font-bold text-[#1F2430] leading-tight truncate">
+              <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#221D1A] leading-tight truncate">
                 Live Table
               </h2>
-              <p className="text-xs text-[#525B6E] truncate">
+              <p className="font-hand text-sm font-bold text-[#5C5249] truncate">
                 {isConnectedStep
                   ? mode === 'host'
-                    ? 'Hosting multi-phone table'
-                    : 'Connected as guest'
-                  : 'Sync phones & private cards'}
+                    ? 'Hosting multi-phone game night'
+                    : 'Connected to the host table'
+                  : 'Sync phones & deal private cards'}
               </p>
             </div>
           </div>
@@ -236,7 +237,7 @@ export function RoomModal() {
             <button
               type="button"
               onClick={() => setRoomModalOpen(false)}
-              className="p-2 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6] transition"
+              className="p-2 rounded-xl text-[#5C5249] hover:text-[#221D1A] hover:bg-[#F5ECDC] transition"
               aria-label="Close Live Table modal"
             >
               <X className="w-5 h-5" />
@@ -247,23 +248,23 @@ export function RoomModal() {
         {/* Body */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
           {connectionError && (
-            <div className="rounded-xl bg-[#FFF1F2] border border-[#FECDD3] px-3.5 py-2.5 text-xs font-bold text-[#9F1239]">
+            <div className="rounded-2xl bg-[#FFF1F2] border-2 border-[#FDA4AF] px-3.5 py-2.5 text-xs font-extrabold text-[#9F1239]">
               {connectionError}
             </div>
           )}
 
           {/* STEP 1: DISCONNECTED (Host Table vs Join Table) */}
           {!isConnectedStep && (
-            <form onSubmit={handleStep1Submit} className="space-y-4">
+            <form onSubmit={handleStep1Submit} className="space-y-4 cardstock-card rounded-2xl p-4 sm:p-5">
               {/* Segmented Toggle */}
-              <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-2xl border border-[#E5DFD3]">
+              <div className="grid grid-cols-2 gap-1.5 bg-[#FBF6EC] p-1.5 rounded-2xl border-2 border-[#E5D9C5]">
                 <button
                   type="button"
                   onClick={() => setActiveTab('host')}
-                  className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${
+                  className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition ${
                     activeTab === 'host'
-                      ? 'bg-[#1F2430] text-white shadow-2xs'
-                      : 'text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6]'
+                      ? 'bg-[#1D4ED8] text-white shadow-[0_2px_0_#1E3A8A]'
+                      : 'text-[#5C5249] hover:text-[#221D1A] hover:bg-[#F5ECDC]'
                   }`}
                 >
                   Host Table
@@ -271,24 +272,24 @@ export function RoomModal() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('join')}
-                  className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${
+                  className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition ${
                     activeTab === 'join'
-                      ? 'bg-[#1F2430] text-white shadow-2xs'
-                      : 'text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6]'
+                      ? 'bg-[#047857] text-white shadow-[0_2px_0_#065F46]'
+                      : 'text-[#5C5249] hover:text-[#221D1A] hover:bg-[#F5ECDC]'
                   }`}
                 >
                   Join Table
                 </button>
               </div>
 
-              {/* Room Code Input (Join Tab Only) */}
+              {/* Room Code Input (Join Tab Only — Warm Ivory Surface, Never Black) */}
               {activeTab === 'join' && (
                 <div>
                   <label
                     htmlFor="room-code-input"
-                    className="block text-xs font-bold text-[#1F2430] mb-1"
+                    className="block text-xs font-extrabold uppercase tracking-wider text-[#5C5249] mb-1.5"
                   >
-                    Room Code
+                    4-Letter Room Code
                   </label>
                   <input
                     id="room-code-input"
@@ -299,7 +300,7 @@ export function RoomModal() {
                     onChange={(e) => setCodeInput(normalizeRoomCode(e.target.value))}
                     placeholder="MINT"
                     autoComplete="off"
-                    className="w-full px-4 py-2.5 rounded-xl bg-white text-[#1F2430] border-2 border-[#D3C9B8] font-mono text-2xl font-extrabold tracking-[0.28em] uppercase text-center focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB]"
+                    className="w-full px-4 py-2.5 rounded-2xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] font-mono text-2xl font-extrabold tracking-[0.28em] uppercase text-center focus:outline-none focus:ring-2 focus:ring-[#047857] focus:border-[#047857]"
                   />
                 </div>
               )}
@@ -308,7 +309,7 @@ export function RoomModal() {
               <div>
                 <label
                   htmlFor="room-name-input"
-                  className="block text-xs font-bold text-[#1F2430] mb-1"
+                  className="block text-xs font-extrabold uppercase tracking-wider text-[#5C5249] mb-1.5"
                 >
                   Your Name
                 </label>
@@ -319,15 +320,15 @@ export function RoomModal() {
                   maxLength={24}
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
-                  placeholder={activeTab === 'host' ? 'e.g. Alex' : 'e.g. Jordan'}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB]"
+                  placeholder={activeTab === 'host' ? 'e.g. Melinda' : 'e.g. Jordan'}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-sm font-bold placeholder:text-[#786C61] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-[#1D4ED8]"
                 />
               </div>
 
-              {/* Compact Color-Dot Row */}
+              {/* Compact Marker Color-Dot Row */}
               <div>
-                <span className="block text-xs font-bold text-[#1F2430] mb-2">
-                  Marker Color
+                <span className="block text-xs font-extrabold uppercase tracking-wider text-[#5C5249] mb-2">
+                  Dry-Erase Marker Color
                 </span>
                 <div className="grid grid-cols-6 gap-2">
                   {MARKER_COLORS.map((swatch) => {
@@ -339,7 +340,7 @@ export function RoomModal() {
                         onClick={() => setColorInput(swatch.id)}
                         className={`h-8 rounded-full border-2 transition flex items-center justify-center text-white ${
                           selected
-                            ? 'border-[#1F2430] ring-2 ring-[#1F2430]/20 scale-105'
+                            ? 'border-[#221D1A] ring-2 ring-[#221D1A]/20 scale-105'
                             : 'border-white hover:scale-105 shadow-2xs'
                         }`}
                         style={{ backgroundColor: swatch.buttonBg }}
@@ -357,7 +358,7 @@ export function RoomModal() {
               {activeTab === 'host' ? (
                 <button
                   type="submit"
-                  className="w-full py-3 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-xs transition inline-flex items-center justify-center gap-2"
+                  className="btn-tactile w-full py-3 rounded-2xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] border-2 border-[#1E3A8A] transition inline-flex items-center justify-center gap-2"
                 >
                   <Radio className="w-4 h-4" />
                   Start Live Table
@@ -366,7 +367,7 @@ export function RoomModal() {
                 <button
                   type="submit"
                   disabled={normalizeRoomCode(codeInput).length !== 4}
-                  className="w-full py-3 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition inline-flex items-center justify-center gap-2"
+                  className="btn-tactile w-full py-3 rounded-2xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] border-2 border-[#065F46] disabled:opacity-50 disabled:cursor-not-allowed transition inline-flex items-center justify-center gap-2"
                 >
                   <Smartphone className="w-4 h-4" />
                   Join Table
@@ -379,17 +380,17 @@ export function RoomModal() {
           {isConnectedStep && roomCode && (
             <div className="space-y-4">
               {/* Hero QR Code + Giant 4-Letter Code + Copy Join Link */}
-              <div className="cardstock-card rounded-2xl p-4 flex flex-col items-center text-center">
+              <div className="whiteboard-frame rounded-3xl p-4 sm:p-5 flex flex-col items-center text-center">
                 <div
-                  className="w-40 h-40 rounded-2xl bg-white border-2 border-[#1F2430] p-2 shadow-2xs flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+                  className="w-40 h-40 rounded-2xl bg-white border-2 border-[#221D1A] p-2 shadow-xs flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
                   dangerouslySetInnerHTML={{ __html: qrSvg }}
                 />
 
                 <div className="mt-3">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
-                    Room Code
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C5249]">
+                    Table Code
                   </span>
-                  <div className="font-mono text-4xl font-extrabold tracking-[0.22em] text-[#1F2430] leading-tight">
+                  <div className="mt-1 px-4 py-1 rounded-2xl bg-[#EFF6FF] border-2 border-dashed border-[#93C5FD] font-mono text-3xl sm:text-4xl font-extrabold tracking-[0.22em] text-[#1E3A8A] leading-tight">
                     {roomCode}
                   </div>
                 </div>
@@ -397,7 +398,7 @@ export function RoomModal() {
                 <button
                   type="button"
                   onClick={handleCopyJoinLink}
-                  className="mt-3 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] transition"
+                  className="btn-tactile mt-3.5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-extrabold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] border-2 border-[#1E3A8A] transition"
                 >
                   {copiedLink ? (
                     <>
@@ -414,11 +415,11 @@ export function RoomModal() {
               </div>
 
               {/* Compact Connected Players Pill List */}
-              <div className="cardstock-card rounded-2xl p-3.5">
+              <div className="cardstock-card rounded-2xl p-4">
                 <div className="flex items-center justify-between gap-2 mb-2.5">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    <Users className="w-3.5 h-3.5 text-[#2563EB]" />
-                    Players ({members.length}/12)
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#5C5249]">
+                    <Users className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                    Around the Table ({members.length}/12)
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -428,7 +429,7 @@ export function RoomModal() {
                     return (
                       <span
                         key={m.id}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border max-w-full"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border-2 max-w-full"
                         style={{
                           backgroundColor: c.softBg,
                           color: c.softText,
@@ -442,7 +443,7 @@ export function RoomModal() {
                         <span className="truncate">{m.name}</span>
                         {m.isHost && (
                           <Crown
-                            className="w-3 h-3 shrink-0 fill-[#F59E0B] text-[#B45309]"
+                            className="w-3.5 h-3.5 shrink-0 fill-[#FCD34D] text-[#B45309]"
                             aria-label="Host"
                           />
                         )}
@@ -458,26 +459,26 @@ export function RoomModal() {
               </div>
 
               {/* Collapsed My Profile & Connection Disclosure */}
-              <div className="rounded-2xl border border-[#E5DFD3] bg-white overflow-hidden">
+              <div className="rounded-2xl border-2 border-[#E5D9C5] bg-[#FFFDF9] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setSettingsOpen((prev) => !prev)}
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-bold text-[#1F2430] hover:bg-[#FAF7F2] transition"
+                  className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-xs font-extrabold text-[#221D1A] hover:bg-[#FBF6EC] transition"
                   aria-expanded={settingsOpen}
                 >
                   <span className="inline-flex items-center gap-2">
-                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#525B6E]" />
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#5C5249]" />
                     My Profile &amp; Connection
                   </span>
                   <ChevronDown
-                    className={`w-4 h-4 text-[#525B6E] transition-transform ${
+                    className={`w-4 h-4 text-[#5C5249] transition-transform ${
                       settingsOpen ? 'rotate-180' : ''
                     }`}
                   />
                 </button>
 
                 {settingsOpen && (
-                  <div className="px-3.5 pb-3.5 pt-2 border-t border-[#EDE7DC] space-y-3">
+                  <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[#EDE2CF] space-y-3">
                     {/* Name Update */}
                     <div className="flex items-center gap-2">
                       <input
@@ -486,7 +487,7 @@ export function RoomModal() {
                         maxLength={24}
                         onChange={(e) => setNameInput(e.target.value)}
                         aria-label="Update display name"
-                        className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                        className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#FFFDF9] text-[#221D1A] border-2 border-[#CEBFA7] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
                       />
                       <button
                         type="button"
@@ -495,9 +496,9 @@ export function RoomModal() {
                           setProfileSaved(true);
                           window.setTimeout(() => setProfileSaved(false), 1800);
                         }}
-                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition shrink-0"
+                        className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] transition shrink-0"
                       >
-                        {profileSaved ? 'Saved' : 'Save'}
+                        {profileSaved ? 'Saved!' : 'Save'}
                       </button>
                     </div>
 
@@ -517,7 +518,7 @@ export function RoomModal() {
                             }}
                             className={`h-7 rounded-full border-2 transition flex items-center justify-center text-white ${
                               selected
-                                ? 'border-[#1F2430] scale-105'
+                                ? 'border-[#221D1A] scale-105'
                                 : 'border-white hover:scale-105'
                             }`}
                             style={{ backgroundColor: swatch.buttonBg }}
@@ -531,11 +532,11 @@ export function RoomModal() {
                     </div>
 
                     {/* Connection Info + Sync + Leave/End Actions */}
-                    <div className="pt-2 border-t border-[#EDE7DC] flex flex-wrap items-center justify-between gap-2">
+                    <div className="pt-2 border-t border-[#EDE2CF] flex flex-wrap items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={requestSync}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] transition"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#FBF6EC] border-2 border-[#CEBFA7] text-[#221D1A] hover:bg-[#F5ECDC] transition"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         Sync{brokerName ? ` (${brokerName})` : ''}
@@ -544,7 +545,7 @@ export function RoomModal() {
                       <button
                         type="button"
                         onClick={endOrLeaveRoom}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold text-white bg-[#BE123C] hover:bg-[#9F1239] transition"
                       >
                         <LogOut className="w-3.5 h-3.5" />
                         {mode === 'host' ? 'End Table' : 'Leave Table'}
@@ -558,7 +559,7 @@ export function RoomModal() {
               <button
                 type="button"
                 onClick={() => setRoomModalOpen(false)}
-                className="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
+                className="btn-tactile w-full py-3 rounded-2xl text-sm font-extrabold text-white bg-[#047857] hover:bg-[#065F46] border-2 border-[#065F46] transition"
               >
                 {mode === 'host' ? 'Start Playing' : 'Return to Game'}
               </button>

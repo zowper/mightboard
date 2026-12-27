@@ -1,18 +1,36 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
-  Clock,
-  Lightbulb,
+  Compass,
   PenTool,
-  Trophy,
-  Users,
+  Sparkles,
 } from 'lucide-react';
 import type { GameDefinition } from '../types/game';
-import { getAccessibleBadgeBg } from '../utils/colors';
+import {
+  getCardStyleClass,
+  getGameTheme,
+  getGameThemeCssVars,
+  type GameTheme,
+} from '../utils/gameThemes';
+import {
+  CoopTwistBanner,
+  getWhiteboardExample,
+  renderBoldLeadIn,
+  RulebookCoverHeader,
+  RulebookSectionHeader,
+  ScorepadWinningCard,
+} from './rules/RulebookChrome';
+import { GameRuleIllustrationCard } from './rules/RuleIllustrationRegistry';
+import {
+  SuppliesVisualStrip,
+  TapedStickyNote,
+  TurnFlowStrip,
+  WhiteboardExampleCard,
+} from './rules/RuleVignettes';
 
 interface RulesViewProps {
   game: GameDefinition;
@@ -20,7 +38,7 @@ interface RulesViewProps {
 }
 
 /**
- * Lightweight, safe inline markdown renderer for fullRulesMarkdown
+ * Lightweight, safe inline markdown renderer for card rules and fullRulesMarkdown
  * (supports headings H2-H4, bold, italic, inline code, bullet & numbered lists,
  * markdown tables, and paragraphs).
  */
@@ -30,7 +48,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={idx} className="font-bold text-[#1F2430]">
+        <strong key={idx} className="font-extrabold text-[#221D1A]">
           {part.slice(2, -2)}
         </strong>
       );
@@ -39,7 +57,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-[#F5EFE6] border border-[#E5DFD3] text-[12px] font-mono font-semibold text-[#1F2430]"
+          className="px-1.5 py-0.5 rounded-md bg-[#F7F1E5] border border-[#E5D9C5] text-[12px] font-mono font-bold text-[#221D1A]"
         >
           {part.slice(1, -1)}
         </code>
@@ -47,7 +65,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
     }
     if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
       return (
-        <em key={idx} className="italic text-[#1F2430]">
+        <em key={idx} className="italic text-[#3D332B]">
           {part.slice(1, -1)}
         </em>
       );
@@ -69,7 +87,7 @@ function isTableSeparator(line: string): boolean {
   return /^\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$/.test(line.trim());
 }
 
-function MarkdownBlocks({ content }: { content: string }) {
+function MarkdownBlocks({ content, theme }: { content: string; theme: GameTheme }) {
   const lines = content.split('\n');
   const blocks: React.ReactNode[] = [];
   let listItems: { ordered: boolean; text: string }[] = [];
@@ -82,7 +100,7 @@ function MarkdownBlocks({ content }: { content: string }) {
     blocks.push(
       <Tag
         key={`${keyPrefix}-list`}
-        className={`space-y-1.5 my-3 pl-5 text-sm text-[#374151] leading-relaxed ${
+        className={`space-y-1.5 my-3 pl-5 text-sm text-[#3D332B] leading-relaxed ${
           ordered ? 'list-decimal' : 'list-disc'
         }`}
       >
@@ -103,26 +121,34 @@ function MarkdownBlocks({ content }: { content: string }) {
     blocks.push(
       <div
         key={`${keyPrefix}-table`}
-        className="my-4 overflow-x-auto rounded-xl border border-[#E5DFD3]"
+        className="my-4 overflow-x-auto rounded-xl border"
+        style={{ borderColor: theme.border }}
       >
         <table className="w-full text-left border-collapse text-sm">
           <thead>
-            <tr className="bg-[#FAF7F2] border-b border-[#E5DFD3]">
+            <tr
+              className="border-b"
+              style={{
+                backgroundColor: theme.badgeBg,
+                borderColor: theme.border,
+              }}
+            >
               {header.map((cell, cIdx) => (
                 <th
                   key={cIdx}
-                  className="py-2.5 px-3.5 text-xs font-extrabold uppercase tracking-wider text-[#1F2430]"
+                  className="py-2.5 px-3.5 text-xs font-extrabold uppercase tracking-wider"
+                  style={{ color: theme.badgeText }}
                 >
                   {renderInlineMarkdown(cell)}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#EDE7DC] bg-white">
+          <tbody className="divide-y divide-[#EDE4D5] bg-[#FFFDF9]">
             {body.map((row, rIdx) => (
               <tr key={rIdx}>
                 {row.map((cell, cIdx) => (
-                  <td key={cIdx} className="py-2.5 px-3.5 text-[#374151]">
+                  <td key={cIdx} className="py-2.5 px-3.5 text-[#3D332B]">
                     {renderInlineMarkdown(cell)}
                   </td>
                 ))}
@@ -155,7 +181,8 @@ function MarkdownBlocks({ content }: { content: string }) {
       blocks.push(
         <h5
           key={`h4-${idx}`}
-          className="font-display text-sm font-bold text-[#1F2430] mt-4 mb-1.5 uppercase tracking-wide"
+          className="font-display text-sm font-extrabold mt-4 mb-1.5 uppercase tracking-wide"
+          style={{ color: theme.primaryDark }}
         >
           {renderInlineMarkdown(line.slice(5))}
         </h5>
@@ -165,9 +192,14 @@ function MarkdownBlocks({ content }: { content: string }) {
       blocks.push(
         <h4
           key={`h3-${idx}`}
-          className="font-display text-base font-bold text-[#1F2430] mt-5 mb-2"
+          className="font-display text-base font-extrabold mt-5 mb-2 flex items-center gap-2"
+          style={{ color: theme.ink }}
         >
-          {renderInlineMarkdown(line.slice(4))}
+          <span
+            className="w-2 h-2 rounded-full shrink-0"
+            style={{ backgroundColor: theme.primary }}
+          />
+          <span>{renderInlineMarkdown(line.slice(4))}</span>
         </h4>
       );
     } else if (line.startsWith('## ')) {
@@ -175,7 +207,8 @@ function MarkdownBlocks({ content }: { content: string }) {
       blocks.push(
         <h3
           key={`h2-${idx}`}
-          className="font-display text-lg font-bold text-[#1F2430] mt-6 mb-2 pb-1 border-b border-[#EDE7DC]"
+          className="font-display text-lg font-extrabold mt-6 mb-2 pb-1.5 border-b"
+          style={{ color: theme.ink, borderColor: theme.border }}
         >
           {renderInlineMarkdown(line.slice(3))}
         </h3>
@@ -189,7 +222,7 @@ function MarkdownBlocks({ content }: { content: string }) {
     } else {
       flushList(`p-${idx}`);
       blocks.push(
-        <p key={`p-${idx}`} className="text-sm text-[#374151] leading-relaxed my-2.5">
+        <p key={`p-${idx}`} className="text-sm text-[#3D332B] leading-relaxed my-2.5">
           {renderInlineMarkdown(line)}
         </p>
       );
@@ -201,228 +234,330 @@ function MarkdownBlocks({ content }: { content: string }) {
   return <div>{blocks}</div>;
 }
 
-export function RulesView({ game, onBackToGame }: RulesViewProps) {
-  const badgeBg = getAccessibleBadgeBg(game.accentColor);
-  const [artFailed, setArtFailed] = useState(false);
-  const artworkSrc = game.artworkUrl || `./artwork/${game.id}.png`;
+/**
+ * Picks a sharp, game-specific "Watch Out / Pro Tip" snippet from the game's
+ * full rules or setup so every game gets an inviting sticky-note callout.
+ */
+function getGameWatchOutTip(game: GameDefinition): {
+  title: string;
+  text: string;
+  variant: 'tip' | 'warning';
+} {
+  const md = game.fullRulesMarkdown || '';
+  const lines = md.split('\n').map((l) => l.trim());
 
-  const quickBullets = game.cardRules.howToPlay.slice(0, 3);
-  const remainingSteps = game.cardRules.howToPlay.slice(3);
+  // Look for explicit Tips / Forbidden / Not allowed / Rule callouts in markdown
+  const candidate = lines.find(
+    (l) =>
+      (l.startsWith('- ') || l.startsWith('* ')) &&
+      /not allowed|forbidden|tip:|lucky|watch out|bonus|house rule|never|spice|variant/i.test(l)
+  );
+
+  if (candidate) {
+    const clean = candidate.replace(/^[-*]\s+/, '');
+    const isWarning = /not allowed|forbidden|never|penalty|trapdoor/i.test(clean);
+    return {
+      title: isWarning ? 'Watch Out — Golden Rule!' : 'Tabletop Pro Tip',
+      text: clean,
+      variant: isWarning ? 'warning' : 'tip',
+    };
+  }
+
+  // Fallback based on game mode so every game gets a helpful sticky note
+  const modeFallback: Record<string, { title: string; text: string; variant: 'tip' | 'warning' }> = {
+    Cooperative: {
+      title: 'Team Table Tip',
+      text: 'Keep markers uncapped and talk out your reasoning together—clear clues beat rushed guesses every time!',
+      variant: 'tip',
+    },
+    'Hidden Role': {
+      title: 'Poker-Face Tip',
+      text: 'Keep clues tight enough to prove you belong, yet subtle enough not to hand the secret away to the hidden player!',
+      variant: 'warning',
+    },
+    Teams: {
+      title: 'Team Huddle Tip',
+      text: 'Rotate who holds the marker or reads clues each round so everyone gets a turn in the spotlight!',
+      variant: 'tip',
+    },
+    Competitive: {
+      title: 'Tabletop Pro Tip',
+      text: 'Flip whiteboards together on **3… 2… 1…** for maximum laughs and zero last-second peeking!',
+      variant: 'tip',
+    },
+  };
+
+  return modeFallback[game.mode] || modeFallback.Competitive;
+}
+
+export function RulesView({ game, onBackToGame }: RulesViewProps) {
+  const theme = getGameTheme(game.id);
+  const themeVars = getGameThemeCssVars(game.id);
+  const cardStyleClass = getCardStyleClass(theme.cardStyle);
+  const whiteboardExample = getWhiteboardExample(game);
+  const watchOutTip = getGameWatchOutTip(game);
 
   return (
-    <div className="space-y-3.5">
-      {/* Compact Game Metadata Header (tucked out of the Play header, cleanly surfaced here) */}
-      <section className="cardstock-card rounded-2xl p-4 flex items-start gap-3.5">
-        {!artFailed && (
-          <div className="w-12 h-16 sm:w-14 sm:h-18 shrink-0 overflow-hidden rounded-xl border border-[#E5DFD3] bg-[#FAF7F2]">
-            <img
-              src={artworkSrc}
-              alt={`${game.title} cover art`}
-              onError={() => setArtFailed(true)}
-              className="w-full h-full object-cover object-top"
-            />
-          </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5 mb-1">
-            <span
-              className="px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider text-white"
-              style={{ backgroundColor: badgeBg }}
-            >
-              Game #{String(game.number).padStart(2, '0')}
-            </span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#F5EFE6] text-[#1F2430] border border-[#E5DFD3]">
-              {game.mode}
-            </span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white text-[#525B6E] border border-[#E5DFD3]">
-              {game.difficulty}
-            </span>
-          </div>
-          <p className="text-sm text-[#374151] leading-snug">{game.tagline}</p>
-          <div className="flex flex-wrap items-center gap-3 mt-2 text-xs font-semibold text-[#1F2430]">
-            <span className="inline-flex items-center gap-1">
-              <Users className="w-3.5 h-3.5 text-[#2563EB]" />
-              {game.players} Players
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5 text-[#047857]" />
-              {game.playTime}
-            </span>
-          </div>
-        </div>
-      </section>
+    <div style={themeVars} className="space-y-5">
+      {/* 1. Illustrated Rulebook Cover Header */}
+      <RulebookCoverHeader game={game} theme={theme} />
 
-      {/* Always-Visible Ultra-Short Quick Start (3 Scannable Bullets) */}
-      <section className="cardstock-card rounded-2xl p-4 sm:p-5">
-        <div className="flex items-center gap-2 mb-2">
-          <ClipboardList className="w-4 h-4" style={{ color: badgeBg }} />
-          <h2 className="font-display text-lg font-extrabold text-[#1F2430]">Quick Start</h2>
-        </div>
+      {/* 2. Featured "How a Round Looks" Bespoke Tabletop SVG Illustration Card */}
+      <GameRuleIllustrationCard
+        slug={game.id}
+        gameTitle={game.title}
+        theme={theme}
+      />
 
-        <p className="text-sm text-[#374151] leading-relaxed mb-3.5">
+      {/* 3. The Big Idea + Compact Visual Turn-Loop Strip */}
+      <section
+        className={`relative rounded-2xl p-4 sm:p-5 border-2 shadow-xs ${cardStyleClass}`}
+        style={{
+          backgroundColor: theme.surface,
+          borderColor: theme.border,
+        }}
+      >
+        <RulebookSectionHeader
+          icon={<Compass className="w-4 h-4" />}
+          title="The Big Idea"
+          handNote="Here is the whole game in one breath"
+          theme={theme}
+          badgeText={game.categories.slice(0, 2).join(' · ')}
+        />
+
+        <p
+          className="text-[15px] sm:text-base leading-relaxed font-medium mb-4"
+          style={{ color: theme.ink }}
+        >
           {renderInlineMarkdown(game.cardRules.overview)}
         </p>
 
-        <ol className="space-y-2.5">
-          {quickBullets.map((step, i) => (
-            <li key={i} className="flex items-start gap-2.5 text-sm text-[#1F2430]">
-              <span
-                className="w-5 h-5 rounded-full text-[11px] font-extrabold text-white flex items-center justify-center shrink-0 mt-0.5 tabular-nums"
-                style={{ backgroundColor: badgeBg }}
+        <TurnFlowStrip
+          mode={game.mode}
+          hasCoopMode={game.hasCoopMode}
+          primary={theme.primary}
+          secondary={theme.secondary}
+          accent={theme.accent}
+          surface={theme.pageBg}
+          ink={theme.ink}
+        />
+      </section>
+
+      {/* 4. What You Need & Table Setup */}
+      <section
+        className="rounded-2xl p-4 sm:p-5 border-2 shadow-xs"
+        style={{
+          backgroundColor: '#FFFDF9',
+          borderColor: theme.border,
+        }}
+      >
+        <RulebookSectionHeader
+          icon={<PenTool className="w-4 h-4" />}
+          title="What You Need & Setup"
+          handNote="Set the table in under a minute"
+          theme={theme}
+          badgeText={`${game.cardRules.setup.length} Quick Steps`}
+        />
+
+        <SuppliesVisualStrip
+          whiteboards={game.supplies.whiteboards}
+          markers={game.supplies.markers}
+          extras={game.supplies.extras}
+          primary={theme.primary}
+          surface={theme.pageBg}
+          border={theme.border}
+          ink={theme.ink}
+        />
+
+        <div
+          className="mt-4 pt-4 border-t border-dashed"
+          style={{ borderColor: theme.border }}
+        >
+          <p
+            className="text-[11px] font-extrabold uppercase tracking-wider mb-2.5"
+            style={{ color: theme.badgeText }}
+          >
+            Table Setup Checklist
+          </p>
+          <ul className="space-y-2.5">
+            {game.cardRules.setup.map((step, i) => (
+              <li
+                key={i}
+                className="flex items-start gap-2.5 text-sm sm:text-[15px] leading-relaxed rounded-xl px-3 py-2 border"
+                style={{
+                  backgroundColor: theme.pageBg,
+                  borderColor: theme.border,
+                  color: theme.ink,
+                }}
               >
-                {i + 1}
-              </span>
-              <span className="leading-snug">{renderInlineMarkdown(step)}</span>
-            </li>
-          ))}
+                <CheckCircle2
+                  className="w-4.5 h-4.5 shrink-0 mt-0.5"
+                  style={{ color: theme.secondary }}
+                />
+                <span>{renderInlineMarkdown(step)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* 5. Visual Step-by-Step Turn Flow (All Steps Visible, Varied Rhythm) */}
+      <section
+        className="rounded-2xl p-4 sm:p-6 border-2 shadow-xs"
+        style={{
+          backgroundColor: theme.surface,
+          borderColor: theme.border,
+        }}
+      >
+        <RulebookSectionHeader
+          icon={<ClipboardList className="w-4 h-4" />}
+          title="Step-by-Step Turn Flow"
+          handNote="Follow the numbers around the table"
+          theme={theme}
+          badgeText={`${game.cardRules.howToPlay.length} Steps`}
+        />
+
+        <ol className="relative space-y-3">
+          {game.cardRules.howToPlay.map((step, i) => {
+            const isEven = i % 2 === 1;
+            const isLast = i === game.cardRules.howToPlay.length - 1;
+            const numBg = isLast
+              ? theme.secondary
+              : i === 0
+                ? theme.primary
+                : isEven
+                  ? theme.primaryDark
+                  : theme.primary;
+
+            return (
+              <li
+                key={i}
+                className="relative flex items-start gap-3.5 rounded-2xl p-3.5 sm:p-4 border transition-colors"
+                style={{
+                  backgroundColor: isEven ? theme.pageBg : '#FFFFFF',
+                  borderColor: theme.border,
+                }}
+              >
+                {/* Playful oversized numbered badge */}
+                <div className="relative flex flex-col items-center shrink-0">
+                  <span
+                    className="w-9 h-9 rounded-xl font-playful text-sm sm:text-base font-bold flex items-center justify-center shadow-xs tabular-nums"
+                    style={{
+                      backgroundColor: numBg,
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                </div>
+
+                <div
+                  className="flex-1 text-sm sm:text-[15px] leading-relaxed pt-0.5"
+                  style={{ color: theme.ink }}
+                >
+                  {renderBoldLeadIn(step, renderInlineMarkdown, theme.primaryDark)}
+                </div>
+              </li>
+            );
+          })}
         </ol>
       </section>
 
-      {/* Progressive Disclosure Accordion 1: Supplies, Setup & App Tip */}
-      <details className="cardstock-card rounded-2xl overflow-hidden">
-        <summary className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 bg-[#FAF7F2] hover:bg-[#F5EFE6] transition select-none">
-          <span className="flex items-center gap-2 min-w-0">
-            <PenTool className="w-4 h-4 shrink-0" style={{ color: badgeBg }} />
-            <span className="font-display text-base font-bold text-[#1F2430]">
-              Whiteboard Supplies &amp; Setup
-            </span>
-            <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-white text-[#525B6E] border border-[#E5DFD3] truncate">
-              {game.cardRules.setup.length} steps
-            </span>
-          </span>
-          <ChevronDown className="details-chevron w-4 h-4 text-[#525B6E] shrink-0 transition-transform duration-200" />
-        </summary>
+      {/* 6. Illustrated Dry-Erase Whiteboard Example */}
+      <section aria-label={`${game.title} dry-erase whiteboard example`}>
+        <WhiteboardExampleCard
+          eyebrow={whiteboardExample.eyebrow}
+          title={whiteboardExample.title}
+          lines={whiteboardExample.lines}
+          footnote={whiteboardExample.footnote}
+          primary={theme.primary}
+          accent={theme.accent}
+          ink={theme.ink}
+        />
+      </section>
 
-        <div className="p-4 sm:p-5 border-t border-[#EDE7DC] space-y-4 bg-white">
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
-            <div className="rounded-xl bg-[#FAF7F2] border border-[#EDE7DC] p-3">
-              <dt className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                Whiteboards
-              </dt>
-              <dd className="font-semibold text-[#1F2430] mt-0.5">{game.supplies.whiteboards}</dd>
-            </div>
-            <div className="rounded-xl bg-[#FAF7F2] border border-[#EDE7DC] p-3">
-              <dt className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                Dry-Erase Markers
-              </dt>
-              <dd className="font-semibold text-[#1F2430] mt-0.5">{game.supplies.markers}</dd>
-            </div>
-          </dl>
+      {/* 7. Tactile Scorepad / Winning Card */}
+      <ScorepadWinningCard
+        scoringRules={game.cardRules.scoringAndWin}
+        theme={theme}
+        renderInline={renderInlineMarkdown}
+      />
 
-          {game.supplies.extras.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mr-1">
-                Extras:
-              </span>
-              {game.supplies.extras.map((extra) => (
-                <span
-                  key={extra}
-                  className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[#FAF7F2] border border-[#D3C9B8] text-[#1F2430]"
-                >
-                  {extra}
-                </span>
-              ))}
-            </div>
-          )}
+      {/* 8. Co-op Twist Banner (whenever game supports Co-op) */}
+      <CoopTwistBanner game={game} renderInline={renderInlineMarkdown} />
 
-          <div>
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-2">
-              Table Setup
-            </h3>
-            <ul className="space-y-2">
-              {game.cardRules.setup.map((step, i) => (
-                <li key={i} className="flex items-start gap-2 text-sm text-[#1F2430]">
-                  <CheckCircle2 className="w-4 h-4 text-[#047857] shrink-0 mt-0.5" />
-                  <span>{renderInlineMarkdown(step)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+      {/* 9. Pro Tips & Companion App Sticky Notes */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+        <TapedStickyNote
+          title="Companion App Secret Weapon"
+          body={renderInlineMarkdown(game.cardRules.appCompanionTip)}
+          variant="app"
+          tapeColor={theme.accent}
+          tilt="left"
+        />
+        <TapedStickyNote
+          title={watchOutTip.title}
+          body={renderInlineMarkdown(watchOutTip.text)}
+          variant={watchOutTip.variant}
+          tapeColor={theme.primary}
+          tilt="right"
+        />
+      </div>
 
-          <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-3.5 flex gap-2.5">
-            <Lightbulb className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
-            <div>
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
-                Companion App Tip
-              </p>
-              <p className="text-xs text-[#1E3A8A] mt-0.5 leading-relaxed">
-                {renderInlineMarkdown(game.cardRules.appCompanionTip)}
-              </p>
-            </div>
-          </div>
-        </div>
-      </details>
-
-      {/* Progressive Disclosure Accordion 2: Scoring & Remaining Turn Steps */}
-      <details className="cardstock-card rounded-2xl overflow-hidden">
-        <summary className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 bg-[#FAF7F2] hover:bg-[#F5EFE6] transition select-none">
-          <span className="flex items-center gap-2 min-w-0">
-            <Trophy className="w-4 h-4 text-[#B45309] shrink-0" />
-            <span className="font-display text-base font-bold text-[#1F2430]">
-              {remainingSteps.length > 0 ? 'More Play Steps & Scoring' : 'Scoring & Winning'}
-            </span>
-          </span>
-          <ChevronDown className="details-chevron w-4 h-4 text-[#525B6E] shrink-0 transition-transform duration-200" />
-        </summary>
-
-        <div className="p-4 sm:p-5 border-t border-[#EDE7DC] space-y-4 bg-white">
-          {remainingSteps.length > 0 && (
-            <div>
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#525B6E] mb-2">
-                Continued Turn Flow
-              </h3>
-              <ol className="space-y-2">
-                {remainingSteps.map((step, i) => (
-                  <li key={i} className="flex items-start gap-2.5 text-sm text-[#1F2430]">
-                    <span
-                      className="w-5 h-5 rounded-full text-[11px] font-extrabold text-white flex items-center justify-center shrink-0 mt-0.5 tabular-nums"
-                      style={{ backgroundColor: badgeBg }}
-                    >
-                      {i + 4}
-                    </span>
-                    <span className="leading-snug">{renderInlineMarkdown(step)}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-4">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#92400E] mb-2">
-              Scoring &amp; Winning
-            </h3>
-            <ul className="space-y-1.5 text-sm text-[#78350F] list-disc pl-5">
-              {game.cardRules.scoringAndWin.map((rule, i) => (
-                <li key={i}>{renderInlineMarkdown(rule)}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </details>
-
-      {/* Progressive Disclosure Accordion 3: Full Reference Rules */}
+      {/* 10. Full Reference Rules Appendix (Edge Cases, Scoring Tables & House Variants) */}
       {game.fullRulesMarkdown && (
-        <details className="cardstock-card rounded-2xl overflow-hidden">
-          <summary className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 bg-[#FAF7F2] hover:bg-[#F5EFE6] transition select-none">
-            <span className="flex items-center gap-2 min-w-0">
-              <BookOpen className="w-4 h-4 text-[#2563EB] shrink-0" />
-              <span className="font-display text-base font-bold text-[#1F2430]">
-                Full Reference Rules
+        <details
+          className="rounded-2xl border-2 overflow-hidden shadow-xs"
+          style={{
+            borderColor: theme.border,
+            backgroundColor: '#FFFDF9',
+          }}
+        >
+          <summary
+            className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 transition select-none"
+            style={{ backgroundColor: theme.badgeBg }}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: theme.primary,
+                  color: theme.primaryText,
+                }}
+              >
+                <BookOpen className="w-4 h-4" />
               </span>
-              <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-white text-[#525B6E] border border-[#E5DFD3]">
-                Edge cases &amp; variants
+              <span className="min-w-0">
+                <span
+                  className="block font-display text-base font-extrabold leading-tight"
+                  style={{ color: theme.ink }}
+                >
+                  Full Reference Booklet
+                </span>
+                <span
+                  className="block text-xs font-semibold truncate"
+                  style={{ color: theme.badgeText }}
+                >
+                  Complete rules, edge cases, scoring tables &amp; variants
+                </span>
               </span>
             </span>
-            <ChevronDown className="details-chevron w-4 h-4 text-[#525B6E] shrink-0 transition-transform duration-200" />
+            <ChevronDown
+              className="details-chevron w-5 h-5 shrink-0 transition-transform duration-200"
+              style={{ color: theme.badgeText }}
+            />
           </summary>
 
-          <div className="p-4 sm:p-5 border-t border-[#EDE7DC] bg-white">
-            <MarkdownBlocks content={game.fullRulesMarkdown} />
+          <div
+            className="p-4 sm:p-6 border-t bg-[#FFFDF9]"
+            style={{ borderColor: theme.border }}
+          >
+            <MarkdownBlocks content={game.fullRulesMarkdown} theme={theme} />
           </div>
         </details>
       )}
 
-      {/* Bottom Back to Game CTA so mobile users don't have to scroll back to the top */}
+      {/* 11. Themed Tactile Back-to-Game CTA */}
       {onBackToGame && (
         <div className="pt-1">
           <button
@@ -433,10 +568,15 @@ export function RulesView({ game, onBackToGame }: RulesViewProps) {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }
             }}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-sm sm:text-base font-extrabold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-xs transition active:scale-[0.985]"
+            className="btn-tactile w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm sm:text-base font-extrabold transition active:scale-[0.985]"
+            style={{
+              backgroundColor: theme.primary,
+              color: theme.primaryText,
+            }}
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
-            <span>Back to Game</span>
+            <span>Back to {game.title}</span>
+            <Sparkles className="w-4 h-4 shrink-0 opacity-85" />
           </button>
         </div>
       )}

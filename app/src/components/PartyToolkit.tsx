@@ -26,17 +26,22 @@ function DieFace({ value, rolling }: { value: number; rolling: boolean }) {
     6: [0, 2, 3, 5, 6, 8],
   };
   const active = pips[value] || [4];
+  const isAce = value === 1;
 
   return (
     <div
-      className={`w-20 h-20 rounded-2xl bg-white border-2 border-[#1F2430] shadow-md p-3 grid grid-cols-3 grid-rows-3 gap-1.5 ${
+      className={`w-20 h-20 rounded-2xl bg-[#FFFDF9] border-2 border-[#221D1A] border-b-[5px] shadow-[0_8px_18px_-6px_rgba(34,29,26,0.28)] p-3 grid grid-cols-3 grid-rows-3 gap-1.5 ${
         rolling ? 'animate-wobble' : ''
       }`}
     >
       {Array.from({ length: 9 }).map((_, idx) => (
         <div key={idx} className="flex items-center justify-center">
           {active.includes(idx) && (
-            <span className="w-3 h-3 rounded-full bg-[#1F2430]" />
+            <span
+              className={`${
+                isAce ? 'w-4 h-4 bg-[#BE123C]' : 'w-3 h-3 bg-[#221D1A]'
+              } rounded-full shadow-inner`}
+            />
           )}
         </div>
       ))}
@@ -222,11 +227,41 @@ export function PartyToolkit() {
     }, 550);
   };
 
-  const tabs: { id: ToolkitTab; label: string; title: string; icon: typeof Dices }[] = [
-    { id: 'dice', label: 'Dice', title: 'Dice Roller', icon: Dices },
-    { id: 'first-player', label: 'First', title: 'First Player Picker', icon: UserCheck },
-    { id: 'spinner', label: 'Spin', title: 'Color & Letter Spinner', icon: Sparkles },
-    { id: 'coin', label: 'Coin', title: 'Coin Flip', icon: Coins },
+  const tabs: {
+    id: ToolkitTab;
+    label: string;
+    title: string;
+    icon: typeof Dices;
+    activeClass: string;
+  }[] = [
+    {
+      id: 'dice',
+      label: 'Dice',
+      title: 'Dice Roller',
+      icon: Dices,
+      activeClass: 'bg-[#1D4ED8] text-white shadow-[0_2px_0_#1E3A8A]',
+    },
+    {
+      id: 'first-player',
+      label: 'First',
+      title: 'First Player Picker',
+      icon: UserCheck,
+      activeClass: 'bg-[#047857] text-white shadow-[0_2px_0_#065F46]',
+    },
+    {
+      id: 'spinner',
+      label: 'Spin',
+      title: 'Color & Letter Spinner',
+      icon: Sparkles,
+      activeClass: 'bg-[#6D28D9] text-white shadow-[0_2px_0_#4C1D95]',
+    },
+    {
+      id: 'coin',
+      label: 'Coin',
+      title: 'Coin Flip',
+      icon: Coins,
+      activeClass: 'bg-[#B45309] text-white shadow-[0_2px_0_#78350F]',
+    },
   ];
 
   const chosenColor = MARKER_COLORS[pickedColorIdx];
@@ -234,7 +269,7 @@ export function PartyToolkit() {
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#1F2430]/40 backdrop-blur-[2px]">
+      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#221D1A]/45 backdrop-blur-[3px]">
         <div
           className="fixed inset-0"
           onClick={() => setToolkitOpen(false)}
@@ -244,27 +279,42 @@ export function PartyToolkit() {
           role="dialog"
           aria-modal="true"
           aria-label="Party Toolkit"
-          className="relative z-10 w-full sm:max-w-xl bg-[#FAF7F2] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[90vh] flex flex-col"
+          className="relative z-10 w-full sm:max-w-xl bg-[#FBF6EC] paper-canvas rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#DFD2BC] overflow-hidden max-h-[90vh] flex flex-col animate-pop-in"
         >
+          {/* Multi-color tabletop dry-erase trim */}
+          <div
+            className="h-1.5 w-full shrink-0"
+            style={{
+              background:
+                'linear-gradient(90deg, #1D4ED8 0%, #047857 34%, #6D28D9 67%, #D97706 100%)',
+            }}
+            aria-hidden="true"
+          />
+
           {/* Mobile bottom-sheet handle */}
-          <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-white">
-            <span className="w-10 h-1 rounded-full bg-[#D3C9B8]" />
+          <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#FFFDF9]">
+            <span className="w-10 h-1 rounded-full bg-[#CEBFA7]" />
           </div>
 
           {/* Header */}
-          <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white border-b border-[#E5DFD3] flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="font-display text-lg sm:text-xl font-bold text-[#1F2430] leading-tight">
-                Party Toolkit
-              </h2>
-              <p className="text-xs text-[#525B6E] truncate">
-                Quick tabletop utilities for any game night moment
-              </p>
+          <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-[#FFFDF9] border-b-2 border-[#E5D9C5] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-[#F5F3FF] border-2 border-[#C4B5FD] text-[#6D28D9] flex items-center justify-center shrink-0 -rotate-2 shadow-2xs">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#221D1A] leading-tight">
+                  Party Toolkit
+                </h2>
+                <p className="font-hand text-sm font-bold text-[#6E5C49] truncate">
+                  Dice, randomizers &amp; tie-breakers right on the table
+                </p>
+              </div>
             </div>
             <button
               type="button"
               onClick={() => setToolkitOpen(false)}
-              className="p-2 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6] transition shrink-0"
+              className="p-2 rounded-xl text-[#5C5249] hover:text-[#221D1A] hover:bg-[#F5ECDC] border border-transparent hover:border-[#E5D9C5] transition shrink-0"
               aria-label="Close Party Toolkit"
             >
               <X className="w-5 h-5" />
@@ -272,8 +322,8 @@ export function PartyToolkit() {
           </div>
 
           {/* Tabs */}
-          <div className="px-4 sm:px-5 pt-3.5 pb-2 bg-[#FAF7F2]">
-            <div className="grid grid-cols-4 gap-1 sm:gap-1.5 bg-white p-1 rounded-2xl border border-[#E5DFD3]">
+          <div className="px-4 sm:px-5 pt-3.5 pb-2">
+            <div className="grid grid-cols-4 gap-1.5 bg-[#FFFDF9] p-1.5 rounded-2xl border-2 border-[#E5D9C5] shadow-2xs">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
                 const active = toolkitTab === tab.id;
@@ -283,10 +333,10 @@ export function PartyToolkit() {
                     type="button"
                     title={tab.title}
                     onClick={() => openToolkit(tab.id)}
-                    className={`flex flex-col items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                    className={`flex flex-col items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
                       active
-                        ? 'bg-[#1F2430] text-white shadow-xs'
-                        : 'text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6]'
+                        ? tab.activeClass
+                        : 'text-[#5C5249] hover:text-[#221D1A] hover:bg-[#F5ECDC]'
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
@@ -299,233 +349,248 @@ export function PartyToolkit() {
 
           {/* Body */}
           <div className="p-4 sm:p-6 overflow-y-auto">
-          {toolkitTab === 'dice' && (
-            <div className="text-center">
-              <div className="flex items-center justify-center gap-2 mb-6">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#525B6E]">
-                  Number of Dice:
-                </span>
-                {([1, 2, 3] as const).map((n) => (
+            {toolkitTab === 'dice' && (
+              <div className="text-center cardstock-card rounded-2xl p-5 sm:p-6">
+                <div className="flex items-center justify-center gap-2 mb-6">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#5C5249]">
+                    Dice Count:
+                  </span>
+                  {([1, 2, 3] as const).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => {
+                        setDiceCount(n);
+                        setDiceValues(
+                          Array.from({ length: n }, () => Math.floor(Math.random() * 6) + 1)
+                        );
+                      }}
+                      className={`w-9 h-9 rounded-xl font-extrabold text-sm border-2 transition ${
+                        diceCount === n
+                          ? 'bg-[#1D4ED8] text-white border-[#1E3A8A] shadow-[0_2px_0_#1E3A8A]'
+                          : 'bg-[#FBF6EC] text-[#221D1A] border-[#CEBFA7] hover:bg-[#F5ECDC]'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-center gap-4 min-h-[104px] mb-5">
+                  {diceValues.slice(0, diceCount).map((val, idx) => (
+                    <DieFace key={idx} value={val} rolling={diceRolling} />
+                  ))}
+                </div>
+
+                <div className="inline-flex items-baseline gap-2 px-4 py-1.5 rounded-full bg-[#EFF6FF] border-2 border-[#BFDBFE] mb-6">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#1E40AF]">
+                    Total
+                  </span>
+                  <span className="font-display text-2xl font-extrabold text-[#1E3A8A] tabular-nums">
+                    {diceValues.slice(0, diceCount).reduce((a, b) => a + b, 0)}
+                  </span>
+                </div>
+
+                <div>
                   <button
-                    key={n}
                     type="button"
-                    onClick={() => {
-                      setDiceCount(n);
-                      setDiceValues(Array.from({ length: n }, () => Math.floor(Math.random() * 6) + 1));
-                    }}
-                    className={`w-9 h-9 rounded-xl font-bold text-sm border transition ${
-                      diceCount === n
-                        ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
-                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                    onClick={() => rollDice()}
+                    disabled={diceRolling}
+                    className="btn-tactile inline-flex items-center justify-center gap-2 px-8 py-3 rounded-2xl font-extrabold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] border-2 border-[#1E3A8A] disabled:opacity-60 transition"
+                  >
+                    <Dices className="w-4 h-4" />
+                    {diceRolling ? 'Rolling...' : 'Roll Dice'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {toolkitTab === 'first-player' && (
+              <div className="cardstock-card rounded-2xl p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-2 mb-3.5">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#5C5249] min-w-0 truncate">
+                    Table Roster ({players.length} players)
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setRosterOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold text-[#1E3A8A] bg-[#EFF6FF] border-2 border-[#93C5FD] hover:bg-[#DBEAFE] transition whitespace-nowrap shrink-0"
+                  >
+                    <Users className="w-3.5 h-3.5 shrink-0" />
+                    Edit Players
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-5">
+                  {players.map((player) => {
+                    const color = getMarkerColor(player.colorId);
+                    const isHighlighted = highlightedPlayerId === player.id;
+                    const isWinner = chosenPlayerId === player.id;
+                    return (
+                      <div
+                        key={player.id}
+                        className={`rounded-2xl px-3 py-2.5 border-2 transition-all flex items-center gap-2 ${
+                          isWinner
+                            ? 'scale-[1.04] shadow-md'
+                            : isHighlighted
+                              ? 'shadow-sm'
+                              : 'bg-[#FFFDF9] border-[#E5D9C5]'
+                        }`}
+                        style={{
+                          backgroundColor: isWinner || isHighlighted ? color.softBg : undefined,
+                          borderColor: isWinner || isHighlighted ? color.hex : undefined,
+                        }}
+                      >
+                        <span
+                          className="w-4 h-4 rounded-full shrink-0 border-2 border-white shadow-2xs"
+                          style={{ backgroundColor: color.hex }}
+                        />
+                        <span className="text-sm font-extrabold text-[#221D1A] truncate">
+                          {player.name}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {chosenPlayer && !pickingPlayer && (
+                  <div className="mb-5 p-4 rounded-2xl sticky-note-mint text-center animate-pop-in">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#065F46]">
+                      Up First!
+                    </span>
+                    <div className="font-display text-2xl font-extrabold text-[#064E3B] mt-0.5">
+                      {chosenPlayer.name}
+                    </div>
+                  </div>
+                )}
+
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={pickFirstPlayer}
+                    disabled={pickingPlayer || players.length === 0}
+                    className="btn-tactile inline-flex items-center justify-center gap-2 px-7 py-3 rounded-2xl font-extrabold text-sm text-white bg-[#047857] hover:bg-[#065F46] border-2 border-[#065F46] disabled:opacity-60 transition"
+                  >
+                    <UserCheck className="w-4 h-4" />
+                    {pickingPlayer ? 'Picking...' : 'Pick Random First Player'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {toolkitTab === 'spinner' && (
+              <div className="text-center cardstock-card rounded-2xl p-5 sm:p-6">
+                <div className="inline-flex max-w-full rounded-2xl bg-[#FBF6EC] border-2 border-[#DFD2BC] p-1 mb-6">
+                  <button
+                    type="button"
+                    onClick={() => setSpinnerMode('color')}
+                    className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
+                      spinnerMode === 'color'
+                        ? 'bg-[#6D28D9] text-white shadow-2xs'
+                        : 'text-[#5C5249] hover:text-[#221D1A]'
                     }`}
                   >
-                    {n}
+                    Dry-Erase Color
                   </button>
-                ))}
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => setSpinnerMode('letter')}
+                    className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
+                      spinnerMode === 'letter'
+                        ? 'bg-[#6D28D9] text-white shadow-2xs'
+                        : 'text-[#5C5249] hover:text-[#221D1A]'
+                    }`}
+                  >
+                    Party Letter (20-Die)
+                  </button>
+                </div>
 
-              <div className="flex items-center justify-center gap-4 min-h-[100px] mb-5">
-                {diceValues.slice(0, diceCount).map((val, idx) => (
-                  <DieFace key={idx} value={val} rolling={diceRolling} />
-                ))}
-              </div>
-
-              <p className="text-sm font-semibold text-[#525B6E] mb-6">
-                Total:{' '}
-                <span className="font-display text-2xl font-extrabold text-[#1F2430] tabular-nums ml-1">
-                  {diceValues.slice(0, diceCount).reduce((a, b) => a + b, 0)}
-                </span>
-              </p>
-
-              <button
-                type="button"
-                onClick={() => rollDice()}
-                disabled={diceRolling}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 transition shadow-sm"
-              >
-                <Dices className="w-4 h-4" />
-                {diceRolling ? 'Rolling...' : 'Roll Dice'}
-              </button>
-            </div>
-          )}
-
-          {toolkitTab === 'first-player' && (
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <p className="text-xs font-semibold text-[#525B6E] min-w-0 truncate">
-                  Scoreboard roster ({players.length} players)
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setRosterOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#1E40AF] bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE] transition whitespace-nowrap shrink-0"
-                >
-                  <Users className="w-3.5 h-3.5 shrink-0" />
-                  Edit Players
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6">
-                {players.map((player) => {
-                  const color = getMarkerColor(player.colorId);
-                  const isHighlighted = highlightedPlayerId === player.id;
-                  const isWinner = chosenPlayerId === player.id;
-                  return (
+                {spinnerMode === 'color' ? (
+                  <div className="mb-6">
                     <div
-                      key={player.id}
-                      className={`rounded-xl px-3 py-2.5 border-2 transition-all flex items-center gap-2 ${
-                        isWinner
-                          ? 'bg-white scale-[1.03] shadow-md'
-                          : isHighlighted
-                            ? 'bg-white shadow-sm'
-                            : 'bg-white/80 border-[#E5DFD3]'
+                      className={`mx-auto w-36 h-36 rounded-full border-4 border-[#FFFDF9] shadow-[0_8px_20px_-6px_rgba(34,29,26,0.3)] ring-4 ring-[#E5D9C5] flex flex-col items-center justify-center text-white transition-all ${
+                        spinning ? 'scale-105' : ''
                       }`}
-                      style={{
-                        borderColor: isWinner || isHighlighted ? color.hex : undefined,
-                      }}
+                      style={{ backgroundColor: chosenColor.buttonBg }}
                     >
-                      <span
-                        className="w-3.5 h-3.5 rounded-full shrink-0"
-                        style={{ backgroundColor: color.hex }}
-                      />
-                      <span className="text-sm font-bold text-[#1F2430] truncate">
-                        {player.name}
+                      <span className="text-[10px] font-extrabold uppercase tracking-widest opacity-90">
+                        Marker
+                      </span>
+                      <span className="font-display text-xl font-extrabold mt-0.5 px-2 leading-tight">
+                        {chosenColor.name}
                       </span>
                     </div>
-                  );
-                })}
-              </div>
-
-              {chosenPlayer && !pickingPlayer && (
-                <div className="mb-5 p-4 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] text-center">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#065F46]">
-                    Goes First!
-                  </span>
-                  <div className="font-display text-2xl font-extrabold text-[#1F2430] mt-0.5">
-                    {chosenPlayer.name}
                   </div>
-                </div>
-              )}
+                ) : (
+                  <div className="mb-6">
+                    <div
+                      className={`mx-auto w-36 h-36 rounded-3xl bg-[#FFFDF5] border-2 border-[#221D1A] border-b-[6px] shadow-[0_10px_22px_-8px_rgba(34,29,26,0.28)] flex flex-col items-center justify-center ${
+                        spinning ? 'animate-wobble' : ''
+                      }`}
+                    >
+                      <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#78350F]">
+                        Letter
+                      </span>
+                      <span className="font-display text-6xl font-extrabold text-[#221D1A] leading-none mt-1">
+                        {pickedLetter}
+                      </span>
+                    </div>
+                    <p className="mt-3 font-hand text-sm font-bold text-[#6E5C49]">
+                      Classic 20-letter party die (excludes Q, U, V, X, Y, Z)
+                    </p>
+                  </div>
+                )}
 
-              <div className="text-center">
                 <button
                   type="button"
-                  onClick={pickFirstPlayer}
-                  disabled={pickingPlayer || players.length === 0}
-                  className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-bold text-sm text-white bg-[#047857] hover:bg-[#065F46] disabled:opacity-60 transition shadow-sm"
+                  onClick={spinWheel}
+                  disabled={spinning}
+                  className="btn-tactile inline-flex items-center justify-center gap-2 px-7 py-3 rounded-2xl font-extrabold text-sm text-white bg-[#6D28D9] hover:bg-[#5B21B6] border-2 border-[#4C1D95] disabled:opacity-60 transition"
                 >
-                  <UserCheck className="w-4 h-4" />
-                  {pickingPlayer ? 'Picking...' : 'Pick Random First Player'}
+                  <RotateCw className={`w-4 h-4 ${spinning ? 'animate-spin' : ''}`} />
+                  {spinning
+                    ? 'Spinning...'
+                    : spinnerMode === 'color'
+                      ? 'Spin Marker Color'
+                      : 'Spin Random Letter'}
                 </button>
               </div>
-            </div>
-          )}
+            )}
 
-          {toolkitTab === 'spinner' && (
-            <div className="text-center">
-              <div className="inline-flex max-w-full rounded-xl bg-white border border-[#D3C9B8] p-1 mb-6">
-                <button
-                  type="button"
-                  onClick={() => setSpinnerMode('color')}
-                  className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
-                    spinnerMode === 'color'
-                      ? 'bg-[#1F2430] text-white'
-                      : 'text-[#525B6E] hover:text-[#1F2430]'
-                  }`}
-                >
-                  Dry-Erase Color
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSpinnerMode('letter')}
-                  className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
-                    spinnerMode === 'letter'
-                      ? 'bg-[#1F2430] text-white'
-                      : 'text-[#525B6E] hover:text-[#1F2430]'
-                  }`}
-                >
-                  Party Letter (20-Die)
-                </button>
-              </div>
-
-              {spinnerMode === 'color' ? (
-                <div className="mb-6">
+            {toolkitTab === 'coin' && (
+              <div className="text-center cardstock-card rounded-2xl p-5 sm:p-6">
+                <div className="my-4 flex justify-center">
                   <div
-                    className="mx-auto w-36 h-36 rounded-full border-4 border-white shadow-lg ring-2 ring-[#E5DFD3] flex flex-col items-center justify-center text-white transition-all"
-                    style={{ backgroundColor: chosenColor.buttonBg }}
+                    className={`w-36 h-36 rounded-full border-4 border-[#92400E] bg-gradient-to-br from-[#FEF9C3] via-[#FCD34D] to-[#D97706] shadow-[0_8px_20px_-6px_rgba(146,64,14,0.45)] ring-4 ring-[#FEF3C7] flex flex-col items-center justify-center ${
+                      flipping ? 'animate-coin-spin' : ''
+                    }`}
                   >
-                    <span className="text-[11px] font-bold uppercase tracking-wider opacity-90">
-                      Marker
+                    <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#78350F]">
+                      Mightboard
                     </span>
-                    <span className="font-display text-xl font-extrabold mt-0.5 px-2 leading-tight">
-                      {chosenColor.name}
+                    <span className="font-display text-3xl font-extrabold text-[#221D1A] mt-0.5">
+                      {flipping ? '...' : coinResult}
                     </span>
                   </div>
                 </div>
-              ) : (
-                <div className="mb-6">
-                  <div className="mx-auto w-36 h-36 rounded-3xl bg-white border-2 border-[#1F2430] shadow-md flex flex-col items-center justify-center">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#525B6E]">
-                      Letter
-                    </span>
-                    <span className="font-display text-6xl font-extrabold text-[#1F2430] leading-none mt-1">
-                      {pickedLetter}
-                    </span>
-                  </div>
-                  <p className="mt-2.5 text-[11px] font-medium text-[#525B6E]">
-                    Classic 20-letter party die (excludes Q, U, V, X, Y, Z)
-                  </p>
-                </div>
-              )}
 
-              <button
-                type="button"
-                onClick={spinWheel}
-                disabled={spinning}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-bold text-sm text-white bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 transition shadow-sm"
-              >
-                <RotateCw className={`w-4 h-4 ${spinning ? 'animate-spin' : ''}`} />
-                {spinning
-                  ? 'Spinning...'
-                  : spinnerMode === 'color'
-                    ? 'Spin Marker Color'
-                    : 'Spin Random Letter'}
-              </button>
-            </div>
-          )}
+                <p className="font-hand text-base font-bold text-[#6E5C49] mb-5">
+                  {flipCount === 0
+                    ? 'Tap below to settle the tie with a coin flip!'
+                    : `Flip #${flipCount}`}
+                </p>
 
-          {toolkitTab === 'coin' && (
-            <div className="text-center">
-              <div className="my-4 flex justify-center">
-                <div
-                  className={`w-36 h-36 rounded-full border-4 border-[#B45309] bg-gradient-to-br from-[#FEF3C7] via-[#FDE68A] to-[#F59E0B] shadow-lg flex flex-col items-center justify-center ${
-                    flipping ? 'animate-coin-spin' : ''
-                  }`}
+                <button
+                  type="button"
+                  onClick={flipCoin}
+                  disabled={flipping}
+                  className="btn-tactile inline-flex items-center justify-center gap-2 px-7 py-3 rounded-2xl font-extrabold text-sm text-white bg-[#B45309] hover:bg-[#92400E] border-2 border-[#78350F] disabled:opacity-60 transition"
                 >
-                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#78350F]">
-                    Mightboard
-                  </span>
-                  <span className="font-display text-3xl font-extrabold text-[#1F2430] mt-0.5">
-                    {flipping ? '...' : coinResult}
-                  </span>
-                </div>
+                  <RefreshCw className={`w-4 h-4 ${flipping ? 'animate-spin' : ''}`} />
+                  {flipping ? 'Flipping...' : 'Flip Coin'}
+                </button>
               </div>
-
-              <p className="text-xs font-semibold text-[#525B6E] mb-6">
-                {flipCount === 0 ? 'Tap below to flip the tie-breaker coin' : `Flip #${flipCount}`}
-              </p>
-
-              <button
-                type="button"
-                onClick={flipCoin}
-                disabled={flipping}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-bold text-sm text-white bg-[#B45309] hover:bg-[#92400E] disabled:opacity-60 transition shadow-sm"
-              >
-                <RefreshCw className={`w-4 h-4 ${flipping ? 'animate-spin' : ''}`} />
-                {flipping ? 'Flipping...' : 'Flip Coin'}
-              </button>
-            </div>
-          )}
+            )}
           </div>
         </div>
       </div>
