@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Check,
+  Eye,
   Flame,
   Hand,
   Pause,
@@ -117,6 +118,7 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
   const [wordsSolvedThisRound, setWordsSolvedThisRound] = useState(0);
   const [autoSwapTeamOnGotIt, setAutoSwapTeamOnGotIt] = useState(true);
   const [buzzerSeq, setBuzzerSeq] = useState(0);
+  const [unfinishedRevealed, setUnfinishedRevealed] = useState(false);
   const [awardedPlayerIds, setAwardedPlayerIds] = useState<string[]>([]);
 
   const [holderId, setHolderId] = useState<string | null>(null);
@@ -179,6 +181,7 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
     if (elapsedNow >= totalMs) {
       startedAtMsRef.current = null;
       elapsedBeforePauseMsRef.current = totalMs;
+      setUnfinishedRevealed(false);
       setStatus('buzzed');
       setTickUrgency('frantic');
       setBuzzerSeq((s) => s + 1);
@@ -208,6 +211,7 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
     elapsedBeforePauseMsRef.current = 0;
     startedAtMsRef.current = Date.now();
     setWordsSolvedThisRound(0);
+    setUnfinishedRevealed(false);
     if (hasStartedOnceRef.current) {
       advancePhrase();
     } else {
@@ -243,6 +247,7 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
     elapsedBeforePauseMsRef.current = 0;
     setStatus('idle');
     setTickUrgency('calm');
+    setUnfinishedRevealed(false);
     playClick(soundEnabled);
   }, [clearTimerChain, soundEnabled]);
 
@@ -268,6 +273,7 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
     const nextT2 = winnerTeam === 2 ? team2Score + pts : team2Score;
     setTeam1Score(nextT1);
     setTeam2Score(nextT2);
+    setUnfinishedRevealed(false);
     if (nextT1 >= targetScore || nextT2 >= targetScore) {
       setStatus('finished');
     } else {
@@ -287,6 +293,7 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
     setStatus('idle');
     setTickUrgency('calm');
     setWordsSolvedThisRound(0);
+    setUnfinishedRevealed(false);
     setAwardedPlayerIds([]);
     setDeck(shuffleItems(CATCH_PHRASE_ITEMS));
     setDeckIdx(0);
@@ -328,7 +335,8 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
   useEffect(() => {
     if (!sync.isLiveRoom || !sync.isHost) return;
 
-    const showPhraseNow = status === 'running' || status === 'paused' || status === 'buzzed';
+    const isActivePhase = status === 'running' || status === 'paused';
+    const showBuzzedPhrase = status === 'buzzed' && unfinishedRevealed;
     const publicState: CatchPhrasePublicState = {
       team1Name,
       team2Name,
@@ -344,7 +352,7 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
       holderName: effectiveHolderName,
       shareWordWithRoom,
       publicPhrase:
-        showPhraseNow && (shareWordWithRoom || status === 'buzzed')
+        (isActivePhase && shareWordWithRoom) || showBuzzedPhrase
           ? currentItem.phrase
           : null,
       buzzerSeq,
@@ -355,7 +363,10 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
       const isHolder = m.id === effectiveHolderId;
       privateByMemberId[m.id] = {
         isHolder,
-        phrase: showPhraseNow && (isHolder || shareWordWithRoom) ? currentItem.phrase : null,
+        phrase:
+          (isActivePhase && (isHolder || shareWordWithRoom)) || showBuzzedPhrase
+            ? currentItem.phrase
+            : null,
       };
     });
 
@@ -379,6 +390,7 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
     shareWordWithRoom,
     currentItem.phrase,
     buzzerSeq,
+    unfinishedRevealed,
   ]);
 
   // Guest buzzer audio
@@ -862,7 +874,11 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
         <RoundEndCard
           eyebrow="Buzzer! Time's Up"
           title={`${caughtTeamName} Caught!`}
-          detail={`Unfinished: "${currentItem.phrase}" · ${wordsSolvedThisRound} solved`}
+          detail={
+            unfinishedRevealed
+              ? `Unfinished: "${currentItem.phrase}" · ${wordsSolvedThisRound} solved`
+              : `${wordsSolvedThisRound} solved · Phrase hidden for Bonus Steal`
+          }
           tone="coral"
           hideHallOfFame
           primaryAction={{
@@ -877,7 +893,30 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
             icon: <Sparkles className="w-4 h-4" />,
           }}
         >
-          <div className="text-center">
+          <div className="space-y-2.5 text-center">
+            {!unfinishedRevealed ? (
+              <SecondaryButton
+                fullWidth
+                size="sm"
+                variant="warm"
+                icon={<Eye className="w-4 h-4" />}
+                onClick={() => {
+                  setUnfinishedRevealed(true);
+                  playClick(soundEnabled);
+                }}
+              >
+                Tap to Reveal Unfinished Phrase
+              </SecondaryButton>
+            ) : (
+              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] px-3 py-2">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                  Unfinished Phrase
+                </p>
+                <p className="font-display text-lg font-extrabold text-[#1F2430] break-words">
+                  {currentItem.phrase}
+                </p>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => {

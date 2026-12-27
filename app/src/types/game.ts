@@ -30,6 +30,119 @@ export interface GameSupplies {
   extras: string[];
 }
 
+export interface CanonicalRuleStep {
+  /** Short 2–4 word scannable action title, e.g. "Write 1 Clue" (ALWAYS required, no markdown asterisks) */
+  label: string;
+  /** Single crisp sentence (target <= 115 chars for 2-up print card legibility; inline **bold** allowed) */
+  text: string;
+  /** Optional phase/branch header (e.g. "Option A — Ask", "Option B — Guess", "Round 1–3") */
+  group?: string;
+  /** Optional extra nuance shown on Web & 8.5x11 Full-Page only (kept off 2-up cardstock) */
+  detail?: string;
+}
+
+export interface CanonicalBoardTemplate {
+  /** Short title, e.g. "30-Second Whiteboard Sheet" or "7×7 Exit Grid" */
+  title: string;
+  /** 2–4 crisp drawing instructions shown inline in Quick Setup */
+  steps: string[];
+}
+
+export type CanonicalExampleStatus =
+  | 'neutral'
+  | 'win'
+  | 'cancelled'
+  | 'warning'
+  | 'callout';
+
+export interface CanonicalExampleLine {
+  /** Short role or player label, e.g. "Spymaster", "Alex & Sam", "Real Prompt" */
+  label: string;
+  /** Concise dry-erase text */
+  text: string;
+  /** Semantic status — replaces the broken boolean highlight -> "★ Winner" bug */
+  status?: CanonicalExampleStatus;
+  /** Optional explicit badge pill text, e.g. "Exact Pair +3", "Cancelled!", "Pink Cow!", "Suspicious?" */
+  badge?: string;
+}
+
+export interface CanonicalWorkedExample {
+  /** Short scenario header, e.g. "Mystery Word: CAMPFIRE" */
+  scenario: string;
+  /** 2–4 concise lines */
+  lines: CanonicalExampleLine[];
+  /** 1 concise takeaway sentence */
+  takeaway: string;
+}
+
+export interface CanonicalScoringTable {
+  title: string;
+  /** 'inline' renders directly in Layer 4 & QuickRulesSheet; 'appendix' renders in Layer 5 & 8.5x11 Full-Page */
+  display: 'inline' | 'appendix';
+  columns: string[];
+  rows: string[][];
+}
+
+export interface CanonicalCoopMode {
+  /** Co-op variant name, e.g. "Perfect Pairs", "Protect the Herd" */
+  name: string;
+  /** 1 crisp sentence (<= 135 chars) for 2-up print card & Web Co-op banner */
+  cardSummary: string;
+  /** Optional 2–4 extra bullets for Web & 8.5x11 (do NOT repeat cardSummary verbatim) */
+  fullRules?: string[];
+}
+
+export interface CanonicalAppHandoff {
+  /** 1 crisp sentence (<= 125 chars) for 2-up Print QR footer & compact summary */
+  cardSummary: string;
+  /** Pass-the-Phone (single device) handoff note for Web */
+  soloNote?: string;
+  /** Live Table (multi-phone sync) handoff note for Web */
+  liveTableNote?: string;
+}
+
+export interface CanonicalRuleReference {
+  scoringTable?: CanonicalScoringTable;
+  clueOrAnswerRules?: {
+    allowed: string[];
+    notAllowed: string[];
+  };
+  playerCountTweaks?: string[];
+  variants?: Array<{ name: string; description: string }>;
+  edgeCases?: string[];
+}
+
+export interface CanonicalGameRules {
+  /** 1 punchy sentence (<= 24 words): who plays, what you do, how you win */
+  oneLiner: string;
+  /** 2–3 short setup bullets (<= 95 chars each); do NOT repeat whiteboard/marker counts from supplies */
+  setup: string[];
+  /** Inline whiteboard drawing blueprint for grid/sheet games */
+  boardTemplate?: CanonicalBoardTemplate;
+  /** 3–5 clean, uniform bold-labeled steps */
+  turnSteps: CanonicalRuleStep[];
+  /** 1–2 critical "Watch Out" rules; goldenRules[0] prints on the 2-up card! */
+  goldenRules: string[];
+  /** Optional explicit "Game ends when…" distinct from winCondition */
+  endTrigger?: string;
+  /** Clear winning condition (crowned with ★ Trophy) */
+  winCondition: string;
+  /** 1–3 crisp scoring bullets (NEVER mix Co-op text into scoringBullets!) */
+  scoringBullets: string[];
+  /** Dedicated Co-op block — ONLY set on the 13 hasCoopMode:true games (omit on 5 native Co-op & 15 non-Co-op) */
+  coopMode?: CanonicalCoopMode;
+  /** App companion role + Pass-the-Phone vs Live Table split */
+  appHandoff: CanonicalAppHandoff;
+  /** Canonical worked example (shared across Web RulesView & 8.5x11 Full-Page print) */
+  workedExample: CanonicalWorkedExample;
+  /** Delta-only appendix (never rewrites Goal/Setup/Turn Flow!) */
+  reference?: CanonicalRuleReference;
+  /** Canonical role/mechanic glossary terms for this game */
+  canonicalTerms?: string[];
+}
+
+export type RulePeekSection = 'setup' | 'turn' | 'scoring' | 'clue-rules';
+
 export interface GameCardRules {
   overview: string;
   setup: string[];
@@ -56,12 +169,12 @@ export interface GameArtDirection {
 }
 
 /**
- * Shared 20-game catalog contract aligned with docs/GAME_CATALOG.json.
- * Phase 2 game workers drop definitions matching this exact interface into the registry.
+ * Shared 33-game catalog contract aligned with docs/GAME_CATALOG.json.
+ * Every game definition in the registry conforms to this interface.
  */
 export interface GameDefinition {
   id: string; // URL slug, e.g. "blank-slate"
-  number: number; // 1..20
+  number: number; // 1..33
   title: string;
   tagline: string;
   source: GameSource;
@@ -76,6 +189,8 @@ export interface GameDefinition {
   categories: GameCategory[];
   accentColor: string; // Vibrant dry-erase marker hex
   supplies: GameSupplies;
+  /** Canonical structured rules (single source of truth for Web, QuickRulesSheet, and Print Studio) */
+  rules?: CanonicalGameRules;
   cardRules: GameCardRules;
   fullRulesMarkdown: string;
   appModuleSpec?: string | GameAppModuleSpec;

@@ -49,7 +49,7 @@ const COOP_TOTAL_ROUNDS = 10;
 const COOP_MAX_STRIKES = 3;
 
 type HerdPlayMode = 'classic' | 'coop';
-type HerdCoopOutcome = 'unanimous' | 'majority' | 'straggler';
+type HerdCoopOutcome = 'unanimous' | 'majority' | 'split' | 'straggler';
 
 interface HerdCoopRoundEntry {
   round: number;
@@ -465,6 +465,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
     setCoopHistory((prev) => [...prev, entry]);
 
     if (strikeAdded) playBuzzer(soundEnabled);
+    else if (outcome === 'split') playClick(soundEnabled);
     else playChime(soundEnabled);
 
     if (!willFinish) {
@@ -926,6 +927,20 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
 
                 <button
                   type="button"
+                  onClick={() => handleResolveCoopRound('split')}
+                  className="w-full rounded-xl p-3.5 text-left bg-[#475569] hover:bg-[#334155] text-white transition flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="font-display text-base font-extrabold">Split Herd (Tie)</div>
+                    <div className="text-xs text-slate-100">Tied majority, zero lone stragglers</div>
+                  </div>
+                  <span className="shrink-0 px-2.5 py-1 rounded-full bg-white text-[#334155] text-xs font-extrabold">
+                    0 pts
+                  </span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => handleResolveCoopRound('straggler')}
                   className="w-full rounded-xl p-3.5 text-left bg-[#BE123C] hover:bg-[#9F1239] text-white transition flex items-center justify-between gap-3"
                 >
@@ -1068,7 +1083,9 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                       ? '+2'
                       : item.outcome === 'majority'
                         ? '+1'
-                        : '🐄'}
+                        : item.outcome === 'split'
+                          ? '0 (Tie)'
+                          : '🐄'}
                   </span>
                 </div>
               ))}

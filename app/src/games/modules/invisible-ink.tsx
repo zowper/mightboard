@@ -265,6 +265,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
   const [customObjectInput, setCustomObjectInput] = useState('');
   const [vaultResetKey, setVaultResetKey] = useState(0);
   const [soloPeekSecretOpen, setSoloPeekSecretOpen] = useState(false);
+  const [soloPeekQuestionOpen, setSoloPeekQuestionOpen] = useState(false);
 
   // Question Deck & Dual 7-Card Hands
   const [initialDeal] = useState(() => {
@@ -509,6 +510,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
       setIsWritingClue(false);
       setLiveLetters('');
       setActiveQuestion('');
+      setSoloPeekQuestionOpen(false);
 
       if (mode === 'freeze') playBuzzer(soundRef.current);
       else playChime(soundRef.current);
@@ -575,7 +577,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         setGuessCharInput('');
         setGuessFeedback(
           playMode === 'coop'
-            ? `✋ "${ch}" missed — confirmed letters stay on your pad.`
+            ? `✋ "${ch}" missed — confirmed letters stay on your Clue Board.`
             : `✋ "${ch}" missed — turn passes to ${activeTurnTeam === 'sun' ? 'Star' : 'Sun'}.`
         );
         playBuzzer(soundRef.current);
@@ -1647,7 +1649,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         {/* Live Writing / Guessing Active Stage */}
         {pub.isWritingClue && (
           <StageCard
-            title="Live Scribe Pad"
+            title="Live Clue Board"
             eyebrow={isLiveCoop ? `−${liveClueCost} Ink · ${liveRemaining} Ink left` : undefined}
             accentColor="#3730A3"
             padding="compact"
@@ -1901,10 +1903,10 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           )
         )}
 
-        {/* Case Pad & History Collapsible */}
+        {/* Clue Board & History Collapsible */}
         {(pub.clues.length > 0 || pub.discardedQuestions.length > 0) && (
           <CollapsiblePanel
-            title="Case Pad & History"
+            title="Clue Board & History"
             badge={`${pub.clues.length} logged`}
             icon={<BookOpen className="w-4 h-4" />}
             defaultOpen={pub.clues.length > 0}
@@ -2450,15 +2452,31 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 : `${activeTurnTeam === 'sun' ? '☀️ Sun' : '⭐ Star'} Scribe Writing`
             }
             title="Write Clue Letter-by-Letter"
-            hint={
-              activeQuestion
-                ? `Question: "${activeQuestion}"`
-                : 'Scribe writes 1 letter at a time until your team yells FREEZE!'
-            }
+            hint="Scribe writes 1 letter at a time until teammates yell FREEZE! Chosen question stays secret from rivals."
             accentColor="#3730A3"
             padding="compact"
+            headerAction={
+              activeQuestion ? (
+                <button
+                  type="button"
+                  onPointerDown={() => setSoloPeekQuestionOpen(true)}
+                  onPointerUp={() => setSoloPeekQuestionOpen(false)}
+                  onPointerLeave={() => setSoloPeekQuestionOpen(false)}
+                  onPointerCancel={() => setSoloPeekQuestionOpen(false)}
+                  className="select-none touch-none inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE] hover:bg-[#E0E7FF] transition"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  {soloPeekQuestionOpen ? 'Peeking…' : 'Hold: Scribe Q'}
+                </button>
+              ) : undefined
+            }
           >
             <div className="space-y-3.5">
+              {soloPeekQuestionOpen && activeQuestion && (
+                <InlineTip tone="info">
+                  Scribe Secret Question: &ldquo;{activeQuestion}&rdquo;
+                </InlineTip>
+              )}
               <div className="whiteboard-frame rounded-2xl p-5 min-h-[84px] flex flex-wrap items-center justify-center gap-1.5">
                 {liveLetters.length === 0 ? (
                   <span className="text-sm font-semibold text-[#525B6E]">
@@ -2600,10 +2618,10 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         </StageCard>
       )}
 
-      {/* Case Pad & History (Hidden while empty on Step 1!) */}
+      {/* Clue Board & History (Hidden while empty on Step 1!) */}
       {(clues.length > 0 || discardedQuestions.length > 0) && (
         <CollapsiblePanel
-          title="Case Pad & History"
+          title="Clue Board & History"
           badge={`${clues.length} logged`}
           icon={<BookOpen className="w-4 h-4" />}
           defaultOpen={clues.length > 0 && soloWizardStep === 1}

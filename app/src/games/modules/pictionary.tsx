@@ -1981,7 +1981,9 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
             icon={<Clock className="w-3.5 h-3.5" />}
             onClick={startFiveSecondPreview}
           >
-            {previewSecs !== null ? `Preview: ${previewSecs}s (Cancel)` : '5s Preview → Clock'}
+            {previewSecs !== null
+              ? `5s Preview: ${previewSecs}s (Cancel)`
+              : `5s Preview → ${formatTimerClock(timerTotal)} Clock`}
           </SecondaryButton>
 
           {playMode === 'classic' && (
@@ -2092,8 +2094,8 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       {/* BOARD TRACK & DIE DISCLOSURE (Classic Mode) */}
       {playMode === 'classic' && (
         <OptionsDisclosure
-          label="Board Track & Die"
-          summary={[`${teamCount} Teams`, `Die: ${dieValue}`]}
+          label="Board Track & Die (Classic Race)"
+          summary={[`${teamCount} Teams`, `Die: ${dieValue}`, 'Start → Finish']}
           icon={<Dices className="w-4 h-4 text-[#C2410C]" />}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">

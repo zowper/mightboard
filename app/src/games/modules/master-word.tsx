@@ -1298,7 +1298,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                 </div>
               )}
 
-              {/* Single Row of Hot Clues (0–5+) for Active Round ONLY */}
+              {/* Single Row of Hot Clues (0–7+) for Active Round ONLY */}
               {canOperateGuideControls && activeRowObj && (
                 <div className="space-y-1.5 pt-2 border-t border-[#EDE7DC]">
                   <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
@@ -1306,7 +1306,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {Array.from(
-                      { length: Math.max(6, Math.min(8, activeRowObj.clues.length + 1)) },
+                      { length: Math.max(8, Math.min(10, activeRowObj.clues.length + 1)) },
                       (_, c) => c
                     ).map((count) => {
                       const selected = activeRowObj.hotCount === count;

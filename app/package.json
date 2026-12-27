@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint:catalog": "node ../scripts/sync_and_lint_catalog.mjs --check"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",

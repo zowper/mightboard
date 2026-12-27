@@ -93,31 +93,31 @@ function getCoopBenchmark(score: number, totalRounds: number): {
   const ratio = totalRounds > 0 ? score / (totalRounds * 2) : 0;
   if (ratio >= 0.92) {
     return {
-      title: 'Word-Association Legends!',
+      title: 'Word-Association Legends',
       subtitle: 'On-the-same-wavelength perfection!',
     };
   }
   if (ratio >= 0.74) {
     return {
-      title: 'Elite Back-to-Back Masters!',
+      title: 'Elite Masters',
       subtitle: 'Sharp instincts and fearless bonus guesses.',
     };
   }
   if (ratio >= 0.56) {
     return {
-      title: 'Brilliant Teamwork!',
+      title: 'Brilliant Minds',
       subtitle: 'Your minds are locked in together.',
     };
   }
   if (ratio >= 0.37) {
     return {
-      title: 'Solid Warm-Up!',
+      title: 'Solid Teamwork',
       subtitle: 'Chase a few more Back-to-Back bonuses next game.',
     };
   }
   return {
-    title: 'Warming Up!',
-    subtitle: 'Mix direct and lateral clues on your 5 slates.',
+    title: 'Warming Up',
+    subtitle: 'Mix direct and lateral clues on your 5 whiteboards.',
   };
 }
 

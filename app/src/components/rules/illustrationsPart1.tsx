@@ -283,7 +283,7 @@ const BackToBackIllustration: React.FC<RuleIllustrationProps> = ({
   </svg>
 );
 
-/* 2. Balderdash — Vintage dictionary prompt + shuffled uniform bluffs & real truth + voting slate */
+/* 2. Balderdash — Vintage dictionary prompt + shuffled uniform bluffs & real truth + voting whiteboard */
 const BalderdashIllustration: React.FC<RuleIllustrationProps> = ({
   primary,
   secondary,
@@ -392,7 +392,7 @@ const BlankSlateIllustration: React.FC<RuleIllustrationProps> = ({
     viewBox="0 0 480 240"
     className="w-full h-auto block"
     role="img"
-    aria-label="Blank Slate diagram showing the prompt SNOW blank, two matching BALL whiteboards scoring 3 points each, and one unmatched CONE whiteboard scoring 0 points"
+    aria-label="Blank Slate diagram showing the prompt SNOW blank, two matching BALL whiteboards scoring 3 pts each, and one unmatched CONE whiteboard scoring 0 pts"
   >
     <TabletopMat idPrefix="bsl" surface={surface} primary={primary} ink={ink} />
 
@@ -824,7 +824,7 @@ const CatchPhraseIllustration: React.FC<RuleIllustrationProps> = ({
     {/* Bottom rule strip */}
     <rect x="86" y="200" width="308" height="24" rx="12" fill="#FFFFFF" stroke={ink} strokeOpacity="0.2" strokeWidth="1.5" />
     <text x="240" y="216" textAnchor="middle" fill={ink} fontSize="10.5" fontWeight="800" fontFamily={FONT_SANS}>
-      Sit alternating A · B · A · B — First team to 7 points wins!
+      Sit alternating A · B · A · B — First team to 7 pts wins!
     </text>
   </svg>
 );
@@ -1746,7 +1746,7 @@ const HerdMentalityIllustration: React.FC<RuleIllustrationProps> = ({
   </svg>
 );
 
-/* 16. Invisible Ink — Sun vs Star detective pads writing 1 letter at a time + FREEZE! stamp */
+/* 16. Invisible Ink — Sun vs Star shared Clue Board writing 1 letter at a time + FREEZE! stamp */
 const InvisibleInkIllustration: React.FC<RuleIllustrationProps> = ({
   primary,
   secondary,
@@ -1758,7 +1758,7 @@ const InvisibleInkIllustration: React.FC<RuleIllustrationProps> = ({
     viewBox="0 0 480 240"
     className="w-full h-auto block"
     role="img"
-    aria-label="Invisible Ink diagram showing Sun Team and Star Team detective pads writing clues one letter at a time until teammates shout FREEZE to hide extra letters"
+    aria-label="Invisible Ink diagram showing the shared Clue Board where Sun Team's Scribe answers their secret question one letter at a time until teammates shout Freeze to hide extra letters"
   >
     <TabletopMat idPrefix="ink" surface={surface} primary={primary} ink={ink} />
 
@@ -1774,12 +1774,16 @@ const InvisibleInkIllustration: React.FC<RuleIllustrationProps> = ({
       <text x="375" y="18" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontWeight="900" fontFamily={FONT_SANS}>★ STAR TEAM</text>
     </g>
 
-    {/* Center Shared Clue Pad */}
+    {/* Center Shared Clue Board */}
     <g transform="translate(36, 62)">
       <rect x="4" y="5" width="408" height="114" rx="14" fill={ink} opacity="0.14" />
       <rect x="0" y="0" width="408" height="114" rx="14" fill="#FFFFFF" stroke={ink} strokeWidth="2.2" />
-      <text x="18" y="24" fill={primary} fontSize="10" fontWeight="800" fontFamily={FONT_SANS} letterSpacing="0.6">
-        SCRIBE WRITES CLUE 1 LETTER AT A TIME: &ldquo;WHAT COLOR?&rdquo;
+      <text x="16" y="23" fill={primary} fontSize="9.2" fontWeight="800" fontFamily={FONT_SANS} letterSpacing="0.4">
+        CLUE BOARD · 1 LETTER/TURN
+      </text>
+      <rect x="176" y="9" width="218" height="21" rx="10.5" fill="#FEF3C7" stroke="#B45309" strokeWidth="1.4" />
+      <text x="285" y="23" textAnchor="middle" fill="#92400E" fontSize="8.4" fontWeight="900" fontFamily={FONT_SANS}>
+        SECRET Q (SUN ONLY): &ldquo;WHAT COLOR?&rdquo;
       </text>
 
       {/* Letter boxes Y E L L [ ] [ ] */}
@@ -1819,13 +1823,13 @@ const InvisibleInkIllustration: React.FC<RuleIllustrationProps> = ({
         <text x="59" y="28" textAnchor="middle" fill="#1D4ED8" fontSize="18" fontWeight="900" fontFamily={FONT_SANS} letterSpacing="1">
           FREEZE!
         </text>
-        <text x="59" y="42" textAnchor="middle" fill="#1E40AF" fontSize="8.5" fontWeight="800" fontFamily={FONT_SANS}>
-          STOP EARLY!
+        <text x="59" y="42" textAnchor="middle" fill="#1E40AF" fontSize="8.2" fontWeight="800" fontFamily={FONT_SANS}>
+          HIDE THE REST!
         </text>
       </g>
 
       <text x="18" y="102" fill="#475569" fontSize="10" fontWeight="700" fontFamily={FONT_SANS}>
-        Yell &ldquo;Freeze!&rdquo; early to hide the rest of the clue from the rival team!
+        Yell &ldquo;Freeze!&rdquo; early to hide the rest of the clue from rival Detectives!
       </text>
     </g>
 

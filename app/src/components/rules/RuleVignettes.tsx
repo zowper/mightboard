@@ -1,11 +1,15 @@
 import React from 'react';
-import type { GameMode } from '../../types/game';
+import type { CanonicalExampleStatus } from '../../types/game';
 
 export interface WhiteboardExampleLine {
   label?: string;
   text: string;
   color?: string;
+  status?: CanonicalExampleStatus;
+  badge?: string;
+  /** @deprecated Prefer status: 'cancelled' */
   strikethrough?: boolean;
+  /** @deprecated Prefer status: 'win' | 'callout' | 'warning' + explicit badge */
   highlight?: boolean;
 }
 
@@ -17,49 +21,108 @@ export interface WhiteboardExampleCardProps {
   primary: string;
   accent: string;
   ink: string;
+  compact?: boolean;
 }
+
+const STATUS_STYLE: Record<
+  CanonicalExampleStatus,
+  {
+    rowClass: string;
+    labelBg: string;
+    labelText: string;
+    textColor: string;
+    strike?: boolean;
+    badgeBg?: string;
+    badgeText?: string;
+    defaultBadge?: string;
+  }
+> = {
+  neutral: {
+    rowClass: 'bg-[#F8FAFC]/85 border border-slate-200/80',
+    labelBg: '#F1F5F9',
+    labelText: '#334155',
+    textColor: '#1E293B',
+  },
+  win: {
+    rowClass: 'bg-[#ECFDF5]/95 border border-[#6EE7B7] shadow-2xs',
+    labelBg: '#D1FAE5',
+    labelText: '#065F46',
+    textColor: '#065F46',
+    badgeBg: '#047857',
+    badgeText: '#FFFFFF',
+    defaultBadge: '★ Scores',
+  },
+  cancelled: {
+    rowClass: 'bg-[#FFF1F2]/85 border border-[#FECDD3]',
+    labelBg: '#FFE4E6',
+    labelText: '#9F1239',
+    textColor: '#9F1239',
+    strike: true,
+    badgeBg: '#FEE2E2',
+    badgeText: '#991B1B',
+    defaultBadge: 'Cancelled',
+  },
+  warning: {
+    rowClass: 'bg-[#FFF7ED]/95 border border-[#FDBA74] shadow-2xs',
+    labelBg: '#FFEDD5',
+    labelText: '#9A3412',
+    textColor: '#9A3412',
+    badgeBg: '#C2410C',
+    badgeText: '#FFFFFF',
+    defaultBadge: 'Watch Out',
+  },
+  callout: {
+    rowClass: 'bg-[#FFFBEB]/95 border border-[#FCD34D] shadow-2xs',
+    labelBg: '#FEF3C7',
+    labelText: '#92400E',
+    textColor: '#1E293B',
+  },
+};
 
 /**
  * Tactile mini dry-erase whiteboard mockup with aluminum frame, colorful corner bumpers,
- * dry-erase marker typography, highlight/strike effects, and a bottom tray holding
- * miniature markers and a felt eraser.
+ * dry-erase marker typography, semantic status badges (never stamping losers as "Winner"),
+ * and a bottom tray holding miniature markers and a felt eraser.
  */
 export function WhiteboardExampleCard({
   title,
-  eyebrow = 'Example Round on the Board',
+  eyebrow = 'Worked Example on the Board',
   lines,
   footnote,
   primary,
   accent,
   ink,
+  compact = false,
 }: WhiteboardExampleCardProps) {
   return (
-    <div className="relative rounded-2xl p-[5px] shadow-md bg-gradient-to-br from-[#CBD5E1] via-[#E2E8F0] to-[#94A3B8]">
+    <div className="relative rounded-2xl p-[4px] sm:p-[5px] shadow-md bg-gradient-to-br from-[#CBD5E1] via-[#E2E8F0] to-[#94A3B8]">
       {/* Four colorful molded plastic corner bumpers */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -top-1 -left-1 w-4 h-4 rounded-tl-xl rounded-br-md border-t-2 border-l-2 shadow-xs"
+        className="pointer-events-none absolute -top-1 -left-1 w-3.5 h-3.5 rounded-tl-xl rounded-br-md border-t-2 border-l-2 shadow-xs"
         style={{ backgroundColor: primary, borderColor: 'rgba(255,255,255,0.45)' }}
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -top-1 -right-1 w-4 h-4 rounded-tr-xl rounded-bl-md border-t-2 border-r-2 shadow-xs"
+        className="pointer-events-none absolute -top-1 -right-1 w-3.5 h-3.5 rounded-tr-xl rounded-bl-md border-t-2 border-r-2 shadow-xs"
         style={{ backgroundColor: primary, borderColor: 'rgba(255,255,255,0.45)' }}
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-1 -left-1 w-4 h-4 rounded-bl-xl rounded-tr-md border-b-2 border-l-2 shadow-xs"
+        className="pointer-events-none absolute -bottom-1 -left-1 w-3.5 h-3.5 rounded-bl-xl rounded-tr-md border-b-2 border-l-2 shadow-xs"
         style={{ backgroundColor: primary, borderColor: 'rgba(255,255,255,0.35)' }}
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-1 -right-1 w-4 h-4 rounded-br-xl rounded-tl-md border-b-2 border-r-2 shadow-xs"
+        className="pointer-events-none absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-br-xl rounded-tl-md border-b-2 border-r-2 shadow-xs"
         style={{ backgroundColor: primary, borderColor: 'rgba(255,255,255,0.35)' }}
       />
 
       {/* Glossy White Dry-Erase Writing Surface */}
       <div
-        className="relative overflow-hidden rounded-[12px] bg-[#FFFFFF] px-4 py-4 sm:px-5 sm:py-5"
+        className={`relative overflow-hidden rounded-[12px] bg-[#FFFFFF] ${
+          compact ? 'px-3.5 py-3' : 'px-4 py-3.5 sm:px-5 sm:py-4'
+        }`}
         style={{
           boxShadow: 'inset 0 2px 6px rgba(34, 29, 26, 0.06)',
         }}
@@ -77,7 +140,7 @@ export function WhiteboardExampleCard({
         {/* Faint dry-erase dot grid */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-35"
+          className="pointer-events-none absolute inset-0 opacity-30"
           style={{
             backgroundImage: 'radial-gradient(rgba(100,116,139,0.25) 1px, transparent 0)',
             backgroundSize: '20px 20px',
@@ -85,7 +148,7 @@ export function WhiteboardExampleCard({
         />
 
         {/* Board Header */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <div className="min-w-0">
             <span
               className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider text-white shadow-2xs"
@@ -101,7 +164,9 @@ export function WhiteboardExampleCard({
             </span>
             {title && (
               <h4
-                className="font-marker text-lg sm:text-xl font-bold mt-1.5 leading-tight"
+                className={`font-marker font-bold mt-1 leading-tight ${
+                  compact ? 'text-base' : 'text-lg sm:text-xl'
+                }`}
                 style={{ color: ink }}
               >
                 {title}
@@ -109,21 +174,27 @@ export function WhiteboardExampleCard({
             )}
           </div>
 
-          {/* Decorative dry-erase star doodle */}
-          <svg viewBox="0 0 32 32" className="w-7 h-7 shrink-0 opacity-85" aria-hidden="true">
-            <path
-              d="M16 3 L19 12 L28 13 L21 19 L23 28 L16 23 L9 28 L11 19 L4 13 L13 12 Z"
-              fill={accent}
-              fillOpacity="0.28"
-              stroke={primary}
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-          </svg>
+          {!compact && (
+            <svg viewBox="0 0 32 32" className="w-6 h-6 shrink-0 opacity-85" aria-hidden="true">
+              <path
+                d="M16 3 L19 12 L28 13 L21 19 L23 28 L16 23 L9 28 L11 19 L4 13 L13 12 Z"
+                fill={accent}
+                fillOpacity="0.28"
+                stroke={primary}
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
         </div>
 
         {/* Hand-drawn marker divider line */}
-        <svg viewBox="0 0 360 8" className="relative z-10 w-full h-2 mb-3.5" preserveAspectRatio="none" aria-hidden="true">
+        <svg
+          viewBox="0 0 360 8"
+          className="relative z-10 w-full h-1.5 mb-2.5"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
           <path
             d="M2 5 Q90 1 180 4.5 T358 3.5"
             fill="none"
@@ -135,48 +206,52 @@ export function WhiteboardExampleCard({
         </svg>
 
         {/* Handwritten Example Lines */}
-        <div className="relative z-10 space-y-2.5">
+        <div className="relative z-10 space-y-2">
           {lines.map((line, idx) => {
-            const lineColor = line.color || ink;
+            const resolvedStatus: CanonicalExampleStatus =
+              line.status ??
+              (line.strikethrough ? 'cancelled' : line.highlight ? 'callout' : 'neutral');
+            const st = STATUS_STYLE[resolvedStatus] || STATUS_STYLE.neutral;
+            const isStrike = Boolean(st.strike || line.strikethrough);
+            const resolvedBadge = line.badge || st.defaultBadge;
+            const badgeBg = st.badgeBg ?? (resolvedStatus === 'callout' ? primary : '#E2E8F0');
+            const badgeText =
+              st.badgeText ?? (resolvedStatus === 'callout' ? '#FFFFFF' : '#334155');
+            const lineColor = line.color || st.textColor || ink;
+
             return (
               <div
                 key={idx}
-                className={`flex flex-wrap items-baseline gap-2 rounded-xl px-3 py-2 transition-colors ${
-                  line.highlight
-                    ? 'border border-amber-300/90 bg-amber-50/90 shadow-2xs'
-                    : 'bg-[#F8FAFC]/80 border border-slate-200/70'
-                }`}
+                className={`flex flex-wrap items-baseline gap-2 rounded-xl px-3 py-2 transition-colors ${st.rowClass}`}
               >
                 {line.label && (
                   <span
                     className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wide shrink-0"
                     style={{
-                      backgroundColor: line.highlight ? '#FEF3C7' : '#F1F5F9',
-                      color: line.highlight ? '#92400E' : '#334155',
+                      backgroundColor: st.labelBg,
+                      color: st.labelText,
                     }}
                   >
                     {line.label}
                   </span>
                 )}
                 <span
-                  className={`font-marker text-base sm:text-[18px] leading-snug tracking-wide ${
-                    line.strikethrough ? 'line-through decoration-[#DC2626] decoration-2 opacity-65' : ''
-                  }`}
+                  className={`font-marker leading-snug tracking-wide ${
+                    compact ? 'text-[15px]' : 'text-base sm:text-[17px]'
+                  } ${isStrike ? 'line-through decoration-[#DC2626] decoration-2 opacity-70' : ''}`}
                   style={{ color: lineColor }}
                 >
                   {line.text}
                 </span>
-                {line.strikethrough && (
-                  <span className="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase bg-red-100 text-red-800">
-                    Crossed out
-                  </span>
-                )}
-                {line.highlight && !line.strikethrough && (
+                {resolvedBadge && (
                   <span
-                    className="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase text-white"
-                    style={{ backgroundColor: primary }}
+                    className="ml-auto inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide shrink-0"
+                    style={{
+                      backgroundColor: badgeBg,
+                      color: badgeText,
+                    }}
                   >
-                    ★ Winner
+                    {resolvedBadge}
                   </span>
                 )}
               </div>
@@ -184,9 +259,9 @@ export function WhiteboardExampleCard({
           })}
         </div>
 
-        {/* Optional Footnote Annotation */}
+        {/* Takeaway Footnote Annotation */}
         {footnote && (
-          <p className="relative z-10 mt-3 pt-2.5 border-t border-dashed border-slate-200 text-xs sm:text-[13px] font-semibold text-[#475569] flex items-start gap-1.5">
+          <p className="relative z-10 mt-2.5 pt-2 border-t border-dashed border-slate-200 text-xs sm:text-[13px] font-semibold text-[#475569] flex items-start gap-1.5">
             <span style={{ color: primary }} aria-hidden="true">
               ✦
             </span>
@@ -196,35 +271,34 @@ export function WhiteboardExampleCard({
       </div>
 
       {/* Tactile Bottom Aluminum Marker Tray with Mini Dry-Erase Markers & Felt Eraser */}
-      <div
-        aria-hidden="true"
-        className="relative mx-4 sm:mx-8 -mt-1 pt-1.5 pb-1 px-3 rounded-b-xl bg-gradient-to-b from-[#94A3B8] to-[#64748B] flex items-center justify-between gap-3 shadow-inner"
-      >
-        <svg viewBox="0 0 260 18" className="w-full max-w-[260px] h-4 block">
-          {/* Marker 1 (primary color) */}
-          <g transform="translate(6, 3)">
-            <rect x="0" y="2" width="76" height="10" rx="4" fill="#FFFFFF" stroke="#334155" strokeWidth="1.2" />
-            <rect x="0" y="2" width="22" height="10" rx="3" fill={primary} stroke="#334155" strokeWidth="1.2" />
-            <rect x="30" y="4.5" width="34" height="5" rx="2" fill={primary} opacity="0.25" />
-            <rect x="74" y="4" width="6" height="6" rx="1.5" fill={primary} />
-          </g>
-          {/* Marker 2 (accent color) */}
-          <g transform="translate(98, 4)">
-            <rect x="0" y="2" width="68" height="9" rx="3.5" fill="#FFFFFF" stroke="#334155" strokeWidth="1.2" />
-            <rect x="48" y="2" width="20" height="9" rx="3" fill={accent} stroke="#334155" strokeWidth="1.2" />
-            <rect x="12" y="4.5" width="28" height="4" rx="1.5" fill={accent} opacity="0.4" />
-          </g>
-          {/* Mini Felt Eraser */}
-          <g transform="translate(184, 1)">
-            <rect x="0" y="9" width="44" height="5" rx="1.5" fill="#1E293B" />
-            <rect x="1" y="2" width="42" height="8" rx="3" fill="#FDE68A" stroke="#78350F" strokeWidth="1.2" />
-            <line x1="10" y1="6" x2="34" y2="6" stroke="#B45309" strokeWidth="1.2" strokeLinecap="round" opacity="0.6" />
-          </g>
-        </svg>
-        <span className="hidden sm:inline text-[9px] font-extrabold uppercase tracking-widest text-white/90 select-none">
-          Dry-Erase Ready
-        </span>
-      </div>
+      {!compact && (
+        <div
+          aria-hidden="true"
+          className="relative mx-4 sm:mx-8 -mt-1 pt-1.5 pb-1 px-3 rounded-b-xl bg-gradient-to-b from-[#94A3B8] to-[#64748B] flex items-center justify-between gap-3 shadow-inner"
+        >
+          <svg viewBox="0 0 260 18" className="w-full max-w-[260px] h-4 block">
+            <g transform="translate(6, 3)">
+              <rect x="0" y="2" width="76" height="10" rx="4" fill="#FFFFFF" stroke="#334155" strokeWidth="1.2" />
+              <rect x="0" y="2" width="22" height="10" rx="3" fill={primary} stroke="#334155" strokeWidth="1.2" />
+              <rect x="30" y="4.5" width="34" height="5" rx="2" fill={primary} opacity="0.25" />
+              <rect x="74" y="4" width="6" height="6" rx="1.5" fill={primary} />
+            </g>
+            <g transform="translate(98, 4)">
+              <rect x="0" y="2" width="68" height="9" rx="3.5" fill="#FFFFFF" stroke="#334155" strokeWidth="1.2" />
+              <rect x="48" y="2" width="20" height="9" rx="3" fill={accent} stroke="#334155" strokeWidth="1.2" />
+              <rect x="12" y="4.5" width="28" height="4" rx="1.5" fill={accent} opacity="0.4" />
+            </g>
+            <g transform="translate(184, 1)">
+              <rect x="0" y="9" width="44" height="5" rx="1.5" fill="#1E293B" />
+              <rect x="1" y="2" width="42" height="8" rx="3" fill="#FDE68A" stroke="#78350F" strokeWidth="1.2" />
+              <line x1="10" y1="6" x2="34" y2="6" stroke="#B45309" strokeWidth="1.2" strokeLinecap="round" opacity="0.6" />
+            </g>
+          </svg>
+          <span className="hidden sm:inline text-[9px] font-extrabold uppercase tracking-widest text-white/90 select-none">
+            Dry-Erase Ready
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -240,8 +314,8 @@ export interface SuppliesVisualStripProps {
 }
 
 /**
- * Illustrated "Tabletop Setup Kit" strip showing cute bespoke SVG icons for
- * Dry-Erase Whiteboards, Colored Markers, and Extras (or Companion App Ready badge).
+ * Compact, scannable horizontal supplies bar for Quick Setup (replaces the 3 tall
+ * icon cards so setup steps start immediately with zero wasted vertical space).
  */
 export function SuppliesVisualStrip({
   whiteboards,
@@ -255,307 +329,79 @@ export function SuppliesVisualStrip({
   const hasExtras = extras.length > 0;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-      {/* Item 1: Dry-Erase Whiteboards */}
-      <div
-        className="rounded-xl p-3 flex items-center gap-3 transition-transform hover:-translate-y-0.5"
-        style={{ backgroundColor: surface, border: `1.5px solid ${border}` }}
-      >
-        <div
-          className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-2xs"
-          style={{ backgroundColor: '#FFFFFF', border: `1.5px solid ${border}` }}
-        >
-          <svg viewBox="0 0 40 40" className="w-9 h-9" aria-hidden="true">
-            {/* Back stacked board */}
-            <rect x="8" y="5" width="26" height="22" rx="4" fill="#E2E8F0" stroke="#64748B" strokeWidth="1.5" transform="rotate(5 21 16)" />
-            {/* Front dry-erase board */}
-            <rect x="5" y="9" width="26" height="22" rx="4" fill="#FFFFFF" stroke={primary} strokeWidth="2" />
-            {/* Marker squiggle & star */}
-            <path d="M10 18 Q15 13 20 18 T26 17" fill="none" stroke={primary} strokeWidth="2.2" strokeLinecap="round" />
-            <circle cx="13" cy="24" r="1.8" fill="#F59E0B" />
-            <line x1="17" y1="24" x2="25" y2="24" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
-            {/* Tiny tray */}
-            <rect x="10" y="31" width="16" height="3" rx="1.5" fill="#64748B" />
-          </svg>
-        </div>
-        <div className="min-w-0">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#5C5249]">
-            Whiteboards
-          </p>
-          <p className="text-xs sm:text-[13px] font-bold leading-snug mt-0.5" style={{ color: ink }}>
-            {whiteboards}
-          </p>
-        </div>
-      </div>
-
-      {/* Item 2: Colored Dry-Erase Markers */}
-      <div
-        className="rounded-xl p-3 flex items-center gap-3 transition-transform hover:-translate-y-0.5"
-        style={{ backgroundColor: surface, border: `1.5px solid ${border}` }}
-      >
-        <div
-          className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-2xs"
-          style={{ backgroundColor: '#FFFFFF', border: `1.5px solid ${border}` }}
-        >
-          <svg viewBox="0 0 40 40" className="w-9 h-9" aria-hidden="true">
-            {/* Three fanned dry-erase markers */}
-            <g transform="translate(11, 20) rotate(-22)">
-              <rect x="-3" y="-12" width="6" height="24" rx="2.5" fill="#FFFFFF" stroke="#1E293B" strokeWidth="1.3" />
-              <rect x="-3" y="-12" width="6" height="8" rx="2" fill="#2563EB" />
-            </g>
-            <g transform="translate(20, 20)">
-              <rect x="-3.5" y="-14" width="7" height="26" rx="2.5" fill="#FFFFFF" stroke="#1E293B" strokeWidth="1.4" />
-              <rect x="-3.5" y="-14" width="7" height="9" rx="2" fill={primary} />
-            </g>
-            <g transform="translate(29, 20) rotate(22)">
-              <rect x="-3" y="-12" width="6" height="24" rx="2.5" fill="#FFFFFF" stroke="#1E293B" strokeWidth="1.3" />
-              <rect x="-3" y="-12" width="6" height="8" rx="2" fill="#F59E0B" />
-            </g>
-          </svg>
-        </div>
-        <div className="min-w-0">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#5C5249]">
-            Dry-Erase Markers
-          </p>
-          <p className="text-xs sm:text-[13px] font-bold leading-snug mt-0.5" style={{ color: ink }}>
-            {markers}
-          </p>
-        </div>
-      </div>
-
-      {/* Item 3: Extras OR Zero-Extra Companion Phone Kit */}
-      <div
-        className="rounded-xl p-3 flex items-center gap-3 transition-transform hover:-translate-y-0.5"
-        style={{ backgroundColor: surface, border: `1.5px solid ${border}` }}
-      >
-        <div
-          className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-2xs"
-          style={{ backgroundColor: '#FFFFFF', border: `1.5px solid ${border}` }}
-        >
-          {hasExtras ? (
-            <svg viewBox="0 0 40 40" className="w-9 h-9" aria-hidden="true">
-              {/* Cute tabletop props: star coin + cup + die */}
-              <circle cx="13" cy="24" r="8" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.8" />
-              <text x="13" y="27.5" textAnchor="middle" fontSize="9" fontWeight="900" fill="#B45309">
-                ★
-              </text>
-              <rect x="20" y="9" width="14" height="14" rx="3.5" fill="#FFFFFF" stroke={primary} strokeWidth="1.8" transform="rotate(10 27 16)" />
-              <circle cx="24" cy="13" r="1.4" fill={ink} />
-              <circle cx="30" cy="19" r="1.4" fill={ink} />
-              <circle cx="27" cy="16" r="1.4" fill={ink} />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 40 40" className="w-9 h-9" aria-hidden="true">
-              {/* Companion App Phone + Sparkle */}
-              <rect x="11" y="5" width="18" height="30" rx="4" fill="#FFFFFF" stroke={ink} strokeWidth="1.8" />
-              <rect x="13.5" y="9.5" width="13" height="19" rx="2" fill={primary} opacity="0.18" />
-              <circle cx="20" cy="31.5" r="1.5" fill={ink} />
-              <path d="M20 14 L21.5 18 L25.5 19.5 L21.5 21 L20 25 L18.5 21 L14.5 19.5 L18.5 18 Z" fill={primary} />
-            </svg>
-          )}
-        </div>
-        <div className="min-w-0">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#5C5249]">
-            {hasExtras ? 'Optional Props' : 'Companion App'}
-          </p>
-          {hasExtras ? (
-            <div className="flex flex-wrap gap-1 mt-0.5">
-              {extras.map((extra) => (
-                <span
-                  key={extra}
-                  className="inline-block text-xs font-bold leading-snug"
-                  style={{ color: ink }}
-                >
-                  {extra}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs sm:text-[13px] font-bold leading-snug mt-0.5" style={{ color: ink }}>
-              Decks, timer &amp; scores built in!
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export interface TurnFlowStripProps {
-  mode: GameMode;
-  hasCoopMode?: boolean;
-  primary: string;
-  secondary: string;
-  accent: string;
-  surface: string;
-  ink: string;
-}
-
-interface FlowStepDef {
-  title: string;
-  subtitle: string;
-  icon: 'setup' | 'secret' | 'action' | 'score';
-}
-
-const MODE_FLOW_STEPS: Record<GameMode, FlowStepDef[]> = {
-  Cooperative: [
-    { title: 'Team Up', subtitle: 'Grab boards together', icon: 'setup' },
-    { title: 'Reveal Cue', subtitle: 'Draw secret or card', icon: 'secret' },
-    { title: 'Sync Minds', subtitle: 'Write, draw, or deduce', icon: 'action' },
-    { title: 'Rank Up!', subtitle: 'Beat the shared goal', icon: 'score' },
-  ],
-  Teams: [
-    { title: 'Split Teams', subtitle: 'Pick starting clue-giver', icon: 'setup' },
-    { title: 'Peek Prompt', subtitle: 'App deals the card', icon: 'secret' },
-    { title: 'Beat Clock', subtitle: 'Clue, sketch, or pass!', icon: 'action' },
-    { title: 'Score & Swap', subtitle: 'Tally pts & rotate', icon: 'score' },
-  ],
-  'Hidden Role': [
-    { title: 'Deal Roles', subtitle: 'Secret peek on phone', icon: 'setup' },
-    { title: 'Drop Clues', subtitle: 'Prove you know—or bluff!', icon: 'secret' },
-    { title: 'Debate', subtitle: 'Spot the sneaky player', icon: 'action' },
-    { title: 'Unmask!', subtitle: 'Vote & award points', icon: 'score' },
-  ],
-  Competitive: [
-    { title: 'Deal / Roll', subtitle: 'Fresh prompt or dice', icon: 'setup' },
-    { title: 'Play Secretly', subtitle: 'Write, draw, or bid', icon: 'secret' },
-    { title: 'Big Reveal', subtitle: 'Flip boards on 3-2-1!', icon: 'action' },
-    { title: 'Score Points', subtitle: 'Tally & next round', icon: 'score' },
-  ],
-};
-
-function FlowStepIcon({
-  icon,
-  color,
-}: {
-  icon: FlowStepDef['icon'];
-  color: string;
-}) {
-  switch (icon) {
-    case 'setup':
-      return (
-        <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
-          <rect x="3" y="4" width="14" height="12" rx="2.5" fill="none" stroke={color} strokeWidth="2" />
-          <path d="M7 19 H17 M18 8 L21 11 L18 14" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case 'secret':
-      return (
-        <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
-          <path d="M2.5 12 C5 7 9 5.5 12 5.5 C15 5.5 19 7 21.5 12 C19 17 15 18.5 12 18.5 C9 18.5 5 17 2.5 12 Z" fill="none" stroke={color} strokeWidth="2" />
-          <circle cx="12" cy="12" r="3" fill={color} />
-        </svg>
-      );
-    case 'action':
-      return (
-        <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
-          <path d="M13 3 L5 14 H11.5 L10.5 21 L19 10 H12.5 Z" fill={color} fillOpacity="0.2" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-        </svg>
-      );
-    case 'score':
-      return (
-        <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
-          <path d="M12 3 L14.8 8.7 L21 9.6 L16.5 14 L17.6 20.2 L12 17.2 L6.4 20.2 L7.5 14 L3 9.6 L9.2 8.7 Z" fill={color} fillOpacity="0.22" stroke={color} strokeWidth="1.9" strokeLinejoin="round" />
-        </svg>
-      );
-  }
-}
-
-/**
- * Compact horizontal 4-step turn-loop visual diagram customized to the game's mode
- * (Cooperative / Teams / Hidden Role / Competitive) with playful connecting arrows.
- */
-export function TurnFlowStrip({
-  mode,
-  hasCoopMode,
-  primary,
-  secondary,
-  accent,
-  surface,
-  ink,
-}: TurnFlowStripProps) {
-  const steps = MODE_FLOW_STEPS[mode] || MODE_FLOW_STEPS.Competitive;
-  const stepColors = [primary, secondary, '#D97706', primary];
-
-  return (
     <div
-      className="rounded-2xl p-3.5 sm:p-4"
-      style={{
-        backgroundColor: surface,
-        border: `1.5px solid color-mix(in srgb, ${primary} 22%, #E5D9C5)`,
-      }}
+      className="rounded-xl px-3 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 border"
+      style={{ backgroundColor: surface, borderColor: border }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2">
-          <span
-            className="inline-block w-2.5 h-2.5 rounded-full"
-            style={{ backgroundColor: primary }}
-            aria-hidden="true"
-          />
-          <span className="font-playful text-xs font-bold uppercase tracking-wider" style={{ color: ink }}>
-            Round Rhythm · {mode}
-          </span>
-        </div>
-
-        {hasCoopMode && (
-          <span
-            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold"
-            style={{
-              backgroundColor: '#DCFCE7',
-              color: '#166534',
-              border: '1px solid #86EFAC',
-            }}
-          >
-            ★ Co-op Mode Included
-          </span>
-        )}
+      <div className="inline-flex items-center gap-2 min-w-0">
+        <span
+          className="w-7 h-7 rounded-lg bg-white border flex items-center justify-center shrink-0 shadow-2xs"
+          style={{ borderColor: border }}
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 28 28" className="w-5 h-5">
+            <rect x="4" y="5" width="20" height="15" rx="3" fill="#FFFFFF" stroke={primary} strokeWidth="2" />
+            <path d="M8 12 Q12 9 16 12 T20 11" fill="none" stroke={primary} strokeWidth="1.8" strokeLinecap="round" />
+            <rect x="9" y="21" width="10" height="2.2" rx="1.1" fill="#64748B" />
+          </svg>
+        </span>
+        <span className="text-xs sm:text-[13px] leading-snug" style={{ color: ink }}>
+          <strong className="font-extrabold">Boards:</strong> {whiteboards}
+        </span>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 relative">
-        {steps.map((step, idx) => {
-          const badgeColor = stepColors[idx % stepColors.length];
-          return (
-            <div key={step.title} className="relative flex items-stretch">
-              <div
-                className="w-full rounded-xl bg-[#FFFFFF] px-3 py-2.5 flex flex-col items-start gap-1 shadow-2xs"
-                style={{ border: `1.5px solid color-mix(in srgb, ${badgeColor} 28%, #E5D9C5)` }}
-              >
-                <div className="w-full flex items-center justify-between gap-1">
-                  <span
-                    className="w-5 h-5 rounded-full text-[11px] font-extrabold text-white flex items-center justify-center tabular-nums"
-                    style={{ backgroundColor: badgeColor }}
-                  >
-                    {idx + 1}
-                  </span>
-                  <FlowStepIcon icon={step.icon} color={badgeColor} />
-                </div>
-                <p className="font-playful text-xs sm:text-[13px] font-bold leading-tight mt-0.5" style={{ color: ink }}>
-                  {step.title}
-                </p>
-                <p className="text-[11px] text-[#5C5249] leading-snug">{step.subtitle}</p>
-              </div>
+      <div className="inline-flex items-center gap-2 min-w-0">
+        <span
+          className="w-7 h-7 rounded-lg bg-white border flex items-center justify-center shrink-0 shadow-2xs"
+          style={{ borderColor: border }}
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 28 28" className="w-5 h-5">
+            <g transform="translate(10, 14) rotate(-18)">
+              <rect x="-2.2" y="-9" width="4.4" height="18" rx="2" fill="#FFFFFF" stroke="#1E293B" strokeWidth="1.2" />
+              <rect x="-2.2" y="-9" width="4.4" height="6" rx="1.5" fill="#2563EB" />
+            </g>
+            <g transform="translate(17, 14) rotate(12)">
+              <rect x="-2.2" y="-9" width="4.4" height="18" rx="2" fill="#FFFFFF" stroke="#1E293B" strokeWidth="1.2" />
+              <rect x="-2.2" y="-9" width="4.4" height="6" rx="1.5" fill={primary} />
+            </g>
+          </svg>
+        </span>
+        <span className="text-xs sm:text-[13px] leading-snug" style={{ color: ink }}>
+          <strong className="font-extrabold">Markers:</strong> {markers}
+        </span>
+      </div>
 
-              {/* Playful horizontal connector arrow on sm+ between steps */}
-              {idx < steps.length - 1 && (
-                <div
-                  aria-hidden="true"
-                  className="hidden sm:flex items-center justify-center absolute -right-2.5 top-1/2 -translate-y-1/2 z-10 w-3 h-5 pointer-events-none"
-                >
-                  <svg viewBox="0 0 12 16" className="w-3 h-4">
-                    <path
-                      d="M2 3 L9 8 L2 13"
-                      fill="none"
-                      stroke={accent}
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </div>
-              )}
-            </div>
-          );
-        })}
+      <div className="inline-flex items-center gap-2 min-w-0">
+        <span
+          className="w-7 h-7 rounded-lg bg-white border flex items-center justify-center shrink-0 shadow-2xs"
+          style={{ borderColor: border }}
+          aria-hidden="true"
+        >
+          {hasExtras ? (
+            <svg viewBox="0 0 28 28" className="w-5 h-5">
+              <circle cx="10" cy="17" r="5.5" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.6" />
+              <rect x="14" y="6" width="9.5" height="9.5" rx="2.5" fill="#FFFFFF" stroke={primary} strokeWidth="1.5" transform="rotate(8 18.5 10.5)" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 28 28" className="w-5 h-5">
+              <rect x="8" y="3.5" width="12" height="21" rx="3" fill="#FFFFFF" stroke={ink} strokeWidth="1.6" />
+              <rect x="10" y="7" width="8" height="12.5" rx="1.5" fill={primary} opacity="0.22" />
+              <circle cx="14" cy="22" r="1.1" fill={ink} />
+            </svg>
+          )}
+        </span>
+        <span className="text-xs sm:text-[13px] leading-snug" style={{ color: ink }}>
+          {hasExtras ? (
+            <>
+              <strong className="font-extrabold">Extras:</strong> {extras.join(' · ')}
+            </>
+          ) : (
+            <>
+              <strong className="font-extrabold">App:</strong> Decks, timers &amp; scores built in
+            </>
+          )}
+        </span>
       </div>
     </div>
   );
@@ -620,68 +466,51 @@ const STICKY_VARIANTS: Record<
 };
 
 /**
- * Warm paper sticky-note callout pinned with a translucent torn-edge washi tape SVG
- * at the top—ideal for Pro Tips, Golden Rules, Co-op Twists, and Companion App hints.
+ * Warm paper sticky-note callout pinned with a translucent torn-edge washi tape SVG.
  */
 export function TapedStickyNote({
   title,
   body,
   variant = 'tip',
   tapeColor,
-  tilt = 'left',
+  tilt = 'none',
 }: TapedStickyNoteProps) {
   const palette = STICKY_VARIANTS[variant];
   const resolvedTape = tapeColor || palette.defaultTape;
 
   const tiltClass =
     tilt === 'left'
-      ? '-rotate-[0.6deg] hover:rotate-0'
+      ? '-rotate-[0.5deg] hover:rotate-0'
       : tilt === 'right'
-        ? 'rotate-[0.6deg] hover:rotate-0'
+        ? 'rotate-[0.5deg] hover:rotate-0'
         : '';
 
   return (
-    <aside
-      className={`relative pt-3 transition-transform duration-200 ${tiltClass}`}
-    >
-      {/* Translucent Torn-Edge Washi Tape SVG pinned across top center */}
+    <aside className={`relative pt-2.5 transition-transform duration-200 ${tiltClass}`}>
       <svg
         viewBox="0 0 110 26"
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-24 h-6 z-20 drop-shadow-2xs"
+        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-20 h-5 z-20 drop-shadow-2xs"
       >
         <polygon
           points="4,4 106,2 103,8 107,14 104,22 2,24 6,17 2,11"
           fill={resolvedTape}
           fillOpacity="0.34"
         />
-        <line x1="14" y1="7" x2="96" y2="5.5" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.45" strokeDasharray="6 6" />
-        <line x1="12" y1="18" x2="94" y2="16.5" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.35" strokeDasharray="4 7" />
       </svg>
 
-      {/* Warm Sticky Note Paper Card */}
       <div
-        className="relative overflow-hidden rounded-xl px-4 py-3.5 sm:px-5 sm:py-4"
+        className="relative overflow-hidden rounded-xl px-4 py-3.5"
         style={{
           backgroundColor: palette.bg,
           border: `1.5px solid ${palette.border}`,
           boxShadow:
-            '0 2px 4px rgba(34, 29, 26, 0.05), 0 10px 18px -10px rgba(34, 29, 26, 0.16)',
+            '0 2px 4px rgba(34, 29, 26, 0.05), 0 8px 16px -10px rgba(34, 29, 26, 0.14)',
         }}
       >
-        {/* Subtle horizontal notebook rules */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-20"
-          style={{
-            backgroundImage: 'repeating-linear-gradient(transparent, transparent 23px, rgba(120, 108, 97, 0.35) 24px)',
-          }}
-        />
-
-        {/* Folded bottom-right sticky note corner */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 right-0 w-4 h-4"
+          className="pointer-events-none absolute bottom-0 right-0 w-3.5 h-3.5"
           style={{
             background: `linear-gradient(135deg, ${palette.foldBg} 50%, rgba(255,255,255,0.7) 50%)`,
             borderTopLeftRadius: '4px',
@@ -694,7 +523,7 @@ export function TapedStickyNote({
               {palette.icon}
             </span>
             <h4
-              className="font-marker text-base sm:text-[17px] font-bold tracking-wide leading-tight"
+              className="font-marker text-base font-bold tracking-wide leading-tight"
               style={{ color: palette.titleColor }}
             >
               {title}

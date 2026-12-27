@@ -22,7 +22,7 @@ function MasterWordIllustration({ primary, secondary, accent, surface, ink }: Ru
       viewBox="0 0 480 240"
       className="w-full h-auto block"
       role="img"
-      aria-label="Master Word diagram showing narrowing clue rows, Guide checkmark counts, and a red Solution seal guessing WHALE"
+      aria-label="Master Word diagram showing narrowing clue rows, Guide Hot Clue counts, and a red Solution seal guessing WHALE"
     >
       <defs>
         <pattern id="mw-dots" width="16" height="16" patternUnits="userSpaceOnUse">
@@ -149,10 +149,10 @@ function MasterWordIllustration({ primary, secondary, accent, surface, ink }: Ru
           ?
         </text>
 
-        <text x="74" y="102" textAnchor="middle" fontSize="10" fontWeight="800" fill={ink} fontFamily={SANS}>
-          Counts hits only—
+        <text x="74" y="102" textAnchor="middle" fontSize="9.8" fontWeight="800" fill={ink} fontFamily={SANS}>
+          Hot Clues count only—
         </text>
-        <text x="74" y="116" textAnchor="middle" fontSize="10" fontWeight="700" fill="#525B6E" fontFamily={SANS}>
+        <text x="74" y="116" textAnchor="middle" fontSize="9.8" fontWeight="700" fill="#525B6E" fontFamily={SANS}>
           never WHICH clues!
         </text>
 
@@ -410,8 +410,8 @@ function MonsdrawsityIllustration({ primary, secondary, accent, surface, ink }: 
         <path d="M29 42 L18 36 M69 42 L80 36" stroke={primary} strokeWidth="2" strokeLinecap="round" />
         {/* Witness Pick Ribbon */}
         <rect x="6" y="70" width="86" height="17" rx="8.5" fill="#047857" />
-        <text x="49" y="81.5" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#FFFFFF" fontFamily={SANS}>
-          ★ WITNESS PICK
+        <text x="49" y="81.5" textAnchor="middle" fontSize="8.2" fontWeight="800" fill="#FFFFFF" fontFamily={SANS}>
+          ★ WITNESS +1 PT
         </text>
       </g>
 
@@ -592,8 +592,8 @@ function PictionaryIllustration({ primary, secondary, accent, surface, ink }: Ru
 }
 
 /**
- * #22 Prove It! — Countable stunt dare card with numeric bid ("I can do 14!")
- * and YES / YES x2 / NO crowd backing paddles.
+ * #22 Prove It! — Countable stunt dare card with simultaneous Secret High Bid ("I can name 14!")
+ * and YES / ×2 Bold Boost / NO crowd backing paddles.
  */
 function ProveItIllustration({ primary, secondary, accent, surface, ink }: RuleIllustrationProps) {
   return (
@@ -601,7 +601,7 @@ function ProveItIllustration({ primary, secondary, accent, surface, ink }: RuleI
       viewBox="0 0 480 240"
       className="w-full h-auto block"
       role="img"
-      aria-label="Prove It diagram showing a stunt dare card with a bold numeric bid of 14 and YES or NO crowd backing paddles"
+      aria-label="Prove It diagram showing a stunt dare card with a simultaneous Secret High Bid of 14 and YES, NO, or times-2 Bold Boost crowd backing paddles"
     >
       <rect x="0" y="0" width="480" height="240" rx="16" fill={surface} />
 
@@ -628,9 +628,9 @@ function ProveItIllustration({ primary, secondary, accent, surface, ink }: RuleI
       {/* Highest Bid Whiteboard below card */}
       <g transform="translate(20, 134)">
         <rect x="0" y="0" width="194" height="86" rx="12" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="2.4" />
-        <rect x="10" y="-11" width="114" height="20" rx="10" fill={accent} stroke={ink} strokeWidth="1.4" />
-        <text x="67" y="2.5" textAnchor="middle" fontSize="8.8" fontWeight="900" fill={ink} fontFamily={SANS}>
-          ★ HIGHEST CLAIM
+        <rect x="10" y="-11" width="128" height="20" rx="10" fill={accent} stroke={ink} strokeWidth="1.4" />
+        <text x="74" y="2.5" textAnchor="middle" fontSize="8.5" fontWeight="900" fill={ink} fontFamily={SANS}>
+          ★ SECRET HIGH BID
         </text>
         <text x="97" y="38" textAnchor="middle" fontSize="14" fontWeight="800" fill={ink} fontFamily={HAND}>
           &ldquo;I can name
@@ -659,8 +659,8 @@ function ProveItIllustration({ primary, secondary, accent, surface, ink }: RuleI
         <text x="0" y="12" textAnchor="middle" fontSize="9" fontWeight="800" fill="#A7F3D0" fontFamily={SANS}>
           CAN DO!
         </text>
-        <text x="0" y="26" textAnchor="middle" fontSize="9" fontWeight="700" fill="#FFFFFF" fontFamily={SANS}>
-          +1 pt
+        <text x="0" y="26" textAnchor="middle" fontSize="9" fontWeight="800" fill="#FFFFFF" fontFamily={SANS}>
+          +1 YES
         </text>
       </g>
 
@@ -672,14 +672,14 @@ function ProveItIllustration({ primary, secondary, accent, surface, ink }: RuleI
         <text x="0" y="-28.5" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#FFFFFF" fontFamily={SANS}>
           BOLD BOOST
         </text>
-        <text x="0" y="0" textAnchor="middle" fontSize="22" fontWeight="900" fill={ink} fontFamily={DISPLAY}>
+        <text x="0" y="-1" textAnchor="middle" fontSize="22" fontWeight="900" fill={ink} fontFamily={DISPLAY}>
           ×2
         </text>
-        <text x="0" y="18" textAnchor="middle" fontSize="8.2" fontWeight="800" fill="#92400E" fontFamily={SANS}>
-          +2 if right
+        <text x="0" y="16" textAnchor="middle" fontSize="8" fontWeight="900" fill="#92400E" fontFamily={SANS}>
+          ×2 BOOST:
         </text>
-        <text x="0" y="30" textAnchor="middle" fontSize="8.2" fontWeight="800" fill="#B91C1C" fontFamily={SANS}>
-          −1 if wrong
+        <text x="0" y="29" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#B91C1C" fontFamily={SANS}>
+          +2 / −1
         </text>
       </g>
 
@@ -693,15 +693,15 @@ function ProveItIllustration({ primary, secondary, accent, surface, ink }: RuleI
         <text x="0" y="12" textAnchor="middle" fontSize="9" fontWeight="800" fill="#FECDD3" fontFamily={SANS}>
           TOO BOLD!
         </text>
-        <text x="0" y="26" textAnchor="middle" fontSize="9" fontWeight="700" fill="#FFFFFF" fontFamily={SANS}>
-          +1 pt
+        <text x="0" y="26" textAnchor="middle" fontSize="9" fontWeight="800" fill="#FFFFFF" fontFamily={SANS}>
+          +1 NO
         </text>
       </g>
 
       {/* Bottom payout summary pill */}
       <rect x="228" y="196" width="236" height="26" rx="13" fill="#FFFFFF" stroke={primary} strokeWidth="1.5" />
-      <text x="346" y="213" textAnchor="middle" fontSize="9.5" fontWeight="800" fill={ink} fontFamily={SANS}>
-        Nail 14 → Star +3 &amp; YES scores!
+      <text x="346" y="213" textAnchor="middle" fontSize="9.2" fontWeight="800" fill={ink} fontFamily={SANS}>
+        Nail 14 → Star +3 · YES +1 (+2 w/ ×2)!
       </text>
     </svg>
   );
@@ -1730,7 +1730,7 @@ function WavelengthIllustration({ primary, secondary, accent, surface, ink }: Ru
       <path d={wedge(130, 140)} fill="#EA580C" stroke="#FFFDF8" strokeWidth="1" />
       <path d={wedge(140, 152)} fill="#F59E0B" stroke="#FFFDF8" strokeWidth="1" />
 
-      {/* Wedge point labels */}
+      {/* Wedge pt labels */}
       {(() => {
         const labels = [
           { deg: 102, txt: '2', fill: ink },
@@ -1803,15 +1803,15 @@ function WavelengthIllustration({ primary, secondary, accent, surface, ink }: Ru
 
 /**
  * #32 Wits & Ventures — Ordered numerical guess cards on an emerald/gold
- * multiplier betting board (6x, 4x, 3x, 2x, 3x) with stacked Angel Coins.
+ * Market Board (6×, 4×, 3×, 3×, 4×) with stacked Angel Tokens & coins.
  */
 function WitsAndVenturesIllustration({ primary, accent, surface, ink }: RuleIllustrationProps) {
   const slots = [
     { mult: '6×', num: 'ALL TOO', sub: 'HIGH', win: false, over: false, coins: 0 },
     { mult: '4×', num: '1895', sub: 'Maya', win: false, over: false, coins: 1 },
     { mult: '3×', num: '1910', sub: 'Sam ★', win: true, over: false, coins: 2 },
-    { mult: '2×', num: '1925', sub: 'OVER!', win: false, over: true, coins: 1 },
-    { mult: '3×', num: '1950', sub: 'OVER!', win: false, over: true, coins: 0 },
+    { mult: '3×', num: '1925', sub: 'OVER!', win: false, over: true, coins: 1 },
+    { mult: '4×', num: '1950', sub: 'OVER!', win: false, over: true, coins: 0 },
   ];
 
   return (
@@ -1819,7 +1819,7 @@ function WitsAndVenturesIllustration({ primary, accent, surface, ink }: RuleIllu
       viewBox="0 0 480 240"
       className="w-full h-auto block"
       role="img"
-      aria-label="Wits and Ventures diagram showing numerical estimates lined up low to high on a multiplier betting board with golden coins"
+      aria-label="Wits and Ventures diagram showing numerical estimates lined up low to high on a symmetric 6x-4x-3x-3x-4x Market Board with Angel Tokens and coins"
     >
       <rect x="0" y="0" width="480" height="240" rx="16" fill={surface} />
 
@@ -1829,7 +1829,7 @@ function WitsAndVenturesIllustration({ primary, accent, surface, ink }: RuleIllu
         Q: Year of the first newspaper crossword?  <tspan fill={primary} fontWeight="900">(Answer: 1913)</tspan>
       </text>
 
-      {/* Emerald Betting Felt Mat */}
+      {/* Emerald Market Board Mat */}
       <rect x="18" y="56" width="444" height="132" rx="16" fill={primary} stroke={ink} strokeWidth="2.2" />
       <rect x="24" y="62" width="432" height="120" rx="12" fill="none" stroke="#FDE68A" strokeWidth="1.2" strokeDasharray="5 4" opacity="0.7" />
 
@@ -1913,8 +1913,8 @@ function WitsAndVenturesIllustration({ primary, accent, surface, ink }: RuleIllu
       </text>
 
       {/* Bottom rule strip */}
-      <text x="240" y="220" textAnchor="middle" fontSize="9.8" fontWeight="800" fill={ink} fontFamily={SANS}>
-        Line Up Low → High  •  Invest Coins  •  Win Payout × Multiplier (+3 Founder!)
+      <text x="240" y="220" textAnchor="middle" fontSize="9.4" fontWeight="800" fill={ink} fontFamily={SANS}>
+        Sort Low → High  •  Invest Angel Tokens &amp; Coins  •  Payout × Multiplier (+3 Founder!)
       </text>
     </svg>
   );
@@ -1922,7 +1922,7 @@ function WitsAndVenturesIllustration({ primary, accent, surface, ink }: RuleIllu
 
 /**
  * #33 Word Bridges — Two end-words ("TACO" + "BEACH") converging on "3-2-1!"
- * to a glowing Golden Keystone word ("SHELL!") in the middle of an arched bridge.
+ * to a glowing Bridge Word ("SHELL!") in the middle of an arched bridge.
  */
 function WordBridgesIllustration({ primary, secondary, accent, surface, ink }: RuleIllustrationProps) {
   return (
@@ -1930,7 +1930,7 @@ function WordBridgesIllustration({ primary, secondary, accent, surface, ink }: R
       viewBox="0 0 480 240"
       className="w-full h-auto block"
       role="img"
-      aria-label="Word Bridges diagram showing two starting words TACO and BEACH converging across an arched bridge to the glowing Golden Keystone word SHELL"
+      aria-label="Word Bridges diagram showing two starting words TACO and BEACH converging across an arched bridge to the glowing Bridge Word SHELL"
     >
       <rect x="0" y="0" width="480" height="240" rx="16" fill={surface} />
 
@@ -1982,26 +1982,26 @@ function WordBridgesIllustration({ primary, secondary, accent, surface, ink }: R
         3… 2… 1… FLIP!
       </text>
 
-      {/* Glowing Golden Keystone Centerpiece */}
+      {/* Glowing Bridge Match Centerpiece */}
       <g transform="translate(240, 100)">
-        <circle cx="0" cy="0" r="44" fill={accent} opacity="0.22" />
-        {/* Trapezoidal Keystone shape */}
+        <circle cx="0" cy="0" r="46" fill={accent} opacity="0.22" />
+        {/* Trapezoidal center arch block */}
         <polygon
-          points="-44,-32 44,-32 34,34 -34,34"
+          points="-50,-32 50,-32 38,34 -38,34"
           fill="#F59E0B"
           stroke={ink}
           strokeWidth="2.4"
           strokeLinejoin="round"
         />
-        <text x="0" y="-12" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#78350F" fontFamily={SANS} letterSpacing="0.6">
-          ★ KEYSTONE ★
+        <text x="0" y="-12" textAnchor="middle" fontSize="7.4" fontWeight="900" fill="#78350F" fontFamily={SANS} letterSpacing="0.3">
+          ★ BRIDGE MATCH! ★
         </text>
         <text x="0" y="14" textAnchor="middle" fontSize="18" fontWeight="900" fill="#FFFFFF" fontFamily={DISPLAY}>
           SHELL!
         </text>
       </g>
 
-      {/* Bottom 3-Try Point Ladder */}
+      {/* Bottom 3-Try Scoring Ladder */}
       <g transform="translate(24, 194)">
         <rect x="0" y="0" width="138" height="30" rx="10" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.6" />
         <text x="69" y="19" textAnchor="middle" fontSize="9.8" fontWeight="900" fill="#92400E" fontFamily={SANS}>

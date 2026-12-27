@@ -1,9 +1,8 @@
 import type { GameDefinition } from '../../types/game';
 
 /**
- * Phase 1 temporary showcase catalog (3 games) so the app shell, filters,
- * rules view, and interactive companion widgets can be verified immediately.
- * Phase 2 replaces this with the full 20-game catalog from docs/GAME_CATALOG.json.
+ * Temporary fallback showcase catalog (3 games) used only if the full
+ * 33-game catalog from docs/GAME_CATALOG.json is unavailable.
  */
 export const DEMO_GAME_DEFINITIONS: GameDefinition[] = [
   {

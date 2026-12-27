@@ -878,7 +878,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
 
       {/* 3-Step Wizard Bar */}
       <GameStepBar
-        steps={['Guesses', 'Market Bets', 'Reveal']}
+        steps={['Guesses', 'Market Investing', 'Reveal']}
         currentStep={wizardStep}
         accentColor={game.accentColor}
         onBack={
@@ -1190,7 +1190,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-2.5 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-extrabold text-[#065F46]">
-                    Group Wager (Fund: {viewCoopBankroll})
+                    Group Investment (Fund: {viewCoopBankroll})
                   </span>
                   {viewCoopBet && (
                     <button
@@ -1256,7 +1256,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-2.5 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-extrabold text-[#1F2430]">
-                    Bettor → Tap 1–2 Tiles Below
+                    Investor → Tap 1–2 Tiles Below
                   </span>
                   <button
                     type="button"
@@ -1333,7 +1333,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-2.5 space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-extrabold text-[#1F2430]">
-                    Tap Tiles to Bet ({getPlayerBets(guestSelfBettor.id, viewBets).length}/2)
+                    Tap Tiles to Invest ({getPlayerBets(guestSelfBettor.id, viewBets).length}/2)
                   </span>
                   <button
                     type="button"
@@ -1444,7 +1444,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                         )
                       ) : slotBets.length === 0 ? (
                         <span className="text-[10px] font-semibold text-[#525B6E]">
-                          {viewPhase === 'betting' ? 'Tap to bet' : '—'}
+                          {viewPhase === 'betting' ? 'Tap to invest' : '—'}
                         </span>
                       ) : (
                         slotBets.map((bet, idx) => {
@@ -1539,7 +1539,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] px-3.5 py-2.5 flex items-center justify-between text-xs font-bold">
                   <span className="text-[#1F2430]">
                     {!viewCoopBet
-                      ? 'No wager placed'
+                      ? 'No investment placed'
                       : viewCoopHit
                         ? `Hit at ${viewCoopChosenSlot?.odds ?? 2}×!`
                         : `Missed (${viewCoopBet.wager} coins)`}

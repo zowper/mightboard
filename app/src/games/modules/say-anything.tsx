@@ -1105,7 +1105,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
         steps={[
           'Read Prompt',
           'Secret Pick',
-          isCoop ? 'Consensus' : 'Table Bets',
+          isCoop ? 'Consensus' : 'Star Picks',
           'Reveal & Score',
         ]}
         currentStep={wizardStepIdx}
@@ -1405,7 +1405,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
           <StageCard
             eyebrow="Select-O-Matic Locked"
             title="Place Your 2 Star Tokens!"
-            hint={`Everyone except ${judgePlayer?.name ?? 'the Judge'} bets 2 tokens on the whiteboards.`}
+            hint={`Everyone except ${judgePlayer?.name ?? 'the Judge'} places 2 Star Tokens on the whiteboards.`}
             accentColor={game.accentColor}
             footer={
               <PrimaryButton

@@ -24,7 +24,7 @@ export const RULE_ILLUSTRATION_MAP: Record<
 
 export const RULE_ILLUSTRATION_INFO: Record<string, RuleIllustrationInfo> = {
   'back-to-back': {
-    caption: 'Reveal shuffled clue boards one by one—solve early to unlock a double-point bonus guess on a face-down board!',
+    caption: 'Reveal shuffled clue boards one by one—solve early to unlock a 2-pt bonus guess on a face-down board!',
     callouts: ['5 Shuffled Clues', 'Solve Early (+1 pt)', 'Hidden Bonus (+2 pts)'],
   },
   balderdash: {
@@ -84,16 +84,16 @@ export const RULE_ILLUSTRATION_INFO: Record<string, RuleIllustrationInfo> = {
     callouts: ['Match the Majority', 'Dodge the Pink Cow', 'First to 8 Cows'],
   },
   'invisible-ink': {
-    caption: 'Scribes write clues one letter at a time—yell "FREEZE!" early so rival detectives get fewer hints!',
-    callouts: ['Sun vs Star Teams', '1 Letter at a Time', 'Yell "FREEZE!" Early'],
+    caption: 'Scribes answer their team’s secret question 1 letter at a time on the shared Clue Board—yell "Freeze!" early so rival Detectives get fewer hints!',
+    callouts: ['Sun vs Star Teams', 'Secret Q · 1 Letter/Turn', 'Yell "Freeze!" Early'],
   },
   'just-one': {
     caption: 'Everyone writes a single secret clue—matching clues cancel out in red before the Guesser opens their eyes!',
     callouts: ['Guesser Looks Away', 'Duplicates Cancel!', '13 Co-op Rounds'],
   },
   'master-word': {
-    caption: 'Narrow down the hidden Master Word in 7 rounds—the silent Guide marks how many clues fit, never which!',
-    callouts: ['7 Deduction Rounds', 'Thumbs-Up Count Only', 'Crack the Secret'],
+    caption: 'Narrow down the hidden Master Word in 7 rounds—the silent Guide marks how many Hot Clues fit (👍 count only), never which!',
+    callouts: ['7 Deduction Rounds', 'Hot Clues (👍 Count Only)', 'Crack the Secret'],
   },
   'minute-to-win-it': {
     caption: 'Beat wild 60-second tabletop balance, stacking, and whiteboard stunts before the studio buzzer sounds!',
@@ -105,11 +105,11 @@ export const RULE_ILLUSTRATION_INFO: Record<string, RuleIllustrationInfo> = {
   },
   pictionary: {
     caption: 'Sketch frantic 60-second clues with zero talking or letters—guess fast to roll and race to Finish!',
-    callouts: ['60s Rapid Sketch', 'No Letters or Talk', 'All-Play Showdowns'],
+    callouts: ['60s Rapid Sketch', 'No Letters or Talk', 'All-Play ▶ Showdowns'],
   },
   'prove-it': {
-    caption: 'Bid the boldest number on a living-room dare—then everyone votes YES or NO while the challenger proves it!',
-    callouts: ['Escalate the Bid', 'Crowd Votes YES/NO', 'Prove It Live!'],
+    caption: 'Write simultaneous Blind Bids on a countable dare—highest bid performs while the crowd backs YES/NO (+1 pt, or +2/−1 with ×2 Bold Boost)!',
+    callouts: ['Secret High Bid', 'Crowd Backs YES/NO', 'Prove It Live!'],
   },
   qwixx: {
     caption: 'Everyone plays on every roll! Cross numbers left-to-right across four colored rows and lock rows for bonuses.',
@@ -120,8 +120,8 @@ export const RULE_ILLUSTRATION_INFO: Record<string, RuleIllustrationInfo> = {
     callouts: ['4 Route Dice/Round', 'Connect Network Exits', 'Watch Dead Ends'],
   },
   'say-anything': {
-    caption: 'Tailor a witty answer to the Judge’s personality, then bet your 2 Star Tokens on whichever board they pick!',
-    callouts: ['Play to the Judge', 'Secret Judge Pick', 'Bet 2 Star Tokens'],
+    caption: 'Tailor a witty answer to the Judge’s personality, then place your 2 Star Tokens on whichever board they pick!',
+    callouts: ['Play to the Judge', 'Secret Judge Pick', 'Place 2 Star Tokens'],
   },
   scattergories: {
     caption: 'Race a 3-minute clock to fill 12 categories with one rolled letter—unique answers and alliteration win big!',
@@ -144,16 +144,16 @@ export const RULE_ILLUSTRATION_INFO: Record<string, RuleIllustrationInfo> = {
     callouts: ['Secret 1–10 Scale', 'Act Out Intensity', 'Rank Low to High'],
   },
   wavelength: {
-    caption: 'Give one clue between two opposites so teammates spin the dial straight into the hidden 4-point bullseye!',
+    caption: 'The Broadcaster gives one clue between two opposites so teammates spin the dial straight into the hidden 4-pt bullseye!',
     callouts: ['Hidden Target Wedge', '1 Spectrum Clue', '4-3-2 Bullseye Dial'],
   },
   'wits-and-ventures': {
-    caption: 'Line up everyone’s numeric estimates low-to-high and wager your chips on whoever came closest without going over!',
+    caption: 'Line up everyone’s numeric estimates low-to-high and invest your Angel Tokens & coins on whoever came closest without going over!',
     callouts: ['Estimate Numbers', 'Sort Low to High', '2× to 6× Payouts'],
   },
   'word-bridges': {
-    caption: 'Count 3–2–1 with your partner to converge inward from two outer words until you both reveal the same Keystone!',
-    callouts: ['Two Outer Words', 'Simultaneous 3–2–1', 'Hit the Keystone!'],
+    caption: 'Count 3–2–1 with your partner to converge inward from two outer words until you both reveal the same Bridge Word!',
+    callouts: ['Two Outer Words', 'Simultaneous 3–2–1', 'Match the Bridge!'],
   },
 };
 

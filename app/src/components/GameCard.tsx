@@ -170,8 +170,8 @@ export function GameCard({ game, hasInteractiveModule = true, onSelect }: GameCa
             </p>
           </div>
 
-          {/* Crisp High-Contrast Player & Time Pills */}
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold mb-3">
+          {/* Crisp High-Contrast Player, Time & Difficulty Pills */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold mb-3">
             <span
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-[#FFFDF9]"
               style={{
@@ -180,7 +180,7 @@ export function GameCard({ game, hasInteractiveModule = true, onSelect }: GameCa
               }}
             >
               <Users className="w-3.5 h-3.5 shrink-0" style={{ color: theme.primary }} />
-              <span>{game.players} players</span>
+              <span>{game.players}</span>
             </span>
             <span
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-[#FFFDF9]"
@@ -191,6 +191,27 @@ export function GameCard({ game, hasInteractiveModule = true, onSelect }: GameCa
             >
               <Clock className="w-3.5 h-3.5 shrink-0" style={{ color: theme.secondary }} />
               <span>{game.playTime}</span>
+            </span>
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
+                game.difficulty === 'Easy'
+                  ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                  : game.difficulty === 'Hard'
+                    ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FECDD3]'
+                    : 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  game.difficulty === 'Easy'
+                    ? 'bg-[#059669]'
+                    : game.difficulty === 'Hard'
+                      ? 'bg-[#E11D48]'
+                      : 'bg-[#D97706]'
+                }`}
+                aria-hidden="true"
+              />
+              <span>{game.difficulty}</span>
             </span>
           </div>
 

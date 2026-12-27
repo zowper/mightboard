@@ -39,11 +39,13 @@ function main() {
   const catalogPath = path.join(PROJECT_ROOT, 'docs', 'GAME_CATALOG.json');
   const printDir = path.join(PROJECT_ROOT, 'print');
   const stripArticle = (t) => t.replace(/^(?:a|an|the)\s+/i, '').trim();
-  const games = JSON.parse(fs.readFileSync(catalogPath, 'utf8')).sort(
-    (a, b) =>
-      stripArticle(a.title).localeCompare(stripArticle(b.title), 'en', { sensitivity: 'base' }) ||
-      a.title.localeCompare(b.title, 'en', { sensitivity: 'base' })
-  );
+  const games = JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
+    .sort(
+      (a, b) =>
+        stripArticle(a.title).localeCompare(stripArticle(b.title), 'en', { sensitivity: 'base' }) ||
+        a.title.localeCompare(b.title, 'en', { sensitivity: 'base' })
+    )
+    .map((g, idx) => ({ ...g, number: idx + 1 }));
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mightboard-qr-qa-'));
   let passed = 0;
@@ -69,28 +71,29 @@ function main() {
       failed++;
     }
 
-    // 2. All 20 Card Backs in Melindas_Game_Cards_2Up_Duplex.pdf (even pages 2, 4, ..., 20)
+    // 2. All 33+1 Card Backs in Melindas_Game_Cards_2Up_Duplex.pdf (even pages 2, 4, ..., 34)
     const twoUpPdf = path.join(printDir, 'Melindas_Game_Cards_2Up_Duplex.pdf');
     for (let i = 0; i < games.length; i += 2) {
       const cardA = games[i];
       const cardB = games[i + 1];
-      const backPageNum = i + 2; // Page 2, 4, ..., 20 (Short-Edge Back: B on LEFT, A on RIGHT)
+      const backPageNum = i + 2; // Even pages 2, 4, ..., 34 (Short-Edge Back: B or Bonus #34 on LEFT, A on RIGHT)
       const prefix = path.join(tmpDir, `back_${backPageNum}`);
       execFileSync('pdftoppm', ['-png', '-r', '200', '-f', String(backPageNum), '-l', String(backPageNum), twoUpPdf, prefix]);
       const pngName = fs.readdirSync(tmpDir).find((f) => f.startsWith(`back_${backPageNum}-`));
       const png = readPng(path.join(tmpDir, pngName));
 
-      // Left card (Card B) bottom-right QR region: x in [30%..50%], y in [78%..98%]
-      if (cardB) {
-        const expectedB = getGameDeepLink(cardB.id);
-        const gotB = decodeQrFromRegion(png, png.width * 0.28, png.height * 0.78, png.width * 0.22, png.height * 0.20);
-        if (gotB === expectedB) {
-          console.log(`  ✓ 2-Up p.${String(backPageNum).padStart(2, '0')} LEFT  (#${String(cardB.number).padStart(2, '0')} ${cardB.id.padEnd(28)}) -> ${gotB}`);
-          passed++;
-        } else {
-          console.error(`  ✗ 2-Up p.${backPageNum} LEFT  (#${cardB.number} ${cardB.id}) FAILED: got ${gotB}, expected ${expectedB}`);
-          failed++;
-        }
+      // Left card (Card B, or Bonus Card #34 on odd deck) bottom-right QR region: x in [28%..50%], y in [78%..98%]
+      const expectedLeft = cardB ? getGameDeepLink(cardB.id) : APP_BASE_URL;
+      const leftLabel = cardB
+        ? `#${String(cardB.number).padStart(2, '0')} ${cardB.id.padEnd(28)}`
+        : `#${String(games.length + 1).padStart(2, '0')} ${'party-toolkit (bonus)'.padEnd(28)}`;
+      const gotLeft = decodeQrFromRegion(png, png.width * 0.28, png.height * 0.78, png.width * 0.22, png.height * 0.20);
+      if (gotLeft === expectedLeft) {
+        console.log(`  ✓ 2-Up p.${String(backPageNum).padStart(2, '0')} LEFT  (${leftLabel}) -> ${gotLeft}`);
+        passed++;
+      } else {
+        console.error(`  ✗ 2-Up p.${backPageNum} LEFT  (${leftLabel}) FAILED: got ${gotLeft}, expected ${expectedLeft}`);
+        failed++;
       }
 
       // Right card (Card A) bottom-right QR region: x in [78%..100%], y in [78%..98%]

@@ -11,71 +11,261 @@
     "playTime": "20–35 min",
     "difficulty": "Easy",
     "mode": "Competitive",
-    "categories": ["Word", "Party"],
+    "hasCoopMode": true,
+    "categories": ["Word", "Party", "Co-op"],
     "accentColor": "#2563EB",
     "supplies": {
       "whiteboards": "1 per player",
       "markers": "1 per player",
       "extras": ["Companion app Word Cue deck & scorekeeper"]
     },
-    "cardRules": {
-      "overview": "Fill in the blank on a shared Word Cue without giving any hints. You want to match **exactly one** other player—too popular loses points, and being totally unique scores zero!",
+    "rules": {
+      "oneLiner": "Secretly write one word to fill a shared blank—score big by matching **exactly one** other player.",
       "setup": [
-        "Give every player **1 whiteboard** and **1 colored marker**.",
-        "Open **Blank Slate** in the companion app to draw Word Cue prompts and track scores to 25 points.",
-        "Agree on house-rule leniency for plurals or hyphenated words before Round 1."
+        "Set the table rule on plurals or hyphenated words before Round 1.",
+        "Open the Word Cue deck in the companion app."
+      ],
+      "turnSteps": [
+        {
+          "label": "Draw a Cue",
+          "text": "Reveal one Word Cue phrase (like *SNOW _____*) and read it aloud."
+        },
+        {
+          "label": "Write in Secret",
+          "text": "Write **one word** on your whiteboard to complete the phrase—no hints or peeking."
+        },
+        {
+          "label": "Flip Together",
+          "text": "Once everyone is ready, reveal all whiteboards on 3-2-1 and read every word aloud."
+        },
+        {
+          "label": "Score Matches",
+          "text": "Award points for matching words, erase boards, and deal the next cue."
+        }
+      ],
+      "goldenRules": [
+        "Write one real word only—no single-letter additions (like adding S) and no table talk before reveal.",
+        "Plurals count as different words unless your group agrees to allow them before the game."
+      ],
+      "endTrigger": "A player reaches 25 pts at the end of a round.",
+      "winCondition": "Highest score at **25+ pts** wins (play a 1-round tiebreaker if tied).",
+      "scoringBullets": [
+        "**Exact Pair (2 match):** +3 pts each.",
+        "**Group Match (3+ match):** +1 pt each. **No match:** 0 pts."
+      ],
+      "coopMode": {
+        "name": "Perfect Pairs",
+        "cardSummary": "Score 1 team pt for every exact pair of matching players across 8 rounds; aim for 12+ pairs!",
+        "fullRules": [
+          "Play 8 rounds together and count every exact 2-player match as +1 team pt.",
+          "With an odd player count, one odd player out does not penalize the team—focus on forming clean pairs."
+        ]
+      },
+      "appHandoff": {
+        "cardSummary": "Deals Word Cue cards, tracks scores to 25 pts, and runs an optional reveal timer.",
+        "soloNote": "Pass-the-Phone: place one shared phone in the center to display each Word Cue and tap scores.",
+        "liveTableNote": "Live Table: sync the Word Cue to every player’s phone and log scores automatically."
+      },
+      "workedExample": {
+        "scenario": "Word Cue: SNOW ______",
+        "lines": [
+          {
+            "label": "Alex & Sam",
+            "text": "BALL / BALL",
+            "status": "win",
+            "badge": "Exact Pair +3 pts"
+          },
+          {
+            "label": "Maya, Eli & Jo",
+            "text": "MAN / MAN / MAN",
+            "status": "callout",
+            "badge": "3-Way +1 pt"
+          },
+          {
+            "label": "Chris",
+            "text": "CONE",
+            "status": "neutral",
+            "badge": "Unique 0 pts"
+          }
+        ],
+        "takeaway": "Aim for the sweet spot: obvious enough for one partner, clever enough to avoid the whole crowd."
+      },
+      "reference": {
+        "clueOrAnswerRules": {
+          "allowed": [
+            "Single words that form a compound or two-word phrase",
+            "Common proper nouns if the table agrees"
+          ],
+          "notAllowed": [
+            "Two-word answers or hyphenated phrases",
+            "Single-letter suffixes like adding S or D"
+          ]
+        },
+        "edgeCases": [
+          "Spelling mistakes still count as a match if both players clearly intended the same word.",
+          "At 3 players, a 3-way match still scores +1 pt each."
+        ]
+      },
+      "canonicalTerms": ["Word Cue", "Exact Pair", "whiteboard", "Live Table", "Pass-the-Phone"]
+    },
+    "cardRules": {
+      "overview": "Secretly write one word to fill a shared blank—score big by matching **exactly one** other player.",
+      "setup": [
+        "Set the table rule on plurals or hyphenated words before Round 1.",
+        "Open the Word Cue deck in the companion app."
       ],
       "howToPlay": [
-        "**Reveal a Word Cue** from the app (e.g., *_____ HOUSE* or *BACK _____*) and read it aloud.",
-        "**Secretly write one word** on your whiteboard to complete the phrase—no talking, gesturing, or peeking!",
-        "**Reveal simultaneously** once all boards are down; read every word aloud.",
-        "**Award points** based on exact matches, erase boards, and draw the next Word Cue."
+        "**Draw a Cue:** Reveal one Word Cue phrase (like *SNOW _____*) and read it aloud.",
+        "**Write in Secret:** Write **one word** on your whiteboard to complete the phrase—no hints or peeking.",
+        "**Flip Together:** Once everyone is ready, reveal all whiteboards on 3-2-1 and read every word aloud.",
+        "**Score Matches:** Award points for matching words, erase boards, and deal the next cue."
       ],
       "scoringAndWin": [
-        "**Exact pair (2 players match):** 3 points each. **3+ players match:** 1 point each. **No match:** 0 points.",
-        "First player to reach **25 points** wins! (If tied, play one sudden-death tiebreaker round.)"
+        "Highest score at **25+ pts** wins (play a 1-round tiebreaker if tied).",
+        "**Exact Pair (2 match):** +3 pts each. **Group Match (3+):** +1 pt each. **No match:** 0 pts.",
+        "**Co-op (Perfect Pairs):** Score 1 team pt for every exact pair across 8 rounds; aim for 12+ pairs!"
       ],
-      "appCompanionTip": "Draws fresh Word Cue cards on screen, tracks every player’s score to 25, and includes a quick-reveal round timer."
+      "appCompanionTip": "Deals Word Cue cards, tracks scores to 25 pts, and runs an optional reveal timer."
     }
   },
   {
     "id": "invisible-ink",
     "number": 2,
     "title": "Invisible Ink",
-    "tagline": "Reveal a secret clue letter by letter—call Stop! before the other team catches on",
+    "tagline": "Reveal a clue one letter at a time—yell Freeze! before the other team catches on",
     "source": "pdf",
     "players": "4–8",
     "minPlayers": 4,
     "maxPlayers": 8,
     "playTime": "15–25 min",
-    "difficulty": "Easy",
+    "difficulty": "Medium",
     "mode": "Teams",
-    "categories": ["Word", "Deduction"],
-    "accentColor": "#7C3AED",
+    "hasCoopMode": true,
+    "categories": ["Word", "Deduction", "Co-op"],
+    "accentColor": "#3730A3",
     "supplies": {
-      "whiteboards": "1 central Case Pad + optional Detective note boards",
+      "whiteboards": "1 central Clue Board + optional Detective note boards",
       "markers": "1 color per team",
       "extras": ["Companion app Secret Object & Question decks"]
     },
-    "cardRules": {
-      "overview": "Two rival teams of Detectives race to guess the same secret Object. Each team’s Clue Writer answers hidden questions **one letter at a time**—yell *Stop!* the instant you know their clue so the rival team can’t see the rest!",
+    "rules": {
+      "oneLiner": "Two rival teams race to deduce the same Secret Object as their **Scribe** writes answers one letter at a time—yell **Freeze!** before rivals read too much.",
       "setup": [
-        "Split into **Sun** and **Star** teams (2–4 per team). Each team picks **1 Clue Writer** to sit side-by-side.",
-        "Place **1 central Case Pad whiteboard** in the middle; both Clue Writers view the same **Secret Object** privately in the app.",
-        "Open the **Question Deck** in the app so Detectives can pick 2 secret questions each turn."
+        "Split into **Sun** and **Star** teams; each picks 1 **Scribe** to sit side by side.",
+        "Both Scribes privately view the same **Secret Object** on the phone."
+      ],
+      "boardTemplate": {
+        "title": "Central Clue Board",
+        "steps": [
+          "Split 1 shared whiteboard down the middle: **Sun** (left) and **Star** (right).",
+          "Write each new clue on its own line, one letter at a time.",
+          "Mark a period (`.`) after a finished word so teams know no letters were cut short."
+        ]
+      },
+      "turnSteps": [
+        {
+          "group": "Option A — Ask",
+          "label": "Offer 2 Questions",
+          "text": "Active **Detectives** pick 2 secret Question cards and show them to their Scribe, who answers 1."
+        },
+        {
+          "group": "Option A — Ask",
+          "label": "Write & Freeze!",
+          "text": "Your Scribe writes a 1-word answer **letter by letter**; shout **Freeze!** anytime to stop them."
+        },
+        {
+          "group": "Option B — Guess",
+          "label": "Spell the Object",
+          "text": "Instead of asking, guess the Secret Object letter-by-letter; a wrong letter ends your turn."
+        },
+        {
+          "group": "After Turn 3",
+          "label": "Bonus Letter",
+          "text": "After each team’s 3rd turn, both Scribes add **1 extra letter** to any frozen clue."
+        }
+      ],
+      "goldenRules": [
+        "Never reveal which Question your Scribe answered—rivals see only the letters on the Clue Board!",
+        "Scribes stay completely silent: nod on correct guess letters and add a `.` when a word finishes."
+      ],
+      "winCondition": "First team to spell out the entire **Secret Object** wins!",
+      "scoringBullets": [
+        "Wrong letter on a Guess immediately passes the turn to the rival team.",
+        "Finished clue words get a trailing period (`.`) so both teams know it was not cut off."
+      ],
+      "coopMode": {
+        "name": "Letter Budget",
+        "cardSummary": "Play as 1 team with 1 Scribe—deduce the Secret Object using 15 or fewer total clue letters!",
+        "fullRules": [
+          "Every letter written on the Clue Board counts against the shared 15-letter budget.",
+          "You get 3 total wrong-letter strikes before the mystery goes cold."
+        ]
+      },
+      "appHandoff": {
+        "cardSummary": "Deals the shared Secret Object to both Scribes and manages each team’s private Question hand.",
+        "soloNote": "Pass-the-Phone: hold-to-peek screens keep the Secret Object and chosen Question private.",
+        "liveTableNote": "Live Table: Scribes see the Secret Object on their phones while Detectives manage their hands."
+      },
+      "workedExample": {
+        "scenario": "Secret Object: PENGUIN (Sun Team asks)",
+        "lines": [
+          {
+            "label": "Secret Question",
+            "text": "What color is it mostly?",
+            "status": "callout",
+            "badge": "Hidden from Rivals"
+          },
+          {
+            "label": "Sun Scribe writes",
+            "text": "T U X...",
+            "status": "warning",
+            "badge": "FREEZE!"
+          },
+          {
+            "label": "Sun Detectives",
+            "text": "Know it means TUXEDO — rivals only see T U X!",
+            "status": "win",
+            "badge": "Smart Cut"
+          }
+        ],
+        "takeaway": "Call Freeze! the split second your team recognizes the word so rivals stay in the dark."
+      },
+      "reference": {
+        "clueOrAnswerRules": {
+          "allowed": [
+            "Any single honest word answering the chosen Question",
+            "Adding a period (.) after the final letter of a completed word"
+          ],
+          "notAllowed": [
+            "Speaking, mouthing, or hinting which Question was picked",
+            "Writing the Secret Object itself or a root of it"
+          ]
+        },
+        "edgeCases": [
+          "If a Scribe writes the entire clue before Detectives yell Freeze!, add a `.` at the end.",
+          "Guessing teams may keep spelling letter by letter until they solve it or miss once."
+        ]
+      },
+      "canonicalTerms": ["Scribe", "Detectives", "Clue Board", "Freeze!", "Secret Object", "Live Table", "Pass-the-Phone"]
+    },
+    "cardRules": {
+      "overview": "Two rival teams race to deduce the same Secret Object as their **Scribe** writes answers one letter at a time—yell **Freeze!** before rivals read too much.",
+      "setup": [
+        "Split into **Sun** and **Star** teams; each picks 1 **Scribe** to sit side by side.",
+        "Both Scribes privately view the same **Secret Object** on the phone."
       ],
       "howToPlay": [
-        "**Ask a Question:** Active team’s Detectives secretly pick 2 questions from their hand and show them to their Clue Writer, who discards 1 and answers the other.",
-        "**Write the Clue:** The Clue Writer writes their 1-word answer on the Case Pad **slowly, one letter at a time**.",
-        "**Yell “Stop!”:** At any moment, the team’s Detectives may shout *Stop!* to halt the Clue Writer mid-word (leaving only the letters written so far visible to both teams).",
-        "**Or Guess the Object:** Instead of asking a question, a team may guess the Secret Object letter-by-letter; the Clue Writer nods after each right letter until solved or a wrong letter ends the turn.",
-        "**Bonus Letter:** After each team’s 3rd turn, both teams reveal 1 extra letter on any incomplete clue."
+        "**Offer 2 Questions:** Active **Detectives** pick 2 secret Question cards and show them to their Scribe, who answers 1.",
+        "**Write & Freeze!:** Your Scribe writes a 1-word answer **letter by letter**; shout **Freeze!** anytime to stop them.",
+        "**Spell the Object:** Instead of asking, guess the Secret Object letter-by-letter; a wrong letter ends your turn.",
+        "**Bonus Letter:** After each team’s 3rd turn, both Scribes add **1 extra letter** to any frozen clue."
       ],
       "scoringAndWin": [
-        "The first team to spell out the **Secret Object** completely wins the round!",
-        "If a guess hits a wrong letter, play immediately passes to the rival team."
+        "First team to spell out the entire **Secret Object** wins!",
+        "Wrong letter on a Guess immediately passes the turn to the rival team.",
+        "**Co-op (Letter Budget):** Play as 1 team with 1 Scribe—deduce the Secret Object using 15 or fewer total clue letters!"
       ],
-      "appCompanionTip": "Privately deals the shared Secret Object to both Clue Writers via Privacy Curtain and manages both teams’ secret Question hands."
+      "appCompanionTip": "Deals the shared Secret Object to both Scribes and manages each team’s private Question hand."
     }
   }
 ]

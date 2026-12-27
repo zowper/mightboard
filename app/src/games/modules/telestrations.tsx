@@ -191,7 +191,7 @@ function buildCircleSteps(playerCount: number): RelayStep[] {
             : 'Read the guess, erase it, and sketch THAT phrase.'
           : isLast
             ? 'Write your final guess, then pass LEFT once more to return boards home.'
-            : 'Write what you think the drawing is, then erase the drawing.',
+            : 'Look at the sketch, erase it, then write your guess.',
         passAfter: true,
       });
     }
@@ -210,7 +210,7 @@ function buildCircleSteps(playerCount: number): RelayStep[] {
             : 'Read the guess, erase it, and sketch THAT phrase.'
           : isLast
             ? 'Write your final guess, then pass LEFT once more to return boards home.'
-            : 'Write your guess, then erase the sketch.',
+            : 'Look at the sketch, erase it, then write your guess.',
         passAfter: true,
       });
     }

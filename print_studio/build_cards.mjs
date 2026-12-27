@@ -94,6 +94,7 @@ function loadCatalog(catalogPath) {
           markers: g.supplies?.markers || '1 per player',
           extras: Array.isArray(g.supplies?.extras) ? g.supplies.extras : [],
         },
+        rules: g.rules && typeof g.rules === 'object' ? g.rules : null,
         cardRules: {
           overview: String(cr.overview || ''),
           setup: Array.isArray(cr.setup) ? cr.setup : cr.setup ? [String(cr.setup)] : [],

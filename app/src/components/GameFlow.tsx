@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   Hand,
+  HelpCircle,
   Info,
   Maximize2,
   RefreshCw,
@@ -20,7 +21,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import type { MarkerColorId } from '../types/game';
+import type { MarkerColorId, RulePeekSection } from '../types/game';
 import type { LeaderboardPlayerScore } from '../types/leaderboard';
 import { useLeaderboard } from '../context/LeaderboardContext';
 import { useParty } from '../context/PartyContext';
@@ -162,6 +163,57 @@ export function GameStepBar({
 }
 
 /* -------------------------------------------------------------------------- */
+/*  RulesPeekContext (Contextual mid-play Quick Rules drawer trigger)         */
+/* -------------------------------------------------------------------------- */
+
+type RulesPeekHandler = (section?: RulePeekSection) => void;
+
+const RulesPeekContext = createContext<RulesPeekHandler | null>(null);
+
+export function RulesPeekProvider({
+  onPeekRules,
+  children,
+}: {
+  onPeekRules: RulesPeekHandler;
+  children: React.ReactNode;
+}) {
+  return (
+    <RulesPeekContext.Provider value={onPeekRules}>
+      {children}
+    </RulesPeekContext.Provider>
+  );
+}
+
+export function useRulesPeek(): RulesPeekHandler | null {
+  return useContext(RulesPeekContext);
+}
+
+export function RulePeekChip({
+  section,
+  label = 'Rules?',
+  className = '',
+}: {
+  section?: RulePeekSection;
+  label?: string;
+  className?: string;
+}) {
+  const onPeek = useRulesPeek();
+  if (!onPeek) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() => onPeek(section)}
+      title="Open Quick Rules cheat sheet"
+      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-extrabold border bg-[#FFFDF9] text-[#221D1A] border-[#CEBFA7] hover:bg-[#F5ECDC] transition shrink-0 ${className}`}
+    >
+      <HelpCircle className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--game-primary, #B45309)' }} />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /*  StageCard                                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -176,6 +228,10 @@ export interface StageCardProps {
   accentColor?: string;
   /** Optional compact action aligned to the right of the header */
   headerAction?: React.ReactNode;
+  /** Optional Quick Rules anchor: renders a subtle ? peek button opening QuickRulesSheet here */
+  ruleAnchor?: RulePeekSection;
+  /** Optional custom callback overriding context when clicking the ? rule peek button */
+  onPeekRules?: (section?: RulePeekSection) => void;
   /** Optional footer action area (e.g. primary CTA + secondary action) */
   footer?: React.ReactNode;
   /** Padding density (default: 'normal') */
@@ -190,13 +246,18 @@ export function StageCard({
   eyebrow,
   accentColor,
   headerAction,
+  ruleAnchor,
+  onPeekRules,
   footer,
   padding = 'normal',
   className = '',
   children,
 }: StageCardProps) {
+  const contextPeek = useRulesPeek();
+  const resolvedPeek = onPeekRules ?? contextPeek;
+  const showRulePeek = Boolean(ruleAnchor && resolvedPeek);
   const padClass = padding === 'compact' ? 'p-3 sm:p-4' : 'p-3.5 sm:p-5';
-  const hasHeader = Boolean(title || hint || eyebrow || headerAction);
+  const hasHeader = Boolean(title || hint || eyebrow || headerAction || showRulePeek);
 
   return (
     <section
@@ -239,7 +300,25 @@ export function StageCard({
               )}
               {hint && <p className="text-xs sm:text-sm text-[#5C5249] mt-0.5 leading-snug">{hint}</p>}
             </div>
-            {headerAction && <div className="shrink-0">{headerAction}</div>}
+            {(headerAction || showRulePeek) && (
+              <div className="shrink-0 flex items-center gap-1.5">
+                {showRulePeek && resolvedPeek && (
+                  <button
+                    type="button"
+                    onClick={() => resolvedPeek(ruleAnchor)}
+                    title="Quick Rules cheat sheet"
+                    aria-label="Open Quick Rules cheat sheet"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-xl border bg-[#FFFDF9] text-[#221D1A] border-[#CEBFA7] hover:bg-[#F5ECDC] transition"
+                  >
+                    <HelpCircle
+                      className="w-4 h-4"
+                      style={{ color: 'var(--game-primary, #B45309)' }}
+                    />
+                  </button>
+                )}
+                {headerAction}
+              </div>
+            )}
           </div>
         )}
 

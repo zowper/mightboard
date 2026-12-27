@@ -199,19 +199,20 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
   const [coopMisses, setCoopMisses] = useState<number>(0);
   const [coopSavedToLeaderboard, setCoopSavedToLeaderboard] = useState<boolean>(false);
 
-  const [selectedSetIds, setSelectedSetIds] = useState<string[]>(() =>
-    WORD_BRIDGE_SETS.map((s) => s.id)
-  );
-
-  const filteredPool = useMemo(() => {
-    const active = ALL_WORD_BRIDGE_CARDS.filter((c) => selectedSetIds.includes(c.setId));
-    return active.length >= 18 ? active : ALL_WORD_BRIDGE_CARDS;
-  }, [selectedSetIds]);
-
   const [initialSetup] = useState(() => {
-    const built = buildWordBridgesDeck(ALL_WORD_BRIDGE_CARDS);
-    const pulled = pullWordsFromDeck(built, 0, 14, ALL_WORD_BRIDGE_CARDS);
+    const targetSets = Math.min(
+      WORD_BRIDGE_SETS.length,
+      Math.max(3, players.length >= 5 ? players.length - 1 : players.length >= 2 ? 3 : 4)
+    );
+    const pickedSetIds = shuffleArray(WORD_BRIDGE_SETS)
+      .slice(0, targetSets)
+      .map((s) => s.id);
+    const initialPool = ALL_WORD_BRIDGE_CARDS.filter((c) => pickedSetIds.includes(c.setId));
+    const safePool = initialPool.length >= 18 ? initialPool : ALL_WORD_BRIDGE_CARDS;
+    const built = buildWordBridgesDeck(safePool);
+    const pulled = pullWordsFromDeck(built, 0, 14, safePool);
     return {
+      pickedSetIds,
       deck: pulled.nextDeck,
       cursor: pulled.nextCursor,
       wordA: pulled.cards[0] ?? null,
@@ -220,6 +221,13 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
       handB: pulled.cards.slice(8, 14),
     };
   });
+
+  const [selectedSetIds, setSelectedSetIds] = useState<string[]>(initialSetup.pickedSetIds);
+
+  const filteredPool = useMemo(() => {
+    const active = ALL_WORD_BRIDGE_CARDS.filter((c) => selectedSetIds.includes(c.setId));
+    return active.length >= 18 ? active : ALL_WORD_BRIDGE_CARDS;
+  }, [selectedSetIds]);
 
   const [deck, setDeck] = useState<DeckEntry[]>(initialSetup.deck);
   const [deckIndex, setDeckIndex] = useState<number>(initialSetup.cursor);

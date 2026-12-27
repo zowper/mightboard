@@ -44,14 +44,14 @@
 
 ---
 
-## Why These 7 Bonus Games Were Chosen
+## How This 33-Game Collection Came Together
 
-The 11 rulebook PDFs plus the 2 requested games (*Back to Back* and *A Fake Artist Goes to New York*) already create an extraordinary foundation of word-association and cooperative deduction games. To make Melinda's 20-game box feel like a **complete, zero-redundancy party library** that maximizes **12 whiteboards + colored markers + the companion app**, the 7 curated bonus games deliberately fill every remaining party genre:
+The 11 official rulebook PDFs plus the 3 requested favorites (*Back to Back*, *Cranium*, and *A Fake Artist Goes to New York*) already create an extraordinary foundation of word-association and cooperative deduction games. To make this **33-game Mightboard party library** feel like a **complete, zero-redundancy box** that maximizes **12 dry-erase whiteboards + colored markers + the companion app**, 19 curated party & expansion games fill every remaining genre—from the 7 original bonus highlights below to 12 more classic hits (*Boggle*, *Cartographers*, *Catch Phrase*, *Codenames*, *Drawful*, *Fishbowl*, *Minute to Win It*, *Prove It!*, *Qwixx*, *Railroad Ink*, *Taboo*, and *Taskmaster*):
 
 1. **Telestrations (#29 — Drawing Comedy):** Unbeatable crowd-pleaser for 4–12 players. Unlike *Pictionary* (speed team competition) or *Fake Artist* (hidden role), *Telestrations* delivers pure visual-telephone hilarity using every whiteboard simultaneously—with the companion app saving every original prompt for the big reveal.
 2. **Wits & Ventures (#32 — Trivia + Smart Investing):** The collection's 13 core games had zero numerical trivia-investing games. Every player writes an estimate on their whiteboard and physically lines the whiteboards across the table from smallest to largest to create a live multiplier Market Board powered by the companion app!
 3. **MonsDRAWsity (#20 — Memory Drawing Showcase for Colored Markers):** Specifically rewards Melinda's **colored markers**! One Witness memorizes a goofy, colorful multi-trait SVG cartoon creature in the app for 20 seconds and describes it while up to 11 Sketch Artists draw it in full color.
-4. **Balderdash (#02 — Creative Writing & Bluffing):** Fills the pure creative-bluffing niche with authentic obscure words, acronyms, bizarre laws, and oddball movies. The companion app collects bluffs via Pass-and-Play and shuffles the truth in seamlessly—eliminating handwriting giveaways!
+4. **Balderdash (#02 — Creative Writing & Bluffing):** Fills the pure creative-bluffing niche with authentic obscure words, acronyms, bizarre laws, and oddball movies. The companion app collects bluffs via Pass-the-Phone or Live Table and shuffles the truth in seamlessly—eliminating handwriting giveaways!
 5. **The Chameleon (#07 — Word-Grid Social Deduction):** The natural twin to *A Fake Artist Goes to New York*—giving groups a fast, tense hidden-role game for nights when they want witty one-word bluffing instead of drawing. The app replaces both the 4×4 Topic Cards and the dice/code-card matrix cleanly.
 6. **Say Anything (#25 — Personal, Warm, Family-Friendly Opinion Picking):** Brings heartfelt laughter and inside jokes to holiday gatherings. Everyone displays their whiteboard answer in the center and places 2 Star Tokens on whichever answer they think the Judge secretly locked into the app's Select-O-Matic.
 7. **Decrypto (#11 — Brainy Team Code-Breaking):** Adds a deep, replayable team-strategy pillar for game-night enthusiasts. Teams use shared whiteboards as 4-column espionage dossiers to transmit clues while intercepting rival codes.
@@ -81,9 +81,11 @@ Every scoring number, timer, hand size, grid tier, and special token in `GAME_CA
 ### 3. Built-In Cooperative Variants (18 of 33 Games Playable Co-op!)
 In addition to the 5 native cooperative games (*Cross Clues*, *Just One*, *Master Word*, *Top Ten*, *Back to Back*) and *Wavelength*'s official 7-card Co-op Mode, 12 Competitive/Team games (*Blank Slate*, *Codenames*, *Herd Mentality*, *Invisible Ink*, *Minute to Win It*, *MonsDRAWsity*, *Pictionary*, *Say Anything*, *Scattergories*, *Telestrations*, *Wits & Ventures*, and *Word Bridges*) include live-synced **Co-op Mode toggles** right inside the companion app and printed rule cards:
 - **Blank Slate — Perfect Pairs:** 8 rounds (or 6/10); score +1 per exact pair + 2 bonus pts for spotless rounds with 0 solo players and 0 pileups.
+- **Codenames — Co-op Mode (2–6 Players):** Work as one united team to uncover all 9 green target words in 6 turns without hitting either Trapdoor.
 - **Herd Mentality — Protect the Herd:** Survive 10 rounds with fewer than 3 Pink Cows (Unanimous +2, Clean Majority +1, Lone Straggler +1 Pink Cow).
 - **Word Bridges — Shared Bridge:** Pool every pair's Bridge Match tokens into one shared group score before the 3rd Golden Keystone; *Double Span* becomes a 3rd-player Co-op Assist.
-- **Invisible Ink — Letter-Budget Mystery:** Unite as one Detective Club on a single pad with a shared 28/24/20-letter budget so calling *"Freeze!"* early preserves precious ink.
+- **Invisible Ink — Letter-Budget Mystery:** Unite as one Detective Club on a single Clue Board with a shared 28/24/20-letter budget so calling *"Freeze!"* early preserves precious ink.
+- **Minute to Win It — Co-op 10-Stunt Ladder:** Send 1 teammate per Blueprint—succeed to climb from Rung 1 to Rung 10, or fail and lose 1 of your 3 shared Lives.
 - **Pictionary — Beat the Clock:** Rotate Sketchers on one team in a 10-Round Relay (60s turns, goal 8+) or 5/10-Min Speed Blitz (goal 15+).
 - **Scattergories — Zero-Duplicate Sweep:** Think differently—duplicates cancel! Track Clean Unique categories (aiming for 12/12 sweeps) and Unique Team Answers across 3 rounds.
 - **Telestrations — Keep the Signal Alive:** Grade each revealed chain (Full-Circle Match +2, Close Signal +1, Lost 0) and chase 100% Signal Integrity across 3 rounds.

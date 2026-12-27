@@ -946,7 +946,9 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
               {bluffs.length > 0 && (
                 <div className="space-y-1.5">
                   {bluffs.map((b) => {
-                    const hideOther = !hostIsDasher && sync.me && b.authorId !== sync.me.id;
+                    const hideBluffText =
+                      !sync.isLiveRoom ||
+                      (!hostIsDasher && Boolean(sync.me) && b.authorId !== sync.me?.id);
                     return (
                       <div
                         key={b.id}
@@ -955,7 +957,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                         <div className="min-w-0 truncate">
                           <span className="font-bold text-[#1F2430]">{b.authorName}:</span>{' '}
                           <span className="text-[#525B6E]">
-                            {hideOther ? '✓ Bluff locked' : b.text}
+                            {hideBluffText ? 'Submitted ✓' : b.text}
                           </span>
                         </div>
                         <button
