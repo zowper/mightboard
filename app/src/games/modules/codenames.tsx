@@ -7,7 +7,6 @@ import {
   EyeOff,
   Flag,
   KeyRound,
-  Radio,
   RotateCcw,
   Send,
   Shield,
@@ -20,6 +19,8 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
+  GuestSyncCard,
   OptionsDisclosure,
   PassPhoneCard,
   PrimaryButton,
@@ -132,7 +133,7 @@ const ROLE_KEY_STYLE: Record<
   blue: { bg: '#1D4ED8', border: '#1E40AF', text: '#FFFFFF', label: 'Blue' },
   emerald: { bg: '#047857', border: '#065F46', text: '#FFFFFF', label: 'Target' },
   neutral: { bg: '#E7DFD1', border: '#C9BFA9', text: '#4B5563', label: 'Neutral' },
-  trapdoor: { bg: '#1F2430', border: '#111827', text: '#FFFFFF', label: 'Trapdoor' },
+  trapdoor: { bg: '#1F2430', border: '#111827', text: '#FFFFFF', label: 'Trapdoor (Instant Loss)' },
 };
 
 const CodenamesModule: React.FC<GameCompanionProps> = ({
@@ -429,7 +430,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
           <span className="w-2 h-2 rounded-sm bg-[#E7DFD1] border border-[#C9BFA9]" /> Neutral
         </span>
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F3F4F6] text-[#1F2430] border border-[#D1D5DB]">
-          <span className="w-2 h-2 rounded-sm bg-[#1F2430]" /> Trapdoor
+          <span className="w-2 h-2 rounded-sm bg-[#1F2430]" /> Trapdoor (Instant Loss)
         </span>
       </div>
     </div>
@@ -477,7 +478,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
 
     const tilePad = fullscreen
       ? 'min-h-[60px] sm:min-h-[96px] md:min-h-[108px] px-1 py-1.5 sm:px-2 sm:py-2'
-      : 'min-h-[54px] sm:min-h-[76px] px-0.5 py-1 sm:px-1.5 sm:py-2';
+      : 'min-h-[48px] sm:min-h-[76px] px-0.5 py-1 sm:px-1.5 sm:py-2';
 
     const gridContent = (
       <div className={`grid grid-cols-5 ${fullscreen ? 'gap-1.5 sm:gap-2.5' : 'gap-1 sm:gap-2'}`}>
@@ -577,7 +578,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
     }
 
     return (
-      <div className="cardstock-card rounded-2xl p-2 sm:p-4 space-y-2">
+      <div className="cardstock-card rounded-2xl p-2 sm:p-3.5 space-y-1.5">
         <div className="flex items-center justify-between gap-2 px-0.5">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
             5×5 Word Grid
@@ -619,17 +620,17 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
     const headline =
       curMode === 'teams'
         ? isTrapdoorLoss
-          ? `Trapdoor! ${isRedWin ? 'Red' : 'Blue'} Team Wins!`
+          ? `Trapdoor (Instant Loss)! ${isRedWin ? 'Red' : 'Blue'} Team Wins!`
           : `${isRedWin ? 'Red' : 'Blue'} Team Wins!`
         : isCoopWin
           ? 'All 9 Targets Found!'
           : isTrapdoorLoss
-            ? 'Trapdoor Opened — Mission Failed'
+            ? 'Trapdoor (Instant Loss) — Mission Failed'
             : 'Out of Turns!';
 
     return (
       <RoundEndCard
-        eyebrow={isTrapdoorLoss ? 'Trapdoor Triggered' : 'Board Complete'}
+        eyebrow={isTrapdoorLoss ? 'Trapdoor (Instant Loss)' : 'Board Complete'}
         title={headline}
         tone={isRedWin ? 'coral' : isBlueWin ? 'cobalt' : isCoopWin ? 'emerald' : 'neutral'}
         icon={isTrapdoorLoss ? <DoorOpen className="w-5 h-5" /> : <Trophy className="w-5 h-5" />}
@@ -640,8 +641,9 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
                 onClick: () => startNewBoard(mode),
                 icon: <Shuffle className="w-4 h-4" />,
               }
-            : { label: 'Waiting for Host…', onClick: () => {}, disabled: true }
+            : undefined
         }
+        waitingMessage={!showHostControls ? 'Waiting for Host to deal a fresh grid…' : undefined}
       >
         {showHostControls && players.length > 0 && curOutcome.winner !== 'none' && (
           <div className="space-y-2">
@@ -724,17 +726,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
     const priv = sync.myPrivate;
 
     if (!pub) {
-      return (
-        <StageCard accentColor={game.accentColor}>
-          <div className="py-6 text-center space-y-2">
-            <Radio className="w-7 h-7 text-[#1D4ED8] mx-auto animate-pulse" />
-            <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
-              Syncing Codenames Grid…
-            </h3>
-            <p className="text-xs text-[#525B6E]">Room {sync.roomCode}</p>
-          </div>
-        </StageCard>
-      );
+      return <GuestSyncCard title="Syncing Codenames Grid…" />;
     }
 
     const amSpymaster = Boolean(priv?.isSpymaster && priv.keycard);
@@ -831,6 +823,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
         {amSpymaster && priv?.keycard ? (
           <StageCard
             eyebrow="Private Spymaster Keycard"
+            hint="Spymaster gives 1-word clues."
             accentColor="#6D28D9"
             headerAction={
               <div className="flex items-center gap-1.5">
@@ -946,7 +939,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* Compact Score Strip + Pass Turn */}
       <CompactScoreStrip
         items={
@@ -1051,29 +1044,26 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
         )}
 
         <div className="flex flex-wrap gap-2">
-          <SecondaryButton
-            size="sm"
+          <ConfirmButton
+            label="New 5×5 Grid"
+            confirmLabel="Confirm New Grid?"
             icon={<Shuffle className="w-3.5 h-3.5" />}
-            onClick={() => startNewBoard(mode)}
-          >
-            New 5×5 Grid
-          </SecondaryButton>
+            onConfirm={() => startNewBoard(mode)}
+          />
 
           {revealed.some(Boolean) && !outcome && (
-            <SecondaryButton
-              size="sm"
-              variant="danger"
+            <ConfirmButton
+              label="Reset Reveals"
+              confirmLabel="Confirm Reset?"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={() => {
+              onConfirm={() => {
                 setRevealed(Array<boolean>(25).fill(false));
                 setActiveTeam(mode === 'teams' ? board.startingTeam : 'coop');
                 setCoopTurnsLeft(6);
                 setClues([]);
                 playClick(soundEnabled);
               }}
-            >
-              Reset Reveals
-            </SecondaryButton>
+            />
           )}
         </div>
       </OptionsDisclosure>
@@ -1101,6 +1091,7 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
         hostIsSpymaster ? (
           <StageCard
             eyebrow="Your Spymaster Keycard"
+            hint="Spymaster gives 1-word clues."
             accentColor="#6D28D9"
             headerAction={
               <div className="flex items-center gap-1.5">
@@ -1147,10 +1138,10 @@ const CodenamesModule: React.FC<GameCompanionProps> = ({
           title="Spymaster Keycard"
           hint={
             mode === 'teams'
-              ? `${board.startingTeam === 'red' ? 'Red' : 'Blue'} starts (9 words). Hold to peek.`
-              : 'Co-op · 9 Emerald Targets. Hold to peek.'
+              ? `Spymaster gives 1-word clues · ${board.startingTeam === 'red' ? 'Red' : 'Blue'} starts (9).`
+              : 'Spymaster gives 1-word clues · 9 Targets.'
           }
-          revealLabel="Spymaster Keycard (Hold to Peek)"
+          revealLabel="Hold to Peek Keycard"
         >
           {renderMiniKeycard(board.roles, revealed, mode)}
         </PassPhoneCard>

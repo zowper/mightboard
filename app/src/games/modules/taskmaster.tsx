@@ -27,6 +27,7 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
   OptionsDisclosure,
   PrimaryButton,
@@ -1073,11 +1074,12 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
                     icon: <Sparkles className="w-4 h-4" />,
                     tone: 'coral',
                   }
-                : {
-                    label: 'Waiting for Taskmaster',
-                    onClick: () => {},
-                    disabled: true,
-                  }
+                : undefined
+            }
+            waitingMessage={
+              !amTaskmaster
+                ? `Waiting for ${pub.taskmasterName} to start Episode ${pub.episodeNumber + 1}…`
+                : undefined
             }
           />
         )}
@@ -1671,14 +1673,12 @@ const TaskmasterModule: React.FC<GameCompanionProps> = ({
           >
             Draw Live Final
           </SecondaryButton>
-          <SecondaryButton
-            size="sm"
-            variant="danger"
-            onClick={handleStartNewEpisode}
+          <ConfirmButton
+            label="New Episode"
+            confirmLabel="Confirm New Episode?"
+            onConfirm={handleStartNewEpisode}
             icon={<RotateCcw className="w-3.5 h-3.5" />}
-          >
-            New Episode
-          </SecondaryButton>
+          />
         </div>
       </OptionsDisclosure>
     </div>

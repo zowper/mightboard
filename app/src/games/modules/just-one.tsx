@@ -20,6 +20,7 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
   InlineTip,
   OptionsDisclosure,
@@ -621,14 +622,12 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
                 Undo
               </SecondaryButton>
             )}
-            <SecondaryButton
-              size="sm"
-              variant="danger"
+            <ConfirmButton
+              label="New 13-Card Deck"
+              confirmLabel="Confirm New Deck?"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={startFreshDeck}
-            >
-              New 13-Card Deck
-            </SecondaryButton>
+              onConfirm={startFreshDeck}
+            />
           </div>
 
           <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-2.5 text-[11px] text-[#1F2430] space-y-1">
@@ -649,13 +648,17 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
           title={rank.title}
           detail={rank.subtitle}
           tone={viewScore >= 9 ? 'emerald' : 'amber'}
+          hideHallOfFame
           icon={<Award className="w-5 h-5" />}
-          primaryAction={{
-            label: 'Deal Fresh 13-Card Deck',
-            onClick: startFreshDeck,
-            icon: <Sparkles className="w-4 h-4" />,
-            disabled: sync.isGuest,
-          }}
+          primaryAction={
+            !sync.isGuest
+              ? {
+                  label: 'Deal Fresh 13-Card Deck',
+                  onClick: startFreshDeck,
+                  icon: <Sparkles className="w-4 h-4" />,
+                }
+              : undefined
+          }
           secondaryAction={
             !sync.isGuest
               ? {
@@ -665,6 +668,9 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
                   disabled: savedToLeaderboard,
                 }
               : undefined
+          }
+          waitingMessage={
+            sync.isGuest ? 'Waiting for Host to deal a fresh 13-card deck…' : undefined
           }
         />
       ) : (
@@ -685,8 +691,8 @@ const JustOneCompanion: React.FC<GameCompanionProps> = ({
               }
               hint={
                 amLiveGuesser
-                  ? 'Locks your hidden Mystery Word for clue-givers.'
-                  : 'Guesser looks away while clue-givers reveal the chosen word.'
+                  ? 'Locks your hidden Mystery Word while Clue-Givers write 1 secret word on their whiteboard.'
+                  : 'Clue-Givers write 1 secret word on their whiteboard — duplicate clues cancel.'
               }
               accentColor={game.accentColor}
             >

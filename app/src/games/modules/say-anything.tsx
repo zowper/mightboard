@@ -20,6 +20,7 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
   OptionsDisclosure,
   PassPhoneCard,
@@ -1174,6 +1175,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
               {vibeMeta.label}
             </span>
           }
+          hint="Everyone writes an answer on their whiteboard before the Judge locks a pick."
           accentColor={game.accentColor}
           headerAction={
             <SecondaryButton
@@ -1554,7 +1556,7 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
               ) : (
                 <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-2 text-xs font-bold text-[#065F46] flex items-center gap-1.5">
                   <Check className="w-4 h-4" />
-                  Round {round} points added to Scorekeeper!
+                  Round {round} points added to Scoreboard!
                 </div>
               )}
             </div>
@@ -1723,14 +1725,12 @@ const SayAnythingModule: React.FC<GameCompanionProps> = ({
             Shuffle Deck
           </SecondaryButton>
           {isCoop && (
-            <SecondaryButton
-              size="sm"
-              variant="danger"
+            <ConfirmButton
+              label="New Co-op"
+              confirmLabel="Confirm Reset?"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={() => resetFullCoopOrMode('coop')}
-            >
-              New Co-op
-            </SecondaryButton>
+              onConfirm={() => resetFullCoopOrMode('coop')}
+            />
           )}
         </div>
       </OptionsDisclosure>

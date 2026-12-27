@@ -26,12 +26,15 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   OptionsDisclosure,
   PassPhoneCard,
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
@@ -1888,18 +1891,10 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Table · Room {sync.roomCode}
-          </div>
-          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Connecting to Host&apos;s MonsDRAWsity Doodle Card…
-          </h3>
-          <p className="text-sm text-[#525B6E]">
-            Grab a whiteboard and colored markers! The round will appear right here automatically.
-          </p>
-        </div>
+        <GuestSyncCard
+          title="Connecting to MonsDRAWsity…"
+          message="Grab a whiteboard and colored markers! Waiting for the Host to share the active round."
+        />
       );
     }
 
@@ -2173,11 +2168,30 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   {pub.revealedMonster.species}
                 </p>
               </div>
-              {!isGuestCoop && pub.witnessPickName && (
-                <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
-                  Witness Pick: {pub.witnessPickName}
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                {!isGuestCoop && pub.witnessPickName && (
+                  <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+                    Witness Pick: {pub.witnessPickName}
+                  </span>
+                )}
+                <ShowTableButton
+                  title={pub.revealedMonster.name}
+                  subtitle={pub.revealedMonster.species}
+                  accentColor={game.accentColor}
+                >
+                  <div className="bg-white rounded-3xl p-4 sm:p-6 border-2 border-[#E5DFD3] shadow-md max-w-2xl mx-auto space-y-3 text-center">
+                    <div className="rounded-2xl overflow-hidden border border-[#E5DFD3]">
+                      <MonsterSvg monster={pub.revealedMonster} />
+                    </div>
+                    <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                      {pub.revealedMonster.name}
+                    </div>
+                    <p className="text-sm text-[#525B6E] italic">
+                      &ldquo;{pub.revealedMonster.witnessNote}&rdquo;
+                    </p>
+                  </div>
+                </ShowTableButton>
+              </div>
             </div>
 
             <div className="p-4 sm:p-6 bg-white space-y-4">
@@ -2415,6 +2429,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
           title={coopRank.title}
           detail={coopRank.subtitle}
           tone={coopAccuracyPct >= 65 ? 'emerald' : 'plum'}
+          hideHallOfFame
           primaryAction={{
             label: 'New 5-Monster Challenge',
             onClick: resetCoopChallenge,
@@ -2455,7 +2470,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
           <StageCard
             eyebrow="Zero-Peek Live Table"
             title={`${witnessPlayer?.name} Is the Witness`}
-            hint="Creature stays hidden here so you can sketch too."
+            hint="Witness memorizes the monster for 20s, then describes it."
             accentColor={game.accentColor}
             footer={
               <PrimaryButton
@@ -2492,7 +2507,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                   : `Pass to ${witnessPlayer.name} — Artists Look Away`
                 : 'Pass to Witness — Artists Look Away'
             }
-            hint="Creature auto-hides after 20 seconds."
+            hint="Witness memorizes the monster for 20s, then describes it."
             revealLabel="Start 20s Sighting"
             onReveal={startWitnessSighting}
           >
@@ -2788,9 +2803,28 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                 </h3>
                 <p className="text-xs font-semibold text-[#525B6E]">{currentMonster.species}</p>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white text-[#065F46] border border-[#A7F3D0]">
-                {currentMonster.difficulty}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white text-[#065F46] border border-[#A7F3D0]">
+                  {currentMonster.difficulty}
+                </span>
+                <ShowTableButton
+                  title={currentMonster.name}
+                  subtitle={currentMonster.species}
+                  accentColor={game.accentColor}
+                >
+                  <div className="bg-white rounded-3xl p-4 sm:p-6 border-2 border-[#E5DFD3] shadow-md max-w-2xl mx-auto space-y-3 text-center">
+                    <div className="rounded-2xl overflow-hidden border border-[#E5DFD3]">
+                      <MonsterSvg monster={currentMonster} />
+                    </div>
+                    <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                      {currentMonster.name}
+                    </div>
+                    <p className="text-sm text-[#525B6E] italic">
+                      &ldquo;{currentMonster.witnessNote}&rdquo;
+                    </p>
+                  </div>
+                </ShowTableButton>
+              </div>
             </div>
 
             <div className="p-3.5 sm:p-5 bg-white space-y-3">
@@ -3054,7 +3088,7 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
                     ) : (
                       <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-2 text-xs font-bold text-[#065F46] flex items-center gap-1.5">
                         <Check className="w-4 h-4" />
-                        Points added to Scorekeeper!
+                        Points added to Scoreboard!
                       </div>
                     )}
                   </>
@@ -3210,14 +3244,12 @@ const MonsDRAWsityModule: React.FC<GameCompanionProps> = ({
             Shuffle
           </SecondaryButton>
           {playMode === 'coop' && (
-            <SecondaryButton
-              size="sm"
-              variant="danger"
+            <ConfirmButton
+              label="Reset Run"
+              confirmLabel="Confirm Reset?"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={resetCoopChallenge}
-            >
-              Reset Run
-            </SecondaryButton>
+              onConfirm={resetCoopChallenge}
+            />
           )}
         </div>
       </OptionsDisclosure>

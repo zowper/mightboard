@@ -16,10 +16,12 @@ import type { GameCompanionProps } from '../../types/game';
 import {
   ChoicePills,
   CompactScoreStrip,
+  ConfirmButton,
   OptionsDisclosure,
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { useLeaderboard } from '../../context/LeaderboardContext';
@@ -690,7 +692,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
           }
           right={
             <span className="text-xs font-extrabold text-[#92400E] tabular-nums">
-              🏛️ {pub.keystonesDrawn}/3
+              Keystones {pub.keystonesDrawn}/3
             </span>
           }
         />
@@ -701,11 +703,52 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
             title={pubCoopRank.title}
             detail={pubCoopRank.subtitle}
             tone="plum"
-            primaryAction={{ label: 'Waiting for Host', onClick: () => {}, disabled: true }}
+            hideHallOfFame
+            waitingMessage="Waiting for Host to start a new Co-op Bridge…"
           />
         )}
 
-        <StageCard accentColor="#6D28D9" padding="compact">
+        <StageCard
+          accentColor="#6D28D9"
+          padding="compact"
+          hint="Both partners write 1 connecting word on their whiteboards — 3 Keystones end the game."
+          headerAction={
+            <ShowTableButton
+              title={`Word Bridges · Try ${pub.attempt}/3`}
+              subtitle={`${pub.partnerAName} & ${pub.partnerBName}`}
+              accentColor="#6D28D9"
+            >
+              <div className="bg-white rounded-3xl border border-[#E5DFD3] shadow-md p-5 sm:p-8 space-y-5">
+                <div className="text-center">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#6D28D9]">
+                    Round {pub.round} · Try {pub.attempt}/3 ({ATTEMPT_RANGE_LABEL[pub.attempt]})
+                  </p>
+                  <p className="text-xs text-[#525B6E] mt-0.5">
+                    Write 1 connecting word on your whiteboards!
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="whiteboard-frame rounded-2xl p-6 text-center">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                      {pub.partnerAName}
+                    </div>
+                    <div className="py-5 font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] leading-tight break-words">
+                      {pub.wordA ? pub.wordA.word : '—'}
+                    </div>
+                  </div>
+                  <div className="whiteboard-frame rounded-2xl p-6 text-center">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#1E40AF]">
+                      {pub.partnerBName}
+                    </div>
+                    <div className="py-5 font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] leading-tight break-words">
+                      {pub.wordB ? pub.wordB.word : '—'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ShowTableButton>
+          }
+        >
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
               <div className="whiteboard-frame rounded-xl p-3 sm:p-4 text-center">
@@ -783,7 +826,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
         }
         right={
           <span className="text-xs font-extrabold text-[#92400E] tabular-nums">
-            🏛️ {keystonesDrawn}/3
+            Keystones {keystonesDrawn}/3
           </span>
         }
       />
@@ -791,6 +834,7 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
       {/* Co-op Bridge Complete Banner (3rd Keystone) */}
       {playMode === 'coop' && keystonesDrawn >= 3 && (
         <RoundEndCard
+          hideHallOfFame
           eyebrow={`3rd Keystone · ${coopScore} Pts (${coopAvgPerTurn.toFixed(1)}/turn)`}
           title={coopRank.title}
           detail={coopRank.subtitle}
@@ -836,9 +880,59 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
       )}
 
       {/* HERO INSTANT-START 2-WORD STAGE */}
-      <StageCard accentColor="#6D28D9" padding="compact">
+      <StageCard
+        accentColor="#6D28D9"
+        padding="compact"
+        hint="Both partners write 1 connecting word on their whiteboards — 3 Keystones end the game."
+        headerAction={
+          <ShowTableButton
+            title={`Word Bridges · Try ${attempt}/3`}
+            subtitle={`${partnerAName} & ${partnerBName}`}
+            accentColor="#6D28D9"
+          >
+            <div className="bg-white rounded-3xl border border-[#E5DFD3] shadow-md p-5 sm:p-8 space-y-5">
+              <div className="text-center">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#6D28D9]">
+                  Round {round} · Try {attempt}/3 ({ATTEMPT_RANGE_LABEL[attempt]})
+                </p>
+                <p className="text-xs text-[#525B6E] mt-0.5">
+                  Write 1 connecting word on your whiteboards!
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="whiteboard-frame rounded-2xl p-6 text-center">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#5B21B6]">
+                    {partnerAName}
+                  </div>
+                  <div className="py-5 font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] leading-tight break-words">
+                    {wordA ? wordA.word : 'Pick Hand'}
+                  </div>
+                  {wordA && (
+                    <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#F5F3FF] text-[#5B21B6] border border-[#DDD6FE]">
+                      {wordA.setName}
+                    </span>
+                  )}
+                </div>
+                <div className="whiteboard-frame rounded-2xl p-6 text-center">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#1E40AF]">
+                    {partnerBName}
+                  </div>
+                  <div className="py-5 font-display text-4xl sm:text-5xl font-extrabold text-[#1F2430] leading-tight break-words">
+                    {wordB ? wordB.word : 'Pick Hand'}
+                  </div>
+                  {wordB && (
+                    <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
+                      {wordB.setName}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </ShowTableButton>
+        }
+      >
         <div className="space-y-3">
-          {/* Two Giant Word Tiles with Compact Corner Swap Icons */}
+          {/* Two Giant Word Tiles with Accessible 32px+ Corner Swap Buttons */}
           <div className="grid grid-cols-2 gap-2.5 items-stretch">
             <div className="whiteboard-frame rounded-xl p-3 sm:p-4 flex flex-col justify-between text-center relative">
               <div className="flex items-center justify-between gap-1">
@@ -848,11 +942,11 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                 <button
                   type="button"
                   onClick={() => swapSingleWord('A')}
-                  className="p-1 rounded-lg bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3] hover:bg-[#F5EFE6] hover:text-[#1F2430]"
+                  className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-lg bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3] hover:bg-[#F5EFE6] hover:text-[#1F2430] shrink-0"
                   aria-label="Swap left word"
                   title="Swap word"
                 >
-                  <RefreshCw className="w-3 h-3" />
+                  <RefreshCw className="w-3.5 h-3.5" />
                 </button>
               </div>
               <div className="py-4 sm:py-5 font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] tracking-tight leading-tight break-words">
@@ -873,11 +967,11 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
                 <button
                   type="button"
                   onClick={() => swapSingleWord('B')}
-                  className="p-1 rounded-lg bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3] hover:bg-[#F5EFE6] hover:text-[#1F2430]"
+                  className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-lg bg-[#FAF7F2] text-[#525B6E] border border-[#E5DFD3] hover:bg-[#F5EFE6] hover:text-[#1F2430] shrink-0"
                   aria-label="Swap right word"
                   title="Swap word"
                 >
-                  <RefreshCw className="w-3 h-3" />
+                  <RefreshCw className="w-3.5 h-3.5" />
                 </button>
               </div>
               <div className="py-4 sm:py-5 font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] tracking-tight leading-tight break-words">
@@ -1155,14 +1249,12 @@ const WordBridgesCompanion: React.FC<GameCompanionProps> = ({
           <SecondaryButton size="sm" onClick={dealNewPair} icon={<RefreshCw className="w-3.5 h-3.5" />}>
             Deal Next Pair
           </SecondaryButton>
-          <SecondaryButton
-            size="sm"
-            variant="danger"
-            onClick={() => (playMode === 'coop' ? resetCoopBridge() : reshuffleFilteredDeck())}
+          <ConfirmButton
+            label={playMode === 'coop' ? 'New Co-op Run' : 'New Deck'}
+            confirmLabel="Confirm Reset?"
+            onConfirm={() => (playMode === 'coop' ? resetCoopBridge() : reshuffleFilteredDeck())}
             icon={<Shuffle className="w-3.5 h-3.5" />}
-          >
-            {playMode === 'coop' ? 'New Co-op Run' : 'New Deck'}
-          </SecondaryButton>
+          />
         </div>
       </OptionsDisclosure>
 

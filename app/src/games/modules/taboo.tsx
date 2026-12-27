@@ -20,6 +20,7 @@ import type { GameCompanionProps } from '../../types/game';
 import {
   ChoicePills,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
   OptionsDisclosure,
   PrimaryButton,
@@ -931,6 +932,7 @@ const TabooModule: React.FC<GameCompanionProps> = ({
           eyebrow={`Time's Up · Turn ${turnNumber}`}
           title={`${activeTeamName} +${turnLog.filter((l) => l.outcome === 'got-it').length} · ${rivalTeamName} +${turnLog.filter((l) => l.outcome !== 'got-it').length}`}
           tone="amber"
+          hideHallOfFame
           primaryAction={{
             label: `Next Turn: ${rivalTeamName}`,
             onClick: prepareNextTurn,
@@ -1144,14 +1146,12 @@ const TabooModule: React.FC<GameCompanionProps> = ({
             >
               Shuffle Deck
             </SecondaryButton>
-            <SecondaryButton
-              size="sm"
-              variant="danger"
-              onClick={resetMatch}
+            <ConfirmButton
+              label="Reset Match"
+              confirmLabel="Confirm Reset?"
+              onConfirm={resetMatch}
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-            >
-              Reset Match
-            </SecondaryButton>
+            />
           </div>
         </OptionsDisclosure>
       )}

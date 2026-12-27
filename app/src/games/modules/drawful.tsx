@@ -10,7 +10,6 @@ import {
   Pause,
   Play,
   Plus,
-  Radio,
   RotateCcw,
   Send,
   Shuffle,
@@ -24,7 +23,9 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   OptionsDisclosure,
   PassPhoneCard,
   PrimaryButton,
@@ -681,14 +682,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
     const myId = sync.me?.id ?? '';
 
     if (!pub) {
-      return (
-        <StageCard title="Connecting to Drawful…" padding="normal">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#9F1239]">
-            <Radio className="w-4 h-4 animate-pulse" />
-            Room {sync.roomCode}
-          </div>
-        </StageCard>
-      );
+      return <GuestSyncCard title="Syncing Drawful…" />;
     }
 
     const amArtist = Boolean(myId && pub.artistId === myId);
@@ -1075,13 +1069,12 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
         )}
 
         <div className="pt-1 flex flex-wrap gap-2">
-          <SecondaryButton
-            size="sm"
+          <ConfirmButton
+            label="Re-Deal Fresh Prompts"
+            confirmLabel="Confirm Re-Deal?"
             icon={<Shuffle className="w-3.5 h-3.5" />}
-            onClick={() => dealFreshPrompts(false)}
-          >
-            Re-Deal Fresh Prompts
-          </SecondaryButton>
+            onConfirm={() => dealFreshPrompts(false)}
+          />
         </div>
       </OptionsDisclosure>
 
@@ -1615,6 +1608,7 @@ const DrawfulModule: React.FC<GameCompanionProps> = ({
             detail="Points automatically added to standings (+1000 Truth · +500 Artist/Fooled)."
             tone="emerald"
             icon={<Sparkles className="w-5 h-5" />}
+            hideHallOfFame={!allArtistsDone}
             primaryAction={{
               label: allArtistsDone
                 ? `Deal Fresh Prompts (Round ${round + 1})`

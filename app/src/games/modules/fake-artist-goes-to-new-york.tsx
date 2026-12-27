@@ -8,7 +8,6 @@ import {
   Palette,
   PenTool,
   Plus,
-  Radio,
   RefreshCw,
   ShieldAlert,
   Sparkles,
@@ -21,7 +20,9 @@ import type { GameCompanionProps, MarkerColorId } from '../../types/game';
 import {
   ChoicePills,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   OptionsDisclosure,
   PassPhoneCard,
   PrimaryButton,
@@ -470,7 +471,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
         'fake',
         `Tie Vote — ${fakePlayer?.name ?? 'Fake Artist'} Escapes!`,
         `A tie spares the Fake Artist. ${fakePlayer?.name ?? 'Fake Artist'}${
-          currentQm ? ` & QM ${currentQm.name}` : ''
+          currentQm ? ` & Host ${currentQm.name}` : ''
         } score +2.`
       );
       return;
@@ -486,7 +487,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
         'fake',
         `Wrong Guess — ${innocent?.name ?? 'Artist'} Was Real!`,
         `${fakePlayer?.name ?? 'Fake Artist'} scores +2${
-          currentQm ? ` alongside QM ${currentQm.name}` : ''
+          currentQm ? ` alongside Host ${currentQm.name}` : ''
         }.`
       );
     }
@@ -499,7 +500,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
         'fake',
         `Heist Complete! ${fakePlayer?.name ?? 'Fake Artist'} Guessed "${activePrompt.word}"`,
         `+2 points to ${fakePlayer?.name ?? 'Fake Artist'}${
-          currentQm ? ` & QM ${currentQm.name}` : ''
+          currentQm ? ` & Host ${currentQm.name}` : ''
         }.`
       );
     } else {
@@ -596,12 +597,10 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
 
   if (sync.isGuest && !ps) {
     return (
-      <StageCard title="Syncing Fake Artist…" padding="normal">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#DC2626]">
-          <Radio className="w-4 h-4 animate-pulse" />
-          Room {sync.roomCode}
-        </div>
-      </StageCard>
+      <GuestSyncCard
+        title="Syncing Fake Artist…"
+        message="Waiting for the Host to share the current round."
+      />
     );
   }
 
@@ -624,7 +623,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
         <CompactScoreStrip
           left="To 5"
           items={viewRoster.map((p) => ({
-            label: viewQmId === p.id ? `${p.name} (QM)` : p.name,
+            label: viewQmId === p.id ? `${p.name} (Host)` : p.name,
             value: `${p.points}/5`,
             dotColor: getMarkerColor(p.colorId).hex,
             tone: p.points >= 5 ? 'coral' : 'neutral',
@@ -677,7 +676,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
           ) : myPrivate.role === 'qm' ? (
             <div className="text-center space-y-1 py-1">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FEF3C7] text-[#92400E]">
-                <Crown className="w-3 h-3" /> Question Master · {myPrivate.category}
+                <Crown className="w-3 h-3" /> Human Host · {myPrivate.category}
               </span>
               <div className="font-display text-2xl font-extrabold text-[#1F2430]">
                 {myPrivate.word}
@@ -703,12 +702,18 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
           title={`${viewGameWinner.name} Wins with ${viewGameWinner.points} Points!`}
           tone="coral"
           icon={<Trophy className="w-5 h-5" />}
-          primaryAction={{
-            label: 'Play a Fresh Match',
-            onClick: resetMatch,
-            icon: <RefreshCw className="w-4 h-4" />,
-            disabled: !sync.isHost,
-          }}
+          primaryAction={
+            sync.isHost
+              ? {
+                  label: 'Play a Fresh Match',
+                  onClick: resetMatch,
+                  icon: <RefreshCw className="w-4 h-4" />,
+                }
+              : undefined
+          }
+          waitingMessage={
+            !sync.isHost ? 'Waiting for Host to start a fresh match…' : undefined
+          }
         />
       )}
 
@@ -717,7 +722,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
         (sync.isGuest ? (
           <StageCard
             title="Grab Your Colored Marker"
-            hint={`Waiting for Host to deal Round ${viewRoundNumber} to ${viewRoster.length} phones.`}
+            hint={`1 player gets "X" (Fake Artist) — everyone else draws the secret word.`}
             accentColor={game.accentColor}
           >
             <div className="flex flex-wrap gap-1.5">
@@ -739,11 +744,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
           <div className="space-y-3">
             <StageCard
               title={`Ready to Draw (${drawingArtists.length} Artists)`}
-              hint={
-                sync.isLiveRoom
-                  ? `Live roles deal privately to all ${sync.members.length} phones.`
-                  : 'Grab unique colored markers and deal secret roles.'
-              }
+              hint='1 player gets "X" (Fake Artist) — everyone else draws the secret word.'
               accentColor={game.accentColor}
               footer={
                 <PrimaryButton
@@ -779,7 +780,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
                         {p.name}
                         {isQm && (
                           <span className="px-1 rounded bg-[#FEF3C7] text-[#92400E] text-[10px] font-extrabold">
-                            QM
+                            Host
                           </span>
                         )}
                       </span>
@@ -789,7 +790,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
 
                 {drawingArtists.length < minArtistsRequired && (
                   <p className="text-xs font-bold text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-3 py-2">
-                    Need at least {minArtistsRequired} drawing artists — add a player or use Auto-QM.
+                    Need at least {minArtistsRequired} drawing artists — add a player or use App Picks Word.
                   </p>
                 )}
               </div>
@@ -798,19 +799,19 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
             {/* Progressive Disclosure: Mode, Categories, Custom Word & Artist Editor */}
             <OptionsDisclosure
               summary={[
-                roleMode === 'auto-qm' ? 'Auto-QM' : 'Classic QM',
+                roleMode === 'auto-qm' ? 'App Picks Word' : 'Human Host',
                 categoryFilter,
                 'Edit Artists',
               ]}
             >
               <ChoicePills
-                label="Question Master"
+                label="Word Picker"
                 size="sm"
                 options={[
-                  { value: 'auto-qm' as RoleMode, label: 'Auto-QM (All Draw)' },
+                  { value: 'auto-qm' as RoleMode, label: 'App Picks Word (All Draw)' },
                   {
                     value: 'classic-qm' as RoleMode,
-                    label: `Classic QM (${roster[qmIndex % roster.length]?.name ?? 'QM'})`,
+                    label: `Human Host (${roster[qmIndex % roster.length]?.name ?? 'Host'})`,
                   },
                 ]}
                 value={roleMode}
@@ -945,14 +946,12 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
 
               {showScoreStrip && (
                 <div className="pt-1">
-                  <SecondaryButton
-                    size="sm"
-                    variant="danger"
+                  <ConfirmButton
+                    label="Reset Match Scores"
+                    confirmLabel="Confirm Reset?"
                     icon={<RefreshCw className="w-3.5 h-3.5" />}
-                    onClick={resetMatch}
-                  >
-                    Reset Match Scores
-                  </SecondaryButton>
+                    onConfirm={resetMatch}
+                  />
                 </div>
               )}
             </OptionsDisclosure>
@@ -964,9 +963,9 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
         <PassPhoneCard
           mode="tap"
           playerName={currentQm.name}
-          stepBadge="Question Master"
+          stepBadge="Human Host"
           markerColorId={currentQm.colorId}
-          title={`Pass to QM: ${currentQm.name}`}
+          title={`Pass to Host: ${currentQm.name}`}
           hint="Announce ONLY the category aloud."
           revealLabel={`Reveal Word (${currentQm.name})`}
           doneLabel={`Hide & Pass to ${dealOrder[0]?.name ?? 'Artist 1'}`}
@@ -1251,7 +1250,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
                   icon={<AlertTriangle className="w-4 h-4" />}
                   onClick={() => handleFinalGuessResolution(true)}
                 >
-                  Guessed Right! (Fake{viewQmName ? ' & QM' : ''} +2)
+                  Guessed Right! (Fake{viewQmName ? ' & Host' : ''} +2)
                 </PrimaryButton>
                 <PrimaryButton
                   fullWidth
@@ -1274,6 +1273,7 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
           title={viewRoundSummary.headline}
           detail={viewRoundSummary.detail}
           tone={viewRoundSummary.winners === 'artists' ? 'emerald' : 'coral'}
+          hideHallOfFame
           icon={
             viewRoundSummary.winners === 'artists' ? (
               <CheckCircle2 className="w-5 h-5" />
@@ -1281,12 +1281,15 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
               <ShieldAlert className="w-5 h-5" />
             )
           }
-          primaryAction={{
-            label: 'Next Round',
-            onClick: startNextRound,
-            icon: <Users className="w-4 h-4" />,
-            disabled: !sync.isHost,
-          }}
+          primaryAction={
+            sync.isHost
+              ? {
+                  label: 'Next Round',
+                  onClick: startNextRound,
+                  icon: <Users className="w-4 h-4" />,
+                }
+              : undefined
+          }
           secondaryAction={
             sync.isHost
               ? {
@@ -1295,6 +1298,9 @@ const FakeArtistCompanion: React.FC<GameCompanionProps> = ({
                   icon: <RefreshCw className="w-4 h-4" />,
                 }
               : undefined
+          }
+          waitingMessage={
+            !sync.isHost ? 'Waiting for Host to start the next round…' : undefined
           }
         >
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold">

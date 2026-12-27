@@ -5,7 +5,6 @@ import {
   Eye,
   Info,
   Plus,
-  Radio,
   RefreshCw,
   Send,
   Sparkles,
@@ -17,11 +16,14 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   OptionsDisclosure,
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
@@ -832,15 +834,10 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
 
   if (sync.isGuest && !ps) {
     return (
-      <StageCard>
-        <div className="py-5 text-center space-y-2">
-          <Radio className="w-7 h-7 text-[#059669] mx-auto animate-pulse" />
-          <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
-            Syncing Wits &amp; Ventures…
-          </h3>
-          <p className="text-xs text-[#525B6E]">Room {sync.roomCode}</p>
-        </div>
-      </StageCard>
+      <GuestSyncCard
+        title="Syncing Wits & Ventures…"
+        message="Waiting for the Host to share this round's trivia question."
+      />
     );
   }
 
@@ -902,8 +899,9 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           primaryAction={
             sync.isHost
               ? { label: 'Start New 7-Round Co-op', onClick: () => resetFullGame('coop'), icon: <RefreshCw className="w-4 h-4" /> }
-              : { label: 'Waiting for Host', onClick: () => {}, disabled: true }
+              : undefined
           }
+          waitingMessage={!sync.isHost ? 'Waiting for Host to start a new 7-round Co-op…' : undefined}
           secondaryAction={
             sync.isHost && players.length > 0 && !coopScoreSynced && viewCoopBankroll > COOP_STARTING_BANKROLL
               ? {
@@ -932,8 +930,9 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           primaryAction={
             sync.isHost
               ? { label: 'Start New 7-Round Game', onClick: () => resetFullGame('competitive'), icon: <RefreshCw className="w-4 h-4" /> }
-              : { label: 'Waiting for Host', onClick: () => {}, disabled: true }
+              : undefined
           }
+          waitingMessage={!sync.isHost ? 'Waiting for Host to start a new 7-round game…' : undefined}
         />
       )}
 
@@ -942,7 +941,15 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
         accentColor="#065F46"
         eyebrow={viewCategory}
         title={viewQuestion}
-        hint={viewUnit && viewPhase !== 'revealed' ? `Answer in: ${viewUnit}` : undefined}
+        hint={
+          viewPhase === 'guesses'
+            ? viewUnit
+              ? `Everyone writes a guess (${viewUnit}) on their whiteboard — closest without going over wins.`
+              : 'Everyone writes a number guess on their whiteboard — closest without going over wins.'
+            : viewUnit && viewPhase !== 'revealed'
+              ? `Answer in: ${viewUnit}`
+              : undefined
+        }
         headerAction={
           sync.isHost && phase === 'guesses' ? (
             <SecondaryButton size="sm" onClick={skipQuestion} icon={<RefreshCw className="w-3.5 h-3.5" />}>
@@ -1071,154 +1078,106 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
       {/* STEP 2 & 3: LIVE SORTED MARKET BOARD */}
       {viewPhase !== 'guesses' && (
         <div className="space-y-3">
-          <div className="rounded-2xl bg-[#064E3B] border-2 border-[#D97706] p-3.5 sm:p-5 shadow-md space-y-3.5">
+          <div className="rounded-2xl bg-[#064E3B] border-2 border-[#D97706] p-3 sm:p-4 shadow-md space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-white">
-              <div>
-                <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#FDE68A]">
+              <div className="min-w-0">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#FDE68A] block truncate">
                   Closest Without Going Over Wins
                 </span>
-                <h3 className="font-display text-lg sm:text-xl font-extrabold text-white">
+                <h3 className="font-display text-lg sm:text-xl font-extrabold text-white leading-tight">
                   Market Board
                 </h3>
               </div>
-              {sync.isHost && viewPhase === 'betting' && (
-                <SecondaryButton
-                  size="sm"
-                  onClick={() => {
-                    setPhase('guesses');
-                    playClick(soundEnabled);
-                  }}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <ShowTableButton
+                  title={`Wits & Ventures · Round ${Math.min(viewRoundNumber, 7)}`}
+                  subtitle={viewQuestion}
+                  accentColor="#065F46"
                 >
-                  Edit Guesses
-                </SecondaryButton>
-              )}
-            </div>
-
-            {/* Sorted Odds Slots Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-              {viewSlots.map((slot) => {
-                const isWinner = viewPhase === 'revealed' && slot.slotId === viewWinningSlotId;
-                const isCoopSelected = isCoop && viewCoopBet?.slotId === slot.slotId;
-                const slotBets = viewBets.filter((b) => b.slotId === slot.slotId);
-                const oddsBadgeBg =
-                  slot.odds === 6
-                    ? '#BE123C'
-                    : slot.odds === 5
-                      ? '#7C3AED'
-                      : slot.odds === 4
-                        ? '#1D4ED8'
-                        : slot.odds === 3
-                          ? '#B45309'
-                          : '#047857';
-
-                return (
-                  <button
-                    key={slot.slotId}
-                    type="button"
-                    disabled={viewPhase !== 'betting'}
-                    onClick={() => toggleTokenOnSlot(slot.slotId)}
-                    className={`relative rounded-xl p-3 text-left border-2 transition flex flex-col justify-between min-h-[116px] ${
-                      isWinner
-                        ? 'bg-[#FEF3C7] border-[#F59E0B] ring-2 ring-[#FDE68A]'
-                        : isCoopSelected
-                          ? 'bg-[#ECFDF5] border-[#059669] ring-2 ring-[#6EE7B7]'
-                          : viewPhase === 'betting'
-                            ? 'bg-white border-[#D3C9B8] hover:border-[#F59E0B] cursor-pointer'
-                            : 'bg-white/95 border-[#D3C9B8] opacity-85'
-                    }`}
+                  <div className="bg-[#064E3B] rounded-3xl border-2 border-[#D97706] p-4 sm:p-6 space-y-4 shadow-lg">
+                    <div className="text-center space-y-1">
+                      <p className="text-xs font-extrabold uppercase tracking-widest text-[#FDE68A]">
+                        Closest Without Going Over Wins
+                      </p>
+                      <h3 className="font-display text-lg sm:text-2xl font-extrabold text-white leading-snug">
+                        {viewQuestion}
+                      </h3>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                      {viewSlots.map((slot) => {
+                        const isWinner = viewPhase === 'revealed' && slot.slotId === viewWinningSlotId;
+                        const oddsBadgeBg =
+                          slot.odds === 6
+                            ? '#BE123C'
+                            : slot.odds === 5
+                              ? '#7C3AED'
+                              : slot.odds === 4
+                                ? '#1D4ED8'
+                                : slot.odds === 3
+                                  ? '#B45309'
+                                  : '#047857';
+                        return (
+                          <div
+                            key={slot.slotId}
+                            className={`rounded-2xl p-3.5 border-2 flex flex-col justify-between ${
+                              isWinner
+                                ? 'bg-[#FEF3C7] border-[#F59E0B]'
+                                : 'bg-white border-[#D3C9B8]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span
+                                className="px-2 py-0.5 rounded-full text-xs font-extrabold text-white"
+                                style={{ backgroundColor: oddsBadgeBg }}
+                              >
+                                {slot.odds}×
+                              </span>
+                              {isWinner && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#047857] text-white">
+                                  WIN
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-2">
+                              {slot.isAllTooHigh ? (
+                                <div className="font-display text-lg sm:text-xl font-extrabold text-[#9F1239] leading-tight">
+                                  ALL TOO HIGH
+                                </div>
+                              ) : (
+                                <>
+                                  <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] tabular-nums leading-tight">
+                                    {formatNumber(slot.value!, viewUnit === 'year')}
+                                  </div>
+                                  <div className="text-xs font-bold text-[#525B6E] truncate mt-0.5">
+                                    {slot.authorNames.join(' & ')}
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </ShowTableButton>
+                {sync.isHost && viewPhase === 'betting' && (
+                  <SecondaryButton
+                    size="sm"
+                    className="whitespace-nowrap"
+                    onClick={() => {
+                      setPhase('guesses');
+                      playClick(soundEnabled);
+                    }}
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-1 mb-1.5">
-                        <span
-                          className="px-2 py-0.5 rounded-full text-[11px] font-extrabold text-white"
-                          style={{ backgroundColor: oddsBadgeBg }}
-                        >
-                          {slot.odds}×
-                        </span>
-                        {isWinner && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#047857] text-white">
-                            <CheckCircle2 className="w-3 h-3" /> WIN
-                          </span>
-                        )}
-                      </div>
-
-                      {slot.isAllTooHigh ? (
-                        <div className="font-display text-sm sm:text-base font-extrabold text-[#9F1239] leading-tight">
-                          ALL TOO HIGH
-                        </div>
-                      ) : (
-                        <div>
-                          <div className="font-display text-xl sm:text-2xl font-extrabold text-[#1F2430] tabular-nums">
-                            {formatNumber(slot.value!, viewUnit === 'year')}
-                          </div>
-                          <div className="text-[11px] font-bold text-[#525B6E] truncate">
-                            {slot.authorNames.join(' & ')}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-2 pt-1.5 border-t border-[#E5DFD3] flex flex-wrap gap-1 min-h-[22px]">
-                      {isCoop ? (
-                        isCoopSelected && viewCoopBet ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#047857] text-white">
-                            <Coins className="w-3 h-3 text-[#FDE047]" />
-                            {viewCoopBet.wager} → +{viewCoopBet.wager * slot.odds}
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-semibold text-[#525B6E]">
-                            {viewPhase === 'betting' ? 'Tap to back' : '—'}
-                          </span>
-                        )
-                      ) : slotBets.length === 0 ? (
-                        <span className="text-[10px] font-semibold text-[#525B6E]">
-                          {viewPhase === 'betting' ? 'Tap to bet' : '—'}
-                        </span>
-                      ) : (
-                        slotBets.map((bet, idx) => {
-                          const p = viewBettors.find((b) => b.id === bet.playerId);
-                          const col = getMarkerColor(p?.colorId);
-                          const canRemove =
-                            viewPhase === 'betting' && (sync.isHost || sync.me?.id === bet.playerId);
-                          return (
-                            <span
-                              key={`${bet.playerId}-${idx}`}
-                              role={canRemove ? 'button' : undefined}
-                              tabIndex={canRemove ? 0 : undefined}
-                              onClick={(e) => {
-                                if (!canRemove) return;
-                                e.stopPropagation();
-                                removeSingleBet(bet.playerId, slot.slotId);
-                              }}
-                              onKeyDown={(e) => {
-                                if (!canRemove) return;
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  removeSingleBet(bet.playerId, slot.slotId);
-                                }
-                              }}
-                              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold text-white ${
-                                canRemove ? 'cursor-pointer hover:brightness-90' : ''
-                              }`}
-                              style={{ backgroundColor: col.buttonBg }}
-                            >
-                              {p?.name.split(' ')[0]}
-                              {bet.extraChips > 0 ? `+${bet.extraChips}` : ''}
-                              {canRemove && <span className="opacity-80">×</span>}
-                            </span>
-                          );
-                        })
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
+                    Edit Guesses
+                  </SecondaryButton>
+                )}
+              </div>
             </div>
 
-            {/* CO-OP WAGER CONTROLS */}
+            {/* CO-OP WAGER CONTROLS (Moved ABOVE Grid for immediate reachability!) */}
             {viewPhase === 'betting' && isCoop && (
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 space-y-2.5">
+              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-2.5 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-extrabold text-[#065F46]">
                     Group Wager (Fund: {viewCoopBankroll})
@@ -1282,17 +1241,17 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               </div>
             )}
 
-            {/* COMPETITIVE INVESTOR SELECTOR (Host) */}
+            {/* COMPETITIVE INVESTOR SELECTOR (Host — Moved ABOVE Grid!) */}
             {viewPhase === 'betting' && !isCoop && sync.isHost && selectedBettor && (
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 space-y-2.5">
+              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-2.5 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-extrabold text-[#1F2430]">
-                    Select Player → Tap 1–2 Cards
+                    Bettor → Tap 1–2 Tiles Below
                   </span>
                   <button
                     type="button"
                     onClick={() => clearPlayerBets(selectedBettor.id)}
-                    className="font-bold text-[#BE123C] hover:underline"
+                    className="font-bold text-[#BE123C] hover:underline whitespace-nowrap"
                   >
                     Clear {selectedBettor.name}
                   </button>
@@ -1329,7 +1288,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                 </div>
 
                 {roundNumber >= 2 && selectedBettor.chips > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E5DFD3] text-xs">
+                  <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-[#E5DFD3] text-xs">
                     <span className="font-bold text-[#525B6E]">
                       Extra coins (Avail: {Math.max(0, selectedBettor.chips - getPlayerStakedExtra(selectedBettor.id, bets))}):
                     </span>
@@ -1359,12 +1318,12 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               </div>
             )}
 
-            {/* COMPETITIVE INVESTOR CONTROLS (Guest) */}
+            {/* COMPETITIVE INVESTOR CONTROLS (Guest — Moved ABOVE Grid!) */}
             {viewPhase === 'betting' && !isCoop && sync.isGuest && guestSelfBettor && (
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-3 space-y-2 text-xs">
+              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] p-2.5 space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-extrabold text-[#1F2430]">
-                    Tap Cards to Place Tokens ({getPlayerBets(guestSelfBettor.id, viewBets).length}/2)
+                    Tap Tiles to Bet ({getPlayerBets(guestSelfBettor.id, viewBets).length}/2)
                   </span>
                   <button
                     type="button"
@@ -1395,12 +1354,136 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
               </div>
             )}
 
+            {/* Compact Sorted Odds Slots Grid (~80-84px tiles!) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              {viewSlots.map((slot) => {
+                const isWinner = viewPhase === 'revealed' && slot.slotId === viewWinningSlotId;
+                const isCoopSelected = isCoop && viewCoopBet?.slotId === slot.slotId;
+                const slotBets = viewBets.filter((b) => b.slotId === slot.slotId);
+                const oddsBadgeBg =
+                  slot.odds === 6
+                    ? '#BE123C'
+                    : slot.odds === 5
+                      ? '#7C3AED'
+                      : slot.odds === 4
+                        ? '#1D4ED8'
+                        : slot.odds === 3
+                          ? '#B45309'
+                          : '#047857';
+
+                return (
+                  <button
+                    key={slot.slotId}
+                    type="button"
+                    disabled={viewPhase !== 'betting'}
+                    onClick={() => toggleTokenOnSlot(slot.slotId)}
+                    className={`relative rounded-xl px-2.5 py-2 text-left border-2 transition flex flex-col justify-between min-h-[78px] ${
+                      isWinner
+                        ? 'bg-[#FEF3C7] border-[#F59E0B] ring-2 ring-[#FDE68A]'
+                        : isCoopSelected
+                          ? 'bg-[#ECFDF5] border-[#059669] ring-2 ring-[#6EE7B7]'
+                          : viewPhase === 'betting'
+                            ? 'bg-white border-[#D3C9B8] hover:border-[#F59E0B] cursor-pointer'
+                            : 'bg-white/95 border-[#D3C9B8] opacity-85'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1">
+                        {slot.isAllTooHigh ? (
+                          <span className="font-display text-xs sm:text-sm font-extrabold text-[#9F1239] leading-tight truncate">
+                            ALL TOO HIGH
+                          </span>
+                        ) : (
+                          <span className="font-display text-lg sm:text-xl font-extrabold text-[#1F2430] tabular-nums leading-tight truncate">
+                            {formatNumber(slot.value!, viewUnit === 'year')}
+                          </span>
+                        )}
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isWinner && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#047857] text-white">
+                              <CheckCircle2 className="w-2.5 h-2.5" /> WIN
+                            </span>
+                          )}
+                          <span
+                            className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold text-white"
+                            style={{ backgroundColor: oddsBadgeBg }}
+                          >
+                            {slot.odds}×
+                          </span>
+                        </div>
+                      </div>
+
+                      {!slot.isAllTooHigh && (
+                        <div className="text-[11px] font-bold text-[#525B6E] truncate leading-tight mt-0.5">
+                          {slot.authorNames.join(' & ')}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mt-1.5 pt-1 border-t border-[#E5DFD3] flex flex-wrap gap-1 min-h-[18px]">
+                      {isCoop ? (
+                        isCoopSelected && viewCoopBet ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#047857] text-white">
+                            <Coins className="w-3 h-3 text-[#FDE047]" />
+                            {viewCoopBet.wager} → +{viewCoopBet.wager * slot.odds}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-semibold text-[#525B6E]">
+                            {viewPhase === 'betting' ? 'Tap to back' : '—'}
+                          </span>
+                        )
+                      ) : slotBets.length === 0 ? (
+                        <span className="text-[10px] font-semibold text-[#525B6E]">
+                          {viewPhase === 'betting' ? 'Tap to bet' : '—'}
+                        </span>
+                      ) : (
+                        slotBets.map((bet, idx) => {
+                          const p = viewBettors.find((b) => b.id === bet.playerId);
+                          const col = getMarkerColor(p?.colorId);
+                          const canRemove =
+                            viewPhase === 'betting' && (sync.isHost || sync.me?.id === bet.playerId);
+                          return (
+                            <span
+                              key={`${bet.playerId}-${idx}`}
+                              role={canRemove ? 'button' : undefined}
+                              tabIndex={canRemove ? 0 : undefined}
+                              onClick={(e) => {
+                                if (!canRemove) return;
+                                e.stopPropagation();
+                                removeSingleBet(bet.playerId, slot.slotId);
+                              }}
+                              onKeyDown={(e) => {
+                                if (!canRemove) return;
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  removeSingleBet(bet.playerId, slot.slotId);
+                                }
+                              }}
+                              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold text-white ${
+                                canRemove ? 'cursor-pointer hover:brightness-90' : ''
+                              }`}
+                              style={{ backgroundColor: col.buttonBg }}
+                            >
+                              {p?.name.split(' ')[0]}
+                              {bet.extraChips > 0 ? `+${bet.extraChips}` : ''}
+                              {canRemove && <span className="opacity-80">×</span>}
+                            </span>
+                          );
+                        })
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
             {/* REVEAL CTA (Host) */}
             {sync.isHost && viewPhase === 'betting' && (
               <button
                 type="button"
                 onClick={revealAnswer}
-                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-extrabold text-base text-[#1F2430] bg-[#FDE047] hover:bg-[#FACC15] border-2 border-[#CA8A04] shadow-md transition active:scale-[0.985]"
+                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-extrabold text-base text-[#1F2430] bg-[#FDE047] hover:bg-[#FACC15] border-2 border-[#CA8A04] shadow-md transition active:scale-[0.985]"
               >
                 <Eye className="w-5 h-5" />
                 Reveal Answer &amp; Payouts
@@ -1411,6 +1494,7 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           {/* STEP 3: AUTO-BANKED PAYOUT LEDGER + SINGLE NEXT ROUND CTA */}
           {viewPhase === 'revealed' && !viewGameFinished && (
             <RoundEndCard
+              hideHallOfFame
               eyebrow={`Round ${viewRoundNumber} Payouts Banked`}
               title={
                 viewWinningSlot?.isAllTooHigh
@@ -1433,7 +1517,12 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
                       icon: <RefreshCw className="w-4 h-4" />,
                       tone: 'cobalt',
                     }
-                  : { label: 'Waiting for Host', onClick: () => {}, disabled: true }
+                  : undefined
+              }
+              waitingMessage={
+                !sync.isHost
+                  ? `Waiting for Host to start Round ${Math.min(viewRoundNumber + 1, 7)}…`
+                  : undefined
               }
             >
               {isCoop ? (
@@ -1607,14 +1696,12 @@ const WitsAndWagersCompanion: React.FC<GameCompanionProps> = ({
           </div>
 
           <div className="pt-1">
-            <SecondaryButton
-              size="sm"
-              variant="danger"
-              onClick={() => resetFullGame()}
+            <ConfirmButton
+              label="New 7-Rd Game"
+              confirmLabel="Confirm New Game?"
+              onConfirm={() => resetFullGame()}
               icon={<RefreshCw className="w-3.5 h-3.5" />}
-            >
-              New 7-Round Game
-            </SecondaryButton>
+            />
           </div>
         </OptionsDisclosure>
       )}

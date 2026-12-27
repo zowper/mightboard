@@ -23,6 +23,7 @@ import type { GameCompanionProps, MarkerColorId } from '../../types/game';
 import {
   ChoicePills,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
   OptionsDisclosure,
   PassPhoneCard,
@@ -1042,11 +1043,13 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
           title={coopRank.title}
           detail={coopRank.subtitle}
           tone={coopRank.tone}
+          hideHallOfFame
           primaryAction={
             sync.isHost
               ? { label: 'Fresh 3-Round Run', onClick: resetCoopSession, icon: <RotateCcw className="w-4 h-4" /> }
-              : { label: 'Waiting for Host', onClick: () => {}, disabled: true }
+              : undefined
           }
+          waitingMessage={!sync.isHost ? 'Waiting for Host to start a fresh 3-round run…' : undefined}
           secondaryAction={
             sync.isHost
               ? {
@@ -1815,14 +1818,12 @@ const TelestrationsCompanion: React.FC<GameCompanionProps> = ({
           )}
 
           <div className="pt-1">
-            <SecondaryButton
-              size="sm"
-              variant="danger"
-              onClick={playMode === 'coop' ? resetCoopSession : resetTelestrationsMatch}
+            <ConfirmButton
+              label="Reset Game"
+              confirmLabel="Confirm Reset?"
+              onConfirm={playMode === 'coop' ? resetCoopSession : resetTelestrationsMatch}
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-            >
-              Reset Game
-            </SecondaryButton>
+            />
           </div>
         </OptionsDisclosure>
       )}

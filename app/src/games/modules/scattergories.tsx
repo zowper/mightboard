@@ -27,6 +27,7 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
   OptionsDisclosure,
   PrimaryButton,
@@ -438,7 +439,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
           playChime(soundRef.current);
         } else {
           setAwardedBanner(
-            `${from.name} tallied ${score} pts for Round ${roundNumber} (add them in Scorekeeper to record).`
+            `${from.name} tallied ${score} pts for Round ${roundNumber} (add them in Scoreboard to record).`
           );
           playClick(soundRef.current);
         }
@@ -1296,7 +1297,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
                 >
                   <Send className="w-4 h-4" />
                   {guestLastSentScore === totalRoundScore
-                    ? `Sent +${totalRoundScore} pts to Scorekeeper!`
+                    ? `Sent +${totalRoundScore} pts to Scoreboard!`
                     : `Send My +${totalRoundScore} pts to Host`}
                 </button>
               </div>
@@ -1363,6 +1364,7 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
           title={coopRank.title}
           detail={coopRank.subtitle}
           tone="emerald"
+          hideHallOfFame
           primaryAction={{
             label: 'New 3-Round Co-op Game',
             onClick: startFreshThreeRoundGame,
@@ -2112,14 +2114,12 @@ const ScattergoriesCompanion: React.FC<GameCompanionProps> = ({
           >
             Random List
           </SecondaryButton>
-          <SecondaryButton
-            size="sm"
-            variant="danger"
+          <ConfirmButton
+            label="New 3-Round Game"
+            confirmLabel="Confirm New Game?"
             icon={<RotateCcw className="w-3.5 h-3.5" />}
-            onClick={startFreshThreeRoundGame}
-          >
-            New 3-Round Game
-          </SecondaryButton>
+            onConfirm={startFreshThreeRoundGame}
+          />
         </div>
       </OptionsDisclosure>
     </div>

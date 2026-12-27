@@ -4,6 +4,7 @@ import {
   Sparkles,
   UserCheck,
   Coins,
+  Users,
   X,
   RotateCw,
   RefreshCw,
@@ -11,6 +12,7 @@ import {
 import { useParty, type ToolkitTab } from '../context/PartyContext';
 import { MARKER_COLORS, getMarkerColor } from '../utils/colors';
 import { playChime, playClick } from '../utils/audio';
+import { QuickRosterSheet } from './QuickRosterSheet';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPRSTW'.split(''); // Classic Scattergories / party alphabet
 
@@ -61,6 +63,7 @@ export function PartyToolkit() {
   const [pickingPlayer, setPickingPlayer] = useState(false);
   const [highlightedPlayerId, setHighlightedPlayerId] = useState<string | null>(null);
   const [chosenPlayerId, setChosenPlayerId] = useState<string | null>(null);
+  const [rosterOpen, setRosterOpen] = useState(false);
 
   // Marker Color & Letter Spinner state
   const [spinnerMode, setSpinnerMode] = useState<'color' | 'letter'>('color');
@@ -105,16 +108,17 @@ export function PartyToolkit() {
   useEffect(() => {
     if (!toolkitOpen) {
       clearAllAnimations();
+      setRosterOpen(false);
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setToolkitOpen(false);
+      if (e.key === 'Escape' && !rosterOpen) setToolkitOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [toolkitOpen, setToolkitOpen, clearAllAnimations]);
+  }, [toolkitOpen, rosterOpen, setToolkitOpen, clearAllAnimations]);
 
   useEffect(() => {
     return () => clearAllAnimations();
@@ -218,74 +222,83 @@ export function PartyToolkit() {
     }, 550);
   };
 
-  const tabs: { id: ToolkitTab; label: string; icon: typeof Dices }[] = [
-    { id: 'dice', label: 'Dice', icon: Dices },
-    { id: 'first-player', label: 'First Player', icon: UserCheck },
-    { id: 'spinner', label: 'Spinner', icon: Sparkles },
-    { id: 'coin', label: 'Coin Flip', icon: Coins },
+  const tabs: { id: ToolkitTab; label: string; title: string; icon: typeof Dices }[] = [
+    { id: 'dice', label: 'Dice', title: 'Dice Roller', icon: Dices },
+    { id: 'first-player', label: 'First', title: 'First Player Picker', icon: UserCheck },
+    { id: 'spinner', label: 'Spin', title: 'Color & Letter Spinner', icon: Sparkles },
+    { id: 'coin', label: 'Coin', title: 'Coin Flip', icon: Coins },
   ];
 
   const chosenColor = MARKER_COLORS[pickedColorIdx];
   const chosenPlayer = players.find((p) => p.id === chosenPlayerId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F2430]/40 backdrop-blur-[2px]">
-      <div
-        className="fixed inset-0"
-        onClick={() => setToolkitOpen(false)}
-        aria-hidden="true"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Party Toolkit"
-        className="relative z-10 w-full max-w-xl bg-[#FAF7F2] rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[90vh] flex flex-col"
-      >
-        {/* Header */}
-        <div className="px-6 py-4 bg-white border-b border-[#E5DFD3] flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-xl font-bold text-[#1F2430]">Party Toolkit</h2>
-            <p className="text-xs text-[#525B6E]">
-              Quick tabletop utilities for any game night moment
-            </p>
+    <>
+      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#1F2430]/40 backdrop-blur-[2px]">
+        <div
+          className="fixed inset-0"
+          onClick={() => setToolkitOpen(false)}
+          aria-hidden="true"
+        />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Party Toolkit"
+          className="relative z-10 w-full sm:max-w-xl bg-[#FAF7F2] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[90vh] flex flex-col"
+        >
+          {/* Mobile bottom-sheet handle */}
+          <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-white">
+            <span className="w-10 h-1 rounded-full bg-[#D3C9B8]" />
           </div>
-          <button
-            type="button"
-            onClick={() => setToolkitOpen(false)}
-            className="p-2 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6] transition"
-            aria-label="Close Party Toolkit"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
 
-        {/* Tabs */}
-        <div className="px-5 pt-4 pb-2 bg-[#FAF7F2]">
-          <div className="grid grid-cols-4 gap-1.5 bg-white p-1 rounded-2xl border border-[#E5DFD3]">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = toolkitTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => openToolkit(tab.id)}
-                  className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-bold transition ${
-                    active
-                      ? 'bg-[#1F2430] text-white shadow-xs'
-                      : 'text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6]'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{tab.label}</span>
-                </button>
-              );
-            })}
+          {/* Header */}
+          <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white border-b border-[#E5DFD3] flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="font-display text-lg sm:text-xl font-bold text-[#1F2430] leading-tight">
+                Party Toolkit
+              </h2>
+              <p className="text-xs text-[#525B6E] truncate">
+                Quick tabletop utilities for any game night moment
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToolkitOpen(false)}
+              className="p-2 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6] transition shrink-0"
+              aria-label="Close Party Toolkit"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-        </div>
 
-        {/* Body */}
-        <div className="p-6 overflow-y-auto">
+          {/* Tabs */}
+          <div className="px-4 sm:px-5 pt-3.5 pb-2 bg-[#FAF7F2]">
+            <div className="grid grid-cols-4 gap-1 sm:gap-1.5 bg-white p-1 rounded-2xl border border-[#E5DFD3]">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = toolkitTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    title={tab.title}
+                    onClick={() => openToolkit(tab.id)}
+                    className={`flex flex-col items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                      active
+                        ? 'bg-[#1F2430] text-white shadow-xs'
+                        : 'text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="leading-tight whitespace-nowrap">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Body */}
+          <div className="p-4 sm:p-6 overflow-y-auto">
           {toolkitTab === 'dice' && (
             <div className="text-center">
               <div className="flex items-center justify-center gap-2 mb-6">
@@ -338,9 +351,19 @@ export function PartyToolkit() {
 
           {toolkitTab === 'first-player' && (
             <div>
-              <p className="text-xs font-semibold text-[#525B6E] mb-3 text-center">
-                Pulls directly from your Scorekeeper roster ({players.length} players)
-              </p>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <p className="text-xs font-semibold text-[#525B6E] min-w-0 truncate">
+                  Scoreboard roster ({players.length} players)
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setRosterOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#1E40AF] bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE] transition whitespace-nowrap shrink-0"
+                >
+                  <Users className="w-3.5 h-3.5 shrink-0" />
+                  Edit Players
+                </button>
+              </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6">
                 {players.map((player) => {
@@ -400,11 +423,11 @@ export function PartyToolkit() {
 
           {toolkitTab === 'spinner' && (
             <div className="text-center">
-              <div className="inline-flex rounded-xl bg-white border border-[#D3C9B8] p-1 mb-6">
+              <div className="inline-flex max-w-full rounded-xl bg-white border border-[#D3C9B8] p-1 mb-6">
                 <button
                   type="button"
                   onClick={() => setSpinnerMode('color')}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold transition ${
+                  className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
                     spinnerMode === 'color'
                       ? 'bg-[#1F2430] text-white'
                       : 'text-[#525B6E] hover:text-[#1F2430]'
@@ -415,7 +438,7 @@ export function PartyToolkit() {
                 <button
                   type="button"
                   onClick={() => setSpinnerMode('letter')}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold transition ${
+                  className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
                     spinnerMode === 'letter'
                       ? 'bg-[#1F2430] text-white'
                       : 'text-[#525B6E] hover:text-[#1F2430]'
@@ -503,8 +526,11 @@ export function PartyToolkit() {
               </button>
             </div>
           )}
+          </div>
         </div>
       </div>
-    </div>
+
+      <QuickRosterSheet open={rosterOpen} onClose={() => setRosterOpen(false)} />
+    </>
   );
 }

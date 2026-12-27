@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
-  Radio,
   Crown,
   Flame,
 } from 'lucide-react';
@@ -17,7 +16,9 @@ import type { GameCompanionProps } from '../../types/game';
 import {
   ChoicePills,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   OptionsDisclosure,
   PassPhoneCard,
   PrimaryButton,
@@ -619,35 +620,41 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
     unis: number,
     canToggle: boolean
   ) => (
-    <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
-      {Array.from({ length: total }, (_, idx) => {
-        const isPoop = idx >= unis;
-        return (
-          <button
-            key={idx}
-            type="button"
-            disabled={!canToggle}
-            onClick={() => {
-              if (!canToggle) return;
-              if (isPoop) {
-                setPoopCount((c) => Math.max(0, c - 1));
-                playChime(soundEnabled);
-              } else {
-                setPoopCount((c) => Math.min(total, c + 1));
-                playBuzzer(soundEnabled);
-              }
-            }}
-            className={`py-2 px-1.5 rounded-xl border-2 text-center transition active:scale-95 ${
-              isPoop
-                ? 'bg-[#FFF1F2] border-[#BE123C] text-[#9F1239]'
-                : 'bg-[#ECFDF5] border-[#047857] text-[#065F46]'
-            }`}
-            aria-label={isPoop ? 'Poop token' : 'Unicorn token'}
-          >
-            <div className="text-xl leading-none">{isPoop ? '💩' : '🦄'}</div>
-          </button>
-        );
-      })}
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-[11px] font-extrabold text-[#525B6E]">
+        <span className="text-[#065F46]">🦄 Unicorns: {unis}</span>
+        <span className="text-[#9F1239]">💩 Poops: {Math.max(0, total - unis)}</span>
+      </div>
+      <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+        {Array.from({ length: total }, (_, idx) => {
+          const isPoop = idx >= unis;
+          return (
+            <button
+              key={idx}
+              type="button"
+              disabled={!canToggle}
+              onClick={() => {
+                if (!canToggle) return;
+                if (isPoop) {
+                  setPoopCount((c) => Math.max(0, c - 1));
+                  playChime(soundEnabled);
+                } else {
+                  setPoopCount((c) => Math.min(total, c + 1));
+                  playBuzzer(soundEnabled);
+                }
+              }}
+              className={`py-2 px-1.5 rounded-xl border-2 text-center transition active:scale-95 ${
+                isPoop
+                  ? 'bg-[#FFF1F2] border-[#BE123C] text-[#9F1239]'
+                  : 'bg-[#ECFDF5] border-[#047857] text-[#065F46]'
+              }`}
+              aria-label={isPoop ? 'Poop token' : 'Unicorn token'}
+            >
+              <div className="text-xl leading-none">{isPoop ? '💩' : '🦄'}</div>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 
@@ -726,15 +733,10 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <StageCard>
-          <div className="py-5 text-center space-y-2">
-            <Radio className="w-7 h-7 text-[#B45309] mx-auto animate-pulse" />
-            <h3 className="font-display text-xl font-bold text-[#1F2430]">
-              Room {sync.roomCode}
-            </h3>
-            <p className="text-xs text-[#525B6E]">Waiting for Host to deal Top Ten…</p>
-          </div>
-        </StageCard>
+        <GuestSyncCard
+          title="Syncing Top Ten…"
+          message="Waiting for the Host to deal this round's scenario and secret numbers."
+        />
       );
     }
 
@@ -759,8 +761,8 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
         <CompactScoreStrip
           left={`Rd ${pub.round}/${pub.maxRounds}`}
           items={[
-            { label: '🦄', value: liveUnicorns, tone: 'emerald' },
-            ...(pub.poopCount > 0 ? [{ label: '💩', value: pub.poopCount, tone: 'coral' as const }] : []),
+            { label: 'Unicorns', value: `🦄 ${liveUnicorns}`, tone: 'emerald' },
+            ...(pub.poopCount > 0 ? [{ label: 'Poops', value: `💩 ${pub.poopCount}`, tone: 'coral' as const }] : []),
             { label: "Cap'ten", value: pub.capnName, tone: 'amber' },
           ]}
         />
@@ -774,8 +776,9 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
             primaryAction={
               sync.isHost
                 ? { label: 'Play New 5-Round Game', onClick: resetFullGame, tone: 'ink' }
-                : { label: 'Waiting for Host', onClick: () => {}, disabled: true }
+                : undefined
             }
+            waitingMessage={!sync.isHost ? 'Waiting for Host to start a new 5-round game…' : undefined}
           />
         )}
 
@@ -784,6 +787,7 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
           accentColor="#B45309"
           eyebrow={pub.scenario.category}
           title={`${pub.capnName} Reads Aloud`}
+          hint="Cap'ten ranks answers from 1 to 10."
           headerAction={
             (sync.isHost || amCapn) ? (
               <SecondaryButton
@@ -1111,9 +1115,12 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
               <SecondaryButton size="sm" onClick={shuffleScenarios} icon={<Shuffle className="w-3.5 h-3.5" />}>
                 Shuffle
               </SecondaryButton>
-              <SecondaryButton size="sm" variant="danger" onClick={resetFullGame} icon={<RotateCcw className="w-3.5 h-3.5" />}>
-                Reset 5 Rounds
-              </SecondaryButton>
+              <ConfirmButton
+                label="Reset 5 Rounds"
+                confirmLabel="Confirm Reset?"
+                onConfirm={resetFullGame}
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
+              />
             </div>
           </OptionsDisclosure>
         )}
@@ -1148,8 +1155,8 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
       <CompactScoreStrip
         left={`Rd ${round}/${MAX_ROUNDS}`}
         items={[
-          { label: '🦄', value: unicornCount, tone: 'emerald' },
-          ...(poopCount > 0 ? [{ label: '💩', value: poopCount, tone: 'coral' as const }] : []),
+          { label: 'Unicorns', value: `🦄 ${unicornCount}`, tone: 'emerald' },
+          ...(poopCount > 0 ? [{ label: 'Poops', value: `💩 ${poopCount}`, tone: 'coral' as const }] : []),
           { label: "Cap'ten", value: soloCapnName, tone: 'amber' },
         ]}
       />
@@ -1210,6 +1217,7 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
             </span>
           }
           title={`${soloCapnName} Reads Aloud`}
+          hint="Cap'ten ranks answers from 1 to 10."
           headerAction={
             <SecondaryButton
               size="sm"
@@ -1593,14 +1601,12 @@ const TopTenCompanion: React.FC<GameCompanionProps> = ({
           <SecondaryButton size="sm" onClick={shuffleScenarios} icon={<Shuffle className="w-3.5 h-3.5" />}>
             Shuffle Deck
           </SecondaryButton>
-          <SecondaryButton
-            size="sm"
-            variant="danger"
-            onClick={resetFullGame}
+          <ConfirmButton
+            label="Reset 5 Rounds"
+            confirmLabel="Confirm Reset?"
+            onConfirm={resetFullGame}
             icon={<RotateCcw className="w-3.5 h-3.5" />}
-          >
-            Reset 5 Rounds
-          </SecondaryButton>
+          />
         </div>
       </OptionsDisclosure>
     </div>

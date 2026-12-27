@@ -16,10 +16,12 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   OptionsDisclosure,
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
@@ -640,7 +642,7 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
               icon={<Star className="w-3.5 h-3.5 fill-current" />}
               onClick={syncAllStarsToScorekeeper}
             >
-              Sync Stars to Scorekeeper
+              Sync Stars to Scoreboard
             </PrimaryButton>
           )}
         </>
@@ -677,7 +679,7 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
 
       {/* Options Disclosure: Map Blueprint, 9x9/11x11, New Kingdom */}
       <OptionsDisclosure
-        summary={[viewMapPreset === 'cozy9' ? '9×9 Map' : '11×11 Map', 'Setup Blueprint']}
+        summary={[viewMapPreset === 'cozy9' ? '9×9 Map' : '11×11 Map', 'Blueprint']}
       >
         {!sync.isGuest && (
           <div className="flex flex-wrap items-end justify-between gap-2">
@@ -695,14 +697,12 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
                 { value: 'royal11', label: '11×11 Royal' },
               ]}
             />
-            <SecondaryButton
-              size="sm"
-              variant="danger"
+            <ConfirmButton
+              label="New Kingdom"
+              confirmLabel="Confirm Reset?"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={startNewKingdom}
-            >
-              New Kingdom
-            </SecondaryButton>
+              onConfirm={startNewKingdom}
+            />
           </div>
         )}
         <WhiteboardMapBlueprint presetId={viewMapPreset} />
@@ -714,7 +714,7 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
           <RoundEndCard
             eyebrow="4 Seasons Complete"
             title="Kingdom Charted!"
-            detail="Enter Winter stars below and sync to crown the Royal Cartographer."
+            detail="Enter Winter stars below and sync to crown the winner."
             tone="emerald"
             primaryAction={
               !sync.isGuest
@@ -723,7 +723,10 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
                     onClick: startNewKingdom,
                     icon: <RotateCcw className="w-4 h-4" />,
                   }
-                : { label: 'Waiting for Host', onClick: () => {}, disabled: true }
+                : undefined
+            }
+            waitingMessage={
+              sync.isGuest ? 'Waiting for Host to start a new kingdom…' : undefined
             }
           />
           <StageCard title="4-Season Kingdom Scores" accentColor="#047857">
@@ -738,6 +741,7 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
             title={`Score Edicts ${activeSeason.activeEdicts.join(' & ')}`}
             detail="Tally active edicts + Gold Coins − empty Storm edges."
             tone="amber"
+            hideHallOfFame
             primaryAction={
               !sync.isGuest
                 ? {
@@ -748,7 +752,10 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
                     onClick: advanceToNextSeason,
                     icon: <ArrowRight className="w-4 h-4" />,
                   }
-                : { label: 'Waiting for Host…', onClick: () => {}, disabled: true }
+                : undefined
+            }
+            waitingMessage={
+              sync.isGuest ? 'Waiting for Host to start the next season…' : undefined
             }
           />
 
@@ -760,12 +767,133 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
         /* Step 1: Active Explore Card Stage */
         <StageCard
           accentColor={activeSeason.badgeBg}
+          padding="compact"
+          eyebrow={`${activeSeason.emoji} ${activeSeason.name} Explore Deck`}
           headerAction={
-            viewTempleWild && currentCard?.kind === 'explore' ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#4338CA] text-white">
-                <Sparkles className="w-3 h-3" />✦ Temple Wild
-              </span>
-            ) : undefined
+            <div className="flex items-center gap-1.5">
+              {viewTempleWild && currentCard?.kind === 'explore' && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#4338CA] text-white">
+                  <Sparkles className="w-3 h-3" />✦ Wild
+                </span>
+              )}
+              <ShowTableButton
+                title={currentCard ? currentCard.name : `${activeSeason.name} Edicts`}
+                subtitle={`${activeSeason.emoji} ${activeSeason.name} · Time ${viewSeasonTime}/${activeSeason.timeThreshold} · Edicts ${activeSeason.activeEdicts.join(' & ')}`}
+                accentColor={activeSeason.badgeBg}
+              >
+                <div className="space-y-5">
+                  {currentCard && (
+                    <div
+                      className="rounded-2xl border-2 p-5 sm:p-6 bg-white shadow-sm space-y-4"
+                      style={{
+                        borderColor:
+                          currentCard.kind === 'storm'
+                            ? '#C4B5FD'
+                            : currentCard.kind === 'temple'
+                              ? '#C7D2FE'
+                              : TERRAIN_VISUALS[activeTerrain].borderHex,
+                      }}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className="px-3 py-1 rounded-full text-xs font-extrabold text-white"
+                            style={{
+                              backgroundColor:
+                                currentCard.kind === 'temple'
+                                  ? '#4338CA'
+                                  : TERRAIN_VISUALS[activeTerrain].badgeBg,
+                            }}
+                          >
+                            {currentCard.kind === 'storm'
+                              ? '🌀 Storm'
+                              : currentCard.kind === 'temple'
+                                ? '✦ Temple Wild'
+                                : currentCard.terrains.length === 4
+                                  ? '✨ Wild Terrain'
+                                  : currentCard.terrains.length === 2
+                                    ? currentCard.terrains
+                                        .map((t) => TERRAIN_VISUALS[t].label)
+                                        .join(' or ')
+                                    : TERRAIN_VISUALS[currentCard.terrains[0]].label}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#1F2430] text-white">
+                            Time +{currentCard.timeCost}
+                          </span>
+                          {viewTempleWild && currentCard.kind === 'explore' && (
+                            <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#4338CA] text-white">
+                              ✦ Must touch a Temple
+                            </span>
+                          )}
+                        </div>
+                        {currentCard.kind === 'storm' && currentCard.passDirection && (
+                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-extrabold bg-[#6D28D9] text-white">
+                            {currentCard.passDirection === 'left' ? '← Pass LEFT' : 'Pass RIGHT →'}
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                        {currentCard.name}
+                      </h3>
+
+                      <div
+                        className={`grid gap-3 ${
+                          currentCard.shapes.length > 1 ? 'grid-cols-2' : 'grid-cols-1'
+                        }`}
+                      >
+                        {currentCard.shapes.map((shape, idx) => (
+                          <div
+                            key={idx}
+                            className="rounded-2xl bg-[#FAF7F2] border border-[#E5DFD3] p-4 flex flex-col items-center justify-center gap-2.5"
+                          >
+                            <div className="flex items-center gap-2 flex-wrap justify-center">
+                              <span className="text-sm sm:text-base font-extrabold text-[#1F2430]">
+                                {shape.label}
+                              </span>
+                              {shape.coinBonus && (
+                                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-extrabold bg-[#B45309] text-white">
+                                  <Coins className="w-3 h-3" /> +1 Coin
+                                </span>
+                              )}
+                            </div>
+                            <PolyominoSvg option={shape} terrain={activeTerrain} cellSize={48} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {activeSeason.activeEdicts.map((slot) => {
+                      const edict = viewEdicts[slot];
+                      return (
+                        <div
+                          key={`fs-${slot}`}
+                          className="rounded-2xl bg-white border-2 p-4 flex items-start gap-3 shadow-xs"
+                          style={{ borderColor: activeSeason.badgeBg }}
+                        >
+                          <span
+                            className="w-9 h-9 rounded-xl font-display text-lg font-extrabold flex items-center justify-center text-white shrink-0"
+                            style={{ backgroundColor: activeSeason.badgeBg }}
+                          >
+                            {slot}
+                          </span>
+                          <div className="min-w-0">
+                            <h4 className="font-display text-base sm:text-lg font-extrabold text-[#1F2430] leading-tight">
+                              {edict.title}
+                            </h4>
+                            <p className="mt-1 text-xs sm:text-sm text-[#374151] leading-snug">
+                              {edict.scoringRule}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </ShowTableButton>
+            </div>
           }
           footer={
             !sync.isGuest ? (
@@ -782,15 +910,15 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
           }
         >
           {!currentCard ? (
-            <div className="rounded-xl border-2 border-dashed border-[#D3C9B8] bg-[#FAF7F2] py-8 px-4 text-center space-y-2">
-              <div className="w-11 h-11 mx-auto rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center text-[#047857]">
+            <div className="rounded-xl border-2 border-dashed border-[#D3C9B8] bg-[#FAF7F2] py-6 px-4 text-center space-y-1.5">
+              <div className="w-10 h-10 mx-auto rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center text-[#047857]">
                 <Layers className="w-5 h-5" />
               </div>
-              <p className="font-display text-xl font-extrabold text-[#1F2430]">
+              <p className="font-display text-lg font-extrabold text-[#1F2430]">
                 Ready for {activeSeason.name}
               </p>
               <p className="text-xs text-[#525B6E]">
-                Flip the first card to draw simultaneously on your grids.
+                Flip to draw simultaneously on your grids.
               </p>
             </div>
           ) : (
@@ -931,7 +1059,7 @@ const CartographersCompanion: React.FC<GameCompanionProps> = ({
             return (
               <div
                 key={slot}
-                className="rounded-xl bg-white border-2 p-3 flex items-start gap-2.5 shadow-2xs"
+                className="rounded-xl bg-white border-2 p-2.5 flex items-start gap-2.5 shadow-2xs"
                 style={{ borderColor: activeSeason.badgeBg }}
               >
                 <span

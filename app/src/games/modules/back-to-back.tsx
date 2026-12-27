@@ -4,7 +4,6 @@ import {
   Eye,
   EyeOff,
   Layers,
-  Radio,
   RefreshCw,
   Shuffle,
   Sparkles,
@@ -17,7 +16,9 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   OptionsDisclosure,
   PassPhoneCard,
   PrimaryButton,
@@ -517,17 +518,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
       : null;
 
   if (sync.isGuest && !ps) {
-    return (
-      <StageCard accentColor={game.accentColor}>
-        <div className="py-6 text-center space-y-2">
-          <Radio className="w-7 h-7 text-[#2563EB] mx-auto animate-pulse" />
-          <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
-            Syncing Back to Back…
-          </h3>
-          <p className="text-xs text-[#525B6E]">Room {sync.roomCode}</p>
-        </div>
-      </StageCard>
-    );
+    return <GuestSyncCard title="Syncing Back to Back…" />;
   }
 
   const lastRecord = viewHistory[viewHistory.length - 1];
@@ -636,14 +627,12 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
             />
 
             {history.length > 0 && (
-              <SecondaryButton
-                variant="danger"
-                size="sm"
+              <ConfirmButton
+                label="Reset Match"
+                confirmLabel="Confirm Reset?"
                 icon={<RefreshCw className="w-3.5 h-3.5" />}
-                onClick={() => resetSession(totalRounds)}
-              >
-                Reset
-              </SecondaryButton>
+                onConfirm={() => resetSession(totalRounds)}
+              />
             )}
           </div>
         </OptionsDisclosure>
@@ -664,11 +653,10 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                   onClick: () => resetSession(viewTotalRounds),
                   icon: <RefreshCw className="w-4 h-4" />,
                 }
-              : {
-                  label: 'Waiting for Host to Restart',
-                  onClick: () => {},
-                  disabled: true,
-                }
+              : undefined
+          }
+          waitingMessage={
+            !sync.isHost ? 'Waiting for Host to start a new game…' : undefined
           }
         >
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -844,6 +832,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                 ? 'cobalt'
                 : 'coral'
           }
+          hideHallOfFame
           primaryAction={
             sync.isHost
               ? {
@@ -851,11 +840,10 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                   onClick: advanceNextRound,
                   icon: <RefreshCw className="w-4 h-4" />,
                 }
-              : {
-                  label: 'Waiting for Host…',
-                  onClick: () => {},
-                  disabled: true,
-                }
+              : undefined
+          }
+          waitingMessage={
+            !sync.isHost ? 'Waiting for Host to start the next round…' : undefined
           }
         >
           {viewSlateMode === 'digital' && shuffledSlates.length > 0 && (

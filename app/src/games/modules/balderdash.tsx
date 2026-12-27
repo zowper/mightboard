@@ -5,10 +5,10 @@ import {
   BookOpen,
   Check,
   Eye,
+  Hand,
   ListChecks,
   Lock,
   Plus,
-  Radio,
   Send,
   Shuffle,
   Sparkles,
@@ -19,10 +19,11 @@ import type { GameCompanionProps } from '../../types/game';
 import {
   ChoicePills,
   CollapsiblePanel,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   InlineTip,
   OptionsDisclosure,
-  PassPhoneCard,
   PrimaryButton,
   SecondaryButton,
   StageCard,
@@ -114,9 +115,44 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
   const [guestBluffDraft, setGuestBluffDraft] = useState('');
   const [guestSentNotice, setGuestSentNotice] = useState(false);
 
-  // Quick round score tracking
+  // Quick round score tracking & inline Dasher hold-to-peek state
   const [roundAwarded, setRoundAwarded] = useState<Record<string, number>>({});
-  const [confirmHostSpoilReveal, setConfirmHostSpoilReveal] = useState(false);
+  const [dasherPeeking, setDasherPeeking] = useState(false);
+
+  useEffect(() => {
+    setDasherPeeking(false);
+  }, [curtainKey]);
+
+  useEffect(() => {
+    if (!dasherPeeking) return;
+    const lock = () => setDasherPeeking(false);
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
+        setDasherPeeking(false);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') setDasherPeeking(false);
+    };
+    window.addEventListener('pointerup', lock, true);
+    window.addEventListener('pointercancel', lock, true);
+    window.addEventListener('mouseup', lock, true);
+    window.addEventListener('touchend', lock, true);
+    window.addEventListener('touchcancel', lock, true);
+    window.addEventListener('blur', lock);
+    window.addEventListener('keyup', onKeyUp, true);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pointerup', lock, true);
+      window.removeEventListener('pointercancel', lock, true);
+      window.removeEventListener('mouseup', lock, true);
+      window.removeEventListener('touchend', lock, true);
+      window.removeEventListener('touchcancel', lock, true);
+      window.removeEventListener('blur', lock);
+      window.removeEventListener('keyup', onKeyUp, true);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [dasherPeeking]);
 
   const filteredDeck = useMemo(() => {
     if (categoryFilter === 'all') return deck;
@@ -160,7 +196,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
     setSelectedAuthorId('');
     setMixedOrder(null);
     setTruthRevealed(false);
-    setConfirmHostSpoilReveal(false);
+    setDasherPeeking(false);
     setRoundAwarded({});
     setCurtainKey((k) => k + 1);
   };
@@ -183,6 +219,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
   };
 
   const mixWithTruth = () => {
+    if (bluffs.length === 0) return;
     const truthEntry: BluffEntry = {
       id: 'real-truth',
       authorId: null,
@@ -312,17 +349,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
     const priv = sync.myPrivate;
 
     if (!pub) {
-      return (
-        <StageCard accentColor={game.accentColor}>
-          <div className="py-6 text-center space-y-2">
-            <Radio className="w-7 h-7 text-[#D97706] mx-auto animate-pulse" />
-            <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
-              Syncing Balderdash…
-            </h3>
-            <p className="text-xs text-[#525B6E]">Room {sync.roomCode}</p>
-          </div>
-        </StageCard>
-      );
+      return <GuestSyncCard title="Syncing Balderdash…" />;
     }
 
     const catMeta =
@@ -380,17 +407,39 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
           <StageCard
             eyebrow="Dasher Eyes Only"
             title="Real Answer"
+            hint="Dasher reads the prompt & bluffs aloud."
             accentColor="#D97706"
             footer={
               pub.phase === 'writing' ? (
-                <PrimaryButton
-                  fullWidth
-                  tone="cobalt"
-                  icon={<Shuffle className="w-4 h-4" />}
-                  onClick={() => sync.sendAction('mix-bluffs')}
-                >
-                  Mix {pub.bluffCount} Bluffs + Real Truth
-                </PrimaryButton>
+                pub.bluffCount > 0 ? (
+                  <PrimaryButton
+                    fullWidth
+                    tone="cobalt"
+                    icon={<Shuffle className="w-4 h-4" />}
+                    onClick={() => sync.sendAction('mix-bluffs')}
+                  >
+                    Mix {pub.bluffCount} Bluff{pub.bluffCount === 1 ? '' : 's'} + Real Truth
+                  </PrimaryButton>
+                ) : (
+                  <div className="w-full space-y-2">
+                    <PrimaryButton
+                      fullWidth
+                      tone="emerald"
+                      icon={<Eye className="w-4 h-4" />}
+                      onClick={() => sync.sendAction('reveal-truth')}
+                    >
+                      Reveal Real Answer (Whiteboard Mode)
+                    </PrimaryButton>
+                    <SecondaryButton
+                      fullWidth
+                      size="sm"
+                      disabled
+                      icon={<Shuffle className="w-3.5 h-3.5" />}
+                    >
+                      Mix &amp; Read Aloud (Waiting for 1+ Bluff)
+                    </SecondaryButton>
+                  </div>
+                )
               ) : pub.phase === 'reading' ? (
                 <PrimaryButton
                   fullWidth
@@ -635,13 +684,12 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
         )}
 
         <div>
-          <SecondaryButton
-            size="sm"
+          <ConfirmButton
+            label={`Shuffle & Reset Deck (${BALDERDASH_ITEMS.length})`}
+            confirmLabel="Confirm Deck Reset?"
             icon={<Shuffle className="w-3.5 h-3.5" />}
-            onClick={reshuffleDeck}
-          >
-            Shuffle All {BALDERDASH_ITEMS.length}
-          </SecondaryButton>
+            onConfirm={reshuffleDeck}
+          />
         </div>
       </OptionsDisclosure>
 
@@ -650,6 +698,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
         <>
           <StageCard
             accentColor={categoryMeta.buttonBg}
+            padding="compact"
             eyebrow={
               <span className="inline-flex items-center gap-1">
                 <BookOpen className="w-3.5 h-3.5" />
@@ -666,95 +715,162 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
               </SecondaryButton>
             }
             footer={
-              <>
-                <PrimaryButton
-                  tone="cobalt"
-                  fullWidth
-                  icon={<Shuffle className="w-4 h-4" />}
-                  onClick={mixWithTruth}
-                >
-                  {bluffs.length > 0
-                    ? `Mix ${bluffs.length} Bluffs & Read Aloud`
-                    : 'Mix & Read Aloud'}
-                </PrimaryButton>
-                {hostIsDasher ? (
-                  <SecondaryButton
-                    fullWidth
-                    variant="outline"
-                    icon={<Eye className="w-4 h-4" />}
-                    onClick={() => {
-                      setTruthRevealed(true);
-                      playClick(soundEnabled);
-                    }}
-                  >
-                    Reveal Real Answer (Paper Mode)
-                  </SecondaryButton>
-                ) : !confirmHostSpoilReveal ? (
-                  <SecondaryButton
-                    fullWidth
-                    variant="outline"
-                    size="sm"
-                    icon={<Eye className="w-4 h-4" />}
-                    onClick={() => setConfirmHostSpoilReveal(true)}
-                  >
-                    Host Override: Reveal Answer
-                  </SecondaryButton>
-                ) : (
+              bluffs.length > 0 ? (
+                <div className="w-full space-y-2">
                   <PrimaryButton
+                    tone="cobalt"
                     fullWidth
-                    tone="coral"
-                    size="sm"
-                    icon={<Eye className="w-4 h-4" />}
-                    onClick={() => {
-                      setTruthRevealed(true);
-                      setConfirmHostSpoilReveal(false);
-                      playClick(soundEnabled);
-                    }}
+                    icon={<Shuffle className="w-4 h-4" />}
+                    onClick={mixWithTruth}
                   >
-                    Confirm Reveal Real Answer
+                    Mix {bluffs.length} Bluff{bluffs.length === 1 ? '' : 's'} &amp; Read Aloud
                   </PrimaryButton>
-                )}
-              </>
+                  {hostIsDasher ? (
+                    <SecondaryButton
+                      fullWidth
+                      size="sm"
+                      variant="outline"
+                      icon={<Eye className="w-3.5 h-3.5" />}
+                      onClick={() => {
+                        setTruthRevealed(true);
+                        playClick(soundEnabled);
+                      }}
+                    >
+                      Reveal Real Answer (Whiteboard Mode)
+                    </SecondaryButton>
+                  ) : (
+                    <ConfirmButton
+                      fullWidth
+                      size="sm"
+                      label="Host Override: Reveal Answer"
+                      confirmLabel="Confirm Reveal Real Answer"
+                      icon={<Eye className="w-3.5 h-3.5" />}
+                      onConfirm={() => {
+                        setTruthRevealed(true);
+                        playClick(soundEnabled);
+                      }}
+                    />
+                  )}
+                </div>
+              ) : (
+                <div className="w-full space-y-2">
+                  {hostIsDasher ? (
+                    <PrimaryButton
+                      fullWidth
+                      tone="emerald"
+                      icon={<Eye className="w-4 h-4" />}
+                      onClick={() => {
+                        setTruthRevealed(true);
+                        playClick(soundEnabled);
+                      }}
+                    >
+                      Reveal Real Answer (Whiteboard)
+                    </PrimaryButton>
+                  ) : (
+                    <ConfirmButton
+                      fullWidth
+                      size="md"
+                      label="Host Override: Reveal Real Answer"
+                      confirmLabel="Confirm Reveal Real Answer"
+                      icon={<Eye className="w-4 h-4" />}
+                      onConfirm={() => {
+                        setTruthRevealed(true);
+                        playClick(soundEnabled);
+                      }}
+                    />
+                  )}
+                  <SecondaryButton
+                    fullWidth
+                    size="sm"
+                    variant="outline"
+                    disabled
+                    icon={<Shuffle className="w-3.5 h-3.5" />}
+                  >
+                    Mix &amp; Read Aloud (Add 1+ Bluff Below)
+                  </SecondaryButton>
+                </div>
+              )
             }
           >
-            <div className="whiteboard-frame rounded-xl p-5 sm:p-6 text-center">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-[#6B7280] mb-1.5">
+            <div className="whiteboard-frame rounded-xl p-3.5 sm:p-5 text-center">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-[#6B7280] mb-1">
                 {categoryMeta.promptLead}
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430] tracking-tight break-words">
+              <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#1F2430] tracking-tight break-words">
                 {currentItem.prompt}
               </h2>
               {currentItem.sublabel && (
-                <p className="mt-1.5 text-sm font-semibold text-[#525B6E]">
+                <p className="mt-1 text-xs sm:text-sm font-semibold text-[#525B6E]">
                   {currentItem.sublabel}
                 </p>
               )}
             </div>
           </StageCard>
 
-          {/* Compact Dasher Hold-to-Peek */}
+          {/* Compact Dasher Hold-to-Peek (Fits cleanly above 844px on 390px mobile) */}
           {hostIsDasher ? (
-            <PassPhoneCard
-              mode="hold"
-              playerName={dasher?.name ?? 'Dasher'}
-              markerColorId={dasher?.colorId ?? 'marigold'}
-              resetKey={curtainKey}
-              title="Dasher: Real Answer"
-              hint="Hold to verify the real answer privately."
-              revealLabel="Hold to Peek Real Answer"
-            >
-              <div className="text-center space-y-1.5">
-                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                  Official Real Answer
-                </span>
-                <p className="font-display text-lg font-bold text-[#1F2430] leading-snug">
-                  {currentItem.realAnswer}
-                </p>
+            <div className="cardstock-card rounded-2xl overflow-hidden">
+              <div
+                className="h-1 w-full"
+                style={{ backgroundColor: getMarkerColor(dasher?.colorId ?? 'marigold').hex }}
+                aria-hidden="true"
+              />
+              <div className="p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="text-xs font-extrabold text-[#1F2430]">
+                    Dasher: {dasher?.name ?? 'Dasher'}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#525B6E]">
+                    Dasher reads the prompt &amp; bluffs aloud
+                  </span>
+                </div>
+
+                {!dasherPeeking ? (
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      setDasherPeeking(true);
+                    }}
+                    onPointerUp={() => setDasherPeeking(false)}
+                    onPointerCancel={() => setDasherPeeking(false)}
+                    onKeyDown={(e) => {
+                      if (e.key === ' ' || e.key === 'Enter') {
+                        e.preventDefault();
+                        setDasherPeeking(true);
+                      }
+                    }}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="w-full select-none touch-none inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[44px] rounded-xl font-bold text-sm text-white shadow-xs transition active:scale-[0.985]"
+                    style={{
+                      backgroundColor: getMarkerColor(dasher?.colorId ?? 'marigold').buttonBg,
+                    }}
+                  >
+                    <Hand className="w-4 h-4 shrink-0" />
+                    <span>Hold to Peek Real Answer</span>
+                  </button>
+                ) : (
+                  <div
+                    className="rounded-xl border-2 border-[#059669] bg-[#ECFDF5] p-3 text-center space-y-1 select-none"
+                    onPointerUp={() => setDasherPeeking(false)}
+                    onPointerLeave={() => setDasherPeeking(false)}
+                  >
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#047857] text-white">
+                      Official Real Answer
+                    </span>
+                    <p className="font-display text-base font-bold text-[#1F2430] leading-snug">
+                      {currentItem.realAnswer}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#525B6E]">
+                      Release anywhere to lock
+                    </p>
+                  </div>
+                )}
               </div>
-            </PassPhoneCard>
+            </div>
           ) : (
             <InlineTip tone="info" icon={<Lock className="w-4 h-4" />}>
-              Real answer sent privately to {dasher?.name}&apos;s phone.
+              Dasher ({dasher?.name}) reads the prompt &amp; bluffs aloud — real answer sent privately to their phone.
             </InlineTip>
           )}
 
@@ -1016,12 +1132,12 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                           {isDasher ? (
                             <button
                               type="button"
                               onClick={() => givePoints(p.id, 3, 'Stumped Table')}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] transition"
+                              className="min-h-[36px] px-3 py-2 rounded-lg text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] transition"
                             >
                               +3 Stumped All
                             </button>
@@ -1030,21 +1146,21 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
                               <button
                                 type="button"
                                 onClick={() => givePoints(p.id, 1, 'Fooled a Player')}
-                                className="px-2 py-1 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] transition"
+                                className="min-h-[36px] px-2.5 py-2 rounded-lg text-xs font-bold bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] transition"
                               >
                                 +1 Fooled
                               </button>
                               <button
                                 type="button"
                                 onClick={() => givePoints(p.id, 2, 'Guessed Truth')}
-                                className="px-2 py-1 rounded-lg text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] transition"
+                                className="min-h-[36px] px-2.5 py-2 rounded-lg text-xs font-bold text-white bg-[#047857] hover:bg-[#065F46] transition"
                               >
                                 +2 Truth
                               </button>
                               <button
                                 type="button"
                                 onClick={() => givePoints(p.id, 3, 'Wrote Real Answer')}
-                                className="px-2 py-1 rounded-lg text-xs font-bold text-white bg-[#B45309] hover:bg-[#92400E] transition"
+                                className="min-h-[36px] px-2.5 py-2 rounded-lg text-xs font-bold text-white bg-[#B45309] hover:bg-[#92400E] transition"
                               >
                                 +3 Exact
                               </button>

@@ -7,7 +7,6 @@ import {
   Hand,
   Pause,
   Play,
-  Radio,
   RotateCcw,
   Shuffle,
   SkipForward,
@@ -20,6 +19,8 @@ import type { GameCompanionProps } from '../../types/game';
 import {
   ChoicePills,
   CompactScoreStrip,
+  ConfirmButton,
+  GuestSyncCard,
   OptionsDisclosure,
   PrimaryButton,
   RoundEndCard,
@@ -378,17 +379,7 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
     const priv = sync.myPrivate;
 
     if (!pub) {
-      return (
-        <StageCard accentColor={game.accentColor}>
-          <div className="py-6 text-center space-y-2">
-            <Radio className="w-7 h-7 text-[#C2410C] mx-auto animate-pulse" />
-            <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
-              Connecting to Catch Phrase…
-            </h3>
-            <p className="text-xs text-[#525B6E]">Room {sync.roomCode}</p>
-          </div>
-        </StageCard>
-      );
+      return <GuestSyncCard title="Syncing Catch Phrase…" />;
     }
 
     const amHolder = Boolean(priv?.isHolder || pub.shareWordWithRoom);
@@ -505,11 +496,8 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
             title={`${pub.activeTeam === 1 ? pub.team1Name : pub.team2Name} Caught!`}
             detail={pub.publicPhrase ? `Phrase: "${pub.publicPhrase}"` : undefined}
             tone="coral"
-            primaryAction={{
-              label: `Host awarding ${pub.activeTeam === 1 ? pub.team2Name : pub.team1Name}…`,
-              onClick: () => {},
-              disabled: true,
-            }}
+            hideHallOfFame
+            waitingMessage={`Host awarding point to ${pub.activeTeam === 1 ? pub.team2Name : pub.team1Name}…`}
           />
         )}
 
@@ -519,7 +507,7 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
             title={`${pub.team1Score >= pub.targetScore ? pub.team1Name : pub.team2Name} Wins!`}
             detail={`${pub.team1Name} ${pub.team1Score} — ${pub.team2Score} ${pub.team2Name}`}
             tone="emerald"
-            primaryAction={{ label: 'Waiting for Host', onClick: () => {}, disabled: true }}
+            waitingMessage="Waiting for Host to start a new match…"
           />
         )}
       </div>
@@ -702,14 +690,12 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
           >
             Shuffle Deck
           </SecondaryButton>
-          <SecondaryButton
-            size="sm"
-            variant="danger"
+          <ConfirmButton
+            label="Reset Match"
+            confirmLabel="Confirm Reset?"
             icon={<RotateCcw className="w-3.5 h-3.5" />}
-            onClick={resetMatch}
-          >
-            Reset Match
-          </SecondaryButton>
+            onConfirm={resetMatch}
+          />
         </div>
       </OptionsDisclosure>
 
@@ -841,6 +827,7 @@ const CatchPhraseModule: React.FC<GameCompanionProps> = ({
           title={`${caughtTeamName} Caught!`}
           detail={`Unfinished: "${currentItem.phrase}" · ${wordsSolvedThisRound} solved`}
           tone="coral"
+          hideHallOfFame
           primaryAction={{
             label: `+1 Point to ${winningTeamName}`,
             onClick: () => resolveBuzzerRound(winningBuzzerTeam, false),

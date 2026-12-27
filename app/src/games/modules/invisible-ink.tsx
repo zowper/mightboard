@@ -11,7 +11,6 @@ import {
   RotateCcw,
   Trash2,
   Send,
-  Radio,
   Users,
   Search,
   BookOpen,
@@ -22,7 +21,9 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   InlineTip,
   OptionsDisclosure,
   PassPhoneCard,
@@ -57,24 +58,24 @@ interface CoopDifficultyConfig {
 const COOP_DIFFICULTIES: Record<CoopDifficultyId, CoopDifficultyConfig> = {
   standard: {
     id: 'standard',
-    label: 'Standard (8R · 28L)',
-    shortLabel: 'Standard · 28L',
+    label: 'Standard (8 Rows · 28 Ink)',
+    shortLabel: 'Standard · 28 Ink',
     rows: 8,
     budget: 28,
     bonusRows: [4, 6, 7],
   },
   classic: {
     id: 'classic',
-    label: 'Classic (8R · 24L)',
-    shortLabel: 'Classic · 24L',
+    label: 'Classic (8 Rows · 24 Ink)',
+    shortLabel: 'Classic · 24 Ink',
     rows: 8,
     budget: 24,
     bonusRows: [4, 6, 7],
   },
   tight: {
     id: 'tight',
-    label: 'Tight (6R · 20L)',
-    shortLabel: 'Tight · 20L',
+    label: 'Tight (6 Rows · 20 Ink)',
+    shortLabel: 'Tight · 20 Ink',
     rows: 6,
     budget: 20,
     bonusRows: [3, 5],
@@ -1218,12 +1219,10 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <StageCard title="Connecting to Case Room…" padding="normal">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#3730A3]">
-            <Radio className="w-4 h-4 animate-pulse" />
-            Room {sync.roomCode}
-          </div>
-        </StageCard>
+        <GuestSyncCard
+          title="Connecting to Case Room…"
+          message="Waiting for the Host to share the active case."
+        />
       );
     }
 
@@ -1448,13 +1447,12 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                 onChange={(d) => startFreshCase('coop', d)}
               />
             )}
-            <SecondaryButton
-              size="sm"
+            <ConfirmButton
+              label="New Case"
+              confirmLabel="Confirm New Case?"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={() => startFreshCase()}
-            >
-              New Case
-            </SecondaryButton>
+              onConfirm={() => startFreshCase()}
+            />
           </OptionsDisclosure>
         )}
 
@@ -1473,6 +1471,9 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           icon={<Users className="w-4 h-4" />}
           defaultOpen={!mySeat}
         >
+          <p className="text-xs font-semibold text-[#525B6E] mb-2">
+            Scribe writes 1 letter at a time until your team yells FREEZE!
+          </p>
           {isLiveCoop ? (
             <div className="grid grid-cols-2 gap-2">
               {(
@@ -1613,11 +1614,15 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
             }
             tone={pub.winnerBanner === 'unsolved' ? 'neutral' : 'emerald'}
             icon={<Trophy className="w-5 h-5" />}
-            primaryAction={{
-              label: 'New Case',
-              onClick: () => startFreshCase(),
-              disabled: !sync.isHost,
-            }}
+            primaryAction={
+              sync.isHost
+                ? {
+                    label: 'New Case',
+                    onClick: () => startFreshCase(),
+                  }
+                : undefined
+            }
+            waitingMessage={!sync.isHost ? 'Waiting for Host to start a new case…' : undefined}
           >
             {sync.isHost && pub.winnerBanner !== 'unsolved' && players.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -1643,7 +1648,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
         {pub.isWritingClue && (
           <StageCard
             title="Live Scribe Pad"
-            eyebrow={isLiveCoop ? `−${liveClueCost}L · ${liveRemaining}L left` : undefined}
+            eyebrow={isLiveCoop ? `−${liveClueCost} Ink · ${liveRemaining} Ink left` : undefined}
             accentColor="#3730A3"
             padding="compact"
           >
@@ -1768,7 +1773,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                           key={obj}
                           type="button"
                           onClick={() => doLockObject(obj)}
-                          className="py-2.5 px-2 rounded-xl font-display font-bold text-sm bg-[#FAF7F2] text-[#1F2430] border-2 border-[#D3C9B8] hover:border-[#4F46E5]"
+                          className="min-h-[52px] py-2 px-2 rounded-xl font-display font-bold text-sm leading-tight flex items-center justify-center text-center bg-[#FAF7F2] text-[#1F2430] border-2 border-[#D3C9B8] hover:border-[#4F46E5]"
                         >
                           {obj}
                         </button>
@@ -2078,14 +2083,12 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
               {soloPeekSecretOpen ? 'Hide Scribe Peek' : 'Scribe: Peek Object'}
             </SecondaryButton>
           )}
-          <SecondaryButton
-            size="sm"
-            variant="danger"
+          <ConfirmButton
+            label="New Case"
+            confirmLabel="Confirm New Case?"
             icon={<RotateCcw className="w-3.5 h-3.5" />}
-            onClick={() => startFreshCase()}
-          >
-            New Case
-          </SecondaryButton>
+            onConfirm={() => startFreshCase()}
+          />
         </div>
       </OptionsDisclosure>
 
@@ -2175,7 +2178,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           playerName={isCoop ? 'Club Scribe' : 'Scribes'}
           markerColorId="indigo"
           title={isCoop ? 'Club Scribe: Lock Secret Object' : 'Scribes: Lock Secret Object'}
-          hint="Tap 1 of 6 objects while Detectives look away."
+          hint="Scribe writes 1 letter at a time until your team yells FREEZE!"
           revealLabel="Reveal 6-Word Card"
           doneLabel="Hide Card"
           resetKey={vaultResetKey}
@@ -2219,7 +2222,7 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
                   key={obj}
                   type="button"
                   onClick={() => lockSoloObject(obj)}
-                  className="py-3 px-2.5 rounded-xl font-display font-bold text-base bg-[#FAF7F2] text-[#1F2430] border-2 border-[#D3C9B8] hover:border-[#4F46E5] hover:bg-[#EEF2FF] transition"
+                  className="min-h-[52px] py-2 px-2.5 rounded-xl font-display font-bold text-sm leading-tight flex items-center justify-center text-center bg-[#FAF7F2] text-[#1F2430] border-2 border-[#D3C9B8] hover:border-[#4F46E5] hover:bg-[#EEF2FF] transition"
                 >
                   {obj}
                 </button>
@@ -2438,11 +2441,15 @@ const InvisibleInkCompanion: React.FC<GameCompanionProps> = ({
           <StageCard
             eyebrow={
               isCoop
-                ? `−${coopLiveLettersCost}L · ${coopLettersRemaining}L left`
+                ? `−${coopLiveLettersCost} Ink · ${coopLettersRemaining} Ink left`
                 : `${activeTurnTeam === 'sun' ? '☀️ Sun' : '⭐ Star'} Scribe Writing`
             }
             title="Write Clue Letter-by-Letter"
-            hint={activeQuestion ? `Question: "${activeQuestion}"` : undefined}
+            hint={
+              activeQuestion
+                ? `Question: "${activeQuestion}"`
+                : 'Scribe writes 1 letter at a time until your team yells FREEZE!'
+            }
             accentColor="#3730A3"
             padding="compact"
           >

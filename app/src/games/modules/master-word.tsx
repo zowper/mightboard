@@ -26,6 +26,7 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
   InlineTip,
   OptionsDisclosure,
@@ -774,7 +775,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* Compact Score Strip */}
       <CompactScoreStrip
         left={`Rd ${viewActiveRound}/${MAX_ROUNDS}`}
@@ -923,32 +924,27 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
             )}
 
             {!sync.isGuest && (
-              <SecondaryButton
-                size="sm"
+              <ConfirmButton
+                label="New Secret Word"
+                confirmLabel="Confirm New Word?"
                 icon={<RefreshCw className="w-3.5 h-3.5" />}
-                onClick={dealNewSecretWord}
-              >
-                New Secret Word
-              </SecondaryButton>
+                onConfirm={dealNewSecretWord}
+              />
             )}
 
             {isPlaying && canOperateGuideControls && (
               <>
-                <SecondaryButton
-                  size="sm"
-                  variant="danger"
-                  onClick={() => handleTriggerDefeat('clue-trap')}
-                >
-                  Trap! Clue Match
-                </SecondaryButton>
-                <SecondaryButton
-                  size="sm"
-                  variant="danger"
+                <ConfirmButton
+                  label="Trap! = exact secret word"
+                  confirmLabel="Confirm Trap Loss?"
+                  onConfirm={() => handleTriggerDefeat('clue-trap')}
+                />
+                <ConfirmButton
+                  label="Give Up & Reveal"
+                  confirmLabel="Confirm Give Up?"
                   icon={<Eye className="w-3.5 h-3.5" />}
-                  onClick={() => handleTriggerDefeat('out-of-rounds')}
-                >
-                  Give Up &amp; Reveal
-                </SecondaryButton>
+                  onConfirm={() => handleTriggerDefeat('out-of-rounds')}
+                />
               </>
             )}
           </div>
@@ -974,6 +970,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
               : `Category Hint: "${viewHint}" (${viewTier})`
           }
           tone={viewOutcome.status === 'won' ? 'emerald' : 'coral'}
+          hideHallOfFame
           icon={
             viewOutcome.status === 'won' ? (
               <Award className="w-5 h-5" />
@@ -981,12 +978,15 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
               <AlertTriangle className="w-5 h-5" />
             )
           }
-          primaryAction={{
-            label: 'Deal Next Master Word',
-            onClick: dealNewSecretWord,
-            icon: <Sparkles className="w-4 h-4" />,
-            disabled: sync.isGuest,
-          }}
+          primaryAction={
+            !sync.isGuest
+              ? {
+                  label: 'Deal Next Master Word',
+                  onClick: dealNewSecretWord,
+                  icon: <Sparkles className="w-4 h-4" />,
+                }
+              : undefined
+          }
           secondaryAction={
             !sync.isGuest
               ? {
@@ -997,24 +997,30 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                 }
               : undefined
           }
+          waitingMessage={
+            sync.isGuest ? 'Waiting for Host to deal the next Master Word…' : undefined
+          }
         />
       )}
 
       {/* ==================== STEP 1: PUBLIC HINT & GUIDE PEEK ==================== */}
       {isPlaying && effectiveStep === 0 && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <StageCard
             eyebrow={`Public Category Hint · ${viewTier}`}
             accentColor={game.accentColor}
             padding="compact"
           >
-            <div className="whiteboard-frame rounded-xl py-6 px-4 text-center">
-              <div className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2430]">
+            <div className="whiteboard-frame rounded-xl py-3.5 sm:py-5 px-4 text-center">
+              <div className="font-display text-2xl sm:text-4xl font-extrabold text-[#1F2430]">
                 {viewHint}
               </div>
             </div>
+            <p className="text-[11px] font-semibold text-[#525B6E] text-center mt-1.5">
+              Seekers write clues on whiteboards — Guide rates how many are on track.
+            </p>
             {isThreePlayerRule && (
-              <InlineTip tone="warm" icon={<Info className="w-3.5 h-3.5" />} className="mt-2.5">
+              <InlineTip tone="warm" icon={<Info className="w-3.5 h-3.5" />} className="mt-2">
                 3-Player Rule: each Seeker writes 2 clues per round.
               </InlineTip>
             )}
@@ -1064,7 +1070,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
               </StageCard>
             ) : null
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               <PassPhoneCard
                 mode={curtainMode}
                 markerColorId="indigo"
@@ -1091,7 +1097,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
 
               <PrimaryButton
                 fullWidth
-                size="lg"
+                size="md"
                 tone="plum"
                 trailingIcon={<ArrowRight className="w-4 h-4" />}
                 onClick={() => {
@@ -1165,6 +1171,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
           <StageCard
             eyebrow={`Category: ${viewHint} · ${viewTier}`}
             title={`Round ${viewActiveRound} of ${MAX_ROUNDS}`}
+            hint="Seekers write clues on whiteboards (optional: log below)."
             accentColor="#4338CA"
             padding="compact"
             headerAction={
@@ -1172,6 +1179,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
                 <button
                   type="button"
                   onClick={handleToggleJokerMode}
+                  title="Joker (1×): Star 1 hot clue to confirm it's on track"
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition ${
                     viewJokerUsed
                       ? 'bg-[#FFFBEB] text-[#92400E] border-[#F59E0B]'
@@ -1291,7 +1299,7 @@ const MasterWordCompanion: React.FC<GameCompanionProps> = ({
               {canOperateGuideControls && activeRowObj && (
                 <div className="space-y-1.5 pt-2 border-t border-[#EDE7DC]">
                   <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                    Hot Clues (Thumbs-Up Count for Round {viewActiveRound})
+                    Hot Clues = how many clues are on track (Rd {viewActiveRound})
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {Array.from(

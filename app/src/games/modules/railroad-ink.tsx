@@ -15,10 +15,12 @@ import {
 import type { GameCompanionProps } from '../../types/game';
 import {
   CollapsiblePanel,
+  ConfirmButton,
   GameStepBar,
   OptionsDisclosure,
   PrimaryButton,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
@@ -612,7 +614,7 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
     const player = players.find((p) => p.id === selectedPlayerId);
     awardPoints(selectedPlayerId, grandTotal, `Railroad Ink (${grandTotal} pts)`);
     setGameScores((prev) => ({ ...prev, [selectedPlayerId]: grandTotal }));
-    setAwardNotice(`Awarded ${grandTotal} pts to ${player?.name ?? 'Player'} in Scorekeeper!`);
+    setAwardNotice(`Awarded ${grandTotal} pts to ${player?.name ?? 'Player'} in Scoreboard!`);
     playChime(soundEnabled);
   };
 
@@ -641,6 +643,53 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
       <StageCard
         title={`Round ${viewRound} Route Dice`}
         accentColor={game.accentColor}
+        headerAction={
+          <ShowTableButton
+            title={`Railroad Ink · Round ${viewRound} of 7`}
+            subtitle="Draw all 4 Route Dice onto your 7×7 grid"
+            accentColor={game.accentColor}
+          >
+            <div className="bg-white rounded-3xl border border-[#E5DFD3] shadow-md p-4 sm:p-8 space-y-5">
+              <div className="text-center pb-3 border-b border-[#EDE7DC]">
+                <p className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#1D4ED8]">
+                  Round {viewRound} of 7
+                </p>
+                <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430]">
+                  Rolled Route Dice
+                </h3>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5">
+                {viewDice.map((d) => {
+                  const isConnector = d.dieType === 'connector';
+                  return (
+                    <div
+                      key={d.dieIndex}
+                      className={`rounded-2xl p-4 border-2 flex flex-col items-center text-center gap-3 ${
+                        isConnector
+                          ? 'bg-[#FFFBEB] border-[#FDE68A]'
+                          : 'bg-[#FAF7F2] border-[#E5DFD3]'
+                      }`}
+                    >
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${
+                          isConnector
+                            ? 'bg-[#B45309] text-white'
+                            : 'bg-[#1F2430] text-white'
+                        }`}
+                      >
+                        {isConnector ? 'Overpass / Stn' : `Die ${d.dieIndex + 1}`}
+                      </span>
+                      <RouteTileSvg tile={d.face} size={112} />
+                      <p className="text-sm sm:text-base font-extrabold text-[#1F2430] leading-tight">
+                        {d.face.name}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </ShowTableButton>
+        }
         footer={
           !sync.isGuest ? (
             roundNumber < 7 ? (
@@ -1012,18 +1061,16 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
             >
               Re-Roll Round {roundNumber}
             </SecondaryButton>
-            <SecondaryButton
-              size="sm"
-              variant="danger"
+            <ConfirmButton
+              label="New 7-Rd Game"
+              confirmLabel="Confirm New Game?"
               disabled={rolling}
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={() => {
+              onConfirm={() => {
                 setScoreOpen(false);
                 handleNewGame();
               }}
-            >
-              New 7-Rd Game
-            </SecondaryButton>
+            />
           </div>
         )}
 

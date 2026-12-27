@@ -49,26 +49,54 @@ function formatSuppliesSummary(game: GameDefinition): string {
   const mkLower = mk.toLowerCase();
 
   if (wbLower === '1 per player' && mkLower === '1 per player') {
-    return '1 whiteboard + marker per player';
+    return '1 board + marker per player';
   }
   if (wbLower === '1 per player' && mkLower.startsWith('1 per player')) {
-    const extra = mk.slice('1 per player'.length).trim();
-    return `1 whiteboard + marker per player${extra ? ` ${extra}` : ''}`;
+    const extra = mk
+      .slice('1 per player'.length)
+      .trim()
+      .replace(/\s+marker\)/i, ')');
+    return `1 board & marker/player${extra ? ` ${extra}` : ''}`;
+  }
+  if (wbLower === '1 per player (or pair)' && mkLower === '1 per player') {
+    return '1 board & marker per player (or pair)';
+  }
+  if (wbLower.startsWith('1 per player (2 each') && mkLower === '1 per player') {
+    return '1 board & marker/player (2 boards for 3–4p)';
   }
   if (wbLower === '1 per team' && mkLower === 'colored markers per team') {
-    return '1 whiteboard + colored markers per team';
+    return '1 board + colored markers per team';
   }
 
-  const wbText = wb
-    ? /board/i.test(wb)
-      ? wb
-      : wb.replace(/^1\s+per\s+/i, '1 whiteboard per ')
-    : '';
-  const mkText = mk
-    ? /marker|color/i.test(mk)
-      ? mk
-      : mk.replace(/^1\s+per\s+/i, '1 marker per ')
-    : '';
+  const compactWb = (raw: string): string => {
+    if (!raw) return '';
+    return raw
+      .replace(/^1\s+per\s+/i, '1 board/')
+      .replace(/\s*\+\s*1\s+central\s+7-row\s+log/i, ' + 7-row log')
+      .replace(/2\s+Clue-Log\s+boards\s*\+\s*2\s+Encryptor\s+boards/i, '2 Clue-Log + 2 Encryptor boards')
+      .replace(/2\s+Spymaster\s+scratch\s+boards/i, '2 Spymaster boards')
+      .replace(/1\s+central\s+grid\s+board\s*\(optional\)/i, '1 grid board (optional)')
+      .replace(/1\s+shared\s+2-column\s+board/i, '1 shared 2-col board')
+      .replace(/1–2\s+boards\s*\(scoreboard\s*\+\s*stunts\)/i, '1–2 boards (scores + stunts)')
+      .replace(/1\s+optional\s+board\s+for\s+clue\/spectrum/i, '1 optional board');
+  };
+
+  const compactMk = (raw: string): string => {
+    if (!raw) return '';
+    return raw
+      .replace(/^1\s+per\s+/i, '1 marker/')
+      .replace(/4\s+colors:\s*Green,\s*Red,\s*Yellow,\s*Blue/i, '4 colors (G/R/Y/B)')
+      .replace(/4\s+colors\s*\(or\s+any\s+1\s+marker\)/i, '4 colors (or 1 marker)')
+      .replace(/2\s+colors\s*\(Highway\s*&\s*Rail\)/i, '2 colors (Road & Rail)')
+      .replace(/2\s+colors\s*\(Sun\s*&\s*Star\)/i, '2 colors (Sun/Star)')
+      .replace(/Full\s+set\s+of\s+colored\s+markers/i, 'colored markers')
+      .replace(/Colored\s+markers\s*\(\+\s*1\s+red\s+marker\)/i, 'markers (+1 red)')
+      .replace(/2\s+colored\s+markers/i, '2 markers')
+      .replace(/1\s+marker\s+for\s+the\s+Clue-Giver/i, '1 Clue-Giver marker');
+  };
+
+  const wbText = compactWb(wb);
+  const mkText = compactMk(mk);
 
   if (wbText && mkText) return `${wbText} · ${mkText}`;
   return wbText || mkText;
@@ -275,6 +303,24 @@ export function GameWorkspace({
                   ) : (
                     formatTimerClock(timerRemaining)
                   )}
+                </span>
+              </button>
+            )}
+
+            {/* Silent-mute indicator: unmistakable 1-tap unmute chip whenever sound is off */}
+            {!soundEnabled && (
+              <button
+                type="button"
+                onClick={toggleSound}
+                title="Sound effects muted — tap to unmute"
+                aria-label="Sound effects muted — tap to unmute"
+                className={`inline-flex items-center justify-center gap-1 min-h-[32px] h-9 rounded-xl text-xs font-extrabold bg-[#BE123C] text-white border border-[#BE123C] hover:bg-[#9F1239] shadow-2xs transition shrink-0 ${
+                  timerActive ? 'w-9 sm:w-auto sm:px-2.5' : 'px-2 sm:px-2.5'
+                }`}
+              >
+                <VolumeX className="w-3.5 h-3.5 shrink-0" />
+                <span className={timerActive ? 'hidden sm:inline' : 'text-[11px] sm:text-xs'}>
+                  Muted
                 </span>
               </button>
             )}
@@ -679,7 +725,7 @@ export function GameWorkspace({
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-6">
+      <main className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 pt-2 sm:pt-3.5 pb-6">
         <LiveTableBanner />
 
         {/* Play Companion stays mounted while checking Rules or Leaderboard so active game state is never lost */}
@@ -687,12 +733,12 @@ export function GameWorkspace({
           className={activeTab === 'play' ? 'block' : 'hidden'}
           aria-hidden={activeTab !== 'play'}
         >
-          {/* 1-Line Dismissible Supplies Needed Pill */}
+          {/* Compact Dismissible Supplies Needed Pill (wraps cleanly up to 2 lines without mid-word clipping) */}
           {suppliesSummary && !suppliesDismissed && (
-            <div className="mb-2.5 flex items-center justify-between gap-2 px-3 py-1.5 rounded-full bg-[#F5EFE6]/90 border border-[#E5DFD3] text-xs text-[#374151]">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <PenTool className="w-3.5 h-3.5 text-[#B45309] shrink-0" aria-hidden="true" />
-                <span className="truncate">
+            <div className="mb-2 flex items-center justify-between gap-2 pl-3 pr-1.5 py-1 rounded-xl bg-[#F5EFE6]/90 border border-[#E5DFD3] text-xs text-[#374151]">
+              <div className="flex items-start gap-1.5 min-w-0 py-0.5">
+                <PenTool className="w-3.5 h-3.5 text-[#B45309] shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="whitespace-normal leading-snug line-clamp-2">
                   <span className="font-bold text-[#1F2430]">Need:</span> {suppliesSummary}
                 </span>
               </div>
@@ -701,7 +747,7 @@ export function GameWorkspace({
                 onClick={handleDismissSupplies}
                 aria-label="Dismiss supplies reminder"
                 title="Dismiss"
-                className="p-0.5 rounded-full text-[#525B6E] hover:text-[#1F2430] hover:bg-[#E5DFD3]/70 transition shrink-0"
+                className="inline-flex items-center justify-center min-w-[32px] min-h-[32px] -mr-1 rounded-full text-[#525B6E] hover:text-[#1F2430] hover:bg-[#E5DFD3]/70 transition shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -747,8 +793,12 @@ export function GameWorkspace({
           )}
         </div>
 
-        {activeTab === 'rules' && <RulesView game={game} />}
-        {activeTab === 'leaderboard' && <LeaderboardPanel game={game} />}
+        {activeTab === 'rules' && (
+          <RulesView game={game} onBackToGame={() => handleSelectTab('play')} />
+        )}
+        {activeTab === 'leaderboard' && (
+          <LeaderboardPanel game={game} onBackToGame={() => handleSelectTab('play')} />
+        )}
       </main>
 
       <QuickRosterSheet open={rosterOpen} onClose={() => setRosterOpen(false)} />

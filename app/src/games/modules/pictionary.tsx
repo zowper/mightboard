@@ -24,7 +24,9 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   OptionsDisclosure,
   PassPhoneCard,
   PrimaryButton,
@@ -898,7 +900,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
       .filter((m) => picturistMemberIds.includes(m.id))
       .map((m) => m.name);
     const picturistNamesLabel =
-      activeNames.length > 0 ? activeNames.join(' & ') : sync.me?.name ?? 'Picturist';
+      activeNames.length > 0 ? activeNames.join(' & ') : sync.me?.name ?? 'Sketcher';
 
     const publicPayload: PictionaryPublicState = {
       playMode,
@@ -1128,15 +1130,10 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     const priv = sync.myPrivate;
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-2">
-          <Radio className="w-8 h-8 text-[#EA580C] mx-auto animate-pulse" />
-          <h3 className="font-display text-xl font-bold text-[#1F2430]">
-            Connected to Room {sync.roomCode}
-          </h3>
-          <p className="text-sm text-[#525B6E]">
-            Waiting for Host to pick the category and Picturist…
-          </p>
-        </div>
+        <GuestSyncCard
+          title="Syncing Pictionary…"
+          message="Waiting for Host to pick the category and Sketcher."
+        />
       );
     }
 
@@ -1156,7 +1153,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
           items={[
             { label: catMeta.shortLabel, value: catMeta.name, tone: 'amber' },
             {
-              label: isGuestCoop ? 'Sketcher' : 'Picturist',
+              label: 'Sketcher',
               value: isGuestCoop ? guestCoop.sketcherName : pub.picturistNamesLabel,
               tone: 'neutral',
             },
@@ -1229,7 +1226,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                       borderColor: catMeta.borderHex,
                     }}
                   >
-                    {pub.allPlayActive ? '▶ ALL PLAY — YOUR PROMPT' : '🎨 YOU ARE THE PICTURIST!'}
+                    {pub.allPlayActive ? '▶ ALL PLAY — YOUR PROMPT' : '🎨 YOU ARE THE SKETCHER!'}
                   </span>
                   <button
                     type="button"
@@ -1476,7 +1473,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
     sync.members
       .filter((m) => picturistMemberIds.includes(m.id))
       .map((m) => m.name)
-      .join(' & ') || 'Picturist';
+      .join(' & ') || 'Sketcher';
 
   const coopRank = getPictionaryCoopRank(coopSolved, coopSubMode);
   const stepIndex = turnStep === 'peek' ? 0 : turnStep === 'sketch' ? 1 : 2;
@@ -1573,6 +1570,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
           title={coopRank.title}
           detail={coopRank.subtitle}
           tone={coopRank.won ? 'emerald' : 'amber'}
+          hideHallOfFame
           primaryAction={{
             label: `Play Fresh ${coopMeta.shortLabel}`,
             onClick: () => resetCoopRun(coopSubMode),
@@ -1629,7 +1627,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
             </StageCard>
           ) : sync.isLiveRoom && sync.myPrivate?.prompt ? (
             <StageCard
-              eyebrow={isAllPlayActive ? '▶ ALL PLAY — YOUR PROMPT' : '🎨 YOU ARE THE PICTURIST'}
+              eyebrow={isAllPlayActive ? '▶ ALL PLAY — YOUR PROMPT' : '🎨 YOU ARE THE SKETCHER'}
               title={catMeta.name}
               accentColor={catMeta.hex}
               headerAction={
@@ -1658,7 +1656,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
               mode={peekMode}
               markerColorId={activeMarkerColor}
               stepBadge={isAllPlayActive ? '▶ ALL PLAY' : catMeta.name}
-              title="Picturist Eyes Only"
+              title="Sketcher Eyes Only"
               hint="Peek privately, then start the sketch clock."
               revealLabel={peekMode === 'hold' ? 'Hold to Peek Prompt' : 'Tap to Peek Prompt'}
               doneLabel="Hide Prompt"
@@ -1809,6 +1807,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
               : 'Time up or missed — ready for the next turn.'
           }
           tone={lastOutcome === 'hit' ? 'emerald' : 'coral'}
+          hideHallOfFame
           primaryAction={{
             label: lastOutcome === 'hit' && players.length > 0 ? 'Award +1 & Next Prompt' : 'Next Prompt',
             onClick: handleCommitClassicAndNext,
@@ -1939,14 +1938,12 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
           )}
 
           {playMode === 'coop' && (
-            <SecondaryButton
-              size="sm"
-              variant="danger"
+            <ConfirmButton
+              label="Reset Run"
+              confirmLabel="Confirm Reset?"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={() => resetCoopRun(coopSubMode)}
-            >
-              Reset Run
-            </SecondaryButton>
+              onConfirm={() => resetCoopRun(coopSubMode)}
+            />
           )}
         </div>
 
@@ -1992,7 +1989,7 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] inline-flex items-center gap-1">
                 <Users className="w-3.5 h-3.5" />
-                {isAllPlayActive ? 'All-Play Picturists' : 'Active Picturist'}
+                {isAllPlayActive ? 'All-Play Sketchers' : 'Active Sketcher'}
               </span>
               {sync.members.length >= 2 && (
                 <button
@@ -2071,18 +2068,16 @@ const PictionaryCompanion: React.FC<GameCompanionProps> = ({
                   </button>
                 ))}
               </div>
-              <SecondaryButton
-                size="sm"
-                variant="outline"
-                onClick={() => {
+              <ConfirmButton
+                label="Reset Track"
+                confirmLabel="Confirm Reset?"
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
+                onConfirm={() => {
                   setTeamPositions({ teamA: 0, teamB: 0, teamC: 0, teamD: 0 });
                   setWinningTeam(null);
                   playClick(soundEnabled);
                 }}
-                icon={<RotateCcw className="w-3.5 h-3.5" />}
-              >
-                Reset
-              </SecondaryButton>
+              />
             </div>
           </div>
 

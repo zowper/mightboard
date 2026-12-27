@@ -18,6 +18,7 @@ import type { GameCompanionProps } from '../../types/game';
 import {
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   OptionsDisclosure,
   PrimaryButton,
   RoundEndCard,
@@ -356,7 +357,7 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
     awardPoints(selectedPlayerId, scoreBreakdown.total, `Qwixx (${scoreBreakdown.total} pts)`);
     setGameScores((prev) => ({ ...prev, [selectedPlayerId]: scoreBreakdown.total }));
     setAwardBanner(
-      `Awarded ${scoreBreakdown.total} pts to ${player?.name ?? 'Player'} in Scorekeeper!`
+      `Awarded ${scoreBreakdown.total} pts to ${player?.name ?? 'Player'} in Scoreboard!`
     );
     playChime(soundEnabled);
   };
@@ -598,17 +599,15 @@ const QwixxCompanion: React.FC<GameCompanionProps> = ({
             >
               Re-Roll Same Turn
             </SecondaryButton>
-            <SecondaryButton
-              size="sm"
-              variant="danger"
+            <ConfirmButton
+              label="New Game"
+              confirmLabel="Confirm New Game?"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={() => {
+              onConfirm={() => {
                 resetQwixxGame();
                 setScoreOpen(false);
               }}
-            >
-              New Game
-            </SecondaryButton>
+            />
           </div>
         )}
 

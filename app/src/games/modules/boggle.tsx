@@ -18,6 +18,7 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
   OptionsDisclosure,
   PrimaryButton,
@@ -224,7 +225,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
           setAwardBanner(`${from.name} submitted +${pts} pts (${words} words)!`);
           playChime(soundRef.current);
         } else {
-          setAwardBanner(`${from.name} scored ${pts} pts — add them in Scorekeeper.`);
+          setAwardBanner(`${from.name} scored ${pts} pts — add them in Scoreboard.`);
           playClick(soundRef.current);
         }
       }
@@ -505,14 +506,12 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
               Cube Tilt: {randomCubeTilt ? 'On' : 'Off'}
             </SecondaryButton>
 
-            <SecondaryButton
-              size="sm"
-              variant="danger"
+            <ConfirmButton
+              label="New 3-Rd Match"
+              confirmLabel="Confirm Reset?"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={handleResetMatch}
-            >
-              New 3-Rd Match
-            </SecondaryButton>
+              onConfirm={handleResetMatch}
+            />
           </div>
         </OptionsDisclosure>
       )}
@@ -701,8 +700,8 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
               </div>
             )}
 
-            {/* Single Primary CTA + Compact Shake / Rotate / Score Buttons */}
-            <div className="w-full flex flex-wrap items-center gap-2 pt-1">
+            {/* Full-Width Primary Timer CTA Above Crisp 2-Column Shake / 90° Row */}
+            <div className="w-full space-y-2 pt-1">
               {!sync.isGuest ? (
                 viewTimerFinished ? (
                   <PrimaryButton
@@ -711,17 +710,16 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                     size="lg"
                     icon={<Check className="w-5 h-5" />}
                     onClick={() => setViewStep('score')}
-                    className="flex-1"
                   >
                     Tally Scores
                   </PrimaryButton>
                 ) : !timerRunning ? (
                   <PrimaryButton
+                    fullWidth
                     tone="emerald"
                     size="lg"
                     icon={<Play className="w-4 h-4 fill-current" />}
                     onClick={startTimer}
-                    className="flex-1"
                   >
                     {timerRemaining < timerTotal
                       ? 'Resume Timer'
@@ -729,49 +727,57 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
                   </PrimaryButton>
                 ) : (
                   <PrimaryButton
+                    fullWidth
                     tone="amber"
                     size="lg"
                     icon={<Pause className="w-4 h-4 fill-current" />}
                     onClick={pauseTimer}
-                    className="flex-1"
                   >
-                    Pause
+                    Pause Timer
                   </PrimaryButton>
                 )
               ) : (
                 <PrimaryButton
+                  fullWidth
                   tone="emerald"
                   size="md"
                   icon={<Check className="w-4 h-4" />}
                   onClick={() => setViewStep('score')}
-                  className="flex-1"
                 >
                   Tally My Words
                 </PrimaryButton>
               )}
 
-              {!sync.isGuest && !timerRunning && (
-                <SecondaryButton
-                  size="lg"
-                  disabled={shaking}
-                  onClick={() => triggerShake(boardSize)}
-                  aria-label="Shake Dice"
-                  title="Shake Dice"
-                  icon={<Dices className="w-4 h-4 text-[#B45309]" />}
-                >
-                  Shake
-                </SecondaryButton>
-              )}
-
-              <SecondaryButton
-                size="lg"
-                onClick={rotateBoardLocally}
-                aria-label="Rotate Board 90 Degrees"
-                title="Rotate 90°"
-                icon={<RotateCw className="w-4 h-4 text-[#B45309]" />}
+              <div
+                className={`grid gap-2 ${
+                  !sync.isGuest && !timerRunning ? 'grid-cols-2' : 'grid-cols-1'
+                }`}
               >
-                90°
-              </SecondaryButton>
+                {!sync.isGuest && !timerRunning && (
+                  <SecondaryButton
+                    fullWidth
+                    size="md"
+                    disabled={shaking}
+                    onClick={() => triggerShake(boardSize)}
+                    aria-label="Shake Dice"
+                    title="Shake Dice"
+                    icon={<Dices className="w-4 h-4 text-[#B45309]" />}
+                  >
+                    Shake
+                  </SecondaryButton>
+                )}
+
+                <SecondaryButton
+                  fullWidth
+                  size="md"
+                  onClick={rotateBoardLocally}
+                  aria-label="Rotate Board 90 Degrees"
+                  title="Rotate 90°"
+                  icon={<RotateCw className="w-4 h-4 text-[#B45309]" />}
+                >
+                  Rotate 90°
+                </SecondaryButton>
+              </div>
             </div>
 
             {!sync.isGuest && !viewTimerFinished && (

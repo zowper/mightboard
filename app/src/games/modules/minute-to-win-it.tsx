@@ -11,7 +11,6 @@ import {
   RotateCcw,
   Shuffle,
   SkipForward,
-  Sparkles,
   XCircle,
   Zap,
 } from 'lucide-react';
@@ -20,7 +19,9 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   OptionsDisclosure,
   PrimaryButton,
   RoundEndCard,
@@ -466,15 +467,10 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
     const pub = sync.publicState;
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Table · Room {sync.roomCode}
-          </div>
-          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Syncing Minute to Win It Stage…
-          </h3>
-        </div>
+        <GuestSyncCard
+          title="Syncing Minute to Win It Stage…"
+          message="Waiting for the Host to share the active 60-second stunt."
+        />
       );
     }
 
@@ -699,7 +695,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
           secondaryAction={
             players.length > 0 && !teamSynced
               ? {
-                  label: '+3 Bonus to Scorekeeper',
+                  label: '+3 Bonus to Scoreboard',
                   onClick: () =>
                     syncVictoryToScorekeeper(3, `Minute to Win It: ${teamWinner} Match`),
                 }
@@ -767,7 +763,7 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
             </PrimaryButton>
           }
         >
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {/* Compact Props & Difficulty Pills */}
             <div className="flex flex-wrap items-center gap-1.5">
               <span
@@ -800,35 +796,30 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
               ))}
             </div>
 
-            {/* Setup + 60s Goal */}
-            <div className="space-y-2">
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] px-3.5 py-2.5">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1E40AF] mb-0.5 flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" />
-                  Setup
-                </p>
-                <p className="text-sm font-medium text-[#1F2430] leading-snug">
-                  {currentBlueprint.setup}
-                </p>
+            {/* Compact Setup + Goal */}
+            <div className="space-y-1.5">
+              <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] px-3 py-2 text-xs sm:text-sm text-[#1F2430] leading-snug">
+                <span className="font-extrabold uppercase tracking-wider text-[11px] text-[#1E40AF] mr-1.5">
+                  Setup:
+                </span>
+                <span className="font-medium">{currentBlueprint.setup}</span>
               </div>
 
-              <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-2.5">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#065F46] mb-0.5">
-                  60s Goal
-                </p>
-                <p className="text-sm font-bold text-[#1F2430] leading-snug">
-                  {currentBlueprint.goal}
-                </p>
+              <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-2 text-xs sm:text-sm text-[#1F2430] leading-snug">
+                <span className="font-extrabold uppercase tracking-wider text-[11px] text-[#065F46] mr-1.5">
+                  Goal:
+                </span>
+                <span className="font-bold">{currentBlueprint.goal}</span>
               </div>
             </div>
 
             {/* Collapsed Foul Rule */}
-            <details className="rounded-xl bg-[#FFF1F2] border border-[#FECDD3] px-3 py-2 text-xs">
+            <details className="rounded-xl bg-[#FFF1F2] border border-[#FECDD3] px-3 py-1.5 text-xs">
               <summary className="font-extrabold text-[#9F1239] cursor-pointer flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                 <span>Foul Rule</span>
               </summary>
-              <p className="mt-1.5 text-[#1F2430] font-medium leading-snug">
+              <p className="mt-1 text-[#1F2430] font-medium leading-snug">
                 {currentBlueprint.foulRule}
               </p>
             </details>
@@ -1106,14 +1097,12 @@ const MinuteToWinItModule: React.FC<GameCompanionProps> = ({
           >
             Shuffle Deck
           </SecondaryButton>
-          <SecondaryButton
-            size="sm"
-            variant="danger"
+          <ConfirmButton
+            label={`Reset ${playMode === 'teams' ? 'Match' : 'Ladder'}`}
+            confirmLabel="Confirm Reset?"
             icon={<RotateCcw className="w-3.5 h-3.5" />}
-            onClick={resetCurrentMode}
-          >
-            Reset {playMode === 'teams' ? 'Match' : 'Ladder'}
-          </SecondaryButton>
+            onConfirm={resetCurrentMode}
+          />
         </div>
       </OptionsDisclosure>
 

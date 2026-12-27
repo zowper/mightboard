@@ -16,7 +16,6 @@ import {
   Palette,
   Pause,
   Play,
-  Radio,
   RotateCcw,
   Shuffle,
   SpellCheck,
@@ -28,7 +27,9 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   InlineTip,
   OptionsDisclosure,
   PassPhoneCard,
@@ -1182,17 +1183,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
     const priv = sync.myPrivate;
 
     if (!pub) {
-      return (
-        <StageCard accentColor="#6D28D9">
-          <div className="py-6 text-center space-y-2">
-            <Radio className="w-7 h-7 text-[#6D28D9] mx-auto animate-pulse" />
-            <h3 className="font-display text-xl font-extrabold text-[#1F2430]">
-              Syncing Cranium…
-            </h3>
-            <p className="text-xs text-[#525B6E]">Room {sync.roomCode}</p>
-          </div>
-        </StageCard>
-      );
+      return <GuestSyncCard title="Syncing Cranium…" />;
     }
 
     const guestSpaces = buildOrbitTrack(pub.orbitLength);
@@ -1222,7 +1213,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
             title={`${pub.teams.find((t) => t.key === pub.winningTeam)?.name ?? 'Champions'} Win!`}
             tone="plum"
             icon={<Crown className="w-5 h-5" />}
-            primaryAction={{ label: 'Waiting for Host', onClick: () => {}, disabled: true }}
+            waitingMessage="Waiting for Host to start a new game…"
           />
         )}
 
@@ -1380,7 +1371,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
       >
         <div className="flex flex-wrap gap-3">
           <ChoicePills
-            label="Orbit Length"
+            label="Game Length"
             value={orbitLength}
             onChange={handleOrbitLengthChange}
             accentColor="#6D28D9"
@@ -1483,14 +1474,12 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
               All-Play: {isAllPlay ? 'On' : 'Off'}
             </SecondaryButton>
           )}
-          <SecondaryButton
-            size="sm"
-            variant="danger"
+          <ConfirmButton
+            label="New Game"
+            confirmLabel="Confirm Reset?"
             icon={<RotateCcw className="w-3.5 h-3.5" />}
-            onClick={handleResetGame}
-          >
-            New Game
-          </SecondaryButton>
+            onConfirm={handleResetGame}
+          />
         </div>
       </OptionsDisclosure>
 
@@ -1504,7 +1493,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
           tone="plum"
           icon={<Crown className="w-5 h-5" />}
           primaryAction={{
-            label: 'Play Another Orbit',
+            label: 'Play Another Game',
             onClick: handleResetGame,
             icon: <RotateCcw className="w-4 h-4" />,
           }}
@@ -1844,7 +1833,7 @@ const CraniumModule: React.FC<GameCompanionProps> = ({
         /* STEP 3: Roll Color Die */
         <StageCard
           eyebrow={rollerTeam.name}
-          title={rollFinishedForTurn ? 'Orbit Updated!' : 'Roll the Color Die'}
+          title={rollFinishedForTurn ? 'Position Updated!' : 'Roll the Color Die'}
           accentColor={activeDieMeta.bg}
           footer={
             rollFinishedForTurn ? (

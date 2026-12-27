@@ -20,11 +20,14 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
+  GuestSyncCard,
   OptionsDisclosure,
   PassPhoneCard,
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { formatTimerClock } from '../../components/TimerWidget';
@@ -550,6 +553,154 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
   const myLivePrivate = sync.myPrivate;
   const timerUrgent = viewTimer.finished || (viewTimerSeconds > 0 && viewTimerSeconds <= 10);
 
+  const renderCoordinateGrid = (fullscreen = false) => (
+    <div className={fullscreen ? 'bg-white rounded-2xl border border-[#E5DFD3] shadow-sm p-3 sm:p-5' : 'overflow-x-auto pb-0.5'}>
+      <div
+        className={`grid ${fullscreen ? 'gap-1.5 sm:gap-2.5' : 'gap-1 sm:gap-1.5'}`}
+        style={{
+          gridTemplateColumns: fullscreen
+            ? `minmax(84px, 0.95fr) repeat(${viewSize}, minmax(0, 1fr))`
+            : `minmax(66px, 0.9fr) repeat(${viewSize}, minmax(0, 1fr))`,
+        }}
+      >
+        {/* Top-left corner */}
+        <div className="rounded-lg bg-[#FAF7F2] border border-[#E5DFD3] flex flex-col items-center justify-center p-1 text-center">
+          <span
+            className={`font-display font-extrabold text-[#0F766E] ${
+              fullscreen ? 'text-xs sm:text-sm' : 'text-[11px]'
+            }`}
+          >
+            A–{COL_LETTERS[viewSize - 1]}
+          </span>
+          <span className={`font-bold text-[#525B6E] ${fullscreen ? 'text-[11px] sm:text-xs' : 'text-[10px]'}`}>
+            1–{viewSize}
+          </span>
+        </div>
+
+        {/* Column Headers */}
+        {viewColWords.map((word, cIdx) => (
+          <div
+            key={`${fullscreen ? 'fs-' : ''}col-${COL_LETTERS[cIdx]}`}
+            className={`min-w-0 rounded-lg bg-[#F0FDFA] border border-[#99F6E4] text-center flex flex-col items-center justify-center ${
+              fullscreen ? 'px-1.5 py-2 sm:py-3' : 'px-1 py-1.5'
+            }`}
+          >
+            <span
+              className={`inline-flex items-center justify-center rounded-full bg-[#0F766E] text-white font-extrabold mb-0.5 ${
+                fullscreen ? 'w-6 h-6 text-xs' : 'w-5 h-5 text-[10px]'
+              }`}
+            >
+              {COL_LETTERS[cIdx]}
+            </span>
+            <span
+              className={`w-full font-extrabold text-[#115E59] leading-tight break-words [overflow-wrap:anywhere] ${
+                fullscreen ? 'text-xs sm:text-base' : 'text-[10px] sm:text-xs'
+              }`}
+            >
+              {word}
+            </span>
+          </div>
+        ))}
+
+        {/* Grid Rows */}
+        {viewRowWords.map((rowWord, rIdx) => (
+          <React.Fragment key={`${fullscreen ? 'fs-' : ''}row-${rIdx + 1}`}>
+            <div
+              className={`min-w-0 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] flex flex-col items-center justify-center text-center ${
+                fullscreen ? 'px-1.5 py-2 sm:py-3' : 'px-1 py-1.5'
+              }`}
+            >
+              <span
+                className={`inline-flex items-center justify-center rounded-full bg-[#B45309] text-white font-extrabold mb-0.5 ${
+                  fullscreen ? 'w-6 h-6 text-xs' : 'w-5 h-5 text-[10px]'
+                }`}
+              >
+                {rIdx + 1}
+              </span>
+              <span
+                className={`w-full font-extrabold text-[#92400E] leading-tight break-words [overflow-wrap:anywhere] ${
+                  fullscreen ? 'text-xs sm:text-base' : 'text-[10px] sm:text-xs'
+                }`}
+              >
+                {rowWord}
+              </span>
+            </div>
+
+            {viewColWords.map((_, cIdx) => {
+              const coord = `${COL_LETTERS[cIdx]}${rIdx + 1}`;
+              const cell = viewCells[coord];
+              if (!cell) return null;
+              const isSelected = !fullscreen && !sync.isGuest && selectedCellCoord === coord;
+              const showAsMissed = cell.status === 'missed' && viewRevealMissed;
+              const isSolved = cell.status === 'solved';
+
+              if (fullscreen) {
+                return (
+                  <div
+                    key={`fs-${coord}`}
+                    className={`min-w-0 min-h-[60px] sm:min-h-[84px] rounded-xl border-2 p-1.5 flex flex-col items-center justify-center text-center ${
+                      isSolved
+                        ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+                        : showAsMissed
+                          ? 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
+                          : 'bg-white border-[#E5DFD3] text-[#1F2430]'
+                    }`}
+                  >
+                    <span className="text-xs sm:text-sm font-extrabold opacity-80">{coord}</span>
+                    {isSolved ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 text-[#059669] mt-0.5" />
+                        {cell.clueWord && (
+                          <span className="text-[11px] sm:text-xs font-bold leading-tight mt-0.5 line-clamp-1 max-w-full">
+                            {cell.clueWord}
+                          </span>
+                        )}
+                      </>
+                    ) : showAsMissed ? (
+                      <XCircle className="w-4 h-4 text-[#E11D48] mt-0.5" />
+                    ) : null}
+                  </div>
+                );
+              }
+
+              return (
+                <button
+                  key={coord}
+                  type="button"
+                  disabled={sync.isGuest}
+                  onClick={() => handleCellClick(coord)}
+                  className={`min-w-0 min-h-[52px] sm:min-h-[68px] rounded-lg sm:rounded-xl border-2 p-1 flex flex-col items-center justify-center text-center transition disabled:cursor-default ${
+                    isSolved
+                      ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+                      : showAsMissed
+                        ? 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
+                        : isSelected
+                          ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF]'
+                          : 'bg-white border-[#E5DFD3] text-[#1F2430] hover:border-[#0D9488] hover:bg-[#FAF7F2]'
+                  }`}
+                >
+                  <span className="text-[10px] font-extrabold opacity-75">{coord}</span>
+                  {isSolved ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] mt-0.5" />
+                      {cell.clueWord && (
+                        <span className="text-[10px] font-bold leading-tight mt-0.5 line-clamp-1 max-w-full">
+                          {cell.clueWord}
+                        </span>
+                      )}
+                    </>
+                  ) : showAsMissed ? (
+                    <XCircle className="w-3.5 h-3.5 text-[#E11D48] mt-0.5" />
+                  ) : null}
+                </button>
+              );
+            })}
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-3">
       {/* Compact Score Strip + Inline 5:00 Start/Pause Pill */}
@@ -647,13 +798,12 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <SecondaryButton
-              size="sm"
+            <ConfirmButton
+              label="New Grid"
+              confirmLabel="Confirm New Grid?"
               icon={<RefreshCw className="w-3.5 h-3.5" />}
-              onClick={() => startNewBoard(board.size)}
-            >
-              New Grid
-            </SecondaryButton>
+              onConfirm={() => startNewBoard(board.size)}
+            />
             <SecondaryButton
               size="sm"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
@@ -686,6 +836,7 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
           detail={rank.description}
           tone={rank.tier === 'Failed' ? 'coral' : 'emerald'}
           icon={<Award className="w-5 h-5" />}
+          hideHallOfFame
           primaryAction={
             !sync.isGuest
               ? {
@@ -694,7 +845,10 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
                   icon: <RotateCcw className="w-4 h-4" />,
                   tone: 'teal',
                 }
-              : { label: 'Waiting for Host…', onClick: () => {}, disabled: true }
+              : undefined
+          }
+          waitingMessage={
+            sync.isGuest ? 'Waiting for Host to deal the next grid…' : undefined
           }
           secondaryAction={
             !sync.isGuest
@@ -736,173 +890,101 @@ const CrossCluesCompanion: React.FC<GameCompanionProps> = ({
       )}
 
       {/* Interactive Code-Word Grid */}
-      <StageCard accentColor="#0D9488" padding="compact">
-        {viewColWords.length === 0 ? (
-          <div className="whiteboard-frame rounded-xl p-8 text-center">
-            <p className="font-display text-lg font-bold text-[#1F2430]">Syncing Grid…</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto pb-0.5">
-            <div
-              className="grid gap-1 sm:gap-1.5"
-              style={{
-                gridTemplateColumns: `minmax(66px, 0.9fr) repeat(${viewSize}, minmax(0, 1fr))`,
-              }}
-            >
-              {/* Top-left corner */}
-              <div className="rounded-lg bg-[#FAF7F2] border border-[#E5DFD3] flex flex-col items-center justify-center p-1 text-center">
-                <span className="font-display text-[11px] font-extrabold text-[#0F766E]">
-                  A–{COL_LETTERS[viewSize - 1]}
-                </span>
-                <span className="text-[10px] font-bold text-[#525B6E]">1–{viewSize}</span>
-              </div>
+      {sync.isGuest && viewColWords.length === 0 ? (
+        <GuestSyncCard title="Syncing Cross Clues Grid…" />
+      ) : (
+        <StageCard
+          accentColor="#0D9488"
+          padding="compact"
+          eyebrow={`A–${COL_LETTERS[viewSize - 1]} × 1–${viewSize} Coordinate Grid`}
+          headerAction={
+            viewColWords.length > 0 ? (
+              <ShowTableButton
+                title={`Cross Clues ${viewSize}×${viewSize} Grid`}
+                subtitle={`Solved ${solvedCount}/${modeConfig.totalCells} · ${formatTimerClock(viewTimerSeconds)}`}
+                accentColor="#0D9488"
+              >
+                {renderCoordinateGrid(true)}
+              </ShowTableButton>
+            ) : undefined
+          }
+        >
+          {renderCoordinateGrid(false)}
 
-              {/* Column Headers */}
-              {viewColWords.map((word, cIdx) => (
-                <div
-                  key={`col-${COL_LETTERS[cIdx]}`}
-                  className="min-w-0 rounded-lg bg-[#F0FDFA] border border-[#99F6E4] px-1 py-1.5 text-center flex flex-col items-center justify-center"
-                >
-                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#0F766E] text-white text-[10px] font-extrabold mb-0.5">
-                    {COL_LETTERS[cIdx]}
-                  </span>
-                  <span className="w-full text-[10px] sm:text-xs font-extrabold text-[#115E59] leading-tight break-words [overflow-wrap:anywhere]">
-                    {word}
-                  </span>
+          {/* Inline Cell Tap Popover (Optional clue word kept ONLY here) */}
+          {selectedCell && (
+            <div className="mt-3 rounded-xl bg-[#FAF7F2] border-2 border-[#D3C9B8] p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-extrabold text-[#1F2430]">
+                  <span className="text-[#0F766E] mr-1.5">{selectedCell.coord}</span>
+                  {board.colWords[selectedCell.colIndex]} × {board.rowWords[selectedCell.rowIndex]}
                 </div>
-              ))}
-
-              {/* Grid Rows */}
-              {viewRowWords.map((rowWord, rIdx) => (
-                <React.Fragment key={`row-${rIdx + 1}`}>
-                  <div className="min-w-0 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] px-1 py-1.5 flex flex-col items-center justify-center text-center">
-                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#B45309] text-white text-[10px] font-extrabold mb-0.5">
-                      {rIdx + 1}
-                    </span>
-                    <span className="w-full text-[10px] sm:text-xs font-extrabold text-[#92400E] leading-tight break-words [overflow-wrap:anywhere]">
-                      {rowWord}
-                    </span>
-                  </div>
-
-                  {viewColWords.map((_, cIdx) => {
-                    const coord = `${COL_LETTERS[cIdx]}${rIdx + 1}`;
-                    const cell = viewCells[coord];
-                    if (!cell) return null;
-                    const isSelected = !sync.isGuest && selectedCellCoord === coord;
-                    const showAsMissed = cell.status === 'missed' && viewRevealMissed;
-                    const isSolved = cell.status === 'solved';
-
-                    return (
-                      <button
-                        key={coord}
-                        type="button"
-                        disabled={sync.isGuest}
-                        onClick={() => handleCellClick(coord)}
-                        className={`min-w-0 min-h-[52px] sm:min-h-[68px] rounded-lg sm:rounded-xl border-2 p-1 flex flex-col items-center justify-center text-center transition disabled:cursor-default ${
-                          isSolved
-                            ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
-                            : showAsMissed
-                              ? 'bg-[#FFF1F2] border-[#E11D48] text-[#9F1239]'
-                              : isSelected
-                                ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF]'
-                                : 'bg-white border-[#E5DFD3] text-[#1F2430] hover:border-[#0D9488] hover:bg-[#FAF7F2]'
-                        }`}
-                      >
-                        <span className="text-[10px] font-extrabold opacity-75">{coord}</span>
-                        {isSolved ? (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] mt-0.5" />
-                            {cell.clueWord && (
-                              <span className="text-[10px] font-bold leading-tight mt-0.5 line-clamp-1 max-w-full">
-                                {cell.clueWord}
-                              </span>
-                            )}
-                          </>
-                        ) : showAsMissed ? (
-                          <XCircle className="w-3.5 h-3.5 text-[#E11D48] mt-0.5" />
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </React.Fragment>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Inline Cell Tap Popover (Optional clue word kept ONLY here) */}
-        {selectedCell && (
-          <div className="mt-3 rounded-xl bg-[#FAF7F2] border-2 border-[#D3C9B8] p-3 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-extrabold text-[#1F2430]">
-                <span className="text-[#0F766E] mr-1.5">{selectedCell.coord}</span>
-                {board.colWords[selectedCell.colIndex]} × {board.rowWords[selectedCell.rowIndex]}
+                <button
+                  type="button"
+                  onClick={() => setSelectedCellCoord(null)}
+                  className="text-xs font-bold text-[#525B6E] hover:text-[#1F2430]"
+                >
+                  Close
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedCellCoord(null)}
-                className="text-xs font-bold text-[#525B6E] hover:text-[#1F2430]"
-              >
-                Close
-              </button>
-            </div>
 
-            <input
-              type="text"
-              value={cellClueInput}
-              onChange={(e) => setCellClueInput(e.target.value)}
-              placeholder="Optional clue word…"
-              className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
-            />
+              <input
+                type="text"
+                value={cellClueInput}
+                onChange={(e) => setCellClueInput(e.target.value)}
+                placeholder="Optional clue word…"
+                className="w-full px-3 py-2 rounded-xl border border-[#D3C9B8] bg-white text-[#1F2430] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+              />
 
-            {isDuplicateClue(cellClueInput) && (
-              <p className="inline-flex items-center gap-1 text-xs font-bold text-[#B45309]">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                &ldquo;{cellClueInput.trim()}&rdquo; was already used.
-              </p>
-            )}
+              {isDuplicateClue(cellClueInput) && (
+                <p className="inline-flex items-center gap-1 text-xs font-bold text-[#B45309]">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  &ldquo;{cellClueInput.trim()}&rdquo; was already used.
+                </p>
+              )}
 
-            <div className="flex flex-wrap gap-2">
-              <PrimaryButton
-                size="sm"
-                tone="emerald"
-                icon={<CheckCircle2 className="w-3.5 h-3.5" />}
-                onClick={() => {
-                  resolveCoordinate(selectedCell.coord, 'solved', cellClueInput);
-                  setSelectedCellCoord(null);
-                  setCellClueInput('');
-                }}
-              >
-                Solved
-              </PrimaryButton>
-              <PrimaryButton
-                size="sm"
-                tone="coral"
-                icon={<XCircle className="w-3.5 h-3.5" />}
-                onClick={() => {
-                  resolveCoordinate(selectedCell.coord, 'missed', cellClueInput);
-                  setSelectedCellCoord(null);
-                  setCellClueInput('');
-                }}
-              >
-                Missed
-              </PrimaryButton>
-              {selectedCell.status !== 'open' && (
-                <SecondaryButton
+              <div className="flex flex-wrap gap-2">
+                <PrimaryButton
                   size="sm"
+                  tone="emerald"
+                  icon={<CheckCircle2 className="w-3.5 h-3.5" />}
                   onClick={() => {
-                    resolveCoordinate(selectedCell.coord, 'open');
+                    resolveCoordinate(selectedCell.coord, 'solved', cellClueInput);
                     setSelectedCellCoord(null);
                     setCellClueInput('');
                   }}
                 >
-                  Reset Open
-                </SecondaryButton>
-              )}
+                  Solved
+                </PrimaryButton>
+                <PrimaryButton
+                  size="sm"
+                  tone="coral"
+                  icon={<XCircle className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    resolveCoordinate(selectedCell.coord, 'missed', cellClueInput);
+                    setSelectedCellCoord(null);
+                    setCellClueInput('');
+                  }}
+                >
+                  Missed
+                </PrimaryButton>
+                {selectedCell.status !== 'open' && (
+                  <SecondaryButton
+                    size="sm"
+                    onClick={() => {
+                      resolveCoordinate(selectedCell.coord, 'open');
+                      setSelectedCellCoord(null);
+                      setCellClueInput('');
+                    }}
+                  >
+                    Reset Open
+                  </SecondaryButton>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-      </StageCard>
+          )}
+        </StageCard>
+      )}
 
       {/* Unified Coordinate Footer */}
       {sync.isLiveRoom ? (

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Award,
   Calendar,
   Check,
+  ChevronDown,
   Crown,
   Download,
   Edit3,
@@ -49,9 +51,10 @@ function formatDisplayDate(iso: string): string {
 
 interface LeaderboardPanelProps {
   game: GameDefinition;
+  onBackToGame?: () => void;
 }
 
-export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
+export function LeaderboardPanel({ game, onBackToGame }: LeaderboardPanelProps) {
   const { players: activePlayers } = useParty();
   const { getEntriesForGame, addEntry, updateEntry, deleteEntry } = useLeaderboard();
 
@@ -150,7 +153,7 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
     setFormGroupScore('');
     setFormDetails(buildDefaultDetails());
     setFormComment('');
-    // Seed player names from active Scorekeeper (scores blank unless imported or non-zero)
+    // Seed player names from active Scoreboard (scores blank unless imported or non-zero)
     const hasScores = activePlayers.some((p) => p.score !== 0);
     const maxScore = hasScores ? Math.max(...activePlayers.map((p) => p.score)) : 0;
     setFormPlayers(
@@ -179,7 +182,7 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
     setFormOpen(true);
   };
 
-  const handleImportScorekeeper = () => {
+  const handleImportScoreboard = () => {
     const maxScore = activePlayers.reduce((m, p) => Math.max(m, p.score), -Infinity);
     setFormPlayers(
       activePlayers.map((p) => ({
@@ -370,253 +373,364 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Top Smart Scoring Header + Primary Log CTA */}
-      <div className="cardstock-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] mb-1.5">
-            <Sparkles className="w-3 h-3" />
-            {config.primaryMetricLabel}
-          </div>
-          <p className="text-sm text-[#525B6E] max-w-2xl">{config.primaryMetricHint}</p>
-        </div>
-
-        <button
-          type="button"
-          onClick={openNewForm}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition shrink-0 self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          Log Game Night
-        </button>
-      </div>
-
-      {/* 3 Headline Summary Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {summaryCards.map((card, i) => {
-          const borderAccent =
-            card.tone === 'accent'
-              ? game.accentColor
-              : card.tone === 'emerald'
-                ? '#059669'
-                : card.tone === 'gold'
-                  ? '#D97706'
-                  : card.tone === 'coral'
-                    ? '#E11D48'
-                    : '#94A3B8';
-          return (
-            <div
-              key={i}
-              className="cardstock-card rounded-2xl p-4 sm:p-5 border-t-4"
-              style={{ borderTopColor: borderAccent }}
-            >
-              <div className="text-xs font-bold uppercase tracking-wider text-[#525B6E]">
-                {card.label}
-              </div>
-              <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] mt-1 tabular-nums leading-tight">
-                {card.value}
-              </div>
-              <div className="text-xs font-medium text-[#525B6E] mt-1">{card.subtext}</div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Controls Bar: View Toggle + Difficulty/Mode Filter Pills + Sort */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl bg-white border border-[#D3C9B8] p-1">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Compact Back to Game Bar */}
+      {onBackToGame && (
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => setViewMode('sessions')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
-              viewMode === 'sessions'
-                ? 'bg-[#1F2430] text-white'
-                : 'text-[#525B6E] hover:text-[#1F2430]'
-            }`}
+            onClick={onBackToGame}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition whitespace-nowrap"
           >
-            <Trophy className="w-3.5 h-3.5" />
-            Session Log ({filteredEntries.length})
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back to Game
           </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('standings')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
-              viewMode === 'standings'
-                ? 'bg-[#1F2430] text-white'
-                : 'text-[#525B6E] hover:text-[#1F2430]'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            Player Averages ({standings.length})
-          </button>
+          <span className="text-xs font-bold text-[#525B6E] truncate">
+            {game.title} Leaderboard
+          </span>
         </div>
+      )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {filterField?.options && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setActiveFilter('all')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
-                  activeFilter === 'all'
-                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
-                    : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                }`}
-              >
-                All {filterField.label}
-              </button>
-              {filterField.options.map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => setActiveFilter(opt)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
-                    activeFilter === opt
-                      ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
-                      : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
-                  }`}
-                >
-                  {opt}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {viewMode === 'sessions' && filteredEntries.length > 1 && (
-            <div className="inline-flex rounded-lg bg-white border border-[#D3C9B8] p-0.5">
-              <button
-                type="button"
-                onClick={() => setSortOrder('best')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
-                  sortOrder === 'best'
-                    ? 'bg-[#F5EFE6] text-[#1F2430]'
-                    : 'text-[#525B6E] hover:text-[#1F2430]'
-                }`}
-              >
-                Best First
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortOrder('newest')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
-                  sortOrder === 'newest'
-                    ? 'bg-[#F5EFE6] text-[#1F2430]'
-                    : 'text-[#525B6E] hover:text-[#1F2430]'
-                }`}
-              >
-                Newest
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Empty State */}
-      {filteredEntries.length === 0 ? (
-        <div className="cardstock-card rounded-2xl p-10 text-center">
+      {/* Zero-Entry Focused Empty State (above the fold on 390×844) */}
+      {allEntries.length === 0 ? (
+        <div className="cardstock-card rounded-2xl p-6 sm:p-10 text-center">
           <div className="mx-auto mb-3 w-12 h-12 rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] flex items-center justify-center">
             <Award className="w-6 h-6" />
           </div>
-          <h3 className="font-display text-xl font-bold text-[#1F2430] mb-1">
-            {allEntries.length === 0
-              ? `No ${game.title} Nights Logged Yet`
-              : `No entries matching "${activeFilter}"`}
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] mb-2">
+            <Sparkles className="w-3 h-3" />
+            {config.primaryMetricLabel}
+          </div>
+          <h3 className="font-display text-xl font-bold text-[#1F2430] mb-1.5">
+            No {game.title} Nights Logged Yet
           </h3>
           <p className="text-sm text-[#525B6E] max-w-md mx-auto mb-5">
-            {allEntries.length === 0
-              ? 'Save your scores, players, difficulty, and favorite laugh-out-loud moments after each game!'
-              : 'Try switching back to All or log a new session in this category.'}
+            {config.primaryMetricHint}
           </p>
           <button
             type="button"
             onClick={openNewForm}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
           >
             <Plus className="w-4 h-4" />
             Log First {game.title} Game
           </button>
         </div>
-      ) : viewMode === 'standings' ? (
-        /* Player Averages Standings Table */
-        <div className="cardstock-card rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#FAF7F2] border-b border-[#E5DFD3] text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
-                  <th className="py-3 px-4 w-14">Rank</th>
-                  <th className="py-3 px-4">Player</th>
-                  <th className="py-3 px-4 text-right">Average</th>
-                  <th className="py-3 px-4 text-right">Best</th>
-                  <th className="py-3 px-4 text-right">
-                    {config.style === 'competitive' ? 'Win Rate' : 'Games'}
-                  </th>
-                  {game.id === 'herd-mentality' && (
-                    <th className="py-3 px-4 text-right">Pink Cows</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EDE7DC]">
+      ) : (
+        <>
+          {/* Top Smart Scoring Header + Primary Log CTA */}
+          <div className="cardstock-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] mb-1.5">
+                <Sparkles className="w-3 h-3" />
+                {config.primaryMetricLabel}
+              </div>
+              <p className="text-sm text-[#525B6E] max-w-2xl">{config.primaryMetricHint}</p>
+            </div>
+
+            <button
+              type="button"
+              onClick={openNewForm}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition shrink-0 self-start sm:self-auto whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              Log Game Night
+            </button>
+          </div>
+
+          {/* 3 Headline Summary Stat Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            {summaryCards.map((card, i) => {
+              const borderAccent =
+                card.tone === 'accent'
+                  ? game.accentColor
+                  : card.tone === 'emerald'
+                    ? '#059669'
+                    : card.tone === 'gold'
+                      ? '#D97706'
+                      : card.tone === 'coral'
+                        ? '#E11D48'
+                        : '#94A3B8';
+              return (
+                <div
+                  key={i}
+                  className="cardstock-card rounded-2xl p-4 sm:p-5 border-t-4"
+                  style={{ borderTopColor: borderAccent }}
+                >
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#525B6E]">
+                    {card.label}
+                  </div>
+                  <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2430] mt-1 tabular-nums leading-tight">
+                    {card.value}
+                  </div>
+                  <div className="text-xs font-medium text-[#525B6E] mt-1">{card.subtext}</div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Controls Bar: View Toggle + Difficulty/Mode Filter Pills + Sort */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            <div className="inline-flex max-w-full rounded-xl bg-white border border-[#D3C9B8] p-1">
+              <button
+                type="button"
+                onClick={() => setViewMode('sessions')}
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
+                  viewMode === 'sessions'
+                    ? 'bg-[#1F2430] text-white'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                <Trophy className="w-3.5 h-3.5 shrink-0" />
+                Session Log ({filteredEntries.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('standings')}
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
+                  viewMode === 'standings'
+                    ? 'bg-[#1F2430] text-white'
+                    : 'text-[#525B6E] hover:text-[#1F2430]'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5 shrink-0" />
+                Player Averages ({standings.length})
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {filterField?.options && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveFilter('all')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition whitespace-nowrap ${
+                      activeFilter === 'all'
+                        ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                        : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                    }`}
+                  >
+                    All {filterField.label}
+                  </button>
+                  {filterField.options.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setActiveFilter(opt)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition whitespace-nowrap ${
+                        activeFilter === opt
+                          ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                          : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {viewMode === 'sessions' && filteredEntries.length > 1 && (
+                <div className="inline-flex rounded-lg bg-white border border-[#D3C9B8] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setSortOrder('best')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap transition ${
+                      sortOrder === 'best'
+                        ? 'bg-[#F5EFE6] text-[#1F2430]'
+                        : 'text-[#525B6E] hover:text-[#1F2430]'
+                    }`}
+                  >
+                    Best First
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSortOrder('newest')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap transition ${
+                      sortOrder === 'newest'
+                        ? 'bg-[#F5EFE6] text-[#1F2430]'
+                        : 'text-[#525B6E] hover:text-[#1F2430]'
+                    }`}
+                  >
+                    Newest
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Filtered Empty State / Player Averages / Session Log */}
+          {filteredEntries.length === 0 ? (
+            <div className="cardstock-card rounded-2xl p-8 text-center">
+              <div className="mx-auto mb-3 w-12 h-12 rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] flex items-center justify-center">
+                <Award className="w-6 h-6" />
+              </div>
+              <h3 className="font-display text-lg font-bold text-[#1F2430] mb-1">
+                No entries matching &ldquo;{activeFilter}&rdquo;
+              </h3>
+              <p className="text-sm text-[#525B6E] max-w-md mx-auto mb-4">
+                Try switching back to All or log a new session in this category.
+              </p>
+              <button
+                type="button"
+                onClick={openNewForm}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
+              >
+                <Plus className="w-4 h-4" />
+                Log Game Night
+              </button>
+            </div>
+          ) : viewMode === 'standings' ? (
+            /* Player Averages: Stacked Mobile Cards + Desktop Table */
+            <>
+              <div className="md:hidden space-y-2.5">
                 {standings.map((row, idx) => {
                   const color = getMarkerColor(row.colorId);
                   return (
-                    <tr key={row.name} className="hover:bg-[#FAF7F2]/70 transition">
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-extrabold ${
-                            idx === 0
-                              ? 'bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]'
-                              : idx === 1
-                                ? 'bg-[#F1F5F9] text-[#334155] border border-[#CBD5E1]'
-                                : idx === 2
-                                  ? 'bg-[#FFEDD5] text-[#9A3412] border border-[#FDBA74]'
-                                  : 'bg-[#FAF7F2] text-[#525B6E]'
-                          }`}
-                        >
-                          {idx + 1}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2.5">
+                    <div key={row.name} className="cardstock-card rounded-2xl p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-extrabold shrink-0 ${
+                              idx === 0
+                                ? 'bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]'
+                                : idx === 1
+                                  ? 'bg-[#F1F5F9] text-[#334155] border border-[#CBD5E1]'
+                                  : idx === 2
+                                    ? 'bg-[#FFEDD5] text-[#9A3412] border border-[#FDBA74]'
+                                    : 'bg-[#FAF7F2] text-[#525B6E]'
+                            }`}
+                          >
+                            {idx + 1}
+                          </span>
                           <span
                             className="w-3 h-3 rounded-full shrink-0"
                             style={{ backgroundColor: color.hex }}
                           />
-                          <span className="font-bold text-sm text-[#1F2430]">{row.name}</span>
+                          <span className="font-bold text-sm text-[#1F2430] truncate">
+                            {row.name}
+                          </span>
                           {idx === 0 && (
-                            <Crown className="w-4 h-4 text-[#D97706] fill-[#FDE68A]" />
+                            <Crown className="w-4 h-4 text-[#D97706] fill-[#FDE68A] shrink-0" />
                           )}
                         </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-display font-extrabold text-base text-[#1D4ED8] tabular-nums">
-                        {row.averageDisplay}
-                      </td>
-                      <td className="py-3.5 px-4 text-right text-sm font-bold text-[#1F2430] tabular-nums">
-                        {row.bestDisplay}
-                      </td>
-                      <td className="py-3.5 px-4 text-right text-xs font-semibold text-[#525B6E] tabular-nums">
-                        {config.style === 'competitive'
-                          ? `${row.winRate}% (${row.wins}/${row.gamesPlayed})`
-                          : `${row.gamesPlayed} played`}
-                      </td>
-                      {game.id === 'herd-mentality' && (
-                        <td className="py-3.5 px-4 text-right">
-                          {row.pinkCowCount > 0 ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
+                        <div className="text-right shrink-0">
+                          <div className="font-display font-extrabold text-base text-[#1D4ED8] tabular-nums leading-tight">
+                            {row.averageDisplay}
+                          </div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[#525B6E]">
+                            Avg
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 pt-2.5 border-t border-[#EDE7DC] flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[#525B6E] tabular-nums">
+                          Best:{' '}
+                          <strong className="text-[#1F2430] font-bold">
+                            {row.bestDisplay}
+                          </strong>
+                        </span>
+                        <span className="font-semibold text-[#525B6E] tabular-nums">
+                          {config.style === 'competitive'
+                            ? `Win Rate: ${row.winRate}% (${row.wins}/${row.gamesPlayed})`
+                            : `${row.gamesPlayed} played`}
+                        </span>
+                        {game.id === 'herd-mentality' &&
+                          (row.pinkCowCount > 0 ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
                               🐄 {row.pinkCowCount}×
                             </span>
                           ) : (
-                            <span className="text-xs text-[#6B7280]">0</span>
-                          )}
-                        </td>
-                      )}
-                    </tr>
+                            <span className="text-[11px] font-medium text-[#6B7280]">
+                              0 Pink Cows
+                            </span>
+                          ))}
+                      </div>
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
+              </div>
+
+              <div className="hidden md:block cardstock-card rounded-2xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-[#FAF7F2] border-b border-[#E5DFD3] text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E]">
+                        <th className="py-3 px-4 w-14">Rank</th>
+                        <th className="py-3 px-4">Player</th>
+                        <th className="py-3 px-4 text-right">Average</th>
+                        <th className="py-3 px-4 text-right">Best</th>
+                        <th className="py-3 px-4 text-right">
+                          {config.style === 'competitive' ? 'Win Rate' : 'Games'}
+                        </th>
+                        {game.id === 'herd-mentality' && (
+                          <th className="py-3 px-4 text-right">Pink Cows</th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EDE7DC]">
+                      {standings.map((row, idx) => {
+                        const color = getMarkerColor(row.colorId);
+                        return (
+                          <tr key={row.name} className="hover:bg-[#FAF7F2]/70 transition">
+                            <td className="py-3.5 px-4">
+                              <span
+                                className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-extrabold ${
+                                  idx === 0
+                                    ? 'bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]'
+                                    : idx === 1
+                                      ? 'bg-[#F1F5F9] text-[#334155] border border-[#CBD5E1]'
+                                      : idx === 2
+                                        ? 'bg-[#FFEDD5] text-[#9A3412] border border-[#FDBA74]'
+                                        : 'bg-[#FAF7F2] text-[#525B6E]'
+                                }`}
+                              >
+                                {idx + 1}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-center gap-2.5">
+                                <span
+                                  className="w-3 h-3 rounded-full shrink-0"
+                                  style={{ backgroundColor: color.hex }}
+                                />
+                                <span className="font-bold text-sm text-[#1F2430]">{row.name}</span>
+                                {idx === 0 && (
+                                  <Crown className="w-4 h-4 text-[#D97706] fill-[#FDE68A]" />
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-display font-extrabold text-base text-[#1D4ED8] tabular-nums">
+                              {row.averageDisplay}
+                            </td>
+                            <td className="py-3.5 px-4 text-right text-sm font-bold text-[#1F2430] tabular-nums">
+                              {row.bestDisplay}
+                            </td>
+                            <td className="py-3.5 px-4 text-right text-xs font-semibold text-[#525B6E] tabular-nums">
+                              {config.style === 'competitive'
+                                ? `${row.winRate}% (${row.wins}/${row.gamesPlayed})`
+                                : `${row.gamesPlayed} played`}
+                            </td>
+                            {game.id === 'herd-mentality' && (
+                              <td className="py-3.5 px-4 text-right">
+                                {row.pinkCowCount > 0 ? (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3]">
+                                    🐄 {row.pinkCowCount}×
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-[#6B7280]">0</span>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          ) : (
         /* Session Rankings / Game Log Cards */
         <div className="space-y-3.5">
           {rankedSessions.map(({ entry, metric }, idx) => {
@@ -766,11 +880,13 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
             );
           })}
         </div>
+          )}
+        </>
       )}
 
       {/* Log / Edit Game Night Modal */}
       {formOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F2430]/45 backdrop-blur-[2px]">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#1F2430]/45 backdrop-blur-[2px]">
           <div
             className="fixed inset-0"
             onClick={() => setFormOpen(false)}
@@ -781,81 +897,64 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
             role="dialog"
             aria-modal="true"
             aria-label={editingId ? 'Edit Game Night Entry' : 'Log Game Night'}
-            className="relative z-10 w-full max-w-2xl bg-[#FAF7F2] rounded-3xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[90vh] flex flex-col"
+            className="relative z-10 w-full sm:max-w-2xl bg-[#FAF7F2] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E5DFD3] overflow-hidden max-h-[92vh] flex flex-col"
           >
-            <div className="px-6 py-4 bg-white border-b border-[#E5DFD3] flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-xl font-bold text-[#1F2430]">
+            {/* Mobile bottom-sheet handle */}
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-white">
+              <span className="w-10 h-1 rounded-full bg-[#D3C9B8]" />
+            </div>
+
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white border-b border-[#E5DFD3] flex items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <h2 className="font-display text-lg sm:text-xl font-bold text-[#1F2430] truncate">
                   {editingId ? `Edit ${game.title} Entry` : `Log ${game.title} Game Night`}
                 </h2>
-                <p className="text-xs text-[#525B6E]">{config.primaryMetricLabel}</p>
+                <p className="text-xs text-[#525B6E] truncate">{config.primaryMetricLabel}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="p-2 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6]"
+                className="p-2 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6] shrink-0"
                 aria-label="Close log form"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto space-y-5">
-              {/* Top Row: Date + Group Score (when coop/teams) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
+              {/* Primary Group / Team Score (when coop/teams) */}
+              {config.groupScoreLabel && (
                 <div>
                   <label className="block text-xs font-bold text-[#1F2430] mb-1">
-                    Game Night Date
+                    {config.groupScoreLabel}
                   </label>
                   <input
-                    type="date"
-                    required
-                    value={formDate}
-                    onChange={(e) => setFormDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    type="number"
+                    step="any"
+                    required={config.style === 'coop' || config.style === 'teams'}
+                    value={formGroupScore}
+                    placeholder={config.groupScorePlaceholder || '0'}
+                    onChange={(e) => setFormGroupScore(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                   />
-                </div>
-
-                {config.groupScoreLabel && (
-                  <div>
-                    <label className="block text-xs font-bold text-[#1F2430] mb-1">
-                      {config.groupScoreLabel}
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      required={config.style === 'coop' || config.style === 'teams'}
-                      value={formGroupScore}
-                      placeholder={config.groupScorePlaceholder || '0'}
-                      onChange={(e) => setFormGroupScore(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Game-Specific Dynamic Fields */}
-              {config.extraFields.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {config.extraFields.map(renderExtraField)}
                 </div>
               )}
 
-              {/* Players & Scores Section */}
-              <div className="cardstock-card rounded-2xl p-4">
+              {/* Players & Scores Section (Up Front) */}
+              <div className="cardstock-card rounded-2xl p-3.5 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#1F2430]">
                       Players &amp; Scores
                     </h3>
                     <p className="text-[11px] text-[#525B6E]">
-                      Tap the crown to mark winner(s) or pull directly from Scorekeeper
+                      Tap the crown to mark winner(s) or pull from Scoreboard
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={handleImportScorekeeper}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#1E40AF] bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE] transition"
+                    onClick={handleImportScoreboard}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#1E40AF] bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE] transition whitespace-nowrap shrink-0"
                   >
                     {importFlash ? (
                       <>
@@ -865,7 +964,7 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
                     ) : (
                       <>
                         <Download className="w-3.5 h-3.5" />
-                        Import Active Scorekeeper
+                        Import Scoreboard
                       </>
                     )}
                   </button>
@@ -875,9 +974,9 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
                   {formPlayers.map((p, idx) => {
                     const c = getMarkerColor(p.colorId);
                     return (
-                      <div key={idx} className="flex items-center gap-2">
+                      <div key={idx} className="flex items-center gap-1.5 sm:gap-2">
                         <span
-                          className="w-3.5 h-3.5 rounded-full shrink-0"
+                          className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shrink-0"
                           style={{ backgroundColor: c.hex }}
                         />
                         <input
@@ -888,7 +987,7 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
                             updateFormPlayer(idx, { name: e.target.value })
                           }
                           aria-label={`Player ${idx + 1} name`}
-                          className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                          className="flex-1 min-w-0 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                         />
                         <input
                           type="number"
@@ -904,14 +1003,14 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
                             })
                           }
                           aria-label={`Player ${idx + 1} score`}
-                          className="w-24 px-2.5 py-1.5 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                          className="w-20 sm:w-24 px-2 sm:px-2.5 py-1.5 rounded-lg bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                         />
                         <button
                           type="button"
                           onClick={() =>
                             updateFormPlayer(idx, { isWinner: !p.isWinner })
                           }
-                          className={`p-1.5 rounded-lg border transition ${
+                          className={`p-1.5 rounded-lg border transition shrink-0 ${
                             p.isWinner
                               ? 'bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]'
                               : 'bg-white border-[#D3C9B8] text-[#6B7280] hover:text-[#1F2430]'
@@ -925,7 +1024,7 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
                           <button
                             type="button"
                             onClick={() => removeFormPlayer(idx)}
-                            className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#BE123C] hover:bg-[#FFF1F2]"
+                            className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#BE123C] hover:bg-[#FFF1F2] shrink-0"
                             aria-label={`Remove ${p.name}`}
                           >
                             <Trash2 className="w-4 h-4" />
@@ -954,26 +1053,64 @@ export function LeaderboardPanel({ game }: LeaderboardPanelProps) {
                   Fun Comment / Game Night Memory
                 </label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={formComment}
                   onChange={(e) => setFormComment(e.target.value)}
                   placeholder={config.commentPlaceholder}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                  className="w-full px-3.5 py-2 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                 />
               </div>
+
+              {/* Secondary Metadata: Date & Game-Specific Details (Collapsed by Default) */}
+              <details className="group rounded-2xl bg-white border border-[#E5DFD3] overflow-hidden">
+                <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-4 py-3 flex items-center justify-between gap-2 text-xs font-bold text-[#1F2430] hover:bg-[#FAF7F2] transition select-none">
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Calendar className="w-3.5 h-3.5 text-[#525B6E] shrink-0" />
+                    <span className="whitespace-nowrap">Date &amp; Details</span>
+                    <span className="text-[11px] font-semibold text-[#525B6E] truncate">
+                      • {formatDisplayDate(formDate)}
+                      {config.extraFields.length > 0
+                        ? ` · ${config.extraFields.length} option${config.extraFields.length === 1 ? '' : 's'}`
+                        : ''}
+                    </span>
+                  </span>
+                  <ChevronDown className="w-4 h-4 text-[#525B6E] transition-transform group-open:rotate-180 shrink-0" />
+                </summary>
+
+                <div className="px-4 pb-4 pt-3 border-t border-[#EDE7DC] space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-bold text-[#1F2430] mb-1">
+                      Game Night Date
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={formDate}
+                      onChange={(e) => setFormDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white text-[#1F2430] border border-[#D3C9B8] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    />
+                  </div>
+
+                  {config.extraFields.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      {config.extraFields.map(renderExtraField)}
+                    </div>
+                  )}
+                </div>
+              </details>
             </div>
 
-            <div className="px-6 py-4 bg-white border-t border-[#E5DFD3] flex items-center justify-end gap-2.5">
+            <div className="px-4 sm:px-6 py-3.5 bg-white border-t border-[#E5DFD3] flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="px-4 py-2 rounded-xl text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
+                className="px-4 py-2 rounded-xl text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] transition whitespace-nowrap"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-6 py-2 rounded-xl text-sm font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition"
+                className="px-5 sm:px-6 py-2 rounded-xl text-sm font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-sm transition whitespace-nowrap"
               >
                 {editingId ? 'Save Changes' : 'Save to Leaderboard'}
               </button>

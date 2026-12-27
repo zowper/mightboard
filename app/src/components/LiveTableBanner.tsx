@@ -21,9 +21,11 @@ export function LiveTableBanner() {
   return (
     <div
       className={`mb-2.5 rounded-xl border px-3 py-1.5 flex items-center justify-between gap-2 shadow-2xs ${
-        mode === 'host'
-          ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1E3A8A]'
-          : 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+        isOffline
+          ? 'bg-[#FFF1F2] border-[#FECDD3] text-[#9F1239]'
+          : mode === 'host'
+            ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1E3A8A]'
+            : 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
       }`}
     >
       <div className="flex items-center gap-1.5 min-w-0 text-xs font-bold">
@@ -53,19 +55,37 @@ export function LiveTableBanner() {
           <button
             type="button"
             onClick={requestSync}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition"
-            title="Resync with Host"
+            className={`inline-flex items-center gap-1 px-2.5 py-1 min-h-[32px] rounded-lg text-[11px] font-bold border transition ${
+              isOffline
+                ? 'bg-[#BE123C] text-white border-[#BE123C] hover:bg-[#9F1239]'
+                : 'bg-white text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5EFE6]'
+            }`}
+            title={isOffline ? 'Offline — tap to reconnect' : 'Resync with Host'}
           >
-            <RefreshCw className="w-3 h-3" />
-            <span className="hidden sm:inline">Sync</span>
+            <RefreshCw className="w-3 h-3 shrink-0" />
+            <span>{isOffline ? 'Offline · Reconnect' : 'Sync'}</span>
+          </button>
+        )}
+        {mode === 'host' && isOffline && (
+          <button
+            type="button"
+            onClick={() => {
+              requestSync();
+              setRoomModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[32px] rounded-lg text-[11px] font-bold bg-[#BE123C] text-white border border-[#BE123C] hover:bg-[#9F1239] transition"
+            title="Offline — tap to reconnect"
+          >
+            <RefreshCw className="w-3 h-3 shrink-0" />
+            <span>Offline · Reconnect</span>
           </button>
         )}
         <button
           type="button"
           onClick={() => setRoomModalOpen(true)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
+          className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[32px] rounded-lg text-[11px] font-bold text-white bg-[#1F2430] hover:bg-[#11151D] transition"
         >
-          <QrCode className="w-3 h-3" />
+          <QrCode className="w-3 h-3 shrink-0" />
           <span>{mode === 'host' ? 'Invite QR' : 'Table'}</span>
         </button>
       </div>

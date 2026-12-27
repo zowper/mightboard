@@ -5,7 +5,6 @@ import {
   KeyRound,
   RefreshCw,
   AlertTriangle,
-  Radio,
   Check,
   Plus,
   Eye,
@@ -20,7 +19,9 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   OptionsDisclosure,
   PassPhoneCard,
   PrimaryButton,
@@ -233,7 +234,6 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
   });
   const [vaultResetKey, setVaultResetKey] = useState(0);
   const [showAllKeywordsFinale, setShowAllKeywordsFinale] = useState(false);
-  const [confirmEarlyKeywordReveal, setConfirmEarlyKeywordReveal] = useState(false);
   const [winAwardedToScorekeeper, setWinAwardedToScorekeeper] = useState(false);
   const [dossierOpen, setDossierOpen] = useState(false);
 
@@ -490,20 +490,25 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
           </div>
 
           {myTeam && (
-            <button
-              type="button"
-              onClick={() => onSelectSeat(myTeam, !amEncryptor)}
-              className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border-2 transition ${
-                amEncryptor
-                  ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
-                  : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5F3FF]'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              {amEncryptor
-                ? `✓ Encryptor (Round ${Math.min(currentRound, 8)})`
-                : 'Become Round Encryptor'}
-            </button>
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => onSelectSeat(myTeam, !amEncryptor)}
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border-2 transition ${
+                  amEncryptor
+                    ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                    : 'bg-[#FAF7F2] text-[#1F2430] border-[#D3C9B8] hover:bg-[#F5F3FF]'
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                {amEncryptor
+                  ? `✓ Encryptor (Round ${Math.min(currentRound, 8)})`
+                  : 'Become Round Encryptor'}
+              </button>
+              <p className="text-[11px] font-semibold text-[#525B6E] text-center">
+                Encryptor gives 3 clues for their team&apos;s secret 3-digit code.
+              </p>
+            </div>
           )}
 
           {publicSeats.some((s) => s.team !== null) && (
@@ -647,14 +652,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     const priv = sync.myPrivate;
 
     if (!pub) {
-      return (
-        <StageCard title="Connecting to Decrypto…" padding="normal">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#1E40AF]">
-            <Radio className="w-4 h-4 animate-pulse" />
-            Room {sync.roomCode}
-          </div>
-        </StageCard>
-      );
+      return <GuestSyncCard title="Syncing Decrypto…" />;
     }
 
     const guestGameOver = computeGameOverStatus(pub.round, pub.white, pub.black);
@@ -667,31 +665,41 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
           items={[
             {
               label: 'White',
-              value: `${pub.white.interceptions}I / ${pub.white.miscommunications}M`,
+              value: `${pub.white.interceptions} Int · ${pub.white.miscommunications} Miss`,
               dotColor: '#2563EB',
             },
             {
               label: 'Black',
-              value: `${pub.black.interceptions}I / ${pub.black.miscommunications}M`,
+              value: `${pub.black.interceptions} Int · ${pub.black.miscommunications} Miss`,
               dotColor: '#1F2430',
             },
           ]}
           right={
             pub.round === 1 ? (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+              <span
+                title="Round 1: teammates only — rivals can't intercept yet"
+                className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]"
+              >
                 R1: No Intercept
               </span>
             ) : undefined
           }
         />
 
+        {pub.round === 1 && !guestGameOver && (
+          <p className="text-[11px] font-semibold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-xl px-3 py-1.5">
+            Round 1: teammates only — rivals can&apos;t intercept yet.
+          </p>
+        )}
+
         {guestGameOver && (
-          <StageCard title={guestGameOver.title} hint={guestGameOver.detail} accentColor="#2563EB">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E40AF]">
-              <Trophy className="w-4 h-4" />
-              Transmission Complete
-            </span>
-          </StageCard>
+          <RoundEndCard
+            eyebrow="Transmission Complete"
+            title={guestGameOver.title}
+            detail={guestGameOver.detail}
+            tone={guestGameOver.tone}
+            waitingMessage="Waiting for Host to start a new mission…"
+          />
         )}
 
         {renderPersonalLiveVault(priv, pub.seats, pub.round, (team, isEncryptor) => {
@@ -812,7 +820,6 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
     setCodeRevealedThisRound({ white: false, black: false });
     setLoggedThisRound({ white: false, black: false });
     setShowAllKeywordsFinale(false);
-    setConfirmEarlyKeywordReveal(false);
     setWinAwardedToScorekeeper(false);
     setSeatMap((prev) => {
       const next: Record<string, DecryptoSeatAssignment> = {};
@@ -923,20 +930,23 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
         items={[
           {
             label: 'White',
-            value: `${teams.white.interceptions}I/${teams.white.miscommunications}M`,
+            value: `${teams.white.interceptions} Int · ${teams.white.miscommunications} Miss`,
             dotColor: '#2563EB',
             highlight: activeTeamTab === 'white',
           },
           {
             label: 'Black',
-            value: `${teams.black.interceptions}I/${teams.black.miscommunications}M`,
+            value: `${teams.black.interceptions} Int · ${teams.black.miscommunications} Miss`,
             dotColor: '#1F2430',
             highlight: activeTeamTab === 'black',
           },
         ]}
         right={
           round === 1 ? (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+            <span
+              title="Round 1: teammates only — rivals can't intercept yet"
+              className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]"
+            >
               R1: No Intercept
             </span>
           ) : undefined
@@ -984,13 +994,12 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
             Redraw {activeTeamTab === 'white' ? 'White' : 'Black'} Code
           </SecondaryButton>
 
-          <SecondaryButton
-            size="sm"
+          <ConfirmButton
+            label="New Mission"
+            confirmLabel="Confirm New Mission?"
             icon={<RefreshCw className="w-3.5 h-3.5" />}
-            onClick={dealFreshGame}
-          >
-            New Mission
-          </SecondaryButton>
+            onConfirm={dealFreshGame}
+          />
 
           {showAllKeywordsFinale ? (
             <SecondaryButton
@@ -998,47 +1007,32 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
               icon={<EyeOff className="w-3.5 h-3.5" />}
               onClick={() => {
                 setShowAllKeywordsFinale(false);
-                setConfirmEarlyKeywordReveal(false);
                 playClick(soundEnabled);
               }}
             >
               Hide All 8 Keywords
             </SecondaryButton>
-          ) : !gameOverStatus && !confirmEarlyKeywordReveal ? (
+          ) : gameOverStatus ? (
             <SecondaryButton
               size="sm"
               icon={<Eye className="w-3.5 h-3.5" />}
               onClick={() => {
-                setConfirmEarlyKeywordReveal(true);
+                setShowAllKeywordsFinale(true);
                 playClick(soundEnabled);
               }}
             >
-              Reveal All 8 Keywords
+              Reveal All 8
             </SecondaryButton>
           ) : (
-            <div className="flex items-center gap-1.5">
-              {!gameOverStatus && (
-                <SecondaryButton
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setConfirmEarlyKeywordReveal(false)}
-                >
-                  Cancel
-                </SecondaryButton>
-              )}
-              <SecondaryButton
-                size="sm"
-                variant={gameOverStatus ? 'outline' : 'danger'}
-                icon={<Eye className="w-3.5 h-3.5" />}
-                onClick={() => {
-                  setShowAllKeywordsFinale(true);
-                  setConfirmEarlyKeywordReveal(false);
-                  playClick(soundEnabled);
-                }}
-              >
-                {gameOverStatus ? 'Reveal All 8' : 'Confirm Reveal'}
-              </SecondaryButton>
-            </div>
+            <ConfirmButton
+              label="Reveal All 8"
+              confirmLabel="Confirm Reveal All 8?"
+              icon={<Eye className="w-3.5 h-3.5" />}
+              onConfirm={() => {
+                setShowAllKeywordsFinale(true);
+                playClick(soundEnabled);
+              }}
+            />
           )}
         </div>
       </OptionsDisclosure>
@@ -1124,7 +1118,11 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
             <>
               <StageCard
                 title="Team Secret Keywords"
-                hint="Each team memorizes their 4 fixed words privately."
+                hint={
+                  round === 1
+                    ? "Round 1: teammates only — rivals can't intercept yet."
+                    : 'Each team memorizes their 4 fixed words privately.'
+                }
                 accentColor={game.accentColor}
                 padding="compact"
               >
@@ -1154,7 +1152,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                 resetKey={`kw-${activeTeamTab}-${vaultResetKey}`}
                 title={`${activeTeamTab === 'white' ? 'White' : 'Black'} Team Keywords`}
                 hint="Only this team should look."
-                revealLabel={`Reveal ${activeTeamTab === 'white' ? 'White' : 'Black'} Team's 4 Keywords`}
+                revealLabel={`Reveal ${activeTeamTab === 'white' ? 'White' : 'Black'} Keywords`}
                 doneLabel={
                   !keywordsChecked[otherTeam]
                     ? `Hide & Pass to ${otherTeam === 'white' ? 'White' : 'Black'} Team`
@@ -1200,7 +1198,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
                   playClick(soundEnabled);
                 }}
               >
-                Skip to Round {Math.min(round, 8)} Encryptor Code
+                Skip to Round {Math.min(round, 8)} Code
               </SecondaryButton>
             </>
           ) : (
@@ -1229,6 +1227,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
         <div className="space-y-3">
           <StageCard
             title={`Round ${Math.min(round, 8)} Encryptor`}
+            hint="Encryptor gives 3 clues matching their team's secret 3-digit code."
             accentColor={game.accentColor}
             padding="compact"
           >
@@ -1324,7 +1323,7 @@ const DecryptoModule: React.FC<GameCompanionProps> = ({
           title={`${activeTeamTab === 'white' ? 'White' : 'Black'} Team Clues (Rd ${Math.min(round, 8)})`}
           hint={
             round === 1
-              ? 'Own team decodes (no interception in Round 1).'
+              ? "Round 1: teammates only — rivals can't intercept yet."
               : 'Rivals intercept first, then own team decodes.'
           }
           accentColor={game.accentColor}

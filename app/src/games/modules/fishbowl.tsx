@@ -21,7 +21,9 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   OptionsDisclosure,
   PrimaryButton,
   RoundEndCard,
@@ -502,12 +504,10 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <StageCard title="Connecting to Fishbowl…" padding="normal">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#155E75]">
-            <Radio className="w-4 h-4 animate-pulse" />
-            Room {sync.roomCode}
-          </div>
-        </StageCard>
+        <GuestSyncCard
+          title="Connecting to Fishbowl…"
+          message="Waiting for the Host to share the active Fishbowl."
+        />
       );
     }
 
@@ -752,18 +752,16 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
               accentColor="#6D28D9"
             />
             {masterBowl.length > 0 && (
-              <SecondaryButton
-                size="sm"
-                variant="danger"
+              <ConfirmButton
+                label={`Empty Bowl (${masterBowl.length})`}
+                confirmLabel="Confirm Empty?"
                 icon={<Trash2 className="w-3.5 h-3.5" />}
-                onClick={() => {
+                onConfirm={() => {
                   setMasterBowl([]);
                   setJustAddedToast(null);
                   playClick(soundEnabled);
                 }}
-              >
-                Empty Bowl ({masterBowl.length})
-              </SecondaryButton>
+              />
             )}
           </OptionsDisclosure>
 
@@ -997,6 +995,7 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
               title={`Bowl Refilled for ${rMeta.title}`}
               detail={`${activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'} keeps ${carryOverSeconds}s! ${rMeta.rule}`}
               tone="amber"
+              hideHallOfFame
               icon={<Clock className="w-5 h-5" />}
               primaryAction={{
                 label: `Continue with ${carryOverSeconds}s Left`,
@@ -1013,6 +1012,7 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
               title={`${activeTeam === 'coral' ? 'Team Coral' : 'Team Cobalt'} Got ${slipsGuessedThisTurn}`}
               detail={`${remainingBowl.length} slip${remainingBowl.length === 1 ? '' : 's'} left in ${rMeta.title}.`}
               tone={activeTeam === 'coral' ? 'cobalt' : 'coral'}
+              hideHallOfFame
               primaryAction={{
                 label: `Next Turn: ${activeTeam === 'coral' ? 'Team Cobalt' : 'Team Coral'} (60s)`,
                 onClick: switchToNextTeam,
@@ -1090,14 +1090,12 @@ const FishbowlModule: React.FC<GameCompanionProps> = ({
           >
             <div className="space-y-3">
               {renderRoundBreakdown(scores, activeTeam, round)}
-              <SecondaryButton
-                size="sm"
-                variant="danger"
+              <ConfirmButton
+                label="Back to Bowl Builder"
+                confirmLabel="Confirm Reset?"
                 icon={<RotateCcw className="w-3.5 h-3.5" />}
-                onClick={resetEntireGame}
-              >
-                Back to Bowl Builder
-              </SecondaryButton>
+                onConfirm={resetEntireGame}
+              />
             </div>
           </CollapsiblePanel>
         </>

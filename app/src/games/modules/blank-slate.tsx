@@ -22,6 +22,8 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
+  GuestSyncCard,
   OptionsDisclosure,
   PrimaryButton,
   RoundEndCard,
@@ -543,6 +545,10 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
 
   // ==================== GUEST LIVE TABLE VIEW ====================
   if (sync.isGuest) {
+    if (!sync.publicState) {
+      return <GuestSyncCard title="Syncing Blank Slate…" />;
+    }
+
     return (
       <div className="space-y-3">
         <CompactScoreStrip
@@ -579,7 +585,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
                 : `Tie at ${highestScore} pts: ${winners.map((w) => w.name).join(' & ')}`
             }
             tone="amber"
-            primaryAction={{ label: 'Waiting for Host', onClick: () => {}, disabled: true }}
+            waitingMessage="Waiting for Host to start a fresh deck…"
           />
         )}
 
@@ -589,7 +595,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
             title={displayCoopRank.title}
             detail={`${displayCoopTotalPairs} exact pairs · ${displayCoopSpotless} spotless`}
             tone="cobalt"
-            primaryAction={{ label: 'Waiting for Host', onClick: () => {}, disabled: true }}
+            waitingMessage="Waiting for Host to start a new run…"
           />
         )}
 
@@ -755,14 +761,12 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
                 { value: 10, label: '10 Rds' },
               ]}
             />
-            <SecondaryButton
-              size="sm"
-              variant="danger"
+            <ConfirmButton
+              label="Reset Run"
+              confirmLabel="Confirm Reset?"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={() => resetCoopSession(coopTargetRounds)}
-            >
-              Reset Run
-            </SecondaryButton>
+              onConfirm={() => resetCoopSession(coopTargetRounds)}
+            />
           </div>
         )}
 
@@ -801,14 +805,12 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
           )}
 
           {playMode === 'classic' && (
-            <SecondaryButton
-              size="sm"
-              variant="danger"
+            <ConfirmButton
+              label="Reset Deck"
+              confirmLabel="Confirm Reset?"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={resetRoundSession}
-            >
-              Reset Deck
-            </SecondaryButton>
+              onConfirm={resetRoundSession}
+            />
           )}
         </div>
 
@@ -836,6 +838,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
           title={displayCoopRank.title}
           detail={`${coopTotalPairs} exact pairs · ${coopSpotlessRounds} spotless rounds`}
           tone="cobalt"
+          hideHallOfFame
           primaryAction={{
             label: `New ${coopTargetRounds}-Round Run`,
             onClick: () => resetCoopSession(coopTargetRounds),
@@ -859,6 +862,7 @@ const BlankSlateCompanion: React.FC<GameCompanionProps> = ({
               : `Tie at ${highestScore} pts: ${winners.map((w) => w.name).join(' & ')}`
           }
           tone="amber"
+          hideHallOfFame
           primaryAction={{
             label: 'Fresh Deck',
             onClick: resetRoundSession,

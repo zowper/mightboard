@@ -26,7 +26,9 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
+  GuestSyncCard,
   OptionsDisclosure,
   PrimaryButton,
   RoundEndCard,
@@ -568,15 +570,10 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
 
     if (!pub) {
       return (
-        <div className="cardstock-card rounded-2xl p-8 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA]">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Table · Room {sync.roomCode}
-          </div>
-          <h3 className="font-display text-2xl font-extrabold text-[#1F2430]">
-            Joining Prove It! Stage…
-          </h3>
-        </div>
+        <GuestSyncCard
+          title="Joining Prove It! Stage…"
+          message="Waiting for the Host to share the active stunt."
+        />
       );
     }
 
@@ -1313,8 +1310,9 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
                 ? `🎉 ${activeStar.name} Nailed It!`
                 : `💥 ${activeStar.name} Fell Short!`
             }
-            detail="Points banked to standings & Scorekeeper."
+            detail="Points banked to standings & Scoreboard."
             tone={outcome === 'nailed' ? 'emerald' : 'coral'}
+            hideHallOfFame
             primaryAction={{
               label: 'Next Round — Fresh Stunt',
               onClick: startNextRound,
@@ -1490,14 +1488,12 @@ const WannaBetModule: React.FC<GameCompanionProps> = ({
           >
             Shuffle Deck
           </SecondaryButton>
-          <SecondaryButton
-            size="sm"
-            variant="danger"
+          <ConfirmButton
+            label={`Reset Race to ${WIN_TARGET}`}
+            confirmLabel="Confirm Reset?"
             icon={<RotateCcw className="w-3.5 h-3.5" />}
-            onClick={resetMatch}
-          >
-            Reset Race to {WIN_TARGET}
-          </SecondaryButton>
+            onConfirm={resetMatch}
+          />
         </div>
       </OptionsDisclosure>
     </div>

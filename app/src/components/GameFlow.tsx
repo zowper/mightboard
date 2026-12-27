@@ -1,6 +1,7 @@
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Award,
@@ -11,9 +12,11 @@ import {
   Hand,
   Info,
   Maximize2,
+  RefreshCw,
   RotateCw,
   SlidersHorizontal,
   Trophy,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type { MarkerColorId } from '../types/game';
@@ -76,10 +79,10 @@ export function GameStepBar({
 
   return (
     <div
-      className={`rounded-xl bg-white/95 border border-[#E5DFD3] px-3 py-2 shadow-2xs ${className}`}
+      className={`rounded-xl bg-white/95 border border-[#E5DFD3] px-3 py-1.5 shadow-2xs ${className}`}
       aria-label={`Step ${clampedStep + 1} of ${safeTotal}: ${currentLabel}`}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="relative z-10 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           {showBack && onBack && (
             <button
@@ -105,8 +108,8 @@ export function GameStepBar({
         {rightSlot && <div className="shrink-0 flex items-center gap-1.5">{rightSlot}</div>}
       </div>
 
-      {/* Compact segmented progress bar */}
-      <div className="mt-2 flex items-center gap-1.5" role="list">
+      {/* Compact segmented progress bar with >=32px accessible touch targets */}
+      <div className="mt-1.5 flex items-center gap-1.5" role="list">
         {steps.map((step, idx) => {
           const label = getStepLabel(step, idx);
           const isCurrent = idx === clampedStep;
@@ -130,7 +133,7 @@ export function GameStepBar({
                 onClick={() => onStepClick(idx)}
                 title={`Jump to Step ${idx + 1}: ${label}`}
                 aria-label={`Go to Step ${idx + 1}: ${label}`}
-                className="flex-1 py-1 -my-1 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-full"
+                className="flex-1 min-h-[32px] py-2 -my-[11px] flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg"
               >
                 <span className={`block ${barClass} group-hover:opacity-80`} style={barStyle} />
               </button>
@@ -187,7 +190,7 @@ export function StageCard({
   className = '',
   children,
 }: StageCardProps) {
-  const padClass = padding === 'compact' ? 'p-3.5 sm:p-4' : 'p-4 sm:p-5';
+  const padClass = padding === 'compact' ? 'p-3 sm:p-4' : 'p-3.5 sm:p-5';
   const hasHeader = Boolean(title || hint || eyebrow || headerAction);
 
   return (
@@ -198,7 +201,7 @@ export function StageCard({
 
       <div className={padClass}>
         {hasHeader && (
-          <div className="flex items-start justify-between gap-3 mb-3.5">
+          <div className="flex items-start justify-between gap-3 mb-2.5 sm:mb-3.5">
             <div className="min-w-0">
               {eyebrow && (
                 <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-0.5">
@@ -219,7 +222,7 @@ export function StageCard({
         <div>{children}</div>
 
         {footer && (
-          <div className="mt-4 pt-3.5 border-t border-[#EDE7DC] flex flex-wrap items-center gap-2.5">
+          <div className="mt-3.5 pt-3 border-t border-[#EDE7DC] flex flex-wrap items-center gap-2.5">
             {footer}
           </div>
         )}
@@ -353,6 +356,95 @@ export function SecondaryButton({
 }
 
 /* -------------------------------------------------------------------------- */
+/*  ConfirmButton (2-Tap Destructive Guard)                                   */
+/* -------------------------------------------------------------------------- */
+
+export interface ConfirmButtonProps {
+  label: string;
+  confirmLabel?: string;
+  onConfirm: () => void;
+  icon?: React.ReactNode;
+  size?: 'sm' | 'md';
+  fullWidth?: boolean;
+  disabled?: boolean;
+  className?: string;
+}
+
+const CONFIRM_SIZE_CLASSES = {
+  sm: 'px-3.5 py-2 text-xs rounded-xl gap-1.5 min-h-[34px]',
+  md: 'px-4 py-2.5 text-sm rounded-xl gap-2 min-h-[40px]',
+};
+
+export function ConfirmButton({
+  label,
+  confirmLabel = 'Tap again to confirm',
+  onConfirm,
+  icon,
+  size = 'sm',
+  fullWidth = false,
+  disabled = false,
+  className = '',
+}: ConfirmButtonProps) {
+  const [armed, setArmed] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimer = () => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearTimer();
+  }, []);
+
+  useEffect(() => {
+    if (disabled && armed) {
+      clearTimer();
+      setArmed(false);
+    }
+  }, [disabled, armed]);
+
+  const handleClick = () => {
+    if (disabled) return;
+    if (!armed) {
+      setArmed(true);
+      clearTimer();
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        setArmed(false);
+      }, 4000);
+      return;
+    }
+    clearTimer();
+    setArmed(false);
+    onConfirm();
+  };
+
+  const renderedIcon = armed ? <AlertTriangle className="w-3.5 h-3.5" /> : icon;
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={handleClick}
+      aria-live="polite"
+      className={`inline-flex items-center justify-center font-bold border transition active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 ${
+        CONFIRM_SIZE_CLASSES[size]
+      } ${
+        armed
+          ? 'bg-[#BE123C] hover:bg-[#9F1239] text-white border-[#BE123C] shadow-xs'
+          : 'bg-[#FFF1F2] text-[#9F1239] border-[#FECDD3] hover:bg-[#FFE4E6]'
+      } ${fullWidth ? 'w-full' : ''} ${className}`}
+    >
+      {renderedIcon && <span className="shrink-0 inline-flex items-center">{renderedIcon}</span>}
+      <span>{armed ? confirmLabel : label}</span>
+    </button>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /*  OptionsDisclosure                                                         */
 /* -------------------------------------------------------------------------- */
 
@@ -405,7 +497,7 @@ export function OptionsDisclosure({
         onClick={handleToggle}
         aria-expanded={isOpen}
         aria-controls={contentId}
-        className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#F5EFE6] transition"
+        className="w-full px-3 py-2 min-h-[36px] flex items-center justify-between gap-2 text-left hover:bg-[#F5EFE6] transition"
       >
         <span className="flex items-center gap-2 min-w-0">
           <span className="text-[#525B6E] shrink-0">
@@ -428,7 +520,7 @@ export function OptionsDisclosure({
       {isOpen && (
         <div
           id={contentId}
-          className="px-3.5 pb-3.5 pt-3 border-t border-[#E5DFD3] bg-white space-y-3.5"
+          className="px-3 pb-3 pt-2.5 border-t border-[#E5DFD3] bg-white space-y-3"
         >
           {children}
         </div>
@@ -1076,9 +1168,9 @@ export function CompactScoreStrip({
 }: CompactScoreStripProps) {
   return (
     <div
-      className={`rounded-xl bg-white/95 border border-[#E5DFD3] px-3 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2 ${className}`}
+      className={`rounded-xl bg-white/95 border border-[#E5DFD3] px-2.5 py-1.5 shadow-2xs flex flex-wrap items-center justify-between gap-1.5 ${className}`}
     >
-      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
         {left && (
           <span className="text-xs font-extrabold text-[#1F2430] tabular-nums shrink-0">
             {left}
@@ -1343,10 +1435,14 @@ export interface RoundEndCardProps {
   detail?: React.ReactNode;
   tone?: RoundEndTone;
   icon?: React.ReactNode;
-  /** Single primary CTA ("Next Round" / "Play Again") */
-  primaryAction: RoundEndAction;
+  /** Single primary CTA ("Next Round" / "Play Again"). Optional when waitingMessage is provided. */
+  primaryAction?: RoundEndAction;
   /** Optional secondary action ("Reset Match" / "Change Options") */
   secondaryAction?: Omit<RoundEndAction, 'tone'>;
+  /** Calm live status strip shown in place of the primary button (ideal for Live Table Guests) */
+  waitingMessage?: string;
+  /** Suppress the built-in "Log to Hall of Fame" quick-logger (also auto-hidden for Live Table Guests) */
+  hideHallOfFame?: boolean;
   /** Optional compact award chips or breakdown */
   children?: React.ReactNode;
   className?: string;
@@ -1360,14 +1456,18 @@ export function RoundEndCard({
   icon,
   primaryAction,
   secondaryAction,
+  waitingMessage,
+  hideHallOfFame = false,
   children,
   className = '',
 }: RoundEndCardProps) {
   const palette = ROUND_END_STYLES[tone];
   const { addEntry } = useLeaderboard();
   const { players } = useParty();
+  const { mode: roomMode, requestSync } = useRoom();
 
   const activeGame = useMemo(() => detectActiveGameFromLocation(), []);
+  const showHallOfFame = Boolean(activeGame && !hideHallOfFame && roomMode !== 'guest');
   const defaultWinnerName = useMemo(() => {
     if (players.length === 0) return '';
     const topScorer = [...players].sort((a, b) => b.score - a.score)[0];
@@ -1472,30 +1572,63 @@ export function RoundEndCard({
 
         {children && <div className="mt-3.5">{children}</div>}
 
-        <div className="mt-4 pt-3.5 border-t border-[#EDE7DC] flex flex-wrap items-center gap-2">
-          <PrimaryButton
-            tone={primaryAction.tone ?? palette.buttonTone}
-            onClick={primaryAction.onClick}
-            icon={primaryAction.icon}
-            disabled={primaryAction.disabled}
-            fullWidth={!secondaryAction}
-            className={secondaryAction ? 'flex-1 sm:flex-none' : ''}
-          >
-            {primaryAction.label}
-          </PrimaryButton>
-          {secondaryAction && (
-            <SecondaryButton
-              variant="outline"
-              onClick={secondaryAction.onClick}
-              icon={secondaryAction.icon}
-              disabled={secondaryAction.disabled}
-            >
-              {secondaryAction.label}
-            </SecondaryButton>
-          )}
-        </div>
+        {(waitingMessage || primaryAction || secondaryAction) && (
+          <div className="mt-4 pt-3.5 border-t border-[#EDE7DC] flex flex-wrap items-center gap-2">
+            {waitingMessage ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="w-full rounded-xl bg-[#FAF7F2] border border-[#E5DFD3] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#059669] opacity-60" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#059669]" />
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold text-[#1F2430] leading-snug">
+                    {waitingMessage}
+                  </span>
+                </div>
+                {roomMode === 'guest' && (
+                  <button
+                    type="button"
+                    onClick={requestSync}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition shrink-0"
+                    title="Resync with Host"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-[#047857]" />
+                    <span>Resync</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              primaryAction && (
+                <PrimaryButton
+                  tone={primaryAction.tone ?? palette.buttonTone}
+                  onClick={primaryAction.onClick}
+                  icon={primaryAction.icon}
+                  disabled={primaryAction.disabled}
+                  fullWidth={!secondaryAction}
+                  className={secondaryAction ? 'flex-1 sm:flex-none' : ''}
+                >
+                  {primaryAction.label}
+                </PrimaryButton>
+              )
+            )}
+            {secondaryAction && (
+              <SecondaryButton
+                variant="outline"
+                onClick={secondaryAction.onClick}
+                icon={secondaryAction.icon}
+                disabled={secondaryAction.disabled}
+              >
+                {secondaryAction.label}
+              </SecondaryButton>
+            )}
+          </div>
+        )}
 
-        {activeGame && (
+        {showHallOfFame && activeGame && (
           <div className="mt-3 pt-2.5 border-t border-[#F0EAE0]">
             {hofSaved ? (
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
@@ -1579,6 +1712,108 @@ export function RoundEndCard({
             )}
           </div>
         )}
+      </div>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  GuestSyncCard (Live Table Guest Loading / Resync Fallback)                */
+/* -------------------------------------------------------------------------- */
+
+export interface GuestSyncCardProps {
+  /** Heading while waiting for Host state (default: "Syncing with Host…") */
+  title?: string;
+  /** Concise helper message */
+  message?: string;
+  /** Custom resync button label (default: "Tap to Resync") */
+  resyncLabel?: string;
+  /** Optional custom callback (defaults to useRoom().requestSync) */
+  onResync?: () => void;
+  className?: string;
+}
+
+export function GuestSyncCard({
+  title = 'Syncing with Host…',
+  message = "Waiting for the Host's screen to share the current round.",
+  resyncLabel = 'Tap to Resync',
+  onResync,
+  className = '',
+}: GuestSyncCardProps) {
+  const { requestSync, roomCode, connectionStatus } = useRoom();
+  const [justRequested, setJustRequested] = useState(false);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current !== null) {
+        clearTimeout(resetTimerRef.current);
+      }
+    };
+  }, []);
+
+  const isOffline = connectionStatus === 'disconnected' || connectionStatus === 'error';
+
+  const handleResync = () => {
+    (onResync ?? requestSync)();
+    setJustRequested(true);
+    if (resetTimerRef.current !== null) {
+      clearTimeout(resetTimerRef.current);
+    }
+    resetTimerRef.current = setTimeout(() => {
+      resetTimerRef.current = null;
+      setJustRequested(false);
+    }, 1500);
+  };
+
+  return (
+    <section
+      role="status"
+      aria-live="polite"
+      className={`cardstock-card rounded-2xl p-5 sm:p-6 text-center ${className}`}
+    >
+      <div
+        className={`mx-auto mb-3 w-11 h-11 rounded-xl flex items-center justify-center border ${
+          isOffline
+            ? 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]'
+            : 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
+        }`}
+      >
+        {isOffline ? (
+          <WifiOff className="w-5 h-5" />
+        ) : (
+          <RefreshCw className="w-5 h-5 animate-spin" />
+        )}
+      </div>
+
+      <h3 className="font-display text-lg font-extrabold text-[#1F2430] leading-tight">
+        {isOffline ? 'Connection Paused' : title}
+      </h3>
+      <p className="text-xs sm:text-sm text-[#525B6E] mt-1 max-w-sm mx-auto leading-snug">
+        {isOffline
+          ? 'Your phone disconnected from the Live Table. Tap below to reconnect and pull the latest round.'
+          : message}
+      </p>
+
+      {roomCode && (
+        <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FAF7F2] text-[#374151] border border-[#E5DFD3] tabular-nums">
+          <span>Table {roomCode}</span>
+        </div>
+      )}
+
+      <div className="mt-4">
+        <button
+          type="button"
+          onClick={handleResync}
+          className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] rounded-xl text-sm font-bold border shadow-xs transition active:scale-[0.985] ${
+            isOffline
+              ? 'bg-[#BE123C] hover:bg-[#9F1239] text-white border-[#BE123C]'
+              : 'bg-[#1F2430] hover:bg-[#11151D] text-white border-[#1F2430]'
+          }`}
+        >
+          <RefreshCw className={`w-4 h-4 ${justRequested ? 'animate-spin' : ''}`} />
+          <span>{justRequested ? 'Sync Requested…' : resyncLabel}</span>
+        </button>
       </div>
     </section>
   );

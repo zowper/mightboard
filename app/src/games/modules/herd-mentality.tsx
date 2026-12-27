@@ -23,6 +23,7 @@ import {
   ChoicePills,
   CollapsiblePanel,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
   InlineTip,
   OptionsDisclosure,
@@ -651,20 +652,18 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
             )}
 
             {playMode === 'coop' ? (
-              <SecondaryButton
-                size="sm"
-                variant="danger"
+              <ConfirmButton
+                label="New Co-op Run"
+                confirmLabel="Confirm Reset?"
                 icon={<RotateCcw className="w-3.5 h-3.5" />}
-                onClick={resetCoopGame}
-              >
-                New Co-op Run
-              </SecondaryButton>
+                onConfirm={resetCoopGame}
+              />
             ) : (
-              <SecondaryButton
-                size="sm"
-                variant="danger"
+              <ConfirmButton
+                label="New Game"
+                confirmLabel="Confirm New Game?"
                 icon={<RotateCcw className="w-3.5 h-3.5" />}
-                onClick={() => {
+                onConfirm={() => {
                   setPinkCowHolderId(null);
                   setAwardedThisRound([]);
                   setRound(1);
@@ -672,9 +671,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                   setStep(0);
                   reshuffle();
                 }}
-              >
-                New Game
-              </SecondaryButton>
+              />
             )}
           </div>
         </OptionsDisclosure>
@@ -691,6 +688,7 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
           title={displayCoopRank.title}
           detail={displayCoopRank.subtitle}
           tone={displayCoopRank.victory ? 'emerald' : 'coral'}
+          hideHallOfFame
           icon={
             displayCoopRank.victory ? (
               <Trophy className="w-5 h-5" />
@@ -698,12 +696,15 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
               <AlertTriangle className="w-5 h-5" />
             )
           }
-          primaryAction={{
-            label: 'Play Again (10 Rounds)',
-            onClick: resetCoopGame,
-            icon: <RotateCcw className="w-4 h-4" />,
-            disabled: sync.isGuest,
-          }}
+          primaryAction={
+            !sync.isGuest
+              ? {
+                  label: 'Play Again (10 Rounds)',
+                  onClick: resetCoopGame,
+                  icon: <RotateCcw className="w-4 h-4" />,
+                }
+              : undefined
+          }
           secondaryAction={
             !sync.isGuest
               ? {
@@ -714,6 +715,9 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                 }
               : undefined
           }
+          waitingMessage={
+            sync.isGuest ? 'Waiting for Host to start the next 10-round run…' : undefined
+          }
         />
       )}
 
@@ -723,20 +727,24 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
           eyebrow="Champion of the Herd!"
           title={`${winner.name} Wins with ${winner.score} Cows!`}
           tone="emerald"
+          hideHallOfFame
           icon={<Trophy className="w-5 h-5" />}
-          primaryAction={{
-            label: 'New Herd Game',
-            onClick: () => {
-              setPinkCowHolderId(null);
-              setAwardedThisRound([]);
-              setRound(1);
-              setSavedToLeaderboard(false);
-              setStep(0);
-              reshuffle();
-            },
-            icon: <RotateCcw className="w-4 h-4" />,
-            disabled: sync.isGuest,
-          }}
+          primaryAction={
+            !sync.isGuest
+              ? {
+                  label: 'New Herd Game',
+                  onClick: () => {
+                    setPinkCowHolderId(null);
+                    setAwardedThisRound([]);
+                    setRound(1);
+                    setSavedToLeaderboard(false);
+                    setStep(0);
+                    reshuffle();
+                  },
+                  icon: <RotateCcw className="w-4 h-4" />,
+                }
+              : undefined
+          }
           secondaryAction={
             !sync.isGuest
               ? {
@@ -746,6 +754,9 @@ const HerdMentalityCompanion: React.FC<GameCompanionProps> = ({
                   disabled: savedToLeaderboard,
                 }
               : undefined
+          }
+          waitingMessage={
+            sync.isGuest ? 'Waiting for Host to start a new game…' : undefined
           }
         />
       )}

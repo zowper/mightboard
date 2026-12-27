@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeft,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -15,6 +16,7 @@ import { getAccessibleBadgeBg } from '../utils/colors';
 
 interface RulesViewProps {
   game: GameDefinition;
+  onBackToGame?: () => void;
 }
 
 /**
@@ -199,7 +201,7 @@ function MarkdownBlocks({ content }: { content: string }) {
   return <div>{blocks}</div>;
 }
 
-export function RulesView({ game }: RulesViewProps) {
+export function RulesView({ game, onBackToGame }: RulesViewProps) {
   const badgeBg = getAccessibleBadgeBg(game.accentColor);
   const [artFailed, setArtFailed] = useState(false);
   const artworkSrc = game.artworkUrl || `./artwork/${game.id}.png`;
@@ -224,7 +226,7 @@ export function RulesView({ game }: RulesViewProps) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 mb-1">
             <span
-              className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white"
+              className="px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider text-white"
               style={{ backgroundColor: badgeBg }}
             >
               Game #{String(game.number).padStart(2, '0')}
@@ -418,6 +420,25 @@ export function RulesView({ game }: RulesViewProps) {
             <MarkdownBlocks content={game.fullRulesMarkdown} />
           </div>
         </details>
+      )}
+
+      {/* Bottom Back to Game CTA so mobile users don't have to scroll back to the top */}
+      {onBackToGame && (
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              onBackToGame();
+              if (typeof window !== 'undefined') {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-sm sm:text-base font-extrabold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-xs transition active:scale-[0.985]"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>Back to Game</span>
+          </button>
+        </div>
       )}
     </div>
   );

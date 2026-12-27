@@ -18,11 +18,13 @@ import type { GameCompanionProps } from '../../types/game';
 import {
   ChoicePills,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
   OptionsDisclosure,
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
@@ -855,12 +857,9 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                     competitiveWinner === 'tie' ? startNextRound() : resetFullGame('competitive'),
                   icon: <RefreshCw className="w-4 h-4" />,
                 }
-              : {
-                  label: 'Waiting for Host',
-                  onClick: () => {},
-                  disabled: true,
-                }
+              : undefined
           }
+          waitingMessage={!sync.isHost ? 'Waiting for Host to start the next match…' : undefined}
         />
       )}
 
@@ -878,17 +877,215 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
                   onClick: () => resetFullGame('coop'),
                   icon: <RefreshCw className="w-4 h-4" />,
                 }
-              : {
-                  label: 'Waiting for Host',
-                  onClick: () => {},
-                  disabled: true,
-                }
+              : undefined
           }
+          waitingMessage={!sync.isHost ? 'Waiting for Host to start a fresh 7-card Co-op…' : undefined}
         />
       )}
 
       {/* HERO SHOWSTOPPER: Spectrum Poles + Semicircular SVG Dial + Primary Phase CTA */}
-      <StageCard padding="compact" accentColor="#0F766E">
+      <StageCard
+        padding="compact"
+        accentColor="#0F766E"
+        eyebrow={
+          viewMode === 'competitive'
+            ? `${viewTeamNames[viewActiveTeam]}'s Turn`
+            : `Co-op · ${viewCoopCardsLeft} Card${viewCoopCardsLeft === 1 ? '' : 's'} Left`
+        }
+        headerAction={
+          <ShowTableButton
+            title="Wavelength · Spectrum Dial"
+            subtitle={`${viewCard.left}  ↔  ${viewCard.right}`}
+            accentColor="#0F766E"
+          >
+            {(() => {
+              // ZERO-LEAK PRIVACY: Tabletop display ONLY shows target wedges when phase === 'revealed'!
+              const tabletopRevealed = viewPhase === 'revealed' && displayTargetAngle !== null;
+              const tabletopWedges = tabletopRevealed ? wedges : [];
+              return (
+                <div className="bg-white rounded-3xl border border-[#E5DFD3] shadow-md p-4 sm:p-7 space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-2xl bg-[#EFF6FF] border-2 border-[#93C5FD] px-3 py-3 text-center flex flex-col justify-center">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1E40AF]">
+                        ◀ Left Pole
+                      </span>
+                      <div className="font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] leading-tight mt-0.5">
+                        {viewCard.left}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-[#FFF1F2] border-2 border-[#FDA4AF] px-3 py-3 text-center flex flex-col justify-center">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#9F1239]">
+                        Right Pole ▶
+                      </span>
+                      <div className="font-display text-xl sm:text-3xl font-extrabold text-[#1F2430] leading-tight mt-0.5">
+                        {viewCard.right}
+                      </div>
+                    </div>
+                  </div>
+
+                  {viewClueText.trim() && (viewPhase === 'revealed' || viewPhase === 'team-guessing') && (
+                    <div className="text-center">
+                      <span className="inline-block px-4 py-1.5 rounded-full bg-[#FAF7F2] border border-[#D3C9B8] text-sm sm:text-base font-extrabold text-[#1F2430]">
+                        Clue: “{viewClueText.trim()}”
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="max-w-[540px] mx-auto select-none">
+                    <svg
+                      viewBox="0 0 400 245"
+                      className="w-full h-auto drop-shadow-sm rounded-2xl"
+                      role="img"
+                      aria-label={`Wavelength spectrum dial: ${viewCard.left} to ${viewCard.right}`}
+                    >
+                      <defs>
+                        <clipPath id="wl-table-aperture-clip">
+                          <path d={`M ${CX - OUTER_R} ${CY} A ${OUTER_R} ${OUTER_R} 0 0 1 ${CX + OUTER_R} ${CY} Z`} />
+                        </clipPath>
+                        <linearGradient id="wl-table-shutter-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                          <stop offset="0%" stopColor="#0F766E" />
+                          <stop offset="100%" stopColor="#134E4A" />
+                        </linearGradient>
+                        <linearGradient id="wl-table-housing-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                          <stop offset="0%" stopColor="#262C3A" />
+                          <stop offset="100%" stopColor="#171B24" />
+                        </linearGradient>
+                        <radialGradient id="wl-table-cream-face" cx="50%" cy="85%" r="80%">
+                          <stop offset="0%" stopColor="#FFFFFF" />
+                          <stop offset="100%" stopColor="#F6EFE3" />
+                        </radialGradient>
+                      </defs>
+
+                      <path
+                        d={`M ${CX - (OUTER_R + 14)} ${CY + 8}
+                           A ${OUTER_R + 14} ${OUTER_R + 14} 0 0 1 ${CX + (OUTER_R + 14)} ${CY + 8}
+                           L ${CX + (OUTER_R + 14)} ${CY + 24}
+                           Q ${CX + (OUTER_R + 14)} ${CY + 34} ${CX + (OUTER_R + 4)} ${CY + 34}
+                           L ${CX - (OUTER_R + 4)} ${CY + 34}
+                           Q ${CX - (OUTER_R + 14)} ${CY + 34} ${CX - (OUTER_R + 14)} ${CY + 24}
+                           Z`}
+                        fill="url(#wl-table-housing-grad)"
+                      />
+
+                      <g clipPath="url(#wl-table-aperture-clip)">
+                        <circle cx={CX} cy={CY} r={OUTER_R} fill="url(#wl-table-cream-face)" />
+                        {tabletopWedges.length > 0 && (
+                          <g>
+                            {tabletopWedges.map((w) => {
+                              const d = describeAnnularWedge(CX, CY, INNER_R, OUTER_R, w.start, w.end);
+                              if (!d) return null;
+                              const midDeg = (Math.max(-90, w.start) + Math.min(90, w.end)) / 2;
+                              const labelPos = polarToXY(CX, CY, OUTER_R - 22, midDeg);
+                              return (
+                                <g key={w.key}>
+                                  <path d={d} fill={w.fill} stroke="#FFFFFF" strokeWidth="1.2" />
+                                  <text
+                                    x={labelPos.x}
+                                    y={labelPos.y}
+                                    fill={w.textFill}
+                                    fontSize="14"
+                                    fontWeight="900"
+                                    textAnchor="middle"
+                                    dominantBaseline="central"
+                                    transform={`rotate(${midDeg}, ${labelPos.x}, ${labelPos.y})`}
+                                  >
+                                    {w.text}
+                                  </text>
+                                </g>
+                              );
+                            })}
+                          </g>
+                        )}
+
+                        {tickMarks.map(({ deg, major }) => {
+                          const pOuter = polarToXY(CX, CY, OUTER_R, deg);
+                          const pInner = polarToXY(CX, CY, OUTER_R - (major ? 10 : 5), deg);
+                          return (
+                            <line
+                              key={deg}
+                              x1={pOuter.x}
+                              y1={pOuter.y}
+                              x2={pInner.x}
+                              y2={pInner.y}
+                              stroke="#1F2430"
+                              strokeOpacity={major ? 0.35 : 0.18}
+                              strokeWidth={major ? 1.6 : 1}
+                            />
+                          );
+                        })}
+
+                        {!tabletopRevealed && (
+                          <g>
+                            <path
+                              d={`M ${CX - OUTER_R - 2} ${CY + 2} A ${OUTER_R + 2} ${OUTER_R + 2} 0 0 1 ${CX + OUTER_R + 2} ${CY + 2} Z`}
+                              fill="url(#wl-table-shutter-grad)"
+                            />
+                            <text
+                              x={CX}
+                              y={CY - 82}
+                              fill="#CCFBF1"
+                              fontSize="14"
+                              fontWeight="800"
+                              letterSpacing="2.4"
+                              textAnchor="middle"
+                            >
+                              TARGET HIDDEN
+                            </text>
+                          </g>
+                        )}
+                      </g>
+
+                      <line
+                        x1={CX - OUTER_R - 6}
+                        y1={CY}
+                        x2={CX + OUTER_R + 6}
+                        y2={CY}
+                        stroke="#1F2430"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                      />
+
+                      {(viewPhase === 'team-guessing' || viewPhase === 'revealed') && (
+                        <g
+                          style={{
+                            transformOrigin: `${CX}px ${CY}px`,
+                            transform: `rotate(${viewNeedleAngle}deg)`,
+                          }}
+                        >
+                          <polygon
+                            points={`${CX - 5.5},${CY} ${CX + 5.5},${CY} ${CX + 1.8},${CY - (OUTER_R - 4)} ${CX - 1.8},${CY - (OUTER_R - 4)}`}
+                            fill="#E11D48"
+                            stroke="#881337"
+                            strokeWidth="1"
+                          />
+                          <circle
+                            cx={CX}
+                            cy={CY - (OUTER_R - 14)}
+                            r={7}
+                            fill="#E11D48"
+                            stroke="#FFFFFF"
+                            strokeWidth="2.5"
+                          />
+                        </g>
+                      )}
+
+                      <circle cx={CX} cy={CY} r={24} fill="#E11D48" stroke="#FFFFFF" strokeWidth="3.5" />
+                      <circle cx={CX} cy={CY} r={10} fill="#9F1239" />
+
+                      <text x={CX - OUTER_R + 12} y={CY + 22} fill="#E5DFD3" fontSize="10" fontWeight="800" letterSpacing="1.5" textAnchor="start">
+                        ◀ LEFT
+                      </text>
+                      <text x={CX + OUTER_R - 12} y={CY + 22} fill="#E5DFD3" fontSize="10" fontWeight="800" letterSpacing="1.5" textAnchor="end">
+                        RIGHT ▶
+                      </text>
+                    </svg>
+                  </div>
+                </div>
+              );
+            })()}
+          </ShowTableButton>
+        }
+      >
         <div className="space-y-3">
           {/* Compact Spectrum Poles */}
           <div className="grid grid-cols-2 gap-2">
@@ -1546,14 +1743,12 @@ const WavelengthCompanion: React.FC<GameCompanionProps> = ({
             >
               Re-Spin Target
             </SecondaryButton>
-            <SecondaryButton
-              size="sm"
-              variant="danger"
-              onClick={() => resetFullGame(mode)}
+            <ConfirmButton
+              label="Reset Game"
+              confirmLabel="Confirm Reset?"
+              onConfirm={() => resetFullGame(mode)}
               icon={<RefreshCw className="w-3.5 h-3.5" />}
-            >
-              Reset Game
-            </SecondaryButton>
+            />
           </div>
 
           {viewMode === 'competitive' && (

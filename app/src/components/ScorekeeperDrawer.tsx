@@ -107,7 +107,7 @@ export function ScorekeeperDrawer() {
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Universal Scorekeeper"
+        aria-label="Universal Scoreboard"
         className="relative z-10 w-full max-w-lg bg-[#FAF7F2] h-full shadow-2xl border-l border-[#E5DFD3] flex flex-col overflow-hidden"
       >
         {/* Header */}
@@ -118,7 +118,7 @@ export function ScorekeeperDrawer() {
             </div>
             <div className="flex items-center gap-2 min-w-0">
               <h2 className="font-display text-lg font-bold text-[#1F2430] leading-tight truncate">
-                Scorekeeper
+                Scoreboard
               </h2>
               <span className="px-2 py-0.5 rounded-full text-xs font-bold tabular-nums bg-[#F5EFE6] text-[#1F2430] border border-[#E5DFD3] shrink-0">
                 {players.length}/{MAX_PLAYERS}
@@ -129,7 +129,7 @@ export function ScorekeeperDrawer() {
             type="button"
             onClick={() => setScorekeeperOpen(false)}
             className="p-2 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-[#F5EFE6] transition shrink-0"
-            aria-label="Close scorekeeper"
+            aria-label="Close scoreboard"
           >
             <X className="w-5 h-5" />
           </button>

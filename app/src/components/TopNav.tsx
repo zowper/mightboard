@@ -144,16 +144,16 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
             )}
           </button>
 
-          {/* Scorekeeper Button */}
+          {/* Scoreboard Button */}
           <button
             type="button"
             onClick={() => setScorekeeperOpen(true)}
             className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#1F2430] bg-white border border-[#D3C9B8] hover:bg-[#F5EFE6] shadow-2xs transition"
-            title="Open Scorekeeper"
-            aria-label={`Open Scorekeeper (${players.length} players)`}
+            title="Open Scoreboard"
+            aria-label={`Open Scoreboard (${players.length} players)`}
           >
             <Trophy className="w-4 h-4 text-[#B45309]" />
-            <span className="hidden lg:inline">Scorekeeper</span>
+            <span className="hidden lg:inline">Scoreboard</span>
             <span
               className={`${
                 timerActive ? 'hidden sm:inline-flex' : 'inline-flex'

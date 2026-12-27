@@ -20,12 +20,14 @@ import type { GameCompanionProps, MarkerColorId } from '../../types/game';
 import {
   ChoicePills,
   CompactScoreStrip,
+  ConfirmButton,
   GameStepBar,
   OptionsDisclosure,
   PassPhoneCard,
   PrimaryButton,
   RoundEndCard,
   SecondaryButton,
+  ShowTableButton,
   StageCard,
 } from '../../components/GameFlow';
 import { useGameSync } from '../../hooks/useGameSync';
@@ -382,6 +384,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
       secretCell?: number | null;
       wrongGuessCell?: number | null;
       cardBadge?: string;
+      showTableButton?: boolean;
     } = {}
   ) => {
     const {
@@ -390,12 +393,13 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
       secretCell = null,
       wrongGuessCell = null,
       cardBadge,
+      showTableButton = false,
     } = options;
 
     return (
       <div className="cardstock-card rounded-2xl overflow-hidden">
-        <div className="bg-[#ECFDF5] px-4 py-3 border-b border-[#A7F3D0] flex flex-wrap items-center justify-between gap-2">
-          <div>
+        <div className="bg-[#ECFDF5] px-3.5 sm:px-4 py-3 border-b border-[#A7F3D0] flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#065F46]">
               4×4 Topic · {card.vibe}
             </span>
@@ -403,10 +407,27 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
               {card.topic}
             </h2>
           </div>
-          {cardBadge && (
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white text-[#065F46] border border-[#A7F3D0]">
-              {cardBadge}
-            </span>
+          {(cardBadge || showTableButton) && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              {cardBadge && (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white text-[#065F46] border border-[#A7F3D0]">
+                  {cardBadge}
+                </span>
+              )}
+              {showTableButton && (
+                <ShowTableButton
+                  title={`The Chameleon · ${card.topic}`}
+                  subtitle="4×4 Topic Grid — Give one-word clues!"
+                  accentColor="#059669"
+                >
+                  {renderTopicGrid(card, {
+                    cardBadge,
+                    secretCell,
+                    wrongGuessCell,
+                  })}
+                </ShowTableButton>
+              )}
+            </div>
           )}
         </div>
 
@@ -684,6 +705,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
             secretCell: pub.revealedSecretCellIndex,
             wrongGuessCell: pub.chameleonGuessIdx,
             cardBadge: `Rd ${pub.round}`,
+            showTableButton: pub.stage === 'dealt',
           })}
       </div>
     );
@@ -941,7 +963,9 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
       {/* STEP 3: TABLE TOPIC GRID & DISCUSSION TIMER */}
       {stage === 'table' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-8">{renderTopicGrid(currentCard, { cardBadge })}</div>
+          <div className="lg:col-span-8">
+            {renderTopicGrid(currentCard, { cardBadge, showTableButton: true })}
+          </div>
 
           <div className="lg:col-span-4">
             <StageCard
@@ -1099,6 +1123,7 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div className="lg:col-span-5 lg:order-2">
             <RoundEndCard
+              hideHallOfFame
               eyebrow={
                 outcome === 'escaped'
                   ? 'Chameleon Escaped (+2 pts)'
@@ -1278,6 +1303,27 @@ const TheChameleonModule: React.FC<GameCompanionProps> = ({
           >
             Shuffle Deck
           </SecondaryButton>
+          <ConfirmButton
+            label="Reset Game"
+            confirmLabel="Confirm Reset?"
+            icon={<RotateCcw className="w-3.5 h-3.5" />}
+            onConfirm={() => {
+              setRound(1);
+              setCardDeck(shuffleCards(CHAMELEON_TOPIC_CARDS));
+              setCardIdx(0);
+              setStartingSpeakerIdx(0);
+              setExcludedIds([]);
+              setStage('setup');
+              setAccusedSeatId(null);
+              setChameleonGuessIdx(null);
+              setOutcome(null);
+              setScoresCommitted(false);
+              setTimerRunning(false);
+              setTimerEndAtMs(null);
+              setTimerRemaining(timerDuration);
+              playChime(soundEnabled);
+            }}
+          />
         </div>
       </OptionsDisclosure>
     </div>
