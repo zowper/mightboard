@@ -1308,19 +1308,30 @@ function SmugOwlsIllustration({ primary, secondary, accent, surface, ink }: Rule
           1. THINK &amp; SLAP TABLE
         </text>
 
-        {/* Mini Smug Owl Standee */}
+        {/* Mini Wise & Friendly Owl Standee */}
         <g transform="translate(46, 72)">
           <ellipse cx="0" cy="30" rx="22" ry="5" fill="#E0E7FF" />
+          {/* Ear tufts */}
+          <polygon points="-16,-10 -19,-21 -7,-14" fill="#1E3A8A" stroke={ink} strokeWidth="1.4" strokeLinejoin="round" />
+          <polygon points="16,-10 19,-21 7,-14" fill="#1E3A8A" stroke={ink} strokeWidth="1.4" strokeLinejoin="round" />
           <ellipse cx="0" cy="6" rx="20" ry="22" fill="#1E3A8A" stroke={ink} strokeWidth="1.8" />
-          <ellipse cx="0" cy="12" rx="13" ry="14" fill="#FFFDF9" />
-          {/* Smug half-lidded eyes */}
-          <circle cx="-7" cy="-4" r="7.5" fill="#FFFDF9" stroke={ink} strokeWidth="1.5" />
-          <circle cx="7" cy="-4" r="7.5" fill="#FFFDF9" stroke={ink} strokeWidth="1.5" />
-          <circle cx="-6" cy="-3" r="3" fill={ink} />
-          <circle cx="8" cy="-3" r="3" fill={ink} />
-          <path d="M -14 -6 Q -7 -2 0 -6" fill="#3730A3" stroke={ink} strokeWidth="1.2" />
-          <path d="M 0 -6 Q 7 -2 14 -6" fill="#3730A3" stroke={ink} strokeWidth="1.2" />
-          <polygon points="-3,1 3,1 0,8" fill={accent} stroke={ink} strokeWidth="1.2" />
+          <ellipse cx="0" cy="13" rx="13" ry="13" fill="#FFFDF9" />
+          {/* Warm friendly cheeks */}
+          <circle cx="-13" cy="2" r="2.6" fill="#FDBA74" opacity="0.8" />
+          <circle cx="13" cy="2" r="2.6" fill="#FDBA74" opacity="0.8" />
+          {/* Bright wise & happy eyes with golden spectacles */}
+          <circle cx="-7" cy="-4" r="7.5" fill="#FFFDF9" stroke="#D97706" strokeWidth="1.8" />
+          <circle cx="7" cy="-4" r="7.5" fill="#FFFDF9" stroke="#D97706" strokeWidth="1.8" />
+          <line x1="-0.5" y1="-4" x2="0.5" y2="-4" stroke="#D97706" strokeWidth="1.8" />
+          <circle cx="-7" cy="-4" r="3.4" fill={ink} />
+          <circle cx="7" cy="-4" r="3.4" fill={ink} />
+          <circle cx="-8.2" cy="-5.3" r="1.2" fill="#FFFFFF" />
+          <circle cx="5.8" cy="-5.3" r="1.2" fill="#FFFFFF" />
+          {/* Gentle uplifted eyebrows */}
+          <path d="M -13 -12 Q -7 -15 -2 -12" fill="none" stroke="#F59E0B" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M 2 -12 Q 7 -15 13 -12" fill="none" stroke="#F59E0B" strokeWidth="1.5" strokeLinecap="round" />
+          {/* Cheerful golden beak */}
+          <polygon points="-3.2,0.5 3.2,0.5 0,6.5" fill={accent} stroke={ink} strokeWidth="1.2" strokeLinejoin="round" />
         </g>
 
         <text x="144" y="52" textAnchor="middle" fontSize="10.5" fontWeight="900" fill={ink} fontFamily={SANS}>

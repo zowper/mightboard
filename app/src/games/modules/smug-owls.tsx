@@ -199,21 +199,29 @@ function SmugOwlStandeeSvg({
       <path d="M19 46 C12 52, 13 69, 22 74" fill="#4338CA" stroke="#1E1B4B" strokeWidth="2.2" strokeLinecap="round" />
       <path d="M69 46 C76 52, 75 69, 66 74" fill="#4338CA" stroke="#1E1B4B" strokeWidth="2.2" strokeLinecap="round" />
 
-      {/* Wide-eyed spectacles / facial discs */}
-      <circle cx="34" cy="36" r="10.5" fill="#FFFDF9" stroke="#1E1B4B" strokeWidth="2.2" />
-      <circle cx="54" cy="36" r="10.5" fill="#FFFDF9" stroke="#1E1B4B" strokeWidth="2.2" />
+      {/* Warm rosy cheeks */}
+      <circle cx="25.5" cy="44" r="3.4" fill="#FDBA74" opacity="0.85" />
+      <circle cx="62.5" cy="44" r="3.4" fill="#FDBA74" opacity="0.85" />
 
-      {/* Smug half-lidded eyes */}
-      <circle cx="35.5" cy="37" r="4.2" fill="#1E1B4B" />
-      <circle cx="55.5" cy="37" r="4.2" fill="#1E1B4B" />
-      <circle cx="36.8" cy="35.5" r="1.4" fill="#FFFDF9" />
-      <circle cx="56.8" cy="35.5" r="1.4" fill="#FFFDF9" />
-      {/* Smug arched eyelids */}
-      <path d="M24.5 34 Q34 29 43 34" fill="none" stroke="#312E81" strokeWidth="2.8" strokeLinecap="round" />
-      <path d="M45 33 Q54 27 63.5 34" fill="none" stroke="#312E81" strokeWidth="2.8" strokeLinecap="round" />
+      {/* Wise golden spectacles & wide-open friendly facial discs */}
+      <circle cx="34" cy="36" r="10.5" fill="#FFFDF9" stroke="#F59E0B" strokeWidth="2.4" />
+      <circle cx="54" cy="36" r="10.5" fill="#FFFDF9" stroke="#F59E0B" strokeWidth="2.4" />
+      <line x1="43.5" y1="36" x2="44.5" y2="36" stroke="#F59E0B" strokeWidth="2.4" />
 
-      {/* Burnt-orange beak + smug smirk */}
-      <path d="M40 41 L48 41 L44 49 Z" fill="#EA580C" stroke="#1E1B4B" strokeWidth="2" strokeLinejoin="round" />
+      {/* Bright, happy, friendly eyes with warm catchlights */}
+      <circle cx="34" cy="36" r="4.6" fill="#1E1B4B" />
+      <circle cx="54" cy="36" r="4.6" fill="#1E1B4B" />
+      <circle cx="32.4" cy="34.2" r="1.7" fill="#FFFDF9" />
+      <circle cx="52.4" cy="34.2" r="1.7" fill="#FFFDF9" />
+      <circle cx="36" cy="38" r="0.9" fill="#FFFDF9" />
+      <circle cx="56" cy="38" r="0.9" fill="#FFFDF9" />
+
+      {/* Gently lifted, wise & welcoming eyebrows */}
+      <path d="M25.5 24.5 Q34 21 41.5 24.5" fill="none" stroke="#FCD34D" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M46.5 24.5 Q54 21 62.5 24.5" fill="none" stroke="#FCD34D" strokeWidth="2.2" strokeLinecap="round" />
+
+      {/* Cheerful golden-orange smiling beak */}
+      <path d="M39.5 41.5 Q44 43.5 48.5 41.5 L44 48.5 Z" fill="#F59E0B" stroke="#1E1B4B" strokeWidth="2" strokeLinejoin="round" />
 
       {/* Little talons */}
       <path d="M35 86 L33 91 M38 86 L38 91 M41 86 L43 91" stroke="#EA580C" strokeWidth="2.2" strokeLinecap="round" />
