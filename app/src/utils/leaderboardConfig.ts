@@ -102,7 +102,7 @@ function gridCellsFromLabel(label: unknown): number {
 }
 
 /**
- * Tailored smart leaderboard configurations for all 33 Mightboard Games.
+ * Tailored smart leaderboard configurations for all 34 Mightboard Games.
  * Each game highlights the metric that makes the most sense (averages, solve rates,
  * fastest round, unicorns kept %, avg pts/round, etc.) instead of raw cumulative totals.
  */
@@ -1466,6 +1466,41 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
         { label: 'Games Logged', value: String(entries.length), subtext: 'Cranium nights', tone: 'default' },
       ];
     },
+  },
+
+  // #27 Smug Owls
+  'smug-owls': {
+    gameId: 'smug-owls',
+    style: 'competitive',
+    defaultView: 'standings',
+    primaryMetricLabel: 'Average Cards Won (8-Round Match)',
+    primaryMetricHint:
+      'Ranked by average riddle cards won per game (3 cards awarded per round, 24 max over 8 rounds).',
+    playerScoreLabel: 'Cards Won',
+    commentPlaceholder: 'e.g., "What is strong before it falls apart? → My New Year’s resolution!"',
+    extraFields: [
+      { key: 'rounds', label: 'Rounds Played', type: 'number', defaultValue: 8, min: 1, max: 16 },
+      {
+        key: 'bestRiddle',
+        label: 'Favorite Riddle & Answer',
+        type: 'text',
+        placeholder: 'e.g. "What glows even though it is tiny? — Microwave clock"',
+      },
+    ],
+    computeSessionMetric: (entry) => {
+      const { winner, score } = topPlayerScore(entry);
+      const rounds = Math.max(1, num(entry.details.rounds, 8));
+      const maxCards = rounds * 3;
+      const riddleNote = entry.details.bestRiddle ? ` • ${entry.details.bestRiddle}` : '';
+      return {
+        value: score,
+        display: `${score} cards`,
+        subtext: `Winner: ${winner} (${rounds} rds / ${maxCards} max)${riddleNote}`,
+        sortable: score,
+      };
+    },
+    computeSummaryCards: (entries, standings) =>
+      defaultCompetitiveSummary(entries, standings, 'cards'),
   },
 };
 

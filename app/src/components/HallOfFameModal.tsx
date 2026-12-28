@@ -185,7 +185,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
                 Hall of Fame &amp; Memories
               </h2>
               <p className="font-hand text-sm font-bold text-[#78350F] truncate">
-                All-time legends across all 33 Mightboard Games • Saved offline
+                All-time legends across all {gameLookup.size} Mightboard Games • Saved offline
               </p>
             </div>
           </div>
@@ -216,7 +216,7 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
                 Titles Played
               </div>
               <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#1E3A8A] tabular-nums mt-0.5">
-                {stats.distinctGames} / 33
+                {stats.distinctGames} / {gameLookup.size}
               </div>
             </div>
             <div className="rounded-2xl p-3 sm:p-4 text-center min-w-0 bg-[#ECFDF5] border-2 border-[#6EE7B7] shadow-[0_3px_0_rgba(4,120,87,0.16)]">

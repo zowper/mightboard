@@ -711,7 +711,7 @@ export function RulesView({ game, onBackToGame }: RulesViewProps) {
                         <ul className="space-y-1.5 text-xs sm:text-sm text-[#064E3B]">
                           {ref.clueOrAnswerRules.allowed.map((item, idx) => (
                             <li key={idx} className="flex items-start gap-2 leading-snug">
-                              <span className="font-black text-[#059669] shrink-0">✓</span>
+                              <span className="font-black text-[#047857] shrink-0">✓</span>
                               <span>{renderInlineMarkdown(item)}</span>
                             </li>
                           ))}

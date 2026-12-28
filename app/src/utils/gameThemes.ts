@@ -59,7 +59,7 @@ export interface GameTheme {
   badgeText: string;
   /** Rich Risograph header gradient (safe for white foreground text) */
   gradient: string;
-  /** Structural card silhouette for visual variety across the 33-game shelf */
+  /** Structural card silhouette for visual variety across the 34-game shelf */
   cardStyle: GameCardStyle;
   /** Dry-erase marker highlight hex for annotations, underlines & whiteboard accents */
   markerColor: string;
@@ -87,7 +87,7 @@ export const DEFAULT_GAME_THEME: GameTheme = {
 };
 
 /**
- * Bespoke mid-century Risograph-harmonized themes for all 33 Mightboard Games.
+ * Bespoke mid-century Risograph-harmonized themes for all 34 Mightboard Games.
  * Keyed by `game.id` (URL slug). Every foreground/background pair is WCAG AA+ verified.
  */
 export const GAME_THEMES: Record<string, GameTheme> = {
@@ -610,6 +610,26 @@ export const GAME_THEMES: Record<string, GameTheme> = {
     gradient: 'linear-gradient(135deg, #047857 0%, #065F46 60%, #15803D 100%)',
     cardStyle: 'board',
     markerColor: '#059669',
+  },
+  'smug-owls': {
+    slug: 'smug-owls',
+    vibeLabel: 'Midnight Riddle Slap',
+    motif: 'starlight',
+    primary: '#3730A3',
+    primaryDark: '#312E81',
+    primaryText: '#FFFFFF',
+    secondary: '#EA580C',
+    accent: '#F59E0B',
+    accentText: '#1E1814',
+    surface: '#F8F9FF',
+    pageBg: '#EFF1FC',
+    border: '#C5C8F7',
+    ink: '#1E1B4B',
+    badgeBg: '#E0E7FF',
+    badgeText: '#312E81',
+    gradient: 'linear-gradient(135deg, #3730A3 0%, #1E3A8A 58%, #B45309 100%)',
+    cardStyle: 'crest',
+    markerColor: '#4338CA',
   },
   taboo: {
     slug: 'taboo',

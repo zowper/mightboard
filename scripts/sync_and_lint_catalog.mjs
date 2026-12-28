@@ -596,8 +596,8 @@ function runCheck({ skipVisuals = false } = {}) {
     const docsBuf = fs.readFileSync(DOCS_CATALOG);
 
     const catalog = JSON.parse(docsBuf.toString('utf8'));
-    if (!Array.isArray(catalog) || catalog.length !== 33) {
-      errors.push(`[SCHEMA] Expected 33 games in catalog, found ${catalog?.length}`);
+    if (!Array.isArray(catalog) || catalog.length !== 34) {
+      errors.push(`[SCHEMA] Expected 34 games in catalog, found ${catalog?.length}`);
     } else {
       const seenIds = new Set();
       let nativeCoopCount = 0;
@@ -628,7 +628,7 @@ function runCheck({ skipVisuals = false } = {}) {
         const sorted = [...populated].sort((a, b) => b.words - a.words);
         const avg = Math.round(sorted.reduce((s, x) => s + x.words, 0) / sorted.length);
         console.log(
-          `Card word counts (${populated.length}/33 games with rules): avg=${avg}, max=${sorted[0].words} (${sorted[0].id}), min=${sorted[sorted.length - 1].words} (${sorted[sorted.length - 1].id})`
+          `Card word counts (${populated.length}/34 games with rules): avg=${avg}, max=${sorted[0].words} (${sorted[0].id}), min=${sorted[sorted.length - 1].words} (${sorted[sorted.length - 1].id})`
         );
         const top5 = sorted.slice(0, 5).map((x) => `${x.id}:${x.words}`).join(', ');
         console.log(`  Top 5 densest: ${top5}`);

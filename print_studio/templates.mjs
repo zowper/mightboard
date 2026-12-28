@@ -31,7 +31,7 @@ export function renderQrSvg(url, { quietModules = 2, fg = '#1F2430', bg = '#FFFF
 }
 
 /* ============================================================
-   PER-GAME PRINT THEME REGISTRY (ALL 33 GAMES + BONUS #34)
+   PER-GAME PRINT THEME REGISTRY (ALL 34 GAMES + BONUS)
    ============================================================ */
 
 export const GAME_PRINT_THEMES = {
@@ -242,6 +242,14 @@ export const GAME_PRINT_THEMES = {
     pattern: 'dots',
     cardStyle: 'stamp',
     vibeLabel: 'Letter Dash',
+  },
+  'smug-owls': {
+    primary: '#3730A3',
+    secondary: '#EA580C',
+    paperTint: '#F6F7FE',
+    pattern: 'stars',
+    cardStyle: 'stamp',
+    vibeLabel: 'Riddle Slap',
   },
   taboo: {
     primary: '#6D28D9',
@@ -490,7 +498,7 @@ function renderCardBackPatternSvg(gameId, theme) {
 }
 
 /* ============================================================
-   34 BESPOKE PRINT-SHARP MINI RULE DIAGRAMS (viewBox="0 0 180 76")
+   35 BESPOKE PRINT-SHARP MINI RULE DIAGRAMS (viewBox="0 0 180 76")
    ============================================================ */
 
 export function renderMiniRuleDiagramSvg(game, theme) {
@@ -977,6 +985,25 @@ export function renderMiniRuleDiagramSvg(game, theme) {
       <text x="72" y="50" font-size="8.8" font-weight="800" fill="${s}">3.</text>
       <text x="86" y="50" font-size="8.6" font-weight="800" fill="${s}">Sea Sloth +2</text>
       <text x="118" y="64" text-anchor="middle" font-size="8.4" font-weight="800" fill="${ink}">UNIQUE SCORES</text>
+    `,
+    'smug-owls': `
+      <!-- What + Blue Left Riddle + Orange Conjunction + Blue Right Riddle + ? -->
+      <rect x="4" y="8" width="24" height="28" rx="4" fill="${cream}" stroke="${ink}" stroke-width="1.3"/>
+      <text x="16" y="25" text-anchor="middle" font-size="7.6" font-weight="800" fill="${ink}">What</text>
+      <rect x="31" y="6" width="38" height="32" rx="4" fill="#2563EB" stroke="${ink}" stroke-width="1.3"/>
+      <text x="50" y="25" text-anchor="middle" font-size="8" font-weight="800" fill="${cream}">flies</text>
+      <rect x="72" y="6" width="36" height="32" rx="4" fill="${s}" stroke="${ink}" stroke-width="1.3"/>
+      <text x="90" y="25" text-anchor="middle" font-size="7.4" font-weight="800" fill="${cream}">yet not</text>
+      <rect x="111" y="6" width="42" height="32" rx="4" fill="#2563EB" stroke="${ink}" stroke-width="1.3"/>
+      <text x="132" y="25" text-anchor="middle" font-size="7.6" font-weight="800" fill="${cream}">soars</text>
+      <rect x="156" y="8" width="20" height="28" rx="4" fill="${cream}" stroke="${ink}" stroke-width="1.3"/>
+      <text x="166" y="27" text-anchor="middle" font-size="13" font-weight="800" fill="${s}">?</text>
+      <rect x="6" y="44" width="90" height="26" rx="5" fill="${soft}" stroke="${p}" stroke-width="1.2"/>
+      <text x="51" y="55" text-anchor="middle" font-size="7.6" font-weight="800" fill="${p}">SLAP TABLE</text>
+      <text x="51" y="65" text-anchor="middle" font-size="7.2" font-weight="700" fill="${ink}">Last = Smug Owl</text>
+      <rect x="100" y="44" width="74" height="26" rx="5" fill="${soft2}" stroke="${s}" stroke-width="1.2"/>
+      <text x="137" y="55" text-anchor="middle" font-size="7.6" font-weight="800" fill="${s}">AWARD 3</text>
+      <text x="137" y="65" text-anchor="middle" font-size="7.2" font-weight="700" fill="${ink}">3-0 / 2-1 / 1-1-1</text>
     `,
     taboo: `
       <!-- Target word card + forbidden red-slashed words + red buzzer -->
@@ -1741,7 +1768,7 @@ function wrapHtml(title, pageCss, bodyHtml, bodyClass = '') {
 </html>`;
 }
 
-export function renderBonusToolkitFront() {
+export function renderBonusToolkitFront(totalGames = 34) {
   const dots = ['#2563EB', '#E11D48', '#059669', '#D97706', '#7C3AED', '#0D9488', '#DC2626', '#4F46E5', '#0891B2', '#65A30D', '#C026D3', '#475569'];
   return `
   <article class="bonus-front-card">
@@ -1758,8 +1785,8 @@ export function renderBonusToolkitFront() {
     </div>
     <div class="bonus-front-frame"></div>
     <div class="bonus-front-top">
-      <span class="bonus-pill">★ Bonus Card #34</span>
-      <span class="bonus-pill">All 33 Games</span>
+      <span class="bonus-pill">★ Bonus Card #${totalGames + 1}</span>
+      <span class="bonus-pill">All ${totalGames} Games</span>
     </div>
     <div class="bonus-front-center">
       <div class="bonus-hero-illo" aria-hidden="true">
@@ -1853,10 +1880,10 @@ export function renderBonusToolkitFront() {
   </article>`;
 }
 
-export function renderBonusToolkitBack() {
+export function renderBonusToolkitBack(totalGames = 34) {
   const bonusGame = {
     id: 'party-toolkit',
-    number: 34,
+    number: totalGames + 1,
     title: 'Phone App & Tools',
     difficulty: 'Quick Guide',
     players: '1–12+',
@@ -1895,7 +1922,7 @@ export function renderBonusToolkitBack() {
         cardSummary: '5 native Co-op games + 13 built-in Co-op variants let everyone play on the same team!',
       },
       appHandoff: {
-        cardSummary: 'Scan to open all 33 games, timers, dice, and Live Table scoreboard.',
+        cardSummary: `Scan to open all ${totalGames} games, timers, dice, and Live Table scoreboard.`,
       },
     },
   };
@@ -1928,7 +1955,7 @@ export function render2UpDocument(games, artMap, densityMap = {}) {
         <div class="card-slot">${
           cardB
             ? renderCardFront(cardB, artMap[cardB.id])
-            : renderBonusToolkitFront()
+            : renderBonusToolkitFront(games.length)
         }</div>
         <div class="trim-overlay">
           <div class="trim-tick-top"></div>
@@ -1942,7 +1969,7 @@ export function render2UpDocument(games, artMap, densityMap = {}) {
         <div class="card-slot">${
           cardB
             ? renderCardBack(cardB, densityMap[cardB.id] || 'normal')
-            : renderBonusToolkitBack()
+            : renderBonusToolkitBack(games.length)
         }</div>
         <div class="card-slot">${renderCardBack(cardA, densityMap[cardA.id] || 'normal')}</div>
         <div class="trim-overlay">
@@ -2169,7 +2196,7 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
         ${directoryMarkup}
         <div class="guide-legend-bar">
           <span class="guide-legend-item"><span class="legend-dot-swatch" aria-hidden="true"></span>Color = Card Theme</span>
-          <span class="guide-legend-item"><span class="dir-mode-coop">★ Cooperative</span> (5 native) &amp; <span class="dir-mode-plus">/Co-Op</span> (13 built-in variants) = <strong>18/33 Co-op</strong></span>
+          <span class="guide-legend-item"><span class="dir-mode-coop">★ Cooperative</span> (5 native) &amp; <span class="dir-mode-plus">/Co-Op</span> (13 built-in variants) = <strong>18/${totalGames} Co-op</strong></span>
         </div>
         <div class="guide-directory-footer">
           <span>★ Flip any card for illustrated setup, step-by-step rules, scoring &amp; direct app QR code</span>

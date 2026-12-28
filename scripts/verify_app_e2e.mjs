@@ -97,12 +97,12 @@ function assertNonEmptyFile(section, filePath, minBytes = 100) {
 }
 
 /* ============================================================================
-   1. REPO CROSS-CHECK (All 33 Games)
+   1. REPO CROSS-CHECK (All 34 Games)
    ============================================================================ */
 
 function runRepoCrossCheck() {
   const sec = 'RepoCrossCheck';
-  console.log('\n=== 1. Repo Cross-Check (33 Games Parity) ===');
+  console.log('\n=== 1. Repo Cross-Check (34 Games Parity) ===');
 
   const catalogPath = path.join(ROOT, 'docs', 'GAME_CATALOG.json');
   const masterMdPath = path.join(ROOT, 'docs', 'GAME_RULES_MASTER.md');
@@ -111,7 +111,7 @@ function runRepoCrossCheck() {
   assertCheck(sec, 'Core docs exist', fs.existsSync(catalogPath) && fs.existsSync(masterMdPath) && fs.existsSync(readmePath));
 
   const rawCatalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
-  assertCheck(sec, 'GAME_CATALOG.json has 33 games', Array.isArray(rawCatalog) && rawCatalog.length === 33, `found ${rawCatalog?.length}`);
+  assertCheck(sec, 'GAME_CATALOG.json has 34 games', Array.isArray(rawCatalog) && rawCatalog.length === 34, `found ${rawCatalog?.length}`);
 
   const sorted = [...rawCatalog].sort(
     (a, b) =>
@@ -131,7 +131,7 @@ function runRepoCrossCheck() {
       recordFail(sec, `Player range mismatch in catalog for ${g.id}`, `${g.players} vs ${expectedPlayers}`);
     }
   }
-  if (orderOk) recordPass(sec, 'Catalog sorted #01–#33 alphabetically (ignoring A/An/The)');
+  if (orderOk) recordPass(sec, 'Catalog sorted #01–#34 alphabetically (ignoring A/An/The)');
 
   // Parse GAME_RULES_MASTER.md table
   const masterMd = fs.readFileSync(masterMdPath, 'utf8');
@@ -147,7 +147,7 @@ function runRepoCrossCheck() {
       });
     }
   }
-  assertCheck(sec, 'GAME_RULES_MASTER.md roster has 33 rows', masterRows.size === 33, `found ${masterRows.size}`);
+  assertCheck(sec, 'GAME_RULES_MASTER.md roster has 34 rows', masterRows.size === 34, `found ${masterRows.size}`);
 
   // Parse README.md table
   const readmeMd = fs.readFileSync(readmePath, 'utf8');
@@ -163,7 +163,7 @@ function runRepoCrossCheck() {
       });
     }
   }
-  assertCheck(sec, 'README.md roster has 33 rows', readmeRows.size === 33, `found ${readmeRows.size}`);
+  assertCheck(sec, 'README.md roster has 34 rows', readmeRows.size === 34, `found ${readmeRows.size}`);
 
   // Compare every game across catalog, GAME_RULES_MASTER.md, README.md, artwork, modules, and print PDFs
   let parityIssues = 0;
@@ -257,10 +257,10 @@ function runRepoCrossCheck() {
   }
 
   if (parityIssues === 0) {
-    recordPass(sec, 'All 33 games match across catalog, GAME_RULES_MASTER.md, and README.md');
+    recordPass(sec, 'All 34 games match across catalog, GAME_RULES_MASTER.md, and README.md');
   }
   if (missingFiles === 0) {
-    recordPass(sec, 'All 33 game artwork (.webp/.png), modules, data, individual PDFs & deck PDFs present and non-empty');
+    recordPass(sec, 'All 34 game artwork (.webp/.png), modules, data, individual PDFs & deck PDFs present and non-empty');
   }
   if (parityIssues > 0 || missingFiles > 0) {
     throw new Error(`Repo cross-check failed (${parityIssues} parity issues, ${missingFiles} missing/empty files)`);
@@ -290,7 +290,7 @@ function runBuildArtifactChecks() {
     'verified artwork cache pattern in sw.js'
   );
 
-  // Verify gift-cover.webp and all 33 game .webp files in app/dist/artwork/
+  // Verify gift-cover.webp and all 34 game .webp files in app/dist/artwork/
   let missingDistArt = 0;
   if (!assertNonEmptyFile(sec, path.join(DIST_DIR, 'artwork', 'gift-cover.webp'), 500)) {
     missingDistArt++;
@@ -300,7 +300,7 @@ function runBuildArtifactChecks() {
       missingDistArt++;
     }
   }
-  assertCheck(sec, 'All 34 .webp artworks copied into app/dist/artwork/', missingDistArt === 0);
+  assertCheck(sec, 'All 35 .webp artworks copied into app/dist/artwork/', missingDistArt === 0);
 
   // Verify no JS chunk in app/dist/assets/*.js exceeds 500 KB
   const assetsDir = path.join(DIST_DIR, 'assets');
@@ -563,7 +563,7 @@ async function runViewportE2E(browser, baseUrl, viewport) {
     await page.locator('article[role="button"]').first().waitFor({ state: 'visible', timeout: 10000 });
 
     const cardCount = await page.locator('article[role="button"]').count();
-    assertCheck(sec, 'Home renders 33 game cards', cardCount === 33, `count=${cardCount}`);
+    assertCheck(sec, 'Home renders 34 game cards', cardCount === 34, `count=${cardCount}`);
 
     // Scroll down to trigger all lazy-loaded artwork images, then back up
     await page.evaluate(async () => {
@@ -575,7 +575,7 @@ async function runViewportE2E(browser, baseUrl, viewport) {
       window.scrollTo(0, 0);
     });
     await page.waitForTimeout(500);
-    await assertPageHealth(page, sec, 'Home (all 33 covers)', { checkAllImages: true });
+    await assertPageHealth(page, sec, 'Home (all 34 covers)', { checkAllImages: true });
 
     // HolidayBanner & Gift Cover Preview Modal
     const banner = page.locator('text=Merry Christmas, Melinda!').first();
@@ -622,14 +622,14 @@ async function runViewportE2E(browser, baseUrl, viewport) {
     await emptyMsg.waitFor({ state: 'visible', timeout: 3000 });
     const emptyStateHasSvg = await page.locator('div:has-text("No matching games on the shelf") svg').first().isVisible();
     assertCheck(sec, 'Empty search state renders custom SVG illustration', emptyStateHasSvg);
-    await page.locator('button:has-text("Show All 33 Games")').click();
+    await page.locator('button:has-text("Show All 34 Games")').click();
     await page.waitForTimeout(100);
-    assertCheck(sec, 'Show All 33 Games restores full shelf', (await page.locator('article[role="button"]').count()) === 33);
+    assertCheck(sec, 'Show All 34 Games restores full shelf', (await page.locator('article[role="button"]').count()) === 34);
 
     // Player filter
     await page.locator('button[aria-label="2 players"]').click();
     const twoPlayerCount = await page.locator('article[role="button"]').count();
-    assertCheck(sec, 'Player filter (2 players) narrows shelf', twoPlayerCount > 0 && twoPlayerCount < 33, `${twoPlayerCount} games`);
+    assertCheck(sec, 'Player filter (2 players) narrows shelf', twoPlayerCount > 0 && twoPlayerCount < 34, `${twoPlayerCount} games`);
     await page.locator('button[aria-label="Any player count"]').click();
 
     // Collection filter pills
@@ -638,7 +638,7 @@ async function runViewportE2E(browser, baseUrl, viewport) {
     const coopCount = await page.locator('article[role="button"]').count();
     assertCheck(sec, 'Collection filter (Co-op) shows 18 games', coopCount === 18, `${coopCount} games`);
     await quickPick.locator('button:has-text("All Games")').first().click();
-    assertCheck(sec, 'Collection filter (All Games) restores 33 games', (await page.locator('article[role="button"]').count()) === 33);
+    assertCheck(sec, 'Collection filter (All Games) restores 34 games', (await page.locator('article[role="button"]').count()) === 34);
 
     // Surprise Me spotlight
     await page.locator('button:has-text("Surprise Me!")').click();
@@ -886,6 +886,98 @@ async function runViewportE2E(browser, baseUrl, viewport) {
     await page.goto(`${baseUrl}#/game/scattergories`, { waitUntil: 'networkidle' });
     await page.locator('h1:has-text("Scattergories")').waitFor({ state: 'visible', timeout: 8000 });
     await assertPageHealth(page, sec, 'Game: scattergories');
+
+    // 6) Smug Owls: 5-card riddle geometry, Smug Owl standee, Round 1 slap -> 3-card score -> Round 2, Rules illustration (isolated localStorage)
+    const storageSnapshot = await page.evaluate(() => JSON.stringify(localStorage));
+    try {
+      await page.goto(`${baseUrl}#/game/smug-owls`, { waitUntil: 'networkidle' });
+      await page.locator('h1:has-text("Smug Owls")').waitFor({ state: 'visible', timeout: 8000 });
+      await assertPageHealth(page, sec, 'Game: smug-owls (Face-down)');
+
+      // Verify all 5 cards + Smug Owl standee render without clipping or overlap
+      const cardIds = [
+        'smug-owls-card-what',
+        'smug-owls-card-left',
+        'smug-owls-card-conjunction',
+        'smug-owls-card-right',
+        'smug-owls-card-question',
+      ];
+      for (const id of cardIds) {
+        await page.locator(`[data-testid="${id}"]`).waitFor({ state: 'visible', timeout: 5000 });
+      }
+      await page.locator('[data-testid="smug-owls-standee"]').waitFor({ state: 'visible', timeout: 5000 });
+
+      const layoutReport = await page.evaluate((ids) => {
+        const rects = ids.map((id) => {
+          const el = document.querySelector(`[data-testid="${id}"]`);
+          const r = el.getBoundingClientRect();
+          return { id, left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+        });
+        const clipped = rects.filter((r) => r.width <= 0 || r.height <= 0 || r.left < 0 || r.right > window.innerWidth + 1);
+        const overlaps = [];
+        for (let i = 0; i < rects.length; i++) {
+          for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i];
+            const b = rects[j];
+            const ix = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+            const iy = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+            if (ix > 1 && iy > 1) {
+              overlaps.push(`${a.id} vs ${b.id}`);
+            }
+          }
+        }
+        return { clipped, overlaps };
+      }, cardIds);
+      assertCheck(
+        sec,
+        'Smug Owls 5-card riddle has zero clipping or overlap',
+        layoutReport.clipped.length === 0 && layoutReport.overlaps.length === 0,
+        JSON.stringify(layoutReport)
+      );
+
+      // Reveal Round 1 Riddle
+      await page.locator('[data-testid="smug-owls-reveal-btn"]').click();
+      await page.locator('[data-testid^="smug-owls-crown-"]').first().waitFor({ state: 'visible', timeout: 4000 });
+      await assertPageHealth(page, sec, 'Game: smug-owls (Revealed)');
+
+      // Crown first player as Smug Owl, proceed to 3-card scoring, award All 3, commit to Round 2
+      await page.locator('[data-testid^="smug-owls-crown-"]').first().click();
+      await page.locator('[data-testid="smug-owls-go-score-btn"]').waitFor({ state: 'visible', timeout: 4000 });
+      await page.locator('[data-testid="smug-owls-go-score-btn"]').click();
+      await page.locator('button:text-is("All 3")').first().click();
+      // Synchronous double-click regression guard: must award +3 once and advance to Rd 2/8 (not +6 or Rd 3/8)
+      await page.evaluate(() => {
+        const btn = document.querySelector('[data-testid="smug-owls-commit-btn"]');
+        if (!(btn instanceof HTMLButtonElement)) throw new Error('Missing commit button');
+        btn.click();
+        btn.click();
+      });
+      await page.locator('text=Rd 2/8').first().waitFor({ state: 'visible', timeout: 4000 });
+      const rd3Visible = await page.locator('text=Rd 3/8').first().isVisible().catch(() => false);
+      const sixVisible = await page.locator('text=(6 total)').first().isVisible().catch(() => false);
+      assertCheck(
+        sec,
+        'Smug Owls synchronous double-click awards +3 once & advances to Round 2/8',
+        !rd3Visible && !sixVisible,
+        `rd3=${rd3Visible}, six=${sixVisible}`
+      );
+
+      // Rules tab illustration check
+      await page.locator('button[role="tab"]:has-text("Rules")').click();
+      await page.locator('text=How a Round Plays').first().waitFor({ state: 'visible', timeout: 5000 });
+      await page.locator('text=5-Card Riddle').first().waitFor({ state: 'visible', timeout: 5000 });
+      await assertPageHealth(page, sec, 'Game: smug-owls (Rules)');
+    } finally {
+      await page.evaluate((snap) => {
+        localStorage.clear();
+        const parsed = JSON.parse(snap || '{}');
+        for (const [k, v] of Object.entries(parsed)) {
+          localStorage.setItem(k, v);
+        }
+      }, storageSnapshot);
+      await page.goto('about:blank');
+      await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    }
 
     // ------------------------------------------------------------------
     // H. RoundEndCard & Hall of Fame Logging on balderdash, boggle, railroad-ink

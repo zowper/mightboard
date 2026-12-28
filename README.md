@@ -1,7 +1,7 @@
 # Mightboard Games — Melinda's Whiteboard Party Box
 
 > **Merry Christmas, Melinda!**  
-> **Mightboard Games** (Melinda + Whiteboard!) is a complete **33-game tabletop party collection** crafted specifically for **12 dry-erase whiteboards**, **colored dry-erase markers**, **QR-linked printable cardstock rule cards**, and a **100% offline-ready companion web app**.
+> **Mightboard Games** (Melinda + Whiteboard!) is a complete **34-game tabletop party collection** crafted specifically for **12 dry-erase whiteboards**, **colored dry-erase markers**, **QR-linked printable cardstock rule cards**, and a **100% offline-ready companion web app**.
 
 ---
 
@@ -22,13 +22,13 @@ Open **Mightboard Games** directly on any iPhone, iPad, Android phone, or tablet
 
 | Folder | Purpose |
 | :--- | :--- |
-| **`app/`** | **Mightboard Games** — offline-friendly React + TypeScript PWA with bespoke interactive companions for all 33 games, universal 12-player Scoreboard, Hall of Fame, Web Audio Timer, Pass-the-Phone Privacy Curtain, Live Multi-Phone Table, and Party Toolkit. |
-| **`app/public/artwork/`** | **Canonical git-tracked app artwork** — 33 bespoke modern mid-century Risograph `.webp` game covers (`864×1152`) plus `gift-cover.webp`. |
-| **`docs/`** | Verified 33-game single-source-of-truth catalog (`GAME_CATALOG.json`) and human-readable rules guide (`GAME_RULES_MASTER.md`). |
+| **`app/`** | **Mightboard Games** — offline-friendly React + TypeScript PWA with bespoke interactive companions for all 34 games, universal 12-player Scoreboard, Hall of Fame, Web Audio Timer, Pass-the-Phone Privacy Curtain, Live Multi-Phone Table, and Party Toolkit. |
+| **`app/public/artwork/`** | **Canonical git-tracked app artwork** — 34 bespoke modern mid-century Risograph `.webp` game covers (`864×1152`) plus `gift-cover.webp`. |
+| **`docs/`** | Verified 34-game single-source-of-truth catalog (`GAME_CATALOG.json`) and human-readable rules guide (`GAME_RULES_MASTER.md`). |
 | **`print_studio/`** | Automated Chromium PDF card generator (`npm run build` to regenerate PDFs in `print/`, `npm run smoke` for a quick 2-up mock check, and `node verify_qr_pdfs.mjs` to decode-check all 35 QR codes). |
 | **`scripts/`** | Catalog schema, glossary, Co-op parity, and visual-drift validator (`node scripts/sync_and_lint_catalog.mjs --check`). |
-| **`print/`** | *(Gitignored generated output)* Ready-to-print PDFs for 8.5"×11" US Letter cardstock (2-Up duplex rule cards with QR deep links + Bonus Party Toolkit Card #34, Full-Page edition, Festive Gift Cover & Printing Guide, and 33 individual 2-page game PDFs). Regenerate locally anytime via `print_studio/`. |
-| **`assets/artwork/`** | *(Gitignored duplicate PNG archive)* 34 high-resolution PNG cover illustrations (`gift-cover.png` + all 33 games); canonical web assets are tracked in `app/public/artwork/`. |
+| **`print/`** | *(Gitignored generated output)* Ready-to-print PDFs for 8.5"×11" US Letter cardstock (2-Up duplex rule cards across 17 double-sided sheets = 34 game cards with QR deep links, Full-Page edition, Festive Gift Cover & Printing Guide, and 34 individual 2-page game PDFs). Regenerate locally anytime via `print_studio/`. |
+| **`assets/artwork/`** | *(Gitignored duplicate PNG archive)* 35 high-resolution PNG cover illustrations (`gift-cover.png` + all 34 games); canonical web assets are tracked in `app/public/artwork/`. |
 
 ---
 
@@ -65,13 +65,13 @@ If you prefer running locally from a laptop:
 2. **Full-Page Binder Edition (`print/Melindas_Game_Cards_FullPage_8.5x11.pdf`)** — *Zero cutting required.*
    - Print double-sided **Portrait — Flip on Long Edge** at 100% scale.
 3. **Cover & Game Directory (`print/Melindas_Gift_Cover_and_Printing_Guide.pdf`)**
-   - 2-page front-and-back sheet with the **Mightboard Games** Christmas cover on the front and the welcome note, app QR code, and 33-game directory on the back.
-4. **Individual Game Cards (`print/individual/01_back-to-back.pdf` … `33_word-bridges.pdf`)**
+   - 2-page front-and-back sheet with the **Mightboard Games** Christmas cover on the front and the welcome note, app QR code, and 34-game directory on the back.
+4. **Individual Game Cards (`print/individual/01_back-to-back.pdf` … `34_word-bridges.pdf`)**
    - Standalone 2-page (front + back) 5.5"×8.5" PDFs for reprinting any single card.
 
 ---
 
-## The 33-Game Roster
+## The 34-Game Roster
 
 | # | Game | Players | Time | Mode | Highlights |
 | :-: | :--- | :-: | :-: | :--- | :--- |
@@ -101,20 +101,21 @@ If you prefer running locally from a laptop:
 | 24 | **Railroad Ink** | 1–12 | 20–25 min | Competitive | Roll 4 route dice & sketch connected highways and railways |
 | 25 | **Say Anything** | 3–12 | 25–30 min | Competitive + Co-op | Witty opinion prompts & picking the Judge's favorite |
 | 26 | **Scattergories** | 2–12 | 25–30 min | Competitive + Co-op | 12 categories, 1 letter die, 3 frantic minutes |
-| 27 | **Taboo** | 4–12 | 20–30 min | Teams | Describe target words while dodging 5 forbidden traps |
-| 28 | **Taskmaster** | 3–12 | 25–40 min | Competitive | Wax-sealed absurd 2-minute creative tasks judged 5-4-3-2-1 |
-| 29 | **Telestrations** | 4–12 | 20–30 min | Competitive + Co-op | Laugh-out-loud drawing & guessing telephone |
-| 30 | **Top Ten** | 3–10 | 20–30 min | Cooperative | Rank hilarious answers along a secret 1–10 intensity scale |
-| 31 | **Wavelength** | 2–12 | 30 min | Teams + Co-op | Tune into the same wavelength on an interactive spectrum dial |
-| 32 | **Wits & Ventures** | 4–12 | 25–30 min | Competitive + Co-op | Numerical trivia & live multiplier whiteboard investing |
-| 33 | **Word Bridges** | 2–12 | 20–30 min | Teams + Co-op | 3-2-1 partner word bridge convergence & Golden Keystones |
+| 27 | **Smug Owls** | 3–12 | 20–30 min | Competitive | 89 Riddle + 17 Conjunction cards, table-slap race & Smug Owl judging |
+| 28 | **Taboo** | 4–12 | 20–30 min | Teams | Describe target words while dodging 5 forbidden traps |
+| 29 | **Taskmaster** | 3–12 | 25–40 min | Competitive | Wax-sealed absurd 2-minute creative tasks judged 5-4-3-2-1 |
+| 30 | **Telestrations** | 4–12 | 20–30 min | Competitive + Co-op | Laugh-out-loud drawing & guessing telephone |
+| 31 | **Top Ten** | 3–10 | 20–30 min | Cooperative | Rank hilarious answers along a secret 1–10 intensity scale |
+| 32 | **Wavelength** | 2–12 | 30 min | Teams + Co-op | Tune into the same wavelength on an interactive spectrum dial |
+| 33 | **Wits & Ventures** | 4–12 | 25–30 min | Competitive + Co-op | Numerical trivia & live multiplier whiteboard investing |
+| 34 | **Word Bridges** | 2–12 | 20–30 min | Teams + Co-op | 3-2-1 partner word bridge convergence & Golden Keystones |
 
 ---
 
 ## Companion App Highlights
 
 - **Live Table (Multi-Phone Play):** Host starts a 4-letter Room Code + QR code; up to 12 phones join instantly to share boards, lockstep timers, and live scores while receiving private roles, words, and numbers directly on their own screens.
-- **Built-In Co-op Modes (18 of 33 Games!):** Play **5 native Cooperative games** (*Back to Back*, *Cross Clues*, *Just One*, *Master Word*, and *Top Ten*) plus **13 Competitive & Team games with a built-in, Live Table-synced Co-op Mode toggle** (*Blank Slate*, *Codenames*, *Herd Mentality*, *Invisible Ink*, *Minute to Win It*, *MonsDRAWsity*, *Pictionary*, *Say Anything*, *Scattergories*, *Telestrations*, *Wavelength*, *Wits & Ventures*, and *Word Bridges*) with custom scoring and team rank benchmarks.
+- **Built-In Co-op Modes (18 of 34 Games!):** Play **5 native Cooperative games** (*Back to Back*, *Cross Clues*, *Just One*, *Master Word*, and *Top Ten*) plus **13 Competitive & Team games with a built-in, Live Table-synced Co-op Mode toggle** (*Blank Slate*, *Codenames*, *Herd Mentality*, *Invisible Ink*, *Minute to Win It*, *MonsDRAWsity*, *Pictionary*, *Say Anything*, *Scattergories*, *Telestrations*, *Wavelength*, *Wits & Ventures*, and *Word Bridges*) with custom scoring and team rank benchmarks.
 - **Per-Game Leaderboards & Hall of Fame:** Smart per-game averages/rates (like 13-card normalized averages for *Just One*), difficulty filters, fun memory comments, 1-click Scoreboard import, and offline `.json` backup.
 - **Universal 12-Player Scoreboard:** Editable player names, 12 dry-erase marker color badges matching your physical markers, Team Mode toggle, `+1/+2/+3/+5/-1` quick taps, custom delta, leader crown, undo history, auto-saved to `localStorage`.
 - **Offline Party Timer:** Presets from 20s to 3m + custom duration, circular progress ring, synthesized Web Audio API warning ticks & game-show buzzer (zero audio files needed), live countdown indicator in the top nav.

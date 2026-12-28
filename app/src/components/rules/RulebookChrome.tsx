@@ -21,7 +21,7 @@ export interface GameWhiteboardExample {
 }
 
 /**
- * Fallback dry-erase whiteboard examples for all 33 games (used only when
+ * Fallback dry-erase whiteboard examples for all 34 games (used only when
  * `game.rules.workedExample` is not yet populated). All entries use canonical
  * terminology and semantic `status` + `badge` fields (zero false "★ Winner" stamps).
  */
@@ -285,6 +285,16 @@ export const GAME_WHITEBOARD_EXAMPLES: Record<string, GameWhiteboardExample> = {
       { label: '3. World City', text: 'San Salvador  →  Proper-name alliteration!', status: 'win', badge: '+2 pts' },
     ],
     footnote: 'Skip articles like "A", "An", or "The"—legitimate multi-word names & titles earn alliteration bonuses!',
+  },
+  'smug-owls': {
+    eyebrow: 'Sample Riddle · "What has wings yet never flies?"',
+    title: 'Slap Race & Smug Owl 3-Card Award',
+    lines: [
+      { label: 'Slap Order', text: 'Maya, Leo, Sam slap — Kai (last left) is the Smug Owl!', status: 'callout', badge: 'Smug Owl' },
+      { label: 'Answers', text: 'Maya: "A Penguin!" · Leo: "A Buffalo!" · Sam: "A Theatre!"', status: 'neutral' },
+      { label: 'Award 3 Cards', text: 'Kai gives 2 pts to Sam & 1 pt to Maya (3 pts total)!', status: 'win', badge: '2 + 1 pts' },
+    ],
+    footnote: '8 rounds total (1 Conjunction card per round) — most cards at the end wins!',
   },
   taboo: {
     eyebrow: 'Sample Card · Target: COFFEE (60s Timer)',

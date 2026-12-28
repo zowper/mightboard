@@ -127,6 +127,10 @@ export const RULE_ILLUSTRATION_INFO: Record<string, RuleIllustrationInfo> = {
     caption: 'Race a 3-minute clock to fill 12 categories with one rolled letter—unique answers and alliteration win big!',
     callouts: ['20-Sided Letter Die', '12 Timed Categories', 'Duplicates Cancel'],
   },
+  'smug-owls': {
+    caption: 'Combine What + two blue Riddle cards + an orange Conjunction, slap the table when ready, and let the slowest player judge as the Smug Owl!',
+    callouts: ['5-Card Riddle', 'Slowest = Smug Owl', 'Award 3 Cards/Rd'],
+  },
   taboo: {
     caption: 'Get teammates to shout the target word without speaking any of the 5 Forbidden Words—watch that buzzer!',
     callouts: ['5 Forbidden Words', '60s Rapid Streak', 'Rival Buzzer Ready'],

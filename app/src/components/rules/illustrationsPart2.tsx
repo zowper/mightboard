@@ -1218,7 +1218,169 @@ function ScattergoriesIllustration({ primary, secondary, accent, surface, ink }:
 }
 
 /**
- * #27 Taboo — Target Word card with 5 forbidden red-slashed words + coral Watchdog buzzer!
+ * #27 Smug Owls — 5-card riddle assembly ("What" + Blue Left Riddle +
+ * Orange Conjunction + Blue Right Riddle + "?"), silent table-slap race,
+ * Smug Owl judge standee, and 3-card award!
+ */
+function SmugOwlsIllustration({ primary, secondary, accent, surface, ink }: RuleIllustrationProps) {
+  return (
+    <svg
+      viewBox="0 0 480 240"
+      className="w-full h-auto block"
+      role="img"
+      aria-label="Smug Owls diagram showing What, Left Riddle, Conjunction, Right Riddle, and Question Mark cards, the silent slap race for the Smug Owl standee, and awarding 3 round cards"
+    >
+      <rect x="0" y="0" width="480" height="240" rx="16" fill={surface} />
+
+      {/* Top Row: 5-Card Riddle Assembly */}
+      <g transform="translate(16, 16)">
+        {/* Anchor: WHAT */}
+        <rect x="0" y="8" width="54" height="62" rx="10" fill="#FFFDF9" stroke={ink} strokeWidth="2.2" />
+        <rect x="5" y="13" width="44" height="52" rx="6" fill="none" stroke={primary} strokeWidth="1.2" strokeDasharray="3 2" />
+        <text x="27" y="44" textAnchor="middle" fontSize="13.5" fontWeight="900" fill={ink} fontFamily={DISPLAY}>
+          What
+        </text>
+
+        {/* Left Riddle Card (Blue) */}
+        <g transform="translate(62, 0)">
+          <rect x="0" y="0" width="102" height="78" rx="11" fill="#2563EB" stroke={ink} strokeWidth="2" />
+          <rect x="5" y="5" width="92" height="68" rx="7" fill="#FFFFFF" />
+          <rect x="11" y="10" width="80" height="16" rx="8" fill="#DBEAFE" />
+          <text x="51" y="21" textAnchor="middle" fontSize="7.8" fontWeight="900" fill="#1E40AF" fontFamily={SANS} letterSpacing="0.5">
+            LEFT RIDDLE
+          </text>
+          <text x="51" y="48" textAnchor="middle" fontSize="12.5" fontWeight="800" fill={ink} fontFamily={DISPLAY}>
+            has wings
+          </text>
+          <text x="51" y="64" textAnchor="middle" fontSize="7.8" fontWeight="700" fill="#64748B" fontFamily={SANS}>
+            Blue Deck
+          </text>
+        </g>
+
+        {/* Center Conjunction Card (Orange) */}
+        <g transform="translate(172, 0)">
+          <rect x="0" y="0" width="104" height="78" rx="11" fill={secondary} stroke={ink} strokeWidth="2" />
+          <rect x="5" y="5" width="94" height="68" rx="7" fill="#FFFDF9" />
+          <rect x="10" y="10" width="84" height="16" rx="8" fill="#FFEDD5" />
+          <text x="52" y="21" textAnchor="middle" fontSize="7.5" fontWeight="900" fill="#9A3412" fontFamily={SANS} letterSpacing="0.4">
+            CONJUNCTION
+          </text>
+          <text x="52" y="48" textAnchor="middle" fontSize="12.5" fontWeight="800" fill="#9A3412" fontFamily={DISPLAY}>
+            yet never
+          </text>
+          <text x="52" y="64" textAnchor="middle" fontSize="7.8" fontWeight="700" fill="#B45309" fontFamily={SANS}>
+            8-Round Deck
+          </text>
+        </g>
+
+        {/* Right Riddle Card (Blue) */}
+        <g transform="translate(284, 0)">
+          <rect x="0" y="0" width="102" height="78" rx="11" fill="#2563EB" stroke={ink} strokeWidth="2" />
+          <rect x="5" y="5" width="92" height="68" rx="7" fill="#FFFFFF" />
+          <rect x="11" y="10" width="80" height="16" rx="8" fill="#DBEAFE" />
+          <text x="51" y="21" textAnchor="middle" fontSize="7.8" fontWeight="900" fill="#1E40AF" fontFamily={SANS} letterSpacing="0.5">
+            RIGHT RIDDLE
+          </text>
+          <text x="51" y="48" textAnchor="middle" fontSize="12.5" fontWeight="800" fill={ink} fontFamily={DISPLAY}>
+            flies
+          </text>
+          <text x="51" y="64" textAnchor="middle" fontSize="7.8" fontWeight="700" fill="#64748B" fontFamily={SANS}>
+            Blue Deck
+          </text>
+        </g>
+
+        {/* Anchor: ? */}
+        <g transform="translate(394, 8)">
+          <rect x="0" y="0" width="54" height="62" rx="10" fill="#FFFDF9" stroke={ink} strokeWidth="2.2" />
+          <rect x="5" y="5" width="44" height="52" rx="6" fill="none" stroke={secondary} strokeWidth="1.2" strokeDasharray="3 2" />
+          <text x="27" y="43" textAnchor="middle" fontSize="30" fontWeight="900" fill={secondary} fontFamily={DISPLAY}>
+            ?
+          </text>
+        </g>
+      </g>
+
+      {/* Bottom Left: Slap Race & Smug Owl Standee */}
+      <g transform="translate(16, 108)">
+        <rect x="0" y="0" width="224" height="114" rx="14" fill="#FFFFFF" stroke={primary} strokeWidth="2" />
+        <rect x="0" y="0" width="224" height="26" rx="14" fill={primary} />
+        <rect x="0" y="13" width="224" height="13" fill={primary} />
+        <text x="112" y="17.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#FFFFFF" fontFamily={SANS} letterSpacing="0.7">
+          1. THINK &amp; SLAP TABLE
+        </text>
+
+        {/* Mini Smug Owl Standee */}
+        <g transform="translate(46, 72)">
+          <ellipse cx="0" cy="30" rx="22" ry="5" fill="#E0E7FF" />
+          <ellipse cx="0" cy="6" rx="20" ry="22" fill="#1E3A8A" stroke={ink} strokeWidth="1.8" />
+          <ellipse cx="0" cy="12" rx="13" ry="14" fill="#FFFDF9" />
+          {/* Smug half-lidded eyes */}
+          <circle cx="-7" cy="-4" r="7.5" fill="#FFFDF9" stroke={ink} strokeWidth="1.5" />
+          <circle cx="7" cy="-4" r="7.5" fill="#FFFDF9" stroke={ink} strokeWidth="1.5" />
+          <circle cx="-6" cy="-3" r="3" fill={ink} />
+          <circle cx="8" cy="-3" r="3" fill={ink} />
+          <path d="M -14 -6 Q -7 -2 0 -6" fill="#3730A3" stroke={ink} strokeWidth="1.2" />
+          <path d="M 0 -6 Q 7 -2 14 -6" fill="#3730A3" stroke={ink} strokeWidth="1.2" />
+          <polygon points="-3,1 3,1 0,8" fill={accent} stroke={ink} strokeWidth="1.2" />
+        </g>
+
+        <text x="144" y="52" textAnchor="middle" fontSize="10.5" fontWeight="900" fill={ink} fontFamily={SANS}>
+          Slap silently ASAP!
+        </text>
+        <text x="144" y="68" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#525B6E" fontFamily={SANS}>
+          Last player left becomes
+        </text>
+        <rect x="86" y="77" width="118" height="24" rx="12" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.4" />
+        <text x="145" y="92.5" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#92400E" fontFamily={SANS}>
+          SMUG OWL (Judge)
+        </text>
+      </g>
+
+      {/* Bottom Right: Share & Award 3 Cards */}
+      <g transform="translate(252, 108)">
+        <rect x="0" y="0" width="212" height="114" rx="14" fill="#FFFFFF" stroke={secondary} strokeWidth="2" />
+        <rect x="0" y="0" width="212" height="26" rx="14" fill={secondary} />
+        <rect x="0" y="13" width="212" height="13" fill={secondary} />
+        <text x="106" y="17.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#FFFFFF" fontFamily={SANS} letterSpacing="0.7">
+          2. SHARE &amp; AWARD 3 CARDS
+        </text>
+
+        <text x="106" y="47" textAnchor="middle" fontSize="13.5" fontWeight="800" fill={ink} fontFamily={HAND}>
+          &ldquo;A Penguin!&rdquo; / &ldquo;A Tuxedo Duck!&rdquo;
+        </text>
+
+        {/* 3 Card Tokens (1 pt each) */}
+        <g transform="translate(24, 57)">
+          <rect x="0" y="0" width="22" height="28" rx="4" fill="#2563EB" stroke={ink} strokeWidth="1.5" />
+          <text x="11" y="18" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#FFFFFF" fontFamily={SANS}>
+            +1
+          </text>
+          <rect x="28" y="0" width="22" height="28" rx="4" fill={secondary} stroke={ink} strokeWidth="1.5" />
+          <text x="39" y="18" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#FFFFFF" fontFamily={SANS}>
+            +1
+          </text>
+          <rect x="56" y="0" width="22" height="28" rx="4" fill="#2563EB" stroke={ink} strokeWidth="1.5" />
+          <text x="67" y="18" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#FFFFFF" fontFamily={SANS}>
+            +1
+          </text>
+          <text x="128" y="12" textAnchor="middle" fontSize="9.2" fontWeight="900" fill={ink} fontFamily={SANS}>
+            3–0, 2–1, or 1–1–1
+          </text>
+          <text x="128" y="25" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#525B6E" fontFamily={SANS}>
+            Split 3 pts any way!
+          </text>
+        </g>
+
+        <rect x="18" y="92" width="176" height="16" rx="8" fill="#E0E7FF" />
+        <text x="106" y="103" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#312E81" fontFamily={SANS}>
+          8 ROUNDS • MOST CARDS WINS!
+        </text>
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * #28 Taboo — Target Word card with 5 forbidden red-slashed words + coral Watchdog buzzer!
  */
 function TabooIllustration({ primary, accent, surface, ink }: RuleIllustrationProps) {
   const forbidden = ['Wood', "S'mores", 'Tent', 'Smoke', 'Hot'];
@@ -2030,6 +2192,7 @@ export const ILLUSTRATIONS_PART_2: Record<string, ComponentType<RuleIllustration
   'railroad-ink': RailroadInkIllustration,
   'say-anything': SayAnythingIllustration,
   scattergories: ScattergoriesIllustration,
+  'smug-owls': SmugOwlsIllustration,
   taboo: TabooIllustration,
   taskmaster: TaskmasterIllustration,
   telestrations: TelestrationsIllustration,

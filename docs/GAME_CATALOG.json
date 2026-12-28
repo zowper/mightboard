@@ -4684,8 +4684,182 @@
     }
   },
   {
-    "id": "taboo",
+    "id": "smug-owls",
     "number": 27,
+    "title": "Smug Owls",
+    "tagline": "Invent clever riddle answers fast—don't be the slowest owl!",
+    "source": "requested",
+    "players": "3–12",
+    "minPlayers": 3,
+    "maxPlayers": 12,
+    "playTime": "20–30 min",
+    "difficulty": "Easy",
+    "mode": "Competitive",
+    "hasCoopMode": false,
+    "categories": [
+      "Word",
+      "Party",
+      "Speed"
+    ],
+    "accentColor": "#4338CA",
+    "supplies": {
+      "whiteboards": "1 per player (optional for no-slap reveal)",
+      "markers": "1 per player",
+      "extras": []
+    },
+    "artDirection": {
+      "visualConcept": "Modern mid-century Risograph poster featuring a wide-eyed smug owl perched beside geometric blue Riddle and burnt-orange Conjunction cards.",
+      "focalSubject": "A charming geometric indigo-and-cream owl wearing a knowing smirk amid crisp \"What\" and \"?\" anchor tiles and stacked riddle cards.",
+      "paletteNotes": "Deep indigo-cobalt backdrop (#4338CA), warm ivory paper cream, burnt-orange and marigold accents.",
+      "mood": "Witty, snappy, playful midnight-riddle mischief."
+    },
+    "appModuleSpec": {
+      "moduleType": "riddle-builder-and-smug-owl-judge",
+      "widgets": [
+        "5-slot riddle sentence strip (\"What\" + Blue Left Riddle + Orange Conjunction + Blue Right Riddle + \"?\")",
+        "8-round Conjunction timer deck & non-repeating Left/Right Riddle decks (89 Riddle + 17 Conjunction cards)",
+        "Smug Owl standee tracker, Live Table slap-race buzzer (rejects duplicate slaps), & Calm Whiteboard Reveal toggle",
+        "3-card round award scorer (3–0, 2–1, or 1–1–1 splits) with simultaneous-slap tiebreaker helper"
+      ],
+      "datasets": [
+        "89 grammatically compatible 3rd-person singular Riddle cards + 17 Conjunction cards + \"What\" & \"?\" anchors"
+      ],
+      "timers": [
+        "Optional 45s Calm Whiteboard Reveal timer"
+      ],
+      "passAndPlay": true,
+      "scoreHelper": "Tracks 8 rounds, enforces exactly 3 pts awarded per round, and logs cumulative 8-round scores.",
+      "notes": "Supports both high-energy silent table-slapping and a calm dry-erase whiteboard reveal variant!"
+    },
+    "rules": {
+      "oneLiner": "Race to invent clever answers to randomized riddles before you're left holding the Smug Owl!",
+      "setup": [
+        "Place **\"What\"** & **\"?\"** anchors; deal **8 Conjunction** cards center, **89 Riddle** cards into Left/Right decks.",
+        "Set the **Smug Owl** standee beside **\"?\"** (or use the app's digital decks and whiteboards)."
+      ],
+      "turnSteps": [
+        {
+          "label": "Reveal Riddle",
+          "text": "Flip Left Riddle, Center Conjunction, and Right Riddle between **\"What\"** and **\"?\"** and read aloud.",
+          "detail": "Every round uses 1 Left Riddle, 1 Conjunction, and 1 Right Riddle to form: What [Left] [Conjunction] [Right]?"
+        },
+        {
+          "label": "Think & Slap",
+          "text": "Race silently for a clever answer—slap the table flat the instant you have one!",
+          "detail": "In Live Table, tap Slap Table!—or play the Calm Whiteboard Reveal variant without slapping."
+        },
+        {
+          "label": "Crown Smug Owl",
+          "text": "When **1 player** hasn't slapped, stop! That slowest player takes the **Smug Owl** to judge.",
+          "detail": "The Smug Owl sits out answering for this round."
+        },
+        {
+          "label": "Share Answers",
+          "text": "In **slap order** (fastest first), each answering player shares their answer aloud."
+        },
+        {
+          "label": "Award 3 Cards",
+          "text": "Smug Owl awards the **3 round cards** (**3–0**, **2–1**, or **1–1–1**) to favorite answers.",
+          "detail": "Each card won is worth 1 pt; keep earned cards in front of you as your score pile."
+        }
+      ],
+      "goldenRules": [
+        "**No wrong grammar!** Awkward or poetic riddles are half the fun—interpret any phrasing creatively.",
+        "Simultaneous last slap? Play **Rock-Paper-Scissors**—the loser becomes that round's Smug Owl."
+      ],
+      "endTrigger": "After **8 rounds** (when the 8th Conjunction card is scored).",
+      "winCondition": "Player with the most riddle/conjunction cards (**pts**) wins!",
+      "scoringBullets": [
+        "**3 pts per round:** Smug Owl awards the 3 cards (**1 pt each**) as **3–0**, **2–1**, or **1–1–1**."
+      ],
+      "appHandoff": {
+        "cardSummary": "Deals 89 Riddle + 17 Conjunction cards (8-round deck), tracks slap order, and scores 3-card awards.",
+        "soloNote": "In **Pass-the-Phone**, display the 5-card riddle on one screen, slap the physical table (or use the 45s Calm Whiteboard Reveal), and tap the **3-card** award buttons.",
+        "liveTableNote": "In **Live Table**, every phone sees the live riddle and can tap **Slap Table!** while optionally hiding typed answers until the sharing phase."
+      },
+      "workedExample": {
+        "scenario": "Riddle: \"What is strong before it falls apart?\"",
+        "lines": [
+          {
+            "label": "Sam (1st Slap)",
+            "text": "\"A sandcastle at high tide!\"",
+            "status": "win",
+            "badge": "Favorite +2 pts"
+          },
+          {
+            "label": "Maya (2nd Slap)",
+            "text": "\"My New Year's resolution on January 2nd.\"",
+            "status": "win",
+            "badge": "Runner-Up +1 pt"
+          },
+          {
+            "label": "Leo (Last)",
+            "text": "Slowest to slap — holds the Smug Owl standee and awards 2–1",
+            "status": "callout",
+            "badge": "Smug Owl"
+          }
+        ],
+        "takeaway": "Be fast enough not to become the Smug Owl, yet witty enough to earn all 3 round cards!"
+      },
+      "reference": {
+        "clueOrAnswerRules": {
+          "allowed": [
+            "Any literal, punny, poetic, or surreal answer that fits your creative reading of the riddle.",
+            "Reading awkward or clunky card combos playfully—there is **no wrong grammar**."
+          ],
+          "notAllowed": [
+            "Bluffing a table slap before you actually have an answer ready to say aloud.",
+            "Splitting the 3 round cards into halves—always award whole cards (**3–0**, **2–1**, or **1–1–1**)."
+          ]
+        },
+        "playerCountTweaks": [
+          "**3–12 whiteboards (13–15 published):** Supports up to 15 players in the published rules—for 13–15 players, pair up on 12 whiteboards or call answers aloud without boards.",
+          "**3-player game:** 2 players answer and 1 becomes the Smug Owl, who awards the 3 cards **3–0** or **2–1**."
+        ],
+        "edgeCases": [
+          "**Simultaneous last slap:** Play Rock-Paper-Scissors between the tied last players—loser becomes the Smug Owl.",
+          "**60s deadlock:** If nobody slaps after 60s, the previous Smug Owl (or youngest player) judges—or deal a fresh trio.",
+          "**Tied winners after Round 8:** Tied leaders share victory, or play 1 Sudden-Death Tiebreaker Riddle (non-tied players judge)."
+        ],
+        "variants": [
+          {
+            "name": "Calm Whiteboard Reveal",
+            "description": "Skip table-slapping for calm or accessible play: rotate the **Smug Owl** each round, set a **45–60s** timer while everyone writes on dry-erase whiteboards, and flip all boards together!"
+          }
+        ]
+      },
+      "canonicalTerms": [
+        "Riddle Card",
+        "Conjunction Card",
+        "Smug Owl",
+        "Anchor Card"
+      ]
+    },
+    "cardRules": {
+      "overview": "Race to invent clever answers to randomized riddles before you're left holding the Smug Owl!",
+      "setup": [
+        "Place **\"What\"** & **\"?\"** anchors; deal **8 Conjunction** cards center, **89 Riddle** cards into Left/Right decks.",
+        "Set the **Smug Owl** standee beside **\"?\"** (or use the app's digital decks and whiteboards)."
+      ],
+      "howToPlay": [
+        "**Reveal Riddle:** Flip Left Riddle, Center Conjunction, and Right Riddle between **\"What\"** and **\"?\"** and read aloud.",
+        "**Think & Slap:** Race silently for a clever answer—slap the table flat the instant you have one!",
+        "**Crown Smug Owl:** When **1 player** hasn't slapped, stop! That slowest player takes the **Smug Owl** to judge.",
+        "**Share Answers:** In **slap order** (fastest first), each answering player shares their answer aloud.",
+        "**Award 3 Cards:** Smug Owl awards the **3 round cards** (**3–0**, **2–1**, or **1–1–1**) to favorite answers."
+      ],
+      "scoringAndWin": [
+        "**Game Ends:** After **8 rounds** (when the 8th Conjunction card is scored).",
+        "**3 pts per round:** Smug Owl awards the 3 cards (**1 pt each**) as **3–0**, **2–1**, or **1–1–1**.",
+        "**Win:** Player with the most riddle/conjunction cards (**pts**) wins!"
+      ],
+      "appCompanionTip": "Deals 89 Riddle + 17 Conjunction cards (8-round deck), tracks slap order, and scores 3-card awards."
+    },
+    "fullRulesMarkdown": "### The Goal\nRace to invent clever answers to randomized riddles before you're left holding the Smug Owl!\n\n### Setup\n- Place **\"What\"** & **\"?\"** anchors; deal **8 Conjunction** cards center, **89 Riddle** cards into Left/Right decks.\n- Set the **Smug Owl** standee beside **\"?\"** (or use the app's digital decks and whiteboards).\n\n### How a Round Plays\n1. **Reveal Riddle:** Flip Left Riddle, Center Conjunction, and Right Riddle between **\"What\"** and **\"?\"** and read aloud. *(Every round uses 1 Left Riddle, 1 Conjunction, and 1 Right Riddle to form: What [Left] [Conjunction] [Right]?)*\n2. **Think & Slap:** Race silently for a clever answer—slap the table flat the instant you have one! *(In Live Table, tap Slap Table!—or play the Calm Whiteboard Reveal variant without slapping.)*\n3. **Crown Smug Owl:** When **1 player** hasn't slapped, stop! That slowest player takes the **Smug Owl** to judge. *(The Smug Owl sits out answering for this round.)*\n4. **Share Answers:** In **slap order** (fastest first), each answering player shares their answer aloud.\n5. **Award 3 Cards:** Smug Owl awards the **3 round cards** (**3–0**, **2–1**, or **1–1–1**) to favorite answers. *(Each card won is worth 1 pt; keep earned cards in front of you as your score pile.)*\n\n### Golden Rules\n- **No wrong grammar!** Awkward or poetic riddles are half the fun—interpret any phrasing creatively.\n- Simultaneous last slap? Play **Rock-Paper-Scissors**—the loser becomes that round's Smug Owl.\n\n### Scoring & Winning\n- **Game Ends:** After **8 rounds** (when the 8th Conjunction card is scored).\n- **How to Win:** Player with the most riddle/conjunction cards (**pts**) wins!\n- **3 pts per round:** Smug Owl awards the 3 cards (**1 pt each**) as **3–0**, **2–1**, or **1–1–1**.\n\n### Worked Example — Riddle: \"What is strong before it falls apart?\"\n- **Sam (1st Slap):** \"A sandcastle at high tide!\" *(Favorite +2 pts)*\n- **Maya (2nd Slap):** \"My New Year's resolution on January 2nd.\" *(Runner-Up +1 pt)*\n- **Leo (Last):** Slowest to slap — holds the Smug Owl standee and awards 2–1 *(Smug Owl)*\n- **Takeaway:** Be fast enough not to become the Smug Owl, yet witty enough to earn all 3 round cards!\n\n### Rules, Edge Cases & Variants\n- **Allowed:** Any literal, punny, poetic, or surreal answer that fits your creative reading of the riddle. · Reading awkward or clunky card combos playfully—there is **no wrong grammar**.\n- **Not Allowed:** Bluffing a table slap before you actually have an answer ready to say aloud. · Splitting the 3 round cards into halves—always award whole cards (**3–0**, **2–1**, or **1–1–1**).\n- **Group Size:** **3–12 whiteboards (13–15 published):** Supports up to 15 players in the published rules—for 13–15 players, pair up on 12 whiteboards or call answers aloud without boards.\n- **Group Size:** **3-player game:** 2 players answer and 1 becomes the Smug Owl, who awards the 3 cards **3–0** or **2–1**.\n- **Simultaneous last slap:** Play Rock-Paper-Scissors between the tied last players—loser becomes the Smug Owl.\n- **60s deadlock:** If nobody slaps after 60s, the previous Smug Owl (or youngest player) judges—or deal a fresh trio.\n- **Tied winners after Round 8:** Tied leaders share victory, or play 1 Sudden-Death Tiebreaker Riddle (non-tied players judge).\n- **Variant — Calm Whiteboard Reveal:** Skip table-slapping for calm or accessible play: rotate the **Smug Owl** each round, set a **45–60s** timer while everyone writes on dry-erase whiteboards, and flip all boards together!\n\n### App Handoff\n- **Overview:** Deals 89 Riddle + 17 Conjunction cards (8-round deck), tracks slap order, and scores 3-card awards.\n- **Pass-the-Phone:** In **Pass-the-Phone**, display the 5-card riddle on one screen, slap the physical table (or use the 45s Calm Whiteboard Reveal), and tap the **3-card** award buttons.\n- **Live Table:** In **Live Table**, every phone sees the live riddle and can tap **Slap Table!** while optionally hiding typed answers until the sharing phase."
+  },
+  {
+    "id": "taboo",
+    "number": 28,
     "title": "Taboo",
     "tagline": "Describe the word—dodge all five forbidden traps!",
     "source": "recommended",
@@ -4844,7 +5018,7 @@
   },
   {
     "id": "taskmaster",
-    "number": 28,
+    "number": 29,
     "title": "Taskmaster",
     "tagline": "Crack the wax seal—complete absurd tasks for the Taskmaster’s favor!",
     "source": "recommended",
@@ -5001,7 +5175,7 @@
   },
   {
     "id": "telestrations",
-    "number": 29,
+    "number": 30,
     "title": "Telestrations",
     "tagline": "The hilarious game of drawing telephone!",
     "source": "recommended",
@@ -5170,7 +5344,7 @@
   },
   {
     "id": "top-ten",
-    "number": 30,
+    "number": 31,
     "title": "Top Ten",
     "tagline": "Rank wild answers from 1 (mild) to 10 (chaos)!",
     "source": "pdf",
@@ -5357,7 +5531,7 @@
   },
   {
     "id": "wavelength",
-    "number": 31,
+    "number": 32,
     "title": "Wavelength",
     "tagline": "Dial in on the exact same mental spectrum.",
     "source": "pdf",
@@ -5561,7 +5735,7 @@
   },
   {
     "id": "wits-and-ventures",
-    "number": 32,
+    "number": 33,
     "title": "Wits & Ventures",
     "tagline": "Estimate the number—then invest for big returns!",
     "source": "recommended",
@@ -5749,7 +5923,7 @@
   },
   {
     "id": "word-bridges",
-    "number": 33,
+    "number": 34,
     "title": "Word Bridges",
     "tagline": "Two words, two minds — build the bridge in the middle!",
     "source": "pdf",

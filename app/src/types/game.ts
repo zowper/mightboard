@@ -169,12 +169,12 @@ export interface GameArtDirection {
 }
 
 /**
- * Shared 33-game catalog contract aligned with docs/GAME_CATALOG.json.
+ * Shared 34-game catalog contract aligned with docs/GAME_CATALOG.json.
  * Every game definition in the registry conforms to this interface.
  */
 export interface GameDefinition {
   id: string; // URL slug, e.g. "blank-slate"
-  number: number; // 1..33
+  number: number; // 1..34
   title: string;
   tagline: string;
   source: GameSource;

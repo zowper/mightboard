@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, Sparkles, Users, Wifi, X } from 'lucide-react';
 import { usePartyRoster } from '../context/PartyContext';
+import { GAME_CATALOG } from '../games/catalog';
 import { useModalBehavior } from '../hooks/useModalBehavior';
 import {
   GiftCoverBadgeSvg,
@@ -56,7 +57,7 @@ export function HolidayBanner() {
                 Mightboard Games • Gift Edition
               </h2>
               <p className="font-hand text-sm font-bold text-[#78350F] truncate">
-                33 Tabletop Party Games • Whiteboards &amp; Dry-Erase Markers
+                {GAME_CATALOG.length} Tabletop Party Games • Whiteboards &amp; Dry-Erase Markers
               </p>
             </div>
           </div>
@@ -108,7 +109,7 @@ export function HolidayBanner() {
                 <div className="rounded-xl bg-[#FFFDF9] border border-[#E5D9C5] px-3 py-2 flex items-start gap-2.5">
                   <BookOpen className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
                   <p className="text-xs text-[#221D1A] leading-snug">
-                    <strong>33 Curated Games:</strong> 5 native Co-op favorites plus 13 built-in Co-op variants.
+                    <strong>{GAME_CATALOG.length} Curated Games:</strong> 5 native Co-op favorites plus 13 built-in Co-op variants.
                   </p>
                 </div>
                 <div className="rounded-xl bg-[#FFFDF9] border border-[#E5D9C5] px-3 py-2 flex items-start gap-2.5">
@@ -201,7 +202,7 @@ export function HolidayBanner() {
                 </span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#047857] text-white shadow-2xs">
                   <Sparkles className="w-3 h-3" />
-                  33 Games Unwrapped
+                  {GAME_CATALOG.length} Games Unwrapped
                 </span>
               </div>
               <p className="font-hand text-sm sm:text-base font-bold text-[#78350F] mt-0.5 leading-snug">

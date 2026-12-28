@@ -1113,7 +1113,7 @@ export function GameWorkspace({
             className={activeTab === 'play' ? 'block' : 'hidden'}
             aria-hidden={activeTab !== 'play'}
           >
-            {/* Warm Themed Tabletop Stage wrapping all 33 game companions */}
+            {/* Warm Themed Tabletop Stage wrapping all 34 game companions */}
             <div
               className={`relative rounded-3xl border-2 p-2.5 sm:p-4 shadow-[0_6px_0_rgba(34,29,26,0.06),0_18px_36px_-18px_rgba(34,29,26,0.18)] ${cardStyleClass}`}
               style={{

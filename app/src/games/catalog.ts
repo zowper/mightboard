@@ -31,6 +31,7 @@ const DEFAULT_TIMER_SECONDS: Record<string, number> = {
   'railroad-ink': 60,
   'say-anything': 60,
   scattergories: 180,
+  'smug-owls': 45,
   taboo: 60,
   taskmaster: 120,
   telestrations: 60,
