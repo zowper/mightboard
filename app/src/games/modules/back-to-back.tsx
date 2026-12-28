@@ -581,7 +581,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
           )}
 
           <ChoicePills
-            label="Clue Slates"
+            label="Clue Boards"
             value={slateMode}
             onChange={(next) => {
               setSlateMode(next);
@@ -591,7 +591,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
             size="sm"
             options={[
               { value: 'physical', label: '5 Physical Whiteboards', disabled: phase !== 'prepare' },
-              { value: 'digital', label: 'Digital 5-Slate Deck', disabled: phase !== 'prepare' },
+              { value: 'digital', label: 'Digital 5-Board Deck', disabled: phase !== 'prepare' },
             ]}
           />
 
@@ -875,7 +875,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
       ) : (
         /* STEP 2 (Flip Clues) & STEP 3 (Bonus Shot) */
         <StageCard
-          eyebrow={`${viewClueGiverName}’s 5 Slates`}
+          eyebrow={`${viewClueGiverName}’s 5 Boards`}
           title={
             viewPhase === 'guessing'
               ? `Clue ${viewRevealedCount} of 5 Revealed`
@@ -907,7 +907,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
           }
         >
           <div className="space-y-4">
-            {/* 5 Visual Slates */}
+            {/* 5 Visual Clue Boards */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {[0, 1, 2, 3, 4].map((idx) => {
                 const isRevealed = idx < viewRevealedCount;
@@ -934,7 +934,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                     }`}
                   >
                     <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#525B6E] mb-0.5">
-                      Slate {idx + 1}
+                      Board {idx + 1}
                     </span>
 
                     {isRevealed ? (
@@ -1017,7 +1017,7 @@ const BackToBackCompanion: React.FC<GameCompanionProps> = ({
                     Word: {publicMysteryWord}
                   </span>
                   <p className="text-sm font-bold text-[#1F2430]">
-                    Guess 1 word on the {hiddenRemaining} face-down slate
+                    Guess 1 word on the {hiddenRemaining} face-down board
                     {hiddenRemaining === 1 ? '' : 's'} for +2 pts!
                   </p>
                 </div>

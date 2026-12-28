@@ -1,4 +1,4 @@
-# Melinda's Whiteboard Party Game Collection — Master Rules Reference
+# Mightboard Games — Master Rules Reference
 
 **33 Curated Party Games** designed specifically around **12 dry-erase whiteboards**, **colored whiteboard markers**, and the **Mightboard Games Companion Web App** — complete with printable 5.5"×8.5" cardstock rule cards and full-page reference sheets.
 
@@ -8,7 +8,7 @@
 
 | # | Game | Source | Players | Time | Mode | Core Vibe | Accent |
 |---|---|---|---|---|---|---|---|
-| 1 | **Back to Back** *(Back 2 Back)* | Requested | 2–10 | 15–25 min | Cooperative | 5 shuffled slate clues + hidden-clue bonus | Cobalt `#2563EB` |
+| 1 | **Back to Back** *(Back 2 Back)* | Requested | 2–10 | 15–25 min | Cooperative | 5 shuffled whiteboard clues + hidden-clue bonus | Cobalt `#2563EB` |
 | 2 | **Balderdash** | Bonus #4 | 3–10 | 30–40 min | Competitive | Creative fake definitions & spotting absurd truths | Marigold `#B45309` |
 | 3 | **Blank Slate** | PDF | 3–12 | 20–30 min | Competitive + Co-op | Exact-pair fill-in-the-blank word matching | Cobalt `#2563EB` |
 | 4 | **Boggle** | Expansion | 2–12 | 15–20 min | Competitive | Authentic 4×4 & 5×5 letter-cube word hunting | Marigold `#B45309` |
@@ -37,7 +37,7 @@
 | 27 | **Taboo** | Expansion | 4–12 | 20–30 min | Teams | Describe target words dodging 5 forbidden words | Plum `#6D28D9` |
 | 28 | **Taskmaster** | Expansion | 3–12 | 25–40 min | Competitive | Wax-sealed 2-minute creative tasks judged 5-4-3-2-1 | Crimson `#991B1B` |
 | 29 | **Telestrations** | Bonus #1 | 4–12 | 20–30 min | Competitive + Co-op | Hilarious drawing-and-guessing telephone | Coral `#C2410C` |
-| 30 | **Top Ten** | PDF | 4–10 | 20–30 min | Cooperative | Acting/ranking answers on a 1–10 intensity scale | Marigold `#B45309` |
+| 30 | **Top Ten** | PDF | 3–10 | 20–30 min | Cooperative | Acting/ranking answers on a 1–10 intensity scale | Marigold `#B45309` |
 | 31 | **Wavelength** | PDF | 2–12 | 30 min | Teams + Co-op | Hidden dial clues between opposing concepts | Teal `#0F766E` |
 | 32 | **Wits & Ventures** | Bonus #2 | 4–12 | 25–30 min | Competitive + Co-op | Numerical trivia & live multiplier whiteboard investing | Emerald `#047857` |
 | 33 | **Word Bridges** | PDF *(rethemed)* | 2–12 | 20–30 min | Teams + Co-op | 3-2-1 connecting word bridge building | Plum `#7C3AED` |
@@ -46,7 +46,7 @@
 
 ## How This 33-Game Collection Came Together
 
-The 11 official rulebook PDFs plus the 3 requested favorites (*Back to Back*, *Cranium*, and *A Fake Artist Goes to New York*) already create an extraordinary foundation of word-association and cooperative deduction games. To make this **33-game Mightboard party library** feel like a **complete, zero-redundancy box** that maximizes **12 dry-erase whiteboards + colored markers + the companion app**, 19 curated party & expansion games fill every remaining genre—from the 7 original bonus highlights below to 12 more classic hits (*Boggle*, *Cartographers*, *Catch Phrase*, *Codenames*, *Drawful*, *Fishbowl*, *Minute to Win It*, *Prove It!*, *Qwixx*, *Railroad Ink*, *Taboo*, and *Taskmaster*):
+The 11 official rulebook PDFs plus the 3 requested favorites (*Back to Back*, *Cranium*, and *A Fake Artist Goes to New York*) already create an extraordinary foundation of word-association and cooperative deduction games. To make this **33-game Mightboard party library** feel like a **complete, zero-redundancy box** that maximizes **12 dry-erase whiteboards + colored markers + the companion app**, 19 curated classic & modern party hits fill every remaining genre—including the 7 spotlighted highlights below alongside *Boggle*, *Cartographers*, *Catch Phrase*, *Codenames*, *Drawful*, *Fishbowl*, *Minute to Win It*, *Prove It!*, *Qwixx*, *Railroad Ink*, *Taboo*, and *Taskmaster*:
 
 1. **Telestrations (#29 — Drawing Comedy):** Unbeatable crowd-pleaser for 4–12 players. Unlike *Pictionary* (speed team competition) or *Fake Artist* (hidden role), *Telestrations* delivers pure visual-telephone hilarity using every whiteboard simultaneously—with the companion app saving every original prompt for the big reveal.
 2. **Wits & Ventures (#32 — Trivia + Smart Investing):** The collection's 13 core games had zero numerical trivia-investing games. Every player writes an estimate on their whiteboard and physically lines the whiteboards across the table from smallest to largest to create a live multiplier Market Board powered by the companion app!
@@ -75,23 +75,24 @@ Every scoring number, timer, hand size, grid tier, and special token in `GAME_CA
 - **Wavelength:** Going-first team starts at **0**, second at **1**; **Broadcaster** gives 1 spectrum clue; wedges worth **4 / 3 / 2 pts** (line ties take higher); opposing team **Left/Right** guess = **1 pt** (blocked on 4-pt bullseye); **Catch-Up Rule** (4 pts while trailing = bonus turn); first to **10 pts**; **Co-op Mode** (7 cards, bullseye = 3 pts + bonus card).
 
 ### 2. Requested Games Verified
-- **Back to Back** *(commonly requested as "Back 2 Back")*: Official 2026 PlayPunk cooperative party game designed by **Antonin Boccara** (artwork by Ben Renaut). Uses **5 erasable slates** per Clue-Giver—an astonishingly natural fit for Melinda's 12 whiteboards! Write 5 single-word clues on 5 whiteboards, shuffle face-down, flip 1 by 1 for 1 team guess per reveal; guess the Mystery Word = **1 pt**, then take **1 bonus shot** to name an unrevealed clue for a **2-pt Back to Back**!
+- **Back to Back** *(commonly requested as "Back 2 Back")*: Official 2026 PlayPunk cooperative party game designed by **Antonin Boccara** (artwork by Ben Renaut). Uses **5 Clue Boards (whiteboards)** per Clue-Giver—an astonishingly natural fit for Melinda's 12 dry-erase whiteboards! Write 5 single-word clues on 5 whiteboards, shuffle face-down, flip 1 by 1 for 1 team guess per reveal; guess the Mystery Word = **1 pt**, then take **1 bonus shot** to name an unrevealed clue for a **2-pt Back to Back**!
 - **A Fake Artist Goes to New York**: Official Oink Games hidden-role drawing game. Uses **1 shared central whiteboard** and **1 unique colored marker per Artist**. 2 rounds of 1 continuous stroke each, simultaneous point vote, 1 redemption guess if caught; **+2 pts** each to Fake & QM if Fake escapes OR guesses the word, **+1 pt** each to Real Artists if caught & wrong; first to **5 pts** wins.
 
 ### 3. Built-In Cooperative Variants (18 of 33 Games Playable Co-op!)
-In addition to the 5 native cooperative games (*Cross Clues*, *Just One*, *Master Word*, *Top Ten*, *Back to Back*) and *Wavelength*'s official 7-card Co-op Mode, 12 Competitive/Team games (*Blank Slate*, *Codenames*, *Herd Mentality*, *Invisible Ink*, *Minute to Win It*, *MonsDRAWsity*, *Pictionary*, *Say Anything*, *Scattergories*, *Telestrations*, *Wits & Ventures*, and *Word Bridges*) include live-synced **Co-op Mode toggles** right inside the companion app and printed rule cards:
+In addition to the **5 native Cooperative games** (*Back to Back*, *Cross Clues*, *Just One*, *Master Word*, and *Top Ten*), **13 Competitive & Team games** (*Blank Slate*, *Codenames*, *Herd Mentality*, *Invisible Ink*, *Minute to Win It*, *MonsDRAWsity*, *Pictionary*, *Say Anything*, *Scattergories*, *Telestrations*, *Wavelength*'s official 7-card Co-op Mode, *Wits & Ventures*, and *Word Bridges*) include built-in, Live Table-synced **Co-op Mode toggles** right inside the companion app and printed rule cards:
 - **Blank Slate — Perfect Pairs:** 8 rounds (or 6/10); score +1 per exact pair + 2 bonus pts for spotless rounds with 0 solo players and 0 pileups.
-- **Codenames — Co-op Mode (2–6 Players):** Work as one united team to uncover all 9 green target words in 6 turns without hitting either Trapdoor.
-- **Herd Mentality — Protect the Herd:** Survive 10 rounds with fewer than 3 Pink Cows (Unanimous +2, Clean Majority +1, Lone Straggler +1 Pink Cow).
-- **Word Bridges — Shared Bridge:** Pool every pair's Bridge Match tokens into one shared group score before the 3rd Golden Keystone; *Double Span* becomes a 3rd-player Co-op Assist.
-- **Invisible Ink — Letter-Budget Mystery:** Unite as one Detective Club on a single Clue Board with a shared 28/24/20-letter budget so calling *"Freeze!"* early preserves precious ink.
-- **Minute to Win It — Co-op 10-Stunt Ladder:** Send 1 teammate per Blueprint—succeed to climb from Rung 1 to Rung 10, or fail and lose 1 of your 3 shared Lives.
+- **Codenames — Co-op Mission (9 in 6 Turns):** Work as one united team with 1 fixed Spymaster to uncover all 9 green target words in 6 turns without hitting either Trapdoor.
+- **Herd Mentality — Protect the Herd:** Survive 10 rounds with fewer than 3 Pink Cows (Unanimous +2, Clean Majority +1, Split Herd 0, Straggler +1 Pink Cow strike).
+- **Word Bridges — Shared Bridge:** Pool every pair's Bridge Match tokens into one shared group score before the 3rd Golden Keystone (ranked by avg pts/turn).
+- **Invisible Ink — Letter-Budget:** Unite as one Detective Club on a single Clue Board with a shared 28/24/20-letter budget so calling *"Freeze!"* early preserves precious ink.
+- **Minute to Win It — 10-Stunt Ladder:** Send 1 teammate per Blueprint—succeed to climb from Rung 1 to Rung 10, or fail and lose 1 of your 3 shared Lives.
 - **Pictionary — Beat the Clock:** Rotate Sketchers on one team in a 10-Round Relay (60s turns, goal 8+) or 5/10-Min Speed Blitz (goal 15+).
-- **Scattergories — Zero-Duplicate Sweep:** Think differently—duplicates cancel! Track Clean Unique categories (aiming for 12/12 sweeps) and Unique Team Answers across 3 rounds.
-- **Telestrations — Keep the Signal Alive:** Grade each revealed chain (Full-Circle Match +2, Close Signal +1, Lost 0) and chase 100% Signal Integrity across 3 rounds.
-- **Wits & Ventures — Group Fund:** Line up independent estimates as usual, then make one shared Group Investment from a 10-coin seed fund across 7 rounds.
-- **MonsDRAWsity — Composite Sketch Team:** Check off accurately drawn creature traits from an interactive 5–6 trait checklist across 5 monsters for team accuracy %.
-- **Say Anything — Know Your Friend:** Rotate the Judge; non-Judges discuss and pick a 1st (+2) and 2nd (+1) consensus guess at the Judge's secret favorite.
+- **Scattergories — Zero-Duplicate Sweep:** Think differently—duplicates cancel! Track Clean Unique categories (aiming for 12/12 sweeps) across 3 rounds.
+- **Telestrations — Keep the Signal Alive:** Grade each revealed chain (Full Match +2, Close +1, Lost 0) and chase 80%+ Signal Integrity across 3 rounds.
+- **Wavelength — 7-Card Co-op:** Play 7 cards (no Left/Right guess): Bullseye = 3 pts + 1 bonus card, Inner = 3 pts, Outer = 2 pts; aim for 16+!
+- **Wits & Ventures — Group Fund:** Line up independent estimates as usual, then make one shared Group Investment from a 10-coin seed fund across 7 rounds (with a 1-coin free bailout at 0).
+- **MonsDRAWsity — Composite Sketch:** Check off accurately drawn creature traits on the 6-Trait Checklist across 5 monsters for team accuracy %.
+- **Say Anything — Know Your Friend:** Rotate the Judge; non-Judges discuss and pick a 1st Consensus (+2 pts) and optional 2nd Backup (+1 pt) guess at the Judge's secret favorite.
 
 ### 4. Practical Whiteboard Tips for Game Night
 - **Keep a microfiber cloth or paper towels handy:** As *Master Word*'s rulebook wisely notes, paper towels/microfiber leave whiteboards spotless with less smudging than small felt marker caps.

@@ -22,15 +22,17 @@ Open **Mightboard Games** directly on any iPhone, iPad, Android phone, or tablet
 
 | Folder | Purpose |
 | :--- | :--- |
-| **`app/`** | **Mightboard Games** — offline-friendly React + TypeScript PWA with bespoke interactive companions for all 33 games, universal 12-player Scorekeeper, Web Audio Timer, Pass-the-Phone Privacy Curtain, and Party Toolkit. |
-| **`print/`** | Ready-to-print PDFs for 8.5"×11" US Letter cardstock (2-Up duplex rule cards with QR deep links + Bonus Party Toolkit Card #34, Full-Page edition, Festive Gift Cover & Printing Guide, and 33 individual 2-page game PDFs). |
-| **`assets/artwork/`** | 34 bespoke modern mid-century Risograph cover illustrations (Christmas Gift Cover + all 33 games). |
-| **`docs/`** | Verified 33-game master catalog (`GAME_CATALOG.json`) and human-readable rules guide (`GAME_RULES_MASTER.md`). |
-| **`print_studio/`** | Automated Chromium PDF card generator if you ever want to tweak rules and re-render PDFs. |
+| **`app/`** | **Mightboard Games** — offline-friendly React + TypeScript PWA with bespoke interactive companions for all 33 games, universal 12-player Scoreboard, Hall of Fame, Web Audio Timer, Pass-the-Phone Privacy Curtain, Live Multi-Phone Table, and Party Toolkit. |
+| **`app/public/artwork/`** | **Canonical git-tracked app artwork** — 33 bespoke modern mid-century Risograph `.webp` game covers (`864×1152`) plus `gift-cover.webp`. |
+| **`docs/`** | Verified 33-game single-source-of-truth catalog (`GAME_CATALOG.json`) and human-readable rules guide (`GAME_RULES_MASTER.md`). |
+| **`print_studio/`** | Automated Chromium PDF card generator (`npm run build` to regenerate PDFs in `print/`, `npm run smoke` for a quick 2-up mock check, and `node verify_qr_pdfs.mjs` to decode-check all 35 QR codes). |
+| **`scripts/`** | Catalog schema, glossary, Co-op parity, and visual-drift validator (`node scripts/sync_and_lint_catalog.mjs --check`). |
+| **`print/`** | *(Gitignored generated output)* Ready-to-print PDFs for 8.5"×11" US Letter cardstock (2-Up duplex rule cards with QR deep links + Bonus Party Toolkit Card #34, Full-Page edition, Festive Gift Cover & Printing Guide, and 33 individual 2-page game PDFs). Regenerate locally anytime via `print_studio/`. |
+| **`assets/artwork/`** | *(Gitignored duplicate PNG archive)* 34 high-resolution PNG cover illustrations (`gift-cover.png` + all 33 games); canonical web assets are tracked in `app/public/artwork/`. |
 
 ---
 
-## Optional: Run Locally on Home Wi-Fi
+## Optional: Run Locally & Development Scripts
 
 If you prefer running locally from a laptop:
 
@@ -38,11 +40,22 @@ If you prefer running locally from a laptop:
 ./START_APP.sh
 ```
 
-`START_APP.sh` installs dependencies and builds `app/dist/` automatically if needed (pass `--build` to force a fresh rebuild, or `--port 8080` for a custom port), then prints both your **Local URL** and **LAN Wi-Fi URL**.
+`START_APP.sh` installs dependencies and builds `app/dist/` automatically if needed (pass `--build` / `-b` to force a fresh rebuild, or `--port` / `-p 8080` for a custom port), then prints both your **Local URL** and **LAN Wi-Fi URL**.
+
+### Useful Repository Scripts
+- **Catalog & Glossary Lint:** `node scripts/sync_and_lint_catalog.mjs --check` (or `cd app && npm run lint:catalog`)
+- **Companion App (`app/`):** `npm run dev` · `npm run build` (`tsc -b && vite build`) · `npm run preview`
+- **Print Studio (`print_studio/`):** `npm run build` (`node build_cards.mjs`) · `npm run smoke` (`node build_cards.mjs --mock`) · `node verify_qr_pdfs.mjs`
 
 ---
 
 ## Printing the Cardstock Rule Cards (`print/`)
+
+> **Note:** Generated PDFs in `print/` (and duplicate PNG archives in `assets/artwork/`) are intentionally gitignored to keep the repository lean. Regenerate the complete print deck anytime with:
+> ```bash
+> cd print_studio && npm run build
+> node verify_qr_pdfs.mjs
+> ```
 
 1. **Primary 2-Up Card Deck (`print/Melindas_Game_Cards_2Up_Duplex.pdf`)** — *Best for a compact tabletop deck!*
    - **Paper:** 80–110 lb (216–300 gsm) white or warm-ivory US Letter (`8.5" × 11"`) cardstock.
@@ -91,7 +104,7 @@ If you prefer running locally from a laptop:
 | 27 | **Taboo** | 4–12 | 20–30 min | Teams | Describe target words while dodging 5 forbidden traps |
 | 28 | **Taskmaster** | 3–12 | 25–40 min | Competitive | Wax-sealed absurd 2-minute creative tasks judged 5-4-3-2-1 |
 | 29 | **Telestrations** | 4–12 | 20–30 min | Competitive + Co-op | Laugh-out-loud drawing & guessing telephone |
-| 30 | **Top Ten** | 4–10 | 20–30 min | Cooperative | Rank hilarious answers along a secret 1–10 intensity scale |
+| 30 | **Top Ten** | 3–10 | 20–30 min | Cooperative | Rank hilarious answers along a secret 1–10 intensity scale |
 | 31 | **Wavelength** | 2–12 | 30 min | Teams + Co-op | Tune into the same wavelength on an interactive spectrum dial |
 | 32 | **Wits & Ventures** | 4–12 | 25–30 min | Competitive + Co-op | Numerical trivia & live multiplier whiteboard investing |
 | 33 | **Word Bridges** | 2–12 | 20–30 min | Teams + Co-op | 3-2-1 partner word bridge convergence & Golden Keystones |
@@ -100,10 +113,10 @@ If you prefer running locally from a laptop:
 
 ## Companion App Highlights
 
-- **Live Multi-Phone Table Sync:** Host starts a 4-letter Room Code + QR code; up to 12 phones join instantly to share boards, lockstep timers, and live scores while receiving private roles, words, and numbers directly on their own screens.
-- **Built-In Co-op Modes (18 of 33 Games!):** Adaptable Competitive & Team games (*Blank Slate*, *Codenames*, *Herd Mentality*, *Invisible Ink*, *Minute to Win It*, *MonsDRAWsity*, *Pictionary*, *Say Anything*, *Scattergories*, *Telestrations*, *Wavelength*, *Wits & Ventures*, and *Word Bridges*) include a one-tap, live-synced **Co-op Mode** toggle with custom scoring and team rank benchmarks.
-- **Per-Game Leaderboards & Hall of Fame:** Smart per-game averages/rates (like 13-card normalized averages for *Just One*), difficulty filters, fun memory comments, 1-click Scorekeeper import, and offline `.json` backup.
-- **Universal 12-Player Scorekeeper:** Editable player names, 12 dry-erase marker color badges matching your physical markers, Team Mode toggle, `+1/+2/+3/+5/-1` quick taps, custom delta, leader crown, undo history, auto-saved to `localStorage`.
+- **Live Table (Multi-Phone Play):** Host starts a 4-letter Room Code + QR code; up to 12 phones join instantly to share boards, lockstep timers, and live scores while receiving private roles, words, and numbers directly on their own screens.
+- **Built-In Co-op Modes (18 of 33 Games!):** Play **5 native Cooperative games** (*Back to Back*, *Cross Clues*, *Just One*, *Master Word*, and *Top Ten*) plus **13 Competitive & Team games with a built-in, Live Table-synced Co-op Mode toggle** (*Blank Slate*, *Codenames*, *Herd Mentality*, *Invisible Ink*, *Minute to Win It*, *MonsDRAWsity*, *Pictionary*, *Say Anything*, *Scattergories*, *Telestrations*, *Wavelength*, *Wits & Ventures*, and *Word Bridges*) with custom scoring and team rank benchmarks.
+- **Per-Game Leaderboards & Hall of Fame:** Smart per-game averages/rates (like 13-card normalized averages for *Just One*), difficulty filters, fun memory comments, 1-click Scoreboard import, and offline `.json` backup.
+- **Universal 12-Player Scoreboard:** Editable player names, 12 dry-erase marker color badges matching your physical markers, Team Mode toggle, `+1/+2/+3/+5/-1` quick taps, custom delta, leader crown, undo history, auto-saved to `localStorage`.
 - **Offline Party Timer:** Presets from 20s to 3m + custom duration, circular progress ring, synthesized Web Audio API warning ticks & game-show buzzer (zero audio files needed), live countdown indicator in the top nav.
 - **Pass-the-Phone Privacy Curtain:** Tap-and-hold or tap-to-reveal lock screen for Solo single-device play when you aren't using a Live Table.
 - **Party Toolkit:** 1–3 animated Dice Roller, Scorekeeper-backed Random First-Player Picker, Dry-Erase Color & Party Letter Spinner, and Coin Flip.

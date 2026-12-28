@@ -1758,15 +1758,76 @@ export function renderBonusToolkitFront() {
     </div>
     <div class="bonus-front-frame"></div>
     <div class="bonus-front-top">
-      <span class="bonus-pill">★ Bonus Card</span>
-      <span class="bonus-pill">33 Games</span>
+      <span class="bonus-pill">★ Bonus Card #34</span>
+      <span class="bonus-pill">All 33 Games</span>
     </div>
     <div class="bonus-front-center">
+      <div class="bonus-hero-illo" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 98">
+          <!-- Mid-century Risograph tabletop backdrop halo -->
+          <ellipse cx="140" cy="54" rx="116" ry="38" fill="#0B2720" opacity="0.45"/>
+          <path d="M36 52 A104 42 0 0 1 244 52" fill="none" stroke="#FDE68A" stroke-width="1.2" stroke-dasharray="3 5" opacity="0.55"/>
+
+          <!-- Tilted Dry-Erase Whiteboard -->
+          <g transform="translate(36, 12) rotate(-4 66 36)">
+            <rect x="4" y="4" width="128" height="72" rx="9" fill="#0A221C" opacity="0.45"/>
+            <rect x="0" y="0" width="128" height="72" rx="9" fill="#FCF9F2" stroke="#1B202C" stroke-width="2.2"/>
+            <rect x="6" y="6" width="116" height="60" rx="5" fill="#FFFDF9" stroke="#D97706" stroke-width="1.1" stroke-dasharray="3 2"/>
+            <!-- Mini board header & score tally -->
+            <rect x="12" y="12" width="64" height="12" rx="6" fill="#047857"/>
+            <text x="44" y="20.5" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-size="6.6" font-weight="800" fill="#FCF9F2" letter-spacing="0.06em">SCOREBOARD</text>
+            <line x1="12" y1="32" x2="72" y2="32" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round"/>
+            <line x1="12" y1="41" x2="58" y2="41" stroke="#E11D48" stroke-width="2.2" stroke-linecap="round"/>
+            <line x1="12" y1="50" x2="66" y2="50" stroke="#059669" stroke-width="2.2" stroke-linecap="round"/>
+            <!-- Tally strokes + star -->
+            <g stroke="#1B202C" stroke-width="1.7" stroke-linecap="round">
+              <line x1="84" y1="28" x2="84" y2="40"/>
+              <line x1="89" y1="28" x2="89" y2="40"/>
+              <line x1="94" y1="28" x2="94" y2="40"/>
+              <line x1="99" y1="28" x2="99" y2="40"/>
+              <line x1="81" y1="38" x2="102" y2="30" stroke="#E11D48" stroke-width="2"/>
+            </g>
+            <path d="M104 45 L106.2 50.2 L111.8 50.7 L107.5 54.3 L108.8 59.8 L104 56.8 L99.2 59.8 L100.5 54.3 L96.2 50.7 L101.8 50.2 Z" fill="#F59E0B" stroke="#1B202C" stroke-width="0.9"/>
+          </g>
+
+          <!-- Dry-Erase Marker (crimson barrel + nib) -->
+          <g transform="translate(154, 58) rotate(-24)">
+            <rect x="0" y="0" width="48" height="12" rx="4" fill="#FFFDF9" stroke="#1B202C" stroke-width="1.8"/>
+            <rect x="8" y="0" width="26" height="12" fill="#E11D48" stroke="#1B202C" stroke-width="1.6"/>
+            <polygon points="48,2 56,5 56,7 48,10" fill="#1B202C"/>
+            <rect x="-7" y="1" width="9" height="10" rx="2.5" fill="#E11D48" stroke="#1B202C" stroke-width="1.6"/>
+          </g>
+
+          <!-- Companion Phone with Live Table badge -->
+          <g transform="translate(196, 8) rotate(5 26 40)">
+            <rect x="3" y="3" width="50" height="80" rx="9" fill="#0A221C" opacity="0.45"/>
+            <rect x="0" y="0" width="50" height="80" rx="9" fill="#1B202C" stroke="#FDE68A" stroke-width="1.8"/>
+            <rect x="5" y="7" width="40" height="62" rx="5" fill="#FCF9F2"/>
+            <circle cx="25" cy="74" r="2.2" fill="#FDE68A"/>
+            <rect x="9" y="12" width="32" height="13" rx="3.5" fill="#047857"/>
+            <circle cx="14.5" cy="18.5" r="2.2" fill="#34D399"/>
+            <text x="29" y="21" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-size="6.4" font-weight="800" fill="#FCF9F2">LIVE</text>
+            <rect x="9" y="29" width="15" height="14" rx="3" fill="#2563EB"/>
+            <rect x="26" y="29" width="15" height="14" rx="3" fill="#D97706"/>
+            <rect x="9" y="46" width="32" height="17" rx="3.5" fill="#ECFDF5" stroke="#34D399" stroke-width="1"/>
+            <text x="25" y="57.5" text-anchor="middle" font-family="ui-monospace, monospace" font-size="7.5" font-weight="800" fill="#065F46">PLAY</text>
+          </g>
+
+          <!-- Decorative Risograph Sparkles -->
+          <path d="M22 26 L24 31 L29 33 L24 35 L22 40 L20 35 L15 33 L20 31 Z" fill="#FDE68A"/>
+          <circle cx="258" cy="34" r="3" fill="#FDE68A" opacity="0.85"/>
+          <circle cx="184" cy="16" r="2.2" fill="#34D399"/>
+        </svg>
+      </div>
       <div class="bonus-qr-hero" data-qr-url="${APP_BASE_URL}">
         ${renderQrSvg(APP_BASE_URL)}
       </div>
-      <div style="font-family:ui-monospace,'DejaVu Sans Mono',monospace;font-size:9pt;font-weight:700;color:#FDE68A;letter-spacing:0.03em;">
-        ${APP_DISPLAY_URL}
+      <div class="bonus-url-pill">${APP_DISPLAY_URL}</div>
+      <div class="bonus-feature-chips">
+        <span>Timers</span>
+        <span>Scoreboard</span>
+        <span>Live Table</span>
+        <span>Dice</span>
       </div>
     </div>
     <div class="bonus-front-placard">
@@ -1780,9 +1841,12 @@ export function renderBonusToolkitFront() {
       </div>
       <div class="bonus-front-placard-body">
         <h1>Phone App &amp; Tools</h1>
-        <p>Scan to open <strong>Mightboard Games</strong> on your phone.</p>
-        <div class="bonus-color-dots">
-          ${dots.map((c) => `<span style="background:${c}"></span>`).join('')}
+        <p>Scan to open <strong>Mightboard Games</strong> on any phone.</p>
+        <div class="bonus-dots-row">
+          <div class="bonus-color-dots">
+            ${dots.map((c) => `<span style="background:${c}"></span>`).join('')}
+          </div>
+          <span class="bonus-dots-caption">12 Markers · Offline Ready</span>
         </div>
       </div>
     </div>
@@ -1805,12 +1869,12 @@ export function renderBonusToolkitBack() {
       oneLiner: 'A quick cheat sheet for the companion app, **Live Table** room sync, and built-in tabletop tools.',
       setup: [
         '**Save offline:** Scan the front code, then tap Share → Add to Home Screen (iPhone) or ⋮ → Install App (Android).',
-        '**Match markers:** Pick each player’s marker color in the Scorekeeper.',
+        '**Match markers:** Pick each player’s marker color in the **Scoreboard**.',
       ],
       turnSteps: [
         {
           label: 'Live Table',
-          text: 'Tap **Live** at the top to start a room and share the 4-letter code so every phone syncs prompts and secrets.',
+          text: 'Tap **Live Table** (or **Live** in-game) to start a room and share the 4-letter code so every phone syncs prompts and secrets.',
         },
         {
           label: 'Pass-the-Phone',
@@ -1831,7 +1895,7 @@ export function renderBonusToolkitBack() {
         cardSummary: '5 native Co-op games + 13 built-in Co-op variants let everyone play on the same team!',
       },
       appHandoff: {
-        cardSummary: 'Scan to open all 33 games, timers, dice, and Live Table scorekeeper.',
+        cardSummary: 'Scan to open all 33 games, timers, dice, and Live Table scoreboard.',
       },
     },
   };
@@ -1970,12 +2034,15 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
     ? `<img src="${coverArtDataUri}" alt="Merry Christmas Melinda cover artwork" />`
     : renderGiftCoverFallbackSvg();
 
-  const formatMode = (g) => {
-    if (g.hasCoopMode && g.mode !== 'Cooperative') {
-      const base = g.mode === 'Competitive' ? 'Comp.' : g.mode;
-      return `${base}/Co-Op`;
+  const formatModeHtml = (g) => {
+    if (g.mode === 'Cooperative') {
+      return `<span class="dir-mode-coop">★ Cooperative</span>`;
     }
-    return g.mode;
+    if (g.hasCoopMode) {
+      const base = g.mode === 'Competitive' ? 'Comp.' : g.mode;
+      return `${escapeHtml(base)}<span class="dir-mode-plus">/Co-Op</span>`;
+    }
+    return escapeHtml(g.mode);
   };
 
   const renderDirTable = (list) => `
@@ -1997,7 +2064,7 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
             <td class="col-num"><span class="dir-swatch" style="background:${t.primary}"></span>${padNum(g.number)}</td>
             <td class="col-game">${escapeHtml(g.title)}</td>
             <td class="col-players">${escapeHtml(g.players)}</td>
-            <td class="col-mode">${escapeHtml(formatMode(g))}</td>
+            <td class="col-mode">${formatModeHtml(g)}</td>
           </tr>`;
           })
           .join('')}
@@ -2100,6 +2167,10 @@ export function renderGiftGuideDocument(games, coverArtDataUri) {
           </div>
         </div>
         ${directoryMarkup}
+        <div class="guide-legend-bar">
+          <span class="guide-legend-item"><span class="legend-dot-swatch" aria-hidden="true"></span>Color = Card Theme</span>
+          <span class="guide-legend-item"><span class="dir-mode-coop">★ Cooperative</span> (5 native) &amp; <span class="dir-mode-plus">/Co-Op</span> (13 built-in variants) = <strong>18/33 Co-op</strong></span>
+        </div>
         <div class="guide-directory-footer">
           <span>★ Flip any card for illustrated setup, step-by-step rules, scoring &amp; direct app QR code</span>
           <span>12 Whiteboards · Dry-Erase Ready</span>

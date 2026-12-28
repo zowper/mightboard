@@ -192,7 +192,7 @@ export interface GameDefinition {
   /** Canonical structured rules (single source of truth for Web, QuickRulesSheet, and Print Studio) */
   rules?: CanonicalGameRules;
   cardRules: GameCardRules;
-  fullRulesMarkdown: string;
+  fullRulesMarkdown?: string;
   appModuleSpec?: string | GameAppModuleSpec;
   artDirection?: GameArtDirection;
   /** Optional custom artwork path override; defaults to `./artwork/${id}.webp` */

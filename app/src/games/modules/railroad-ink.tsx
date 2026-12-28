@@ -19,6 +19,7 @@ import {
   GameStepBar,
   OptionsDisclosure,
   PrimaryButton,
+  RoundEndCard,
   SecondaryButton,
   ShowTableButton,
   StageCard,
@@ -470,6 +471,7 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(() => players[0]?.id ?? '');
   const [awardNotice, setAwardNotice] = useState<string | null>(null);
   const [guestScoreSent, setGuestScoreSent] = useState(false);
+  const [matchFinished, setMatchFinished] = useState(false);
 
   useEffect(() => {
     if (players.length > 0 && !players.some((p) => p.id === selectedPlayerId)) {
@@ -580,6 +582,8 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
     }
     setAwardNotice(null);
     setGameScores({});
+    setGuestScoreSent(false);
+    setMatchFinished(false);
     performDiceRoll(1, false);
   };
 
@@ -659,6 +663,7 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
     if (sync.isGuest) {
       sync.sendAction('submit-score', { total: grandTotal });
       setGuestScoreSent(true);
+      if (viewRound >= 7) setMatchFinished(true);
       playChime(soundEnabled);
       return;
     }
@@ -667,8 +672,20 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
     awardPoints(selectedPlayerId, grandTotal, `Railroad Ink (${grandTotal} pts)`);
     setGameScores((prev) => ({ ...prev, [selectedPlayerId]: grandTotal }));
     setAwardNotice(`Awarded ${grandTotal} pts to ${player?.name ?? 'Player'} in Scoreboard!`);
+    if (viewRound >= 7) setMatchFinished(true);
     playChime(soundEnabled);
   };
+
+  const viewGameScores = sync.isGuest ? (ps?.gameScores ?? {}) : gameScores;
+  const topScoredEntry = useMemo(() => {
+    const entries = players
+      .filter((p) => viewGameScores[p.id] !== undefined)
+      .map((p) => ({ name: p.name, score: viewGameScores[p.id] ?? 0 }))
+      .sort((a, b) => b.score - a.score);
+    return entries[0] ?? null;
+  }, [players, viewGameScores]);
+  const showRoundEndSummary =
+    matchFinished || (viewRound === 7 && (Object.keys(viewGameScores).length > 0 || guestScoreSent));
 
   return (
     <div className="space-y-3">
@@ -690,6 +707,35 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
           ) : undefined
         }
       />
+
+      {showRoundEndSummary && (
+        <RoundEndCard
+          eyebrow={`${viewRound}-Round Network Complete`}
+          title={
+            topScoredEntry
+              ? `${topScoredEntry.name} Leads with ${topScoredEntry.score} pts!`
+              : `Final Network Score: ${grandTotal} pts`
+          }
+          detail={`Exits +${exitNetworkTotal} · Hwy +${longestHighway} · Rail +${longestRailway} · Center +${centerSquares} · Open Ends −${openEnds}`}
+          tone="emerald"
+          icon={<Trophy className="w-5 h-5" />}
+          primaryAction={
+            !sync.isGuest
+              ? {
+                  label: 'New 7-Round Game',
+                  onClick: () => {
+                    setScoreOpen(false);
+                    handleNewGame();
+                  },
+                  icon: <RotateCcw className="w-4 h-4" />,
+                }
+              : undefined
+          }
+          waitingMessage={
+            sync.isGuest ? 'Waiting for Host to start a new 7-round game…' : undefined
+          }
+        />
+      )}
 
       {/* 4 Rolled Route Dice Stage */}
       <StageCard
@@ -761,18 +807,34 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
                 {rolling ? 'Rolling Route Dice…' : `Roll Round ${roundNumber + 1} Dice`}
               </PrimaryButton>
             ) : (
-              <PrimaryButton
-                tone="emerald"
-                size="lg"
-                fullWidth
-                icon={<Trophy className="w-5 h-5" />}
-                onClick={() => {
-                  setScoreOpen(true);
-                  scoreSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-              >
-                Score Final Network
-              </PrimaryButton>
+              <div className="w-full flex flex-wrap items-center gap-2">
+                <PrimaryButton
+                  tone="emerald"
+                  size="lg"
+                  className="flex-1"
+                  icon={<Trophy className="w-5 h-5" />}
+                  onClick={() => {
+                    setScoreOpen(true);
+                    scoreSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                >
+                  Score Final Network
+                </PrimaryButton>
+                {!matchFinished && (
+                  <SecondaryButton
+                    size="lg"
+                    variant="warm"
+                    icon={<Check className="w-4 h-4 text-[#047857]" />}
+                    onClick={() => {
+                      setMatchFinished(true);
+                      setScoreOpen(true);
+                      playChime(soundEnabled);
+                    }}
+                  >
+                    Finish Game
+                  </SecondaryButton>
+                )}
+              </div>
             )
           ) : undefined
         }
@@ -1119,9 +1181,24 @@ const RailroadInkCompanion: React.FC<GameCompanionProps> = ({
                   </PrimaryButton>
                 </div>
               ) : (
-                <SecondaryButton size="sm" variant="outline" onClick={openScorekeeper}>
-                  Add Players
-                </SecondaryButton>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SecondaryButton size="sm" variant="outline" onClick={openScorekeeper}>
+                    Add Players
+                  </SecondaryButton>
+                  {!matchFinished && (
+                    <PrimaryButton
+                      size="sm"
+                      tone="emerald"
+                      icon={<Trophy className="w-4 h-4" />}
+                      onClick={() => {
+                        setMatchFinished(true);
+                        playChime(soundEnabled);
+                      }}
+                    >
+                      Finish &amp; Log
+                    </PrimaryButton>
+                  )}
+                </div>
               )}
             </div>
 

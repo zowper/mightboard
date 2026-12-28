@@ -31,6 +31,9 @@ export function catalogStripPlugin(): Plugin {
         const rest = { ...(entry as Record<string, unknown>) };
         delete rest.appModuleSpec;
         delete rest.artDirection;
+        if (rest.rules && typeof rest.rules === 'object') {
+          delete rest.fullRulesMarkdown;
+        }
         return rest;
       });
       return `export default ${JSON.stringify(stripped)};`;

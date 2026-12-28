@@ -399,7 +399,7 @@ export function ScorekeeperDrawer() {
                         type="button"
                         disabled={isGuestControlled}
                         onClick={() => awardPoints(player.id, -1)}
-                        className="px-2 py-1.5 rounded-xl text-xs font-extrabold bg-[#FFFDF9] border-2 border-[#FDA4AF] text-[#9F1239] hover:bg-[#FFF1F2] disabled:opacity-45 disabled:cursor-not-allowed transition tabular-nums"
+                        className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] px-2 py-1.5 rounded-xl text-xs font-extrabold bg-[#FFFDF9] border-2 border-[#FDA4AF] text-[#9F1239] hover:bg-[#FFF1F2] disabled:opacity-45 disabled:cursor-not-allowed transition tabular-nums"
                         aria-label={`Subtract 1 from ${player.name}`}
                       >
                         −1
@@ -408,7 +408,7 @@ export function ScorekeeperDrawer() {
                         type="button"
                         disabled={isGuestControlled}
                         onClick={() => awardPoints(player.id, 1)}
-                        className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 disabled:opacity-45 disabled:cursor-not-allowed transition tabular-nums hover:brightness-95"
+                        className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 disabled:opacity-45 disabled:cursor-not-allowed transition tabular-nums hover:brightness-95"
                         style={{
                           backgroundColor: color.softBg,
                           color: color.softText,
@@ -422,7 +422,7 @@ export function ScorekeeperDrawer() {
                         type="button"
                         disabled={isGuestControlled}
                         onClick={() => awardPoints(player.id, 2)}
-                        className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 disabled:opacity-45 disabled:cursor-not-allowed transition tabular-nums hover:brightness-105"
+                        className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 disabled:opacity-45 disabled:cursor-not-allowed transition tabular-nums hover:brightness-105"
                         style={{
                           backgroundColor: color.buttonBg,
                           color: '#FFFFFF',

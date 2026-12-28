@@ -48,5 +48,29 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('virtual:game-catalog')) {
+            return 'game-catalog';
+          }
+          if (id.includes('node_modules')) {
+            if (id.includes('react-dom') || id.includes('/react/') || id.includes('\\react\\')) {
+              return 'vendor-react';
+            }
+            if (id.includes('lucide-react')) {
+              return 'vendor-lucide';
+            }
+            if (id.includes('qrcode')) {
+              return 'vendor-qrcode';
+            }
+            if (id.includes('mqtt') || id.includes('readable-stream') || id.includes('buffer')) {
+              return 'vendor-mqtt';
+            }
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });

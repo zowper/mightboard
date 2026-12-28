@@ -93,7 +93,7 @@ export function LiveTableBanner() {
           <button
             type="button"
             onClick={requestSync}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] rounded-xl text-[11px] font-extrabold border transition ${
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-xl text-[11px] font-extrabold border transition ${
               isOffline
                 ? 'bg-[#BE123C] text-white border-[#BE123C] hover:bg-[#9F1239]'
                 : 'bg-[#FFFDF9] text-[#221D1A] border-[#CEBFA7] hover:bg-[#F5ECDC]'
@@ -111,7 +111,7 @@ export function LiveTableBanner() {
               requestSync();
               setRoomModalOpen(true);
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] rounded-xl text-[11px] font-extrabold bg-[#BE123C] text-white border border-[#BE123C] hover:bg-[#9F1239] transition"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-xl text-[11px] font-extrabold bg-[#BE123C] text-white border border-[#BE123C] hover:bg-[#9F1239] transition"
             title="Offline — tap to reconnect"
           >
             <RefreshCw className="w-3 h-3 shrink-0" />
@@ -121,7 +121,7 @@ export function LiveTableBanner() {
         <button
           type="button"
           onClick={() => setRoomModalOpen(true)}
-          className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[32px] rounded-xl text-[11px] font-extrabold btn-tactile"
+          className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-xl text-[11px] font-extrabold btn-tactile"
           style={{
             backgroundColor: 'var(--game-primary, #1F2430)',
             color: 'var(--game-primary-text, #FFFFFF)',

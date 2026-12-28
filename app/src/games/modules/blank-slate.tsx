@@ -62,7 +62,7 @@ function getBlankSlateCoopRank(
   const avg = targetRounds > 0 ? score / targetRounds : 0;
   if (avg >= 3.5) {
     return {
-      title: 'Psychic Legends',
+      title: 'Mind-Sync Legends',
       subtitle: 'Unreal telepathy — spotless pair precision all night!',
       badge: 'S-Tier',
     };

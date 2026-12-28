@@ -9,6 +9,7 @@ import {
   ListChecks,
   Lock,
   Plus,
+  RotateCcw,
   Send,
   Shuffle,
   Sparkles,
@@ -25,6 +26,7 @@ import {
   InlineTip,
   OptionsDisclosure,
   PrimaryButton,
+  RoundEndCard,
   SecondaryButton,
   StageCard,
 } from '../../components/GameFlow';
@@ -120,6 +122,7 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
   // Quick round score tracking & inline Dasher hold-to-peek state
   const [roundAwarded, setRoundAwarded] = useState<Record<string, number>>({});
   const [dasherPeeking, setDasherPeeking] = useState(false);
+  const [matchFinished, setMatchFinished] = useState(false);
 
   useEffect(() => {
     setDasherPeeking(false);
@@ -206,11 +209,22 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
   const nextPrompt = (advanceDasher = false) => {
     setDeckIndex((i) => i + 1);
     setRound((r) => r + 1);
+    setMatchFinished(false);
     if (advanceDasher && activeRoster.length > 0) {
       setDasherIndex((d) => (d + 1) % activeRoster.length);
     }
     resetRoundUI();
     playClick(soundEnabled);
+  };
+
+  const resetMatch = () => {
+    setDeck(shuffleItems(BALDERDASH_ITEMS));
+    setDeckIndex(0);
+    setRound(1);
+    setDasherIndex(0);
+    setMatchFinished(false);
+    resetRoundUI();
+    playChime(soundEnabled);
   };
 
   const reshuffleDeck = () => {
@@ -1028,24 +1042,84 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
       )}
 
       {/* STEP 3: Reveal & Score */}
-      {currentPhase === 'revealed' && (
-        <>
-          <StageCard
-            eyebrow={currentItem.prompt}
-            title="Truth Revealed & Score"
-            accentColor="#059669"
-            footer={
-              <PrimaryButton
-                fullWidth
-                tone="ink"
-                size="lg"
-                trailingIcon={<ArrowRight className="w-4 h-4" />}
-                onClick={() => nextPrompt(true)}
-              >
-                Next Round &amp; Rotate Dasher
-              </PrimaryButton>
-            }
-          >
+      {currentPhase === 'revealed' && (() => {
+        const twentyPtWinners = activeRoster
+          .filter((p) => p.score >= 20)
+          .sort((a, b) => b.score - a.score);
+        const sortedLeaders = [...activeRoster].sort((a, b) => b.score - a.score);
+        const topLeader = sortedLeaders[0];
+        const showMatchComplete = twentyPtWinners.length > 0 || matchFinished;
+
+        return (
+          <>
+            {showMatchComplete && (
+              <RoundEndCard
+                eyebrow={
+                  twentyPtWinners.length > 0
+                    ? '20-Point Match Complete'
+                    : `Match Complete · ${round} Round${round === 1 ? '' : 's'}`
+                }
+                title={
+                  twentyPtWinners.length > 0
+                    ? `${twentyPtWinners.map((p) => p.name).join(' & ')} Wins Balderdash!`
+                    : topLeader && topLeader.score > 0
+                      ? `${topLeader.name} Leads with ${topLeader.score} pts!`
+                      : 'Balderdash Match Complete!'
+                }
+                detail={
+                  sortedLeaders.some((p) => p.score > 0)
+                    ? sortedLeaders
+                        .slice(0, 3)
+                        .map((p) => `${p.name}: ${p.score} pts`)
+                        .join(' · ')
+                    : `Wrapped after ${round} round${round === 1 ? '' : 's'}.`
+                }
+                tone="emerald"
+                icon={<Trophy className="w-5 h-5" />}
+                primaryAction={{
+                  label: 'Play New Match',
+                  onClick: resetMatch,
+                  icon: <RotateCcw className="w-4 h-4" />,
+                }}
+                secondaryAction={{
+                  label: 'Keep Playing',
+                  onClick: () => nextPrompt(true),
+                  icon: <ArrowRight className="w-4 h-4" />,
+                }}
+              />
+            )}
+
+            <StageCard
+              eyebrow={currentItem.prompt}
+              title="Truth Revealed & Score"
+              accentColor="#059669"
+              footer={
+                <div className="w-full flex flex-wrap items-center gap-2">
+                  <PrimaryButton
+                    tone="ink"
+                    size="lg"
+                    className="flex-1"
+                    trailingIcon={<ArrowRight className="w-4 h-4" />}
+                    onClick={() => nextPrompt(true)}
+                  >
+                    Next Round &amp; Rotate Dasher
+                  </PrimaryButton>
+                  {!showMatchComplete && (
+                    <SecondaryButton
+                      size="lg"
+                      variant="warm"
+                      icon={<Trophy className="w-4 h-4 text-[#B45309]" />}
+                      onClick={() => {
+                        setMatchFinished(true);
+                        playChime(soundEnabled);
+                      }}
+                    >
+                      Finish Match
+                    </SecondaryButton>
+                  )}
+                </div>
+              }
+            >
             <div className="space-y-4">
               {mixedOrder ? (
                 <div className="space-y-2">
@@ -1222,7 +1296,8 @@ const BalderdashModule: React.FC<GameCompanionProps> = ({
             </div>
           </CollapsiblePanel>
         </>
-      )}
+        );
+      })()}
     </div>
   );
 };

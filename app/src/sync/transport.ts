@@ -260,7 +260,7 @@ export class RoomTransport {
         this.onStatus(
           'error',
           currentBroker.name,
-          'Could not reach live sync server. Check internet connection.',
+          'Could not reach Live Table server. Check internet connection.',
           this.brokerIdx
         );
       }
@@ -271,6 +271,7 @@ export class RoomTransport {
     if (!prevClient) return;
     try {
       prevClient.removeAllListeners();
+      prevClient.on('error', () => {});
       // Graceful DISCONNECT when connected so broker failover does not trigger Host LWT
       if (prevClient.connected) {
         prevClient.end(false);
@@ -310,7 +311,7 @@ export class RoomTransport {
         this.onStatus(
           'error',
           broker.name,
-          'Could not load live sync transport.',
+          'Could not load Live Table transport.',
           normalizedIdx
         );
       }
@@ -444,6 +445,7 @@ export class RoomTransport {
       this.client = null;
       try {
         client.removeAllListeners();
+        client.on('error', () => {});
         if (flush && client.connected) {
           // Graceful end allows just-published leave/close/clear-retained packets to flush
           client.end(false);

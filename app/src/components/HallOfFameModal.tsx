@@ -7,7 +7,6 @@ import {
   Download,
   MessageSquareQuote,
   Trash2,
-  Trophy,
   Upload,
   X,
   CheckCircle2,
@@ -19,6 +18,10 @@ import { useModalBehavior } from '../hooks/useModalBehavior';
 import { getAllGames } from '../games/registry';
 import { getLeaderboardConfig } from '../utils/leaderboardConfig';
 import { getGameTheme } from '../utils/gameThemes';
+import {
+  TabletopMarkerDivider,
+  TrophyCrestIllustration,
+} from './assets/TabletopIllustrations';
 
 interface HallOfFameModalProps {
   onOpenGameLeaderboard: (slug: string) => void;
@@ -272,16 +275,20 @@ export function HallOfFameModal({ onOpenGameLeaderboard }: HallOfFameModalProps)
 
             {recentMemories.length === 0 ? (
               <div className="cardstock-card rounded-3xl p-6 sm:p-8 text-center">
-                <div className="w-12 h-12 rounded-2xl bg-[#FEF3C7] border-2 border-[#F59E0B] text-[#B45309] flex items-center justify-center mx-auto mb-3">
-                  <Trophy className="w-6 h-6" />
-                </div>
+                <TrophyCrestIllustration
+                  className="w-40 h-32 mx-auto mb-2.5"
+                  title="Trophy crest illustration"
+                />
                 <p className="font-display text-xl font-extrabold text-[#221D1A] mb-1">
                   Your Trophy Shelf Awaits!
                 </p>
                 <p className="text-xs sm:text-sm text-[#5C5249] max-w-md mx-auto leading-relaxed">
-                  Open <strong>Leaderboard</strong> inside any game or tap{' '}
+                  Open <strong>Hall of Fame</strong> inside any game or tap{' '}
                   <strong>Log to Hall of Fame</strong> after a match to save scores, winners, and favorite table quotes.
                 </p>
+                <div className="flex justify-center mt-3.5">
+                  <TabletopMarkerDivider className="w-48 h-5" accentColor="#D97706" />
+                </div>
               </div>
             ) : (
               <div className="space-y-3">

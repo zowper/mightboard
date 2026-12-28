@@ -167,7 +167,7 @@ function ScattergoriesClockCard({
         {!canControl && (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
             <Radio className="w-2.5 h-2.5" />
-            Live Synced
+            Live Table
           </span>
         )}
       </div>

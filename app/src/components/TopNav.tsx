@@ -31,7 +31,7 @@ function NavTimerButton() {
     <button
       type="button"
       onClick={() => setTimerOpen(true)}
-      className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border-2 shadow-[0_2px_0_rgba(34,29,26,0.12)] transition hover:-translate-y-0.5 active:translate-y-0 ${
+      className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-[36px] min-h-[36px] px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border-2 shadow-[0_2px_0_rgba(34,29,26,0.12)] transition hover:-translate-y-0.5 active:translate-y-0 ${
         timerFinished
           ? 'bg-[#BE123C] text-white border-[#881337] animate-pulse'
           : timerRunning
@@ -48,13 +48,13 @@ function NavTimerButton() {
       }
     >
       <Timer
-        className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
+        className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
           timerRunning || timerFinished ? 'text-white' : 'text-[#BE123C]'
         }`}
       />
       {timerActive ? (
         <span className="tabular-nums font-extrabold text-[11px] sm:text-xs">
-          {timerFinished ? "Time's Up" : formatTimerClock(timerRemaining)}
+          {timerFinished ? '0:00' : formatTimerClock(timerRemaining)}
         </span>
       ) : (
         <span className="hidden lg:inline">Timer</span>
@@ -94,15 +94,15 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
         aria-hidden="true"
       />
 
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 h-14 sm:h-16">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 flex items-center justify-between gap-1.5 sm:gap-2 h-14 sm:h-16">
         {/* Brand Mark */}
         <button
           type="button"
           onClick={onGoHome}
           aria-label="Mightboard Games Home"
-          className="flex items-center gap-2.5 text-left group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B45309] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF6EC] min-w-0"
+          className="flex items-center gap-2 sm:gap-2.5 text-left group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B45309] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF6EC] min-w-0 min-h-[36px]"
         >
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FFFDF9] border-2 border-[#221D1A] shadow-[0_2px_0_#221D1A] flex items-center justify-center overflow-hidden shrink-0 group-hover:-rotate-3 group-hover:scale-[1.04] transition-transform">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-[#FFFDF9] border-2 border-[#221D1A] shadow-[0_2px_0_#221D1A] flex items-center justify-center overflow-hidden shrink-0 group-hover:-rotate-3 group-hover:scale-[1.04] transition-transform">
             <img
               src="./icon.svg"
               alt=""
@@ -112,12 +112,12 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           </div>
 
           <div className="min-w-0">
-            <div className="font-display font-extrabold text-base sm:text-xl text-[#221D1A] leading-tight tracking-tight truncate">
+            <div className="font-display font-extrabold text-sm sm:text-xl text-[#221D1A] leading-tight tracking-tight truncate">
               <span className="sm:hidden">Mightboard</span>
               <span className="hidden sm:inline">Mightboard Games</span>
             </div>
             <div className="flex items-center gap-1.5 leading-none mt-0.5">
-              <span className="font-hand text-xs sm:text-sm font-bold text-[#9A3412] truncate">
+              <span className="font-hand text-[11px] sm:text-sm font-bold text-[#9A3412] truncate">
                 <span className="sm:hidden">Game Box</span>
                 <span className="hidden sm:inline">Melinda&apos;s Tabletop Box</span>
               </span>
@@ -131,7 +131,7 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           <button
             type="button"
             onClick={() => setRoomModalOpen(true)}
-            className={`relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border-2 shadow-[0_2px_0_rgba(34,29,26,0.12)] transition hover:-translate-y-0.5 active:translate-y-0 ${
+            className={`relative inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-[36px] min-h-[36px] px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border-2 shadow-[0_2px_0_rgba(34,29,26,0.12)] transition hover:-translate-y-0.5 active:translate-y-0 ${
               roomMode === 'host'
                 ? 'bg-[#1D4ED8] text-white border-[#1E3A8A] hover:bg-[#1E40AF]'
                 : roomMode === 'guest'
@@ -150,7 +150,7 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
             }
           >
             <Radio
-              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
+              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
                 roomMode !== 'solo' ? 'text-white' : 'text-[#1D4ED8]'
               }`}
             />
@@ -173,11 +173,11 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           <button
             type="button"
             onClick={() => setScorekeeperOpen(true)}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#78350F] bg-[#FFFBEB] border-2 border-[#FCD34D] hover:bg-[#FEF3C7] shadow-[0_2px_0_rgba(180,83,9,0.18)] transition hover:-translate-y-0.5 active:translate-y-0"
+            className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-[36px] min-h-[36px] px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#78350F] bg-[#FFFBEB] border-2 border-[#FCD34D] hover:bg-[#FEF3C7] shadow-[0_2px_0_rgba(180,83,9,0.18)] transition hover:-translate-y-0.5 active:translate-y-0"
             title="Open Scoreboard"
             aria-label={`Open Scoreboard (${players.length} players)`}
           >
-            <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#B45309]" />
+            <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#B45309] shrink-0" />
             <span className="hidden lg:inline">Scoreboard</span>
             <span className="hidden sm:inline-flex items-center justify-center min-w-[18px] h-5 px-1 rounded-full text-[11px] font-extrabold bg-[#FFFDF9] text-[#78350F] border border-[#F59E0B] tabular-nums">
               {players.length}
@@ -188,11 +188,11 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           <button
             type="button"
             onClick={() => setHallOfFameOpen(true)}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#881337] bg-[#FFF1F2] border-2 border-[#FDA4AF] hover:bg-[#FFE4E6] shadow-[0_2px_0_rgba(190,18,60,0.14)] transition hover:-translate-y-0.5 active:translate-y-0"
+            className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-[36px] min-h-[36px] px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#881337] bg-[#FFF1F2] border-2 border-[#FDA4AF] hover:bg-[#FFE4E6] shadow-[0_2px_0_rgba(190,18,60,0.14)] transition hover:-translate-y-0.5 active:translate-y-0"
             title="Open Hall of Fame & Leaderboards"
             aria-label="Open Hall of Fame"
           >
-            <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#BE123C]" />
+            <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#BE123C] shrink-0" />
             <span className="hidden xl:inline">Hall of Fame</span>
             {leaderboardEntries.length > 0 && (
               <span className="hidden sm:inline-flex items-center justify-center min-w-[18px] h-5 px-1 rounded-full text-[11px] font-extrabold bg-[#FFFDF9] text-[#881337] border border-[#FDA4AF] tabular-nums">
@@ -205,11 +205,11 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
           <button
             type="button"
             onClick={() => openToolkit('dice')}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#5B21B6] bg-[#F5F3FF] border-2 border-[#C4B5FD] hover:bg-[#EDE9FE] shadow-[0_2px_0_rgba(109,40,217,0.14)] transition hover:-translate-y-0.5 active:translate-y-0"
+            className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-[36px] min-h-[36px] px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#5B21B6] bg-[#F5F3FF] border-2 border-[#C4B5FD] hover:bg-[#EDE9FE] shadow-[0_2px_0_rgba(109,40,217,0.14)] transition hover:-translate-y-0.5 active:translate-y-0"
             title="Open Party Toolkit (Dice, First Player, Spinner, Coin)"
             aria-label="Open Party Toolkit"
           >
-            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#6D28D9]" />
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#6D28D9] shrink-0" />
             <span className="hidden xl:inline">Toolkit</span>
           </button>
 
@@ -218,7 +218,7 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
             <button
               type="button"
               onClick={toggleSound}
-              className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs font-extrabold bg-[#FFFDF9] text-[#5C5249] border-2 border-[#CEBFA7] hover:bg-[#F5ECDC] shadow-[0_2px_0_rgba(34,29,26,0.08)] transition hover:-translate-y-0.5 active:translate-y-0"
+              className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-[36px] min-h-[36px] px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-xs font-extrabold bg-[#FFFDF9] text-[#5C5249] border-2 border-[#CEBFA7] hover:bg-[#F5ECDC] shadow-[0_2px_0_rgba(34,29,26,0.08)] transition hover:-translate-y-0.5 active:translate-y-0"
               title={
                 soundEnabled
                   ? 'Phone audio on (tap to turn off)'
@@ -239,7 +239,7 @@ function HomeTopNav({ onGoHome }: { onGoHome: () => void }) {
             <button
               type="button"
               onClick={toggleSound}
-              className={`p-1.5 sm:p-2 rounded-xl border-2 shadow-[0_2px_0_rgba(34,29,26,0.10)] transition hover:-translate-y-0.5 active:translate-y-0 ${
+              className={`inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-1.5 sm:p-2 rounded-xl border-2 shadow-[0_2px_0_rgba(34,29,26,0.10)] transition hover:-translate-y-0.5 active:translate-y-0 ${
                 soundEnabled
                   ? 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7] hover:bg-[#D1FAE5]'
                   : 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF] hover:bg-[#FFE4E6]'

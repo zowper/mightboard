@@ -166,8 +166,8 @@ function loadArtworkMap(games, assetsDir) {
     '00_gift-cover',
   ];
   const coverFound =
-    findImageFileUrl(assetsDir, coverCandidates) ??
-    findImageFileUrl(path.join(__dirname, 'assets'), coverCandidates);
+    findImageFileUrl(path.join(__dirname, 'assets'), coverCandidates) ??
+    findImageFileUrl(assetsDir, coverCandidates);
   return {
     artMap,
     realCount,

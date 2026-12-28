@@ -141,7 +141,7 @@ export function GameStepBar({
                 onClick={() => onStepClick(idx)}
                 title={`Jump to Step ${idx + 1}: ${label}`}
                 aria-label={`Go to Step ${idx + 1}: ${label}`}
-                className="flex-1 min-h-[32px] py-2 -my-[10px] flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--game-primary,#2563EB)] rounded-lg"
+                className="flex-1 min-h-[36px] py-2 -my-[10px] flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--game-primary,#2563EB)] rounded-lg"
               >
                 <span className={`block ${barClass} group-hover:opacity-80`} style={barStyle} />
               </button>
@@ -207,7 +207,7 @@ export function RulePeekChip({
       type="button"
       onClick={() => onPeek(section)}
       title="Open Quick Rules cheat sheet"
-      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-extrabold border bg-[#FFFDF9] text-[#221D1A] border-[#CEBFA7] hover:bg-[#F5ECDC] transition shrink-0 ${className}`}
+      className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold border bg-[#FFFDF9] text-[#221D1A] border-[#CEBFA7] hover:bg-[#F5ECDC] transition shrink-0 ${className}`}
     >
       <HelpCircle className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--game-primary, #B45309)' }} />
       <span>{label}</span>
@@ -310,7 +310,7 @@ export function StageCard({
                     onClick={() => resolvedPeek(ruleAnchor)}
                     title="Quick Rules cheat sheet"
                     aria-label="Open Quick Rules cheat sheet"
-                    className="inline-flex items-center justify-center w-8 h-8 rounded-xl border bg-[#FFFDF9] text-[#221D1A] border-[#CEBFA7] hover:bg-[#F5ECDC] transition"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-xl border bg-[#FFFDF9] text-[#221D1A] border-[#CEBFA7] hover:bg-[#F5ECDC] transition"
                   >
                     <HelpCircle
                       className="w-4 h-4"
@@ -479,7 +479,7 @@ export interface ConfirmButtonProps {
 }
 
 const CONFIRM_SIZE_CLASSES = {
-  sm: 'px-3.5 py-2 text-xs rounded-xl gap-1.5 min-h-[34px]',
+  sm: 'px-3.5 py-2 text-xs rounded-xl gap-1.5 min-h-[36px]',
   md: 'px-4 py-2.5 text-sm rounded-xl gap-2 min-h-[40px]',
 };
 
@@ -1816,7 +1816,7 @@ export function RoundEndCard({
                   <button
                     type="button"
                     onClick={requestSync}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition shrink-0"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-bold bg-white text-[#1F2430] border border-[#D3C9B8] hover:bg-[#F5EFE6] transition shrink-0"
                     title="Resync with Host"
                   >
                     <RefreshCw className="w-3.5 h-3.5 text-[#047857]" />
@@ -1862,7 +1862,7 @@ export function RoundEndCard({
               <button
                 type="button"
                 onClick={() => setHofFormOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] transition"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] transition"
               >
                 <Award className="w-3.5 h-3.5 shrink-0" />
                 <span>Log to Hall of Fame</span>
@@ -1881,7 +1881,7 @@ export function RoundEndCard({
                     type="button"
                     onClick={() => setHofFormOpen(false)}
                     aria-label="Cancel Hall of Fame log"
-                    className="p-1 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-white"
+                    className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-1.5 rounded-lg text-[#525B6E] hover:text-[#1F2430] hover:bg-white"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>

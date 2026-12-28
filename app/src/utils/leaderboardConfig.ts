@@ -102,7 +102,7 @@ function gridCellsFromLabel(label: unknown): number {
 }
 
 /**
- * Tailored smart leaderboard configurations for all 20 Mightboard Games.
+ * Tailored smart leaderboard configurations for all 33 Mightboard Games.
  * Each game highlights the metric that makes the most sense (averages, solve rates,
  * fastest round, unicorns kept %, avg pts/round, etc.) instead of raw cumulative totals.
  */
@@ -736,7 +736,7 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
     groupScorePlaceholder: 'e.g. 13',
     playerScoreLabel: 'Note (opt)',
     filterFieldKey: 'difficulty',
-    commentPlaceholder: 'e.g., "Guessed PIRATE on Slate 2 and called PARROT face-down for 2×!"',
+    commentPlaceholder: 'e.g., "Guessed PIRATE on Clue Board 2 and called PARROT face-down for 2×!"',
     extraFields: [
       {
         key: 'difficulty',
@@ -780,7 +780,7 @@ const GAME_CONFIGS: Record<string, GameLeaderboardConfig> = {
       return [
         { label: 'All-Time Avg / Round', value: `${round2(avg)} pts`, subtext: 'Max possible: 2.00 / rd', tone: 'accent' },
         { label: 'Best Run Rate', value: best.display, subtext: best.subtext || '', tone: 'emerald' },
-        { label: 'Sessions Logged', value: String(entries.length), subtext: '5-slate co-op', tone: 'default' },
+        { label: 'Sessions Logged', value: String(entries.length), subtext: '5-board co-op', tone: 'default' },
       ];
     },
     getPlayerEntryMetric: (entry) => {

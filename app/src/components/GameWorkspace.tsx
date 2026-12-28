@@ -39,11 +39,13 @@ import {
 } from '../utils/gameThemes';
 import { ErrorBoundary } from './ErrorBoundary';
 import { RulesPeekProvider } from './GameFlow';
-import { QuickRulesSheet } from './QuickRulesSheet';
 import { formatTimerClock, TimerWidget } from './TimerWidget';
 import { LiveTableBanner } from './LiveTableBanner';
 import { QuickRosterSheet } from './QuickRosterSheet';
 
+const LazyQuickRulesSheet = lazy(() =>
+  import('./QuickRulesSheet').then((mod) => ({ default: mod.QuickRulesSheet }))
+);
 const LazyRulesView = lazy(() =>
   import('./RulesView').then((mod) => ({ default: mod.RulesView }))
 );
@@ -471,14 +473,14 @@ export function GameWorkspace({
                 aria-label={
                   soundEnabled ? 'Audio On — tap to turn off' : 'Audio Off — tap to turn on'
                 }
-                className="inline-flex items-center justify-center gap-1 min-h-[32px] h-9 px-2 sm:px-2.5 rounded-xl text-xs font-extrabold bg-[#FFFDF9] text-[#5C5249] border border-[#CEBFA7] hover:bg-[#F5ECDC] shadow-2xs transition shrink-0"
+                className="inline-flex items-center justify-center gap-1 min-w-[36px] min-h-[36px] h-9 px-2 sm:px-2.5 rounded-xl text-xs font-extrabold bg-[#FFFDF9] text-[#5C5249] border border-[#CEBFA7] hover:bg-[#F5ECDC] shadow-2xs transition shrink-0"
               >
                 {soundEnabled ? (
                   <Volume2 className="w-3.5 h-3.5 shrink-0" />
                 ) : (
                   <VolumeX className="w-3.5 h-3.5 shrink-0" />
                 )}
-                <span className="text-[11px] sm:text-xs whitespace-nowrap">
+                <span className="hidden sm:inline text-xs whitespace-nowrap">
                   {soundEnabled ? 'Audio On' : 'Audio Off'}
                 </span>
               </button>
@@ -489,10 +491,10 @@ export function GameWorkspace({
                   onClick={toggleSound}
                   title="Sound effects muted — tap to unmute"
                   aria-label="Sound effects muted — tap to unmute"
-                  className="inline-flex items-center justify-center gap-1 min-h-[32px] h-9 px-2 sm:px-2.5 rounded-xl text-xs font-extrabold bg-[#BE123C] text-white border border-[#BE123C] hover:bg-[#9F1239] shadow-2xs transition shrink-0"
+                  className="inline-flex items-center justify-center gap-1 min-w-[36px] min-h-[36px] h-9 px-2 sm:px-2.5 rounded-xl text-xs font-extrabold bg-[#BE123C] text-white border border-[#BE123C] hover:bg-[#9F1239] shadow-2xs transition shrink-0"
                 >
                   <VolumeX className="w-3.5 h-3.5 shrink-0" />
-                  <span className="text-[11px] sm:text-xs">Muted</span>
+                  <span className="hidden sm:inline text-xs">Muted</span>
                 </button>
               )
             )}
@@ -504,8 +506,9 @@ export function GameWorkspace({
                 onClick={() => handleOpenQuickRules()}
                 aria-haspopup="dialog"
                 aria-expanded={quickRulesOpen}
+                aria-label="Open Quick Rules"
                 title="Open Quick Rules cheat sheet without leaving Play"
-                className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl text-xs font-extrabold border-2 shadow-2xs transition hover:brightness-95"
+                className="inline-flex items-center gap-1.5 min-h-[36px] h-9 px-2.5 sm:px-3 rounded-xl text-xs font-extrabold border-2 shadow-2xs transition hover:brightness-95"
                 style={{
                   backgroundColor: quickRulesOpen ? theme.primary : '#FFFDF9',
                   color: quickRulesOpen ? theme.primaryText : theme.ink,
@@ -516,14 +519,15 @@ export function GameWorkspace({
                   className="w-3.5 h-3.5 shrink-0"
                   style={{ color: quickRulesOpen ? theme.primaryText : theme.primary }}
                 />
-                <span>Quick Rules</span>
+                <span className="sm:hidden">Rules</span>
+                <span className="hidden sm:inline">Quick Rules</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => handleSelectTab('play')}
                 title="Back to Play Companion"
-                className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl text-xs font-extrabold border-2 shadow-2xs transition hover:brightness-95"
+                className="inline-flex items-center gap-1.5 min-h-[36px] h-9 px-2.5 sm:px-3 rounded-xl text-xs font-extrabold border-2 shadow-2xs transition hover:brightness-95"
                 style={{
                   backgroundColor: theme.primary,
                   color: theme.primaryText,
@@ -1147,7 +1151,7 @@ export function GameWorkspace({
                     onClick={handleDismissSupplies}
                     aria-label="Dismiss supplies reminder"
                     title="Dismiss"
-                    className="inline-flex items-center justify-center min-w-[32px] min-h-[32px] -mr-0.5 rounded-full text-[#5C5249] hover:text-[#221D1A] hover:bg-white/70 transition shrink-0"
+                    className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] -mr-0.5 rounded-full text-[#5C5249] hover:text-[#221D1A] hover:bg-white/70 transition shrink-0"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1227,13 +1231,17 @@ export function GameWorkspace({
         )}
       </main>
 
-      <QuickRulesSheet
-        open={quickRulesOpen}
-        onClose={() => setQuickRulesOpen(false)}
-        game={game}
-        initialSection={quickRulesSection}
-        onOpenFullRules={() => handleSelectTab('rules')}
-      />
+      {quickRulesOpen && (
+        <Suspense fallback={null}>
+          <LazyQuickRulesSheet
+            open={quickRulesOpen}
+            onClose={() => setQuickRulesOpen(false)}
+            game={game}
+            initialSection={quickRulesSection}
+            onOpenFullRules={() => handleSelectTab('rules')}
+          />
+        </Suspense>
+      )}
 
       <QuickRosterSheet open={rosterOpen} onClose={() => setRosterOpen(false)} />
     </div>

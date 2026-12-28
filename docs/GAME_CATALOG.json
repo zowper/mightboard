@@ -48,7 +48,7 @@
       "moduleType": "progressive-clue-coop-tracker",
       "widgets": [
         "Difficulty-tiered Mystery Word generator (Family / Classic / Tricky) with Hold-to-Peek for Clue-Giver",
-        "5-slot visual Clue Flip counter (tracks 1st..5th clue revealed and how many hidden slates remain for the bonus)",
+        "5-slot visual Clue Flip counter (tracks 1st..5th clue revealed and how many hidden boards remain for the bonus)",
         "Round resolution buttons: Miss (0 pts), Word Solved (1 pt), Back to Back Bonus! (2 pts)",
         "8-round Double-Sided Token tracker (flips tokens from Silver 1-pt to Gold 2-pt!) and final team rank"
       ],
@@ -61,9 +61,9 @@
       "notes": "Include an optional 'Solo/Small Table Mode' where the Clue-Giver can type their 5 clues into the app and let the app shuffle & flip them one by one if players prefer keeping extra boards free."
     },
     "artDirection": {
-      "visualConcept": "Crisp neo-vintage graphic poster depicting five cascading slate cards flipping like dominoes into a brilliant double-lightning symmetry emblem.",
-      "focalSubject": "Five stylized crisp-bordered white slate tiles arranged in a rhythmic diagonal fan—two turned face-up glowing with crisp geometric icons and three flipped teasingly face-down—anchored by twin interlocking cobalt and marigold arrows looping back-to-back.",
-      "paletteNotes": "Electric cobalt blue backdrop, crisp ivory slates, radiant marigold double-bonus sparks, soft sky-blue accents.",
+      "visualConcept": "Crisp neo-vintage graphic poster depicting five cascading dry-erase cards flipping like dominoes into a brilliant double-lightning symmetry emblem.",
+      "focalSubject": "Five stylized crisp-bordered white dry-erase tiles arranged in a rhythmic diagonal fan—two turned face-up glowing with crisp geometric icons and three flipped teasingly face-down—anchored by twin interlocking cobalt and marigold arrows looping back-to-back.",
+      "paletteNotes": "Electric cobalt blue backdrop, crisp ivory boards, radiant marigold double-bonus sparks, soft sky-blue accents.",
       "mood": "Fresh, punchy, clever push-your-luck excitement."
     },
     "rules": {
@@ -244,7 +244,7 @@
       "moduleType": "bluff-collector-and-obscure-deck",
       "widgets": [
         "5-category deck (Obscure Words, Real People, Acronyms, Weird Laws & Dates, Quirky Movies) with Dasher-only truth preview",
-        "Pass-and-Play Bluff Collector (each player types their fake answer; app shuffles the real truth right into the anonymous list!)",
+        "Pass-the-Phone Bluff Collector (each player types their fake answer; app shuffles the real truth right into the anonymous list!)",
         "Numbered Read-Aloud Presenter view (uniform typography so nobody can spot the real answer!)",
         "Vote attribution & auto-scorer (+1 per fool, +2 for truth, +3 Dasher stump bonus) racing to 20 pts"
       ],
@@ -420,7 +420,7 @@
     },
     "artDirection": {
       "visualConcept": "Modern retro-editorial graphic poster depicting two synchronized minds sparking a glowing connection across floating blank chalk tiles.",
-      "focalSubject": "Two stylized mid-century silhouette profiles facing each other across a crisp cobalt geometric slate, connected by a glowing golden lightbulb spark and floating blank speech bubbles.",
+      "focalSubject": "Two stylized mid-century silhouette profiles facing each other across a crisp cobalt geometric board, connected by a glowing golden lightbulb spark and floating blank speech bubbles.",
       "paletteNotes": "Vibrant cobalt blue background, warm ivory paper accents, marigold gold spark highlights, crisp charcoal linework.",
       "mood": "Clever, electric, playful mind-sync."
     },
@@ -580,7 +580,7 @@
       "moduleType": "letter-cube-grid-and-timer",
       "widgets": [
         "Official 4×4 (16 dice) & 5×5 Big Boggle (25 dice) authentic cube-face generator with Qu tile",
-        "One-tap 90° board rotation (local per phone in Live Sync!) and high-contrast letter tiles",
+        "One-tap 90° board rotation (local per phone in Live Table!) and high-contrast letter tiles",
         "3:00 / 2:00 / 1:30 timer with final 10-second urgent ticks & buzzer",
         "Interactive Quick Word-Length Score Helper (+1/+2/+3/+5/+11 buttons) + 3-round scoreboard"
       ],
@@ -966,7 +966,7 @@
         "Randomized accelerating Web Audio hot-potato timer (45–75s, hidden remaining time with tension pulse)",
         "6-category Catch Phrase deck (240+ punchy words & phrases) with huge readable display",
         "One-tap Next Word, Skip, and Team-Caught score buttons racing to 7",
-        "Live Table Sync broadcast of team scores, active team, and buzzer alert"
+        "Live Table broadcast of team scores, active team, and buzzer alert"
       ],
       "datasets": [
         "240+ lively Catch Phrase prompts across 6 categories"
@@ -1116,7 +1116,7 @@
       "moduleType": "4x4-topic-grid-and-hidden-role-dealer",
       "widgets": [
         "40+ curated 4×4 Topic Grids (16 cohesive words per grid with A–D / 1–4 headers)",
-        "Uniform Pass-and-Peek Role Dealer (automatically selects random coordinate A1–D4, reveals secret word to Detectives and 'CHAMELEON' to 1 hidden player)",
+        "Uniform Pass-the-Phone Role Dealer (automatically selects random coordinate A1–D4, reveals secret word to Detectives and 'CHAMELEON' to 1 hidden player)",
         "Large persistent 4×4 Topic Grid table display during Clue & Debate phase",
         "First-to-5 Scoreboard with exact 3-outcome buttons (Chameleon Escaped +2 / Caught & Guessed +1 / Detectives Win +2)"
       ],
@@ -1272,7 +1272,7 @@
       "moduleType": "5x5-spymaster-grid",
       "widgets": [
         "Interactive 5×5 Codenames word grid with tap-to-reveal color tiles",
-        "Private Spymaster Keycard view (auto-routed to Spymaster seats in Live Table Sync, Hold-to-Peek in Solo)",
+        "Private Spymaster Keycard view (auto-routed to Spymaster seats in Live Table, Hold-to-Peek in Solo)",
         "Clue + Number log bar and Remaining Words counters (9 vs 8)",
         "Co-op Mode toggle (9 targets in 6 turns, 2 Trapdoors)"
       ],
@@ -1282,7 +1282,7 @@
       "timers": [],
       "passAndPlay": true,
       "scoreHelper": "Tracks Red vs Blue remaining tiles, Trapdoor trigger, and Co-op turn limit.",
-      "notes": "Uses cozy \"Trapdoor\" terminology instead of \"Assassin\"."
+      "notes": "Uses cozy \"Trapdoor\" terminology for the instant-loss card."
     },
     "artDirection": {
       "visualConcept": "Mid-century cozy spycraft editorial poster with isometric cream, cobalt, and berry clue tiles orbiting a brass spyglass and whimsical secret trapdoor.",
@@ -2135,11 +2135,11 @@
     },
     "fullRulesMarkdown": "### The Goal\nDraw a secret word together on one whiteboard—one stroke at a time—while a clueless Fake Artist tries to blend in.\n\n### Setup\n- Give every Artist a unique marker color to track who drew what.\n- Keep **App Picks Word** (all draw) or toggle **Human Host** in **Options**.\n\n### How a Round Plays\n1. **Deal Roles:** Check roles privately: Real Artists see the **Secret Word**; 1 **Fake Artist** sees **X**.\n2. **Name Category:** Announce only the broad **Category** aloud (like *Food* or *Animal*).\n3. **Draw 2 Rounds:** Going clockwise, add **1 continuous stroke** without lifting your marker. Go around twice. *(1 stroke = 1 dot, line, or continuous curve—never lift mid-stroke, and never write letters or numbers.)*\n4. **Vote on 3–2–1:** Debate suspicious lines, count **3… 2… 1…**, and point together at the Fake Artist.\n5. **Final Guess:** Caught Fake gets **1 guess** at the Secret Word to steal the round. *(If an innocent Artist gets the most votes—or the vote ties—the Fake reveals themselves and wins immediately without guessing.)*\n\n### Golden Rules\n- Balance Round 1: too vague looks Fake; too obvious lets a caught Fake guess the word!\n- Only 1 continuous stroke per turn—dots and curves count, but zero letters or numbers.\n\n### Scoring & Winning\n- **Game Ends:** Rotate roles each round until someone hits 5 pts.\n- **How to Win:** First player to **5 pts** wins (ties share the win)!\n- **Fake Escapes or Guesses Right:** Fake **+2 pts** *(+2 pts to Human Host if used)*.\n- **Fake Caught & Wrong:** Every Real Artist **+1 pt**.\n\n### Worked Example — Category: FOOD · Secret Word: PIZZA\n- **Real Artists:** Blue draws a triangle · Gold adds crust · Green adds pepperoni dots\n- **Fake Artist:** Coral hesitates, then draws a random wavy squiggle off to the side… *(Suspicious!)*\n- **Vote & Guess:** Room votes Coral! Coral guesses \"PIZZA!\" → Fake steals +2 pts! *(Fake Steals +2)*\n- **Takeaway:** Subtle strokes protect the word—save obvious details until you're sure the Fake is lost!\n\n### Rules, Edge Cases & Variants\n- **Allowed:** 1 single dot, line, curve, or closed shape drawn without lifting the marker · Debating who hesitated or drew off-topic before the 3–2–1 vote\n- **Not Allowed:** Lifting your marker to add a second line on the same turn · Writing letters, numbers, or symbols\n- **Group Size:** 5–12 players is ideal; the app also allows 4-player groups (3+ artists with App Picks Word).\n- Tied vote: Any tie for most votes means the Fake Artist escapes immediately (+2 pts).\n- Wrong accusation: If a Real Artist gets the most votes, the Fake wins immediately (+2 pts) without needing to guess.\n- **Variant — Human Host (Classic QM):** Toggle Human Host in Options so one rotating player picks or types a custom Category + Secret Word. Because the Human Host scores +2 pts alongside the Fake, they're incentivized to pick a fair word—not trivially easy or impossible.\n\n### App Handoff\n- **Overview:** Deals uniform role cards, runs App Picks Word or Human Host, tracks 2 rounds, and scores to 5.\n- **Pass-the-Phone:** Pass-the-Phone reveals each player's role with identical layout so bystanders can't spot the X.\n- **Live Table:** Each phone gets a private role card and lets the active Artist tap 'Stroke Done' on their turn.",
     "appModuleSpec": {
-      "moduleType": "hidden-role-pass-and-peek",
+      "moduleType": "hidden-role-pass-the-phone",
       "widgets": [
         "Category + Secret Word deck (100+ drawable words) + Custom Word entry option for the QM",
         "Auto-QM option (app acts as silent QM so everyone can draw!)",
-        "Pass-and-Peek Role Dealer showing either the Secret Word or giant red 'X' (Fake Artist)",
+        "Pass-the-Phone Role Dealer showing either the Secret Word or giant red 'X' (Fake Artist)",
         "2-Round Stroke Turn indicator + 3-2-1 Vote countdown",
         "First-to-5 Scoreboard with 1-tap outcome buttons (Fake Escaped / Fake Guessed It / Artists Win!)"
       ],
@@ -2149,7 +2149,7 @@
       "timers": [],
       "passAndPlay": true,
       "scoreHelper": "Automates exact Oink Games payouts (+2 Fake & QM vs. +1 Real Artists) and crowns first to 5.",
-      "notes": "Make the Pass-and-Peek screen completely uniform in layout/timing so bystanders can't tell who got 'X'!"
+      "notes": "Make the Pass-the-Phone screen completely uniform in layout/timing so bystanders can't tell who got 'X'!"
     },
     "artDirection": {
       "visualConcept": "Iconic gallery-heist pop-art poster set in New York, showcasing a whimsical gallery frame where multicolored minimalist marker lines form a playful mystery creature—with one suspiciously rogue crimson scribble.",
@@ -2308,7 +2308,7 @@
     "appModuleSpec": {
       "moduleType": "3-round-escalating-bowl",
       "widgets": [
-        "Bowl Builder: Live Sync & Pass-and-Play custom prompt submission + 1-tap Curated Auto-Fill (160+ hilarious prompts)",
+        "Bowl Builder: Live Table & Pass-the-Phone custom prompt submission + 1-tap Curated Auto-Fill (160+ hilarious prompts)",
         "Round 1 (Describe) → Round 2 (Charades) → Round 3 (One Word) automatic bowl reshuffler with banner instructions",
         "60-second turn timer with automatic Carry-Over Seconds pause when a round empties mid-turn",
         "Per-round & cumulative Team Coral vs Team Cobalt scoreboard"
@@ -2852,7 +2852,7 @@
     "artDirection": {
       "visualConcept": "Sunlit, joyful studio-desk still life celebrating colorful dry-erase easels standing in a fan formation around a glowing spotlight.",
       "focalSubject": "Seven crisp white tabletop easels fanned in a cheerful semicircle on a warm marigold tabletop, one easel glowing golden in the center while two matching twin easels tilt playfully aside in a puff of chalk dust.",
-      "paletteNotes": "Warm marigold yellow backdrop, crisp white slates, pops of coral, teal, and cobalt marker accents.",
+      "paletteNotes": "Warm marigold yellow backdrop, crisp white boards, pops of coral, teal, and cobalt marker accents.",
       "mood": "Warm, clever, inclusive cooperative joy."
     },
     "rules": {
@@ -3795,7 +3795,7 @@
       "widgets": [
         "90+ hilarious quantifiable stunts with 1-tap filter: Zero-Props / Whiteboard-Only vs Household Props",
         "Secret-Pitch & Highest-Claim Stunt Star selector",
-        "YES / NO / ×2 Bold Boost crowd-backing tracker (supports Live Table Sync phone votes!)",
+        "YES / NO / ×2 Bold Boost crowd-backing tracker (supports Live Table phone votes!)",
         "Dramatic 30s / 60s stunt timer with urgent warning ticks & game-show buzzer + auto-payout scorer"
       ],
       "datasets": [
@@ -5217,7 +5217,7 @@
       "moduleType": "secret-number-dealer-and-unicorn-tracker",
       "widgets": [
         "120+ dual-theme Top Ten cards with clear Green (1) → Red (10) intensity anchors",
-        "Pass-and-Peek secret unique 1–10 number dealer (supports 4–10 players; automatically skips Cap'ten for 9+)",
+        "Pass-the-Phone secret unique 1–10 number dealer (supports 3–10 players; automatically skips Cap'ten for 9+)",
         "Interactive Reveal Order checker (tap revealed numbers in order; auto-detects dips and flips Unicorn → Poop!)",
         "5-round tracker + Official Level end-screen + optional Expert Mode toggle"
       ],

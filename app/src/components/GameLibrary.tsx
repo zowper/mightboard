@@ -28,6 +28,7 @@ import type {
 import { GameCard } from './GameCard';
 import { HolidayBanner } from './HolidayBanner';
 import { LiveTableBanner } from './LiveTableBanner';
+import { EmptyShelfIllustration, TabletopMarkerDivider } from './assets/TabletopIllustrations';
 import { compareGameTitles } from '../games/registry';
 import { readStorage } from '../utils/storage';
 import {
@@ -559,7 +560,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
                 <button
                   type="button"
                   onClick={() => setSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#5C5249] hover:text-[#221D1A] hover:bg-[#F5ECDC]"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-1.5 rounded-lg text-[#5C5249] hover:text-[#221D1A] hover:bg-[#F5ECDC]"
                   aria-label="Clear search"
                 >
                   <X className="w-4 h-4" />
@@ -622,7 +623,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
                     aria-pressed={active}
                     aria-label={opt.ariaLabel}
                     onClick={() => setPlayerFilter(opt.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition shrink-0 whitespace-nowrap ${
+                    className={`min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold border-2 transition shrink-0 whitespace-nowrap ${
                       active
                         ? 'bg-[#B45309] text-white border-[#92400E] shadow-[0_2px_0_#78350F]'
                         : 'bg-[#FBF6EC] text-[#221D1A] border-[#DFD2BC] hover:bg-[#F5ECDC] hover:border-[#CEBFA7]'
@@ -648,7 +649,7 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setCollection(pill.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border-2 transition shrink-0 whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full text-xs font-extrabold border-2 transition shrink-0 whitespace-nowrap ${
                       active
                         ? 'text-white shadow-[0_2px_0_rgba(34,29,26,0.22)]'
                         : 'bg-[#FFFDF9] text-[#221D1A] border-[#E5D9C5] hover:bg-[#F5ECDC] hover:border-[#CEBFA7]'
@@ -1013,16 +1014,20 @@ export function GameLibrary({ entries, onSelectGame }: GameLibraryProps) {
             ))}
           </div>
         ) : (
-          <div className="cardstock-card rounded-3xl p-10 text-center max-w-lg mx-auto">
-            <div className="w-12 h-12 rounded-2xl bg-[#FEF3C7] border-2 border-[#F59E0B] text-[#B45309] flex items-center justify-center mx-auto mb-3">
-              <Dices className="w-6 h-6" />
-            </div>
+          <div className="cardstock-card rounded-3xl p-8 sm:p-10 text-center max-w-lg mx-auto">
+            <EmptyShelfIllustration
+              className="w-48 h-36 mx-auto mb-3"
+              title="Empty game shelf illustration"
+            />
             <p className="font-display text-2xl font-extrabold text-[#221D1A] mb-1">
               No matching games on the shelf
             </p>
-            <p className="text-sm text-[#5C5249] mb-5">
+            <p className="text-sm text-[#5C5249] mb-4">
               Try widening your player count, search term, or mood filters.
             </p>
+            <div className="flex justify-center mb-4">
+              <TabletopMarkerDivider className="w-48 h-5" accentColor="#B45309" />
+            </div>
             <button
               type="button"
               onClick={clearAll}

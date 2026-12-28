@@ -32,6 +32,10 @@ import {
 } from '../utils/leaderboardConfig';
 import { getMarkerColor, getNextAvailableColor } from '../utils/colors';
 import { getGameTheme, getMotifClass } from '../utils/gameThemes';
+import {
+  TabletopMarkerDivider,
+  TrophyCrestIllustration,
+} from './assets/TabletopIllustrations';
 
 function getTodayIso(): string {
   const now = new Date();
@@ -405,20 +409,14 @@ export function LeaderboardPanel({ game, onBackToGame }: LeaderboardPanelProps) 
         >
           {/* Decorative washi tape strip */}
           <div
-            className="washi-tape mx-auto -mt-9 sm:-mt-13 mb-5 h-5 w-28 rounded-xs -rotate-1"
+            className="washi-tape mx-auto -mt-9 sm:-mt-13 mb-4 h-5 w-28 rounded-xs -rotate-1"
             aria-hidden="true"
           />
 
-          <div
-            className="mx-auto mb-3.5 w-14 h-14 rounded-2xl border-2 flex items-center justify-center shadow-sm"
-            style={{
-              backgroundColor: theme.badgeBg,
-              color: theme.badgeText,
-              borderColor: theme.border,
-            }}
-          >
-            <Trophy className="w-7 h-7" />
-          </div>
+          <TrophyCrestIllustration
+            className="w-40 h-32 mx-auto mb-2.5"
+            title={`${game.title} trophy crest`}
+          />
 
           <div
             className="stamp-badge px-3 py-0.5 text-[11px] mb-2.5"
@@ -438,9 +436,12 @@ export function LeaderboardPanel({ game, onBackToGame }: LeaderboardPanelProps) 
           <p className="text-sm text-[#5C5249] max-w-md mx-auto mb-2">
             {config.primaryMetricHint}
           </p>
-          <p className="font-hand text-lg text-[#78350F] mb-5">
+          <p className="font-hand text-lg text-[#78350F] mb-3.5">
             Record winners, legendary clues, and favorite table laughs!
           </p>
+          <div className="flex justify-center mb-4">
+            <TabletopMarkerDivider className="w-48 h-5" accentColor={theme.primary} />
+          </div>
 
           <button
             type="button"

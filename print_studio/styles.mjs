@@ -1806,10 +1806,10 @@ html, body {
 
 /* Page 2 (Back): Warm Festive Gift Note, Companion QR & Color-Coded 33-Game Directory */
 .guide-back-page {
-  padding: 0.52in 0.54in 0.48in 0.54in;
+  padding: 0.50in 0.54in 0.46in 0.54in;
   display: flex;
   flex-direction: column;
-  gap: 17px;
+  gap: 14px;
   background: #FCF9F2;
 }
 
@@ -2039,7 +2039,7 @@ html, body {
 }
 
 .dir-minimal-table td {
-  padding: 9.8px 4px;
+  padding: 8.6px 4px;
   border-bottom: 1px solid #EFEADF;
   vertical-align: middle;
   line-height: 1.22;
@@ -2091,7 +2091,7 @@ html, body {
 }
 
 .dir-minimal-table .col-mode {
-  width: 66px;
+  width: 74px;
   text-align: right;
   font-size: 7pt;
   font-weight: 700;
@@ -2099,19 +2099,58 @@ html, body {
   white-space: nowrap;
 }
 
+.dir-mode-coop {
+  color: #047857;
+  font-weight: 800;
+}
+
+.dir-mode-plus {
+  color: #047857;
+  font-weight: 800;
+}
+
 .dir-minimal-table th.col-players,
 .dir-minimal-table th.col-mode {
   text-align: right;
 }
 
-.guide-directory-footer {
+.guide-legend-bar {
   margin-top: auto;
-  padding-top: 9px;
+  padding: 5.5px 10px;
+  background: #F6FBF8;
+  border: 1px solid #CDE7DA;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 7.2pt;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.guide-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.legend-dot-swatch {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2563EB 0%, #E11D48 50%, #D97706 100%);
+  display: inline-block;
+}
+
+.guide-directory-footer {
+  padding-top: 7px;
   border-top: 1px dashed #DFD5C3;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 7.5pt;
+  font-size: 7.4pt;
   font-weight: 600;
   color: var(--ink-secondary);
 }
@@ -2195,13 +2234,27 @@ html, body {
   margin: auto 0;
 }
 
+.bonus-hero-illo {
+  width: 3.15in;
+  height: 1.10in;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bonus-hero-illo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 .bonus-qr-hero {
-  width: 1.58in;
-  height: 1.58in;
+  width: 1.62in;
+  height: 1.62in;
   background: #FFFFFF;
   border: 2px solid #FDE68A;
   border-radius: 14px;
-  padding: 7px;
+  padding: 8px;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.30);
 }
 
@@ -2209,6 +2262,38 @@ html, body {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+.bonus-url-pill {
+  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font-size: 8.8pt;
+  font-weight: 700;
+  color: #FDE68A;
+  background: rgba(11, 39, 32, 0.55);
+  border: 1px solid rgba(253, 230, 138, 0.38);
+  border-radius: 999px;
+  padding: 3px 12px;
+  letter-spacing: 0.03em;
+}
+
+.bonus-feature-chips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bonus-feature-chips span {
+  font-size: 6.8pt;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ECFDF5;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 6px;
+  padding: 2.5px 7px;
 }
 
 .bonus-front-placard {
@@ -2242,16 +2327,35 @@ html, body {
   color: var(--ink-secondary);
 }
 
+.bonus-dots-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed #DFD5C3;
+}
+
 .bonus-color-dots {
   display: flex;
-  gap: 5px;
-  margin-top: 8px;
+  gap: 4.5px;
 }
 
 .bonus-color-dots span {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
+  border: 1px solid rgba(27, 32, 44, 0.18);
+}
+
+.bonus-dots-caption {
+  font-size: 6.7pt;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #047857;
+  white-space: nowrap;
 }
 `;
 }

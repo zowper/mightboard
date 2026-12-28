@@ -320,11 +320,17 @@ function PlanetCraniumBoard({
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="rounded-xl border border-[#E5DFD3] bg-[#FAF7F2] p-2 overflow-x-auto">
+    <div className="space-y-3 min-w-0 max-w-full">
+      <div className="sm:hidden flex items-center justify-between gap-2 px-1 text-[11px] font-bold text-[#5C5249]">
+        <span>Planet Cranium Track</span>
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F5ECDC] border border-[#E5D9C5] text-[#221D1A]">
+          Swipe board ↔
+        </span>
+      </div>
+      <div className="w-full max-w-full rounded-xl border border-[#E5DFD3] bg-[#FAF7F2] p-2 overflow-x-auto overscroll-x-contain">
         <svg
           viewBox="0 0 760 272"
-          className="w-full min-w-[480px] h-auto select-none"
+          className="w-full min-w-[460px] sm:min-w-0 h-auto select-none block"
           role="img"
           aria-label="Planet Cranium virtual board track"
         >
@@ -492,19 +498,19 @@ function PlanetCraniumBoard({
                     type="button"
                     disabled={pos <= 0}
                     onClick={() => onNudgeTeam(team.key, -1)}
-                    className="p-1 rounded-md bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] disabled:opacity-40"
+                    className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-1.5 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] disabled:opacity-40"
                     aria-label={`Move ${team.name} back`}
                   >
-                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <ChevronLeft className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
                     disabled={pos >= spaces.length - 1}
                     onClick={() => onNudgeTeam(team.key, 1)}
-                    className="p-1 rounded-md bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] disabled:opacity-40"
+                    className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-1.5 rounded-lg bg-white border border-[#D3C9B8] text-[#1F2430] hover:bg-[#F5EFE6] disabled:opacity-40"
                     aria-label={`Move ${team.name} forward`}
                   >
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
               )}

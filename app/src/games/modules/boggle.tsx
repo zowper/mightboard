@@ -22,6 +22,7 @@ import {
   GameStepBar,
   OptionsDisclosure,
   PrimaryButton,
+  RoundEndCard,
   SecondaryButton,
   ShowTableButton,
   StageCard,
@@ -102,6 +103,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
   const [sessionScores, setSessionScores] = useState<Record<string, Record<number, number>>>({});
   const [awardBanner, setAwardBanner] = useState<string | null>(null);
   const [guestSentRound, setGuestSentRound] = useState<number | null>(null);
+  const [matchFinished, setMatchFinished] = useState(false);
 
   useEffect(() => {
     if (players.length > 0 && !players.some((p) => p.id === selectedPlayerId)) {
@@ -233,6 +235,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
       setActiveChallenge((prev) => pickRandomBoggleChallenge(prev.id));
     }
     setAwardBanner(null);
+    setMatchFinished(false);
     setViewStep('play');
     timer.reset();
     triggerShake(boardSize);
@@ -244,6 +247,7 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
     setTierCounts(createEmptyTierCounts());
     setChallengeClaimed(false);
     setAwardBanner(null);
+    setMatchFinished(false);
     setViewStep('play');
     timer.reset(180);
     triggerShake(boardSize);
@@ -784,6 +788,53 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
             onStepClick={(idx) => setViewStep(idx === 0 ? 'play' : 'score')}
           />
 
+          {(viewRoundNumber >= 3 || matchFinished) && (() => {
+            const topStanding = standings[0];
+            const scoredSummary = standings
+              .filter((s) => s.total > 0)
+              .slice(0, 3)
+              .map((s) => `${s.player.name}: ${s.total} pts`)
+              .join(' · ');
+
+            return (
+              <RoundEndCard
+                eyebrow={`${viewRoundNumber}-Round Match Complete`}
+                title={
+                  topStanding && topStanding.total > 0
+                    ? `${topStanding.player.name} Wins with ${topStanding.total} pts!`
+                    : `${viewRoundNumber}-Round Boggle Complete!`
+                }
+                detail={
+                  scoredSummary ||
+                  `Completed ${viewRoundNumber} round${viewRoundNumber === 1 ? '' : 's'} on the ${viewBoardSize}×${viewBoardSize} tray.`
+                }
+                tone="amber"
+                icon={<Trophy className="w-5 h-5" />}
+                primaryAction={
+                  !sync.isGuest
+                    ? {
+                        label: 'New 3-Round Match',
+                        onClick: handleResetMatch,
+                        icon: <RotateCcw className="w-4 h-4" />,
+                      }
+                    : undefined
+                }
+                secondaryAction={
+                  !sync.isGuest
+                    ? {
+                        label: `Play Round ${roundNumber + 1}`,
+                        onClick: handleNextRound,
+                        icon: <Dices className="w-4 h-4" />,
+                      }
+                    : undefined
+                }
+                waitingMessage={
+                  sync.isGuest ? 'Waiting for Host to start a new match…' : undefined
+                }
+              />
+            );
+          })()}
+
           <StageCard
             title={`Round ${viewRoundNumber} Word Tally`}
             accentColor={game.accentColor}
@@ -800,15 +851,30 @@ const BoggleCompanion: React.FC<GameCompanionProps> = ({
             }
             footer={
               !sync.isGuest ? (
-                <PrimaryButton
-                  fullWidth
-                  tone="amber"
-                  size="lg"
-                  icon={<Dices className="w-4 h-4" />}
-                  onClick={handleNextRound}
-                >
-                  Next Round ({roundNumber + 1}) &amp; Shake
-                </PrimaryButton>
+                <div className="w-full flex flex-wrap items-center gap-2">
+                  <PrimaryButton
+                    tone="amber"
+                    size="lg"
+                    className="flex-1"
+                    icon={<Dices className="w-4 h-4" />}
+                    onClick={handleNextRound}
+                  >
+                    Next Round ({roundNumber + 1}) &amp; Shake
+                  </PrimaryButton>
+                  {viewRoundNumber < 3 && !matchFinished && (
+                    <SecondaryButton
+                      size="lg"
+                      variant="warm"
+                      icon={<Trophy className="w-4 h-4 text-[#B45309]" />}
+                      onClick={() => {
+                        setMatchFinished(true);
+                        playChime(soundEnabled);
+                      }}
+                    >
+                      Finish Match
+                    </SecondaryButton>
+                  )}
+                </div>
               ) : undefined
             }
           >
